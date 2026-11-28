@@ -1,7 +1,5 @@
 package com.limonatalp4.glasscalcproject.ui.components
 
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -69,7 +67,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -1093,7 +1090,7 @@ fun FunctionGraphView(
     val point1Color = graphColor
     val point1BadgeTextColor = colorScheme.onPrimary
     val point2Color = colorScheme.tertiary
-    val point2BadgeTextColor = if (point2Color.luminance() > 0.5f) Color(0xFF1A1C1E) else Color.White
+    val point2BadgeTextColor = colorScheme.onTertiary
     val gridColor = colorScheme.onSurface.copy(alpha = 0.16f)
     val axisColor = colorScheme.onSurface.copy(alpha = 0.55f)
     val labelColor = colorScheme.onSurface.copy(alpha = 0.70f)

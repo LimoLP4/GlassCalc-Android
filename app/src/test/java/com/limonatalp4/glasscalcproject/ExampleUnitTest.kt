@@ -844,10 +844,10 @@ class ExampleUnitTest {
         assertTrue(mResults.isNotEmpty())
         assertEquals("m", mResults.first().unitFrom)
 
-        // "GB" finds data pairs MB↔GB and GB↔TB first, followed by Gbps prefix matches
+        // "GB" finds data pairs MB↔GB and GB↔TB first, followed by Gbps and GBP prefix matches
         val gbResults = com.limonatalp4.glasscalcproject.ui.components.filterConversionPairs("GB", localizedGermanPairs)
         assertEquals(
-            listOf("MB" to "GB", "GB" to "TB", "Mbps" to "Gbps", "bps" to "Gbps", "kbps" to "Gbps"),
+            listOf("MB" to "GB", "GB" to "TB", "Mbps" to "Gbps", "bps" to "Gbps", "kbps" to "Gbps", "EUR" to "GBP", "USD" to "GBP"),
             gbResults.map { it.unitFrom to it.unitTo }
         )
 

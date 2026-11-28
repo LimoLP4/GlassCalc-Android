@@ -45,7 +45,7 @@ import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticFeedbackEnabled
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticIntensity
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.BorderStroke
+
 
 @Immutable
 data class MathConstant(

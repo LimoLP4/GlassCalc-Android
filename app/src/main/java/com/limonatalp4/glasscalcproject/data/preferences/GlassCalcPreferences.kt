@@ -224,6 +224,16 @@ class GlassCalcPreferences(private val context: Context) {
         }
     }
 
+    suspend fun saveRecentAccentColors(colors: List<Int>) {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs[PreferencesKeys.RECENT_ACCENT_COLORS] = serializeRecentColorsJson(colors.take(5))
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
     suspend fun addRecentAccentColor(colorArgb: Int) {
         try {
             context.dataStore.edit { prefs ->

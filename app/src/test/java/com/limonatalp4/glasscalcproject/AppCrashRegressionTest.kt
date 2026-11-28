@@ -739,25 +739,25 @@ class AppCrashRegressionTest {
     }
 
     @Test
-    @Config(qualifiers = "land-w900dp-h500dp")
+    @Config(qualifiers = "w1024dp-h768dp-land")
     fun testLandscapeTabletHidesScientificByDefaultAndToggles() {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("calculator_display").assertIsDisplayed()
         composeTestRule.onNodeWithTag("btn_toggle_scientific").assertIsDisplayed()
         // Scientific keypad must be collapsed initially in landscape/tablet layout
-        assert(composeTestRule.onAllNodesWithTag("btn_constants").fetchSemanticsNodes().isEmpty())
+        assert(composeTestRule.onAllNodesWithTag("btn_sin").fetchSemanticsNodes().isEmpty())
 
         // Expanding scientific toggle reveals the scientific keypad
         composeTestRule.onNodeWithTag("btn_toggle_scientific").performClick()
         composeTestRule.waitUntil(timeoutMillis = 3000) {
-            composeTestRule.onAllNodesWithTag("btn_constants").fetchSemanticsNodes().isNotEmpty()
+            composeTestRule.onAllNodesWithTag("btn_sin").fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.onNodeWithTag("btn_constants").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_sin").assertIsDisplayed()
 
         // Collapsing hides it again
         composeTestRule.onNodeWithTag("btn_toggle_scientific").performClick()
         composeTestRule.waitUntil(timeoutMillis = 3000) {
-            composeTestRule.onAllNodesWithTag("btn_constants").fetchSemanticsNodes().isEmpty()
+            composeTestRule.onAllNodesWithTag("btn_sin").fetchSemanticsNodes().isEmpty()
         }
     }
 

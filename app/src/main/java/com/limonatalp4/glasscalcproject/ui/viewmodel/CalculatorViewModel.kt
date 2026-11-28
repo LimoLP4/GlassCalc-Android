@@ -43,7 +43,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -986,10 +985,11 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         if (colorArgb != null) {
             recordRecentAccentColorLocal(colorArgb)
         }
-        viewModelScope.launch(Dispatchers.IO) {
+        val currentRecent = _recentAccentColors.value
+        viewModelScope.launch {
             preferences.setCustomAccentColor(colorArgb)
             if (colorArgb != null) {
-                preferences.addRecentAccentColor(colorArgb)
+                preferences.saveRecentAccentColors(currentRecent)
             }
         }
     }
@@ -1003,9 +1003,10 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             hasLocalAccentChange = true
             _customAccentColor.value = parsedArgb
             recordRecentAccentColorLocal(parsedArgb)
-            viewModelScope.launch(Dispatchers.IO) {
+            val currentRecent = _recentAccentColors.value
+            viewModelScope.launch {
                 preferences.setCustomAccentColor(parsedArgb)
-                preferences.addRecentAccentColor(parsedArgb)
+                preferences.saveRecentAccentColors(currentRecent)
             }
         }
     }
