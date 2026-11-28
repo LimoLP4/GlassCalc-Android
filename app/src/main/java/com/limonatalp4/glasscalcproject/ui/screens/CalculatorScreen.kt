@@ -84,7 +84,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -93,15 +92,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -946,22 +946,14 @@ private fun CalculatorVerticalLayout(
                 val sciButtonSize: Dp
 
                 if (useHorizontalScientific) {
-                    if (isScientificExpanded) {
-                        val sideBySideSpacing = 5.dp
-                        val maxSideBySideWidth =
-                            (effectiveContentWidth - interGridSpacing - sideBySideSpacing * 9) / 9f
-                        val sideBySideSize = maxSideBySideWidth.coerceIn(48.dp, 54.dp)
-                        mainSpacing = sideBySideSpacing
-                        mainButtonSize = sideBySideSize
-                        sciSpacing = sideBySideSpacing
-                        sciButtonSize = sideBySideSize
-                    } else {
-                        mainSpacing = 6.dp
-                        mainButtonSize = ((effectiveContentWidth - mainSpacing * 4) / 4f)
-                            .coerceIn(48.dp, 58.dp)
-                        sciSpacing = 5.dp
-                        sciButtonSize = mainButtonSize
-                    }
+                    val sideBySideSpacing = 5.dp
+                    val maxSideBySideWidth =
+                        (effectiveContentWidth - interGridSpacing - sideBySideSpacing * 9) / 9f
+                    val sideBySideSize = maxSideBySideWidth.coerceIn(48.dp, 54.dp)
+                    mainSpacing = sideBySideSpacing
+                    mainButtonSize = sideBySideSize
+                    sciSpacing = sideBySideSpacing
+                    sciButtonSize = sideBySideSize
                 } else {
                     val gridAvailWidth = minOf(effectiveContentWidth, displayMaxWidth)
                     mainSpacing = 6.dp
@@ -1090,32 +1082,17 @@ private fun CalculatorVerticalLayout(
                         interGridSpacing = 10.dp
                     } else if (useHorizontalScientific) {
                         interGridSpacing = 12.dp
-                        if (isScientificExpanded) {
-                            val sideBySideSpacing = if (keypadAvailHeight > 500.dp) 6.dp else 5.dp
-                            val maxSideBySideFromHeight =
-                                ((keypadAvailHeight - 12.dp) / 6f) - sideBySideSpacing
-                            val maxSideBySideFromWidth =
-                                (keypadAvailWidth - interGridSpacing - sideBySideSpacing * 9) / 9f
-                            val sideBySideSize = minOf(maxSideBySideFromWidth, maxSideBySideFromHeight)
-                                .coerceIn(48.dp, 68.dp)
-                            mainSpacing = sideBySideSpacing
-                            mainButtonSize = sideBySideSize
-                            sciSpacing = sideBySideSpacing
-                            sciButtonSize = sideBySideSize
-                        } else {
-                            val maxMainCellFromHeight = (keypadAvailHeight - 12.dp) / 5f
-                            mainSpacing = when {
-                                maxMainCellFromHeight < 64.dp -> 6.dp
-                                isTabletOrMedium && keypadAvailHeight > 500.dp -> 10.dp
-                                else -> 8.dp
-                            }
-                            val maxMainBtnFromHeight = (maxMainCellFromHeight - mainSpacing).coerceAtLeast(48.dp)
-                            val maxMainBtnFromWidth = (keypadAvailWidth - mainSpacing * 4) / 4f
-                            mainButtonSize = minOf(maxMainBtnFromWidth, maxMainBtnFromHeight)
-                                .coerceIn(48.dp, 74.dp)
-                            sciSpacing = 5.dp
-                            sciButtonSize = mainButtonSize
-                        }
+                        val sideBySideSpacing = if (keypadAvailHeight > 500.dp) 6.dp else 5.dp
+                        val maxSideBySideFromHeight =
+                            ((keypadAvailHeight - 12.dp) / 6f) - sideBySideSpacing
+                        val maxSideBySideFromWidth =
+                            (keypadAvailWidth - interGridSpacing - sideBySideSpacing * 9) / 9f
+                        val sideBySideSize = minOf(maxSideBySideFromWidth, maxSideBySideFromHeight)
+                            .coerceIn(48.dp, 68.dp)
+                        mainSpacing = sideBySideSpacing
+                        mainButtonSize = sideBySideSize
+                        sciSpacing = sideBySideSpacing
+                        sciButtonSize = sideBySideSize
                     } else {
                         // Tablet Hochformat oder sehr schmales Landscape-Fenster (Split-Screen): vertikaler Fallback
                         val maxMainCellFromHeight = (keypadAvailHeight - 12.dp) / 5f
@@ -1155,7 +1132,6 @@ private fun CalculatorVerticalLayout(
                                 }
                             }
                             .verticalScroll(scrollState, enabled = true),
-                        verticalArrangement = Arrangement.spacedBy(interGridSpacing),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         CalculatorKeypadContent(
@@ -1191,47 +1167,15 @@ private fun CalculatorKeypadContent(
     glassState: io.github.nadeemiqbal.liquidglass.LiquidGlassState? = null
 ) {
     if (useHorizontalScientific) {
-        val sizeAnimationSpec = remember {
-            spring<Dp>(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMedium
-            )
+        val sciRowModifier = remember(sciButtonSize, sciSpacing) {
+            Modifier.width((sciButtonSize + sciSpacing) * 5)
         }
-        val layoutExpandSpec = remember {
-            spring<IntSize>(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMedium
-            )
+        val mainRowModifier = remember(mainButtonSize, mainSpacing) {
+            Modifier.width((mainButtonSize + mainSpacing) * 4)
         }
-        val fadeSpec = remember {
-            tween<Float>(durationMillis = 160, easing = FastOutSlowInEasing)
-        }
-
-        val animatedMainButtonSize by animateDpAsState(
-            targetValue = mainButtonSize,
-            animationSpec = sizeAnimationSpec,
-            label = "landscape_main_btn_size"
-        )
-        val animatedMainSpacing by animateDpAsState(
-            targetValue = mainSpacing,
-            animationSpec = sizeAnimationSpec,
-            label = "landscape_main_spacing"
-        )
-        val animatedSciButtonSize by animateDpAsState(
-            targetValue = sciButtonSize,
-            animationSpec = sizeAnimationSpec,
-            label = "landscape_sci_btn_size"
-        )
-        val animatedSciSpacing by animateDpAsState(
-            targetValue = sciSpacing,
-            animationSpec = sizeAnimationSpec,
-            label = "landscape_sci_spacing"
-        )
 
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .animateContentSize(animationSpec = layoutExpandSpec),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1239,20 +1183,20 @@ private fun CalculatorKeypadContent(
                 visible = isScientificExpanded,
                 enter = expandHorizontally(
                     expandFrom = Alignment.End,
-                    animationSpec = layoutExpandSpec
-                ) + fadeIn(animationSpec = fadeSpec),
+                    animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)),
                 exit = shrinkHorizontally(
                     shrinkTowards = Alignment.End,
-                    animationSpec = layoutExpandSpec
-                ) + fadeOut(animationSpec = fadeSpec)
+                    animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
+                ) + fadeOut(animationSpec = tween(durationMillis = 120, easing = FastOutLinearInEasing))
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ScientificKeyboardGrid(
                         actions = actions,
                         glassState = glassState,
-                        buttonSize = animatedSciButtonSize,
-                        spacing = animatedSciSpacing,
-                        modifier = Modifier.width((animatedSciButtonSize + animatedSciSpacing) * 5)
+                        buttonSize = sciButtonSize,
+                        spacing = sciSpacing,
+                        modifier = sciRowModifier
                     )
 
                     Spacer(modifier = Modifier.width(interGridSpacing))
@@ -1262,29 +1206,51 @@ private fun CalculatorKeypadContent(
             MainKeyboardGrid(
                 actions = actions,
                 glassState = glassState,
-                buttonSize = animatedMainButtonSize,
-                spacing = animatedMainSpacing,
-                modifier = Modifier.width((animatedMainButtonSize + animatedMainSpacing) * 4)
+                buttonSize = mainButtonSize,
+                spacing = mainSpacing,
+                modifier = mainRowModifier
             )
         }
     } else {
-        if (isScientificExpanded) {
-            ScientificKeyboardGrid(
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            AnimatedVisibility(
+                visible = isScientificExpanded,
+                enter = expandVertically(
+                    expandFrom = Alignment.Bottom,
+                    animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
+                ) + fadeIn(animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)),
+                exit = shrinkVertically(
+                    shrinkTowards = Alignment.Bottom,
+                    animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
+                ) + fadeOut(animationSpec = tween(durationMillis = 120, easing = FastOutLinearInEasing))
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    ScientificKeyboardGrid(
+                        actions = actions,
+                        glassState = glassState,
+                        buttonSize = sciButtonSize,
+                        spacing = sciSpacing,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(modifier = Modifier.height(interGridSpacing))
+                }
+            }
+
+            MainKeyboardGrid(
                 actions = actions,
                 glassState = glassState,
-                buttonSize = sciButtonSize,
-                spacing = sciSpacing,
+                buttonSize = mainButtonSize,
+                spacing = mainSpacing,
                 modifier = Modifier.fillMaxWidth()
             )
         }
-
-        MainKeyboardGrid(
-            actions = actions,
-            glassState = glassState,
-            buttonSize = mainButtonSize,
-            spacing = mainSpacing,
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 }
 
