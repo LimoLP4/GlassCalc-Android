@@ -38,14 +38,15 @@ fun Modifier.pressScale(
     enabled: Boolean = true
 ): Modifier {
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (enabled && isPressed) pressedScale else 1.0f,
         animationSpec = tween(durationMillis = 80, easing = FastOutSlowInEasing),
         label = "press_scale"
     )
     return this.graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        val currentScale = scaleState.value
+        scaleX = currentScale
+        scaleY = currentScale
     }
 }
 

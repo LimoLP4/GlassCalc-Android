@@ -72,6 +72,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
@@ -79,11 +80,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -92,6 +96,9 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -114,6 +121,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -1295,11 +1303,45 @@ private fun CalculatorModeBar(
     val hapticFeedbackEnabled = LocalHapticFeedbackEnabled.current
     val hapticIntensity = LocalHapticIntensity.current
 
+    val currentHapticEnabled by rememberUpdatedState(hapticFeedbackEnabled)
+    val currentHapticIntensity by rememberUpdatedState(hapticIntensity)
+    val currentOnToggleAngle by rememberUpdatedState(onToggleAngleMode)
+    val currentOnToggleSci by rememberUpdatedState(onToggleScientificPanel)
+
     val angleButtonBorder = glassProps.containerBorderStroke
-    val scientificButtonBorder = if (isScientificExpanded) {
-        BorderStroke(width = 1.dp, color = colorScheme.primary)
-    } else {
-        glassProps.containerBorderStroke
+    val scientificButtonBorder = remember(isScientificExpanded, glassProps.containerBorderStroke, colorScheme.primary) {
+        if (isScientificExpanded) {
+            BorderStroke(width = 1.dp, color = colorScheme.primary)
+        } else {
+            glassProps.containerBorderStroke
+        }
+    }
+    val angleTextStyle = remember(colorScheme.primary) {
+        TextStyle(
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = colorScheme.primary
+        )
+    }
+    val modeTextStyle = remember(colorScheme.primary) {
+        TextStyle(
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colorScheme.primary
+        )
+    }
+
+    val onAngleClick = remember(localContext, localView) {
+        {
+            HapticUtil.performAppHaptic(localContext, localView, currentHapticEnabled, currentHapticIntensity)
+            currentOnToggleAngle()
+        }
+    }
+    val onSciClick = remember(localContext, localView) {
+        {
+            HapticUtil.performAppHaptic(localContext, localView, currentHapticEnabled, currentHapticIntensity)
+            currentOnToggleSci()
+        }
     }
 
     Row(
@@ -1318,10 +1360,7 @@ private fun CalculatorModeBar(
                 .testTag("btn_toggle_angle_mode"),
             shape = CircleShape,
             borderStroke = angleButtonBorder,
-            onClick = {
-                HapticUtil.performAppHaptic(localContext, localView, hapticFeedbackEnabled, hapticIntensity)
-                onToggleAngleMode()
-            },
+            onClick = onAngleClick,
             role = Role.Button,
             interactionSource = angleBtnInteraction
         ) {
@@ -1329,12 +1368,24 @@ private fun CalculatorModeBar(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = if (angleMode == AngleMode.DEG) "DEG" else "RAD",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.primary
-                )
+                AnimatedContent(
+                    targetState = angleMode,
+                    transitionSpec = {
+                        (fadeIn(tween(durationMillis = 130, easing = FastOutSlowInEasing)) +
+                            slideInVertically(tween(durationMillis = 130, easing = FastOutSlowInEasing)) { it / 3 })
+                            .togetherWith(
+                                fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)) +
+                                    slideOutVertically(tween(durationMillis = 90, easing = FastOutLinearInEasing)) { -it / 3 }
+                            )
+                            .using(SizeTransform(clip = false) { _, _ -> snap() })
+                    },
+                    label = "pill_angle_mode_anim"
+                ) { mode ->
+                    Text(
+                        text = if (mode == AngleMode.DEG) "DEG" else "RAD",
+                        style = angleTextStyle
+                    )
+                }
             }
         }
 
@@ -1343,16 +1394,13 @@ private fun CalculatorModeBar(
         GlassSurface(
             modifier = Modifier
                 .wrapContentWidth()
-                .widthIn(min = 108.dp)
+                .widthIn(min = 116.dp)
                 .height(36.dp)
                 .pressScale(sciBtnInteraction)
                 .testTag("btn_toggle_scientific"),
             shape = CircleShape,
             borderStroke = scientificButtonBorder,
-            onClick = {
-                HapticUtil.performAppHaptic(localContext, localView, hapticFeedbackEnabled, hapticIntensity)
-                onToggleScientificPanel()
-            },
+            onClick = onSciClick,
             role = Role.Button,
             interactionSource = sciBtnInteraction
         ) {
@@ -1369,18 +1417,26 @@ private fun CalculatorModeBar(
                     Icon(
                         imageVector = Icons.Default.Science,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )
-                    Text(
-                        text = if (isScientificExpanded) stringResource(R.string.mode_standard) else stringResource(R.string.mode_scientific),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    AnimatedContent(
+                        targetState = isScientificExpanded,
+                        transitionSpec = {
+                            fadeIn(tween(durationMillis = 130, easing = FastOutSlowInEasing))
+                                .togetherWith(fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)))
+                                .using(SizeTransform(clip = false) { _, _ -> snap() })
+                        },
+                        label = "pill_sci_mode_anim"
+                    ) { expanded ->
+                        Text(
+                            text = if (expanded) stringResource(R.string.mode_standard) else stringResource(R.string.mode_scientific),
+                            style = modeTextStyle,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

@@ -8,15 +8,14 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,6 +35,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -70,7 +70,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -89,8 +91,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
@@ -305,23 +311,12 @@ private fun GlassDisplayContent(
     }
 
     var isCopyFlashed by remember { mutableStateOf(false) }
-    val flashAlpha by animateFloatAsState(
-        targetValue = if (isCopyFlashed) 0.35f else 0.0f,
-        animationSpec = tween(durationMillis = 180),
-        label = "display_copy_flash"
-    )
-
-    // Weiche, sanfte Cursor-Blink-Animation passend zu den Suchleisten (500ms Ein-/Ausblenden)
-    val infiniteTransition = rememberInfiniteTransition(label = "cursor_blink")
-    val cursorAlpha by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "cursor_alpha"
-    )
+    LaunchedEffect(isCopyFlashed) {
+        if (isCopyFlashed) {
+            delay(240)
+            isCopyFlashed = false
+        }
+    }
 
     val copiedToastTemplate = stringResource(R.string.toast_copied, "__GLASSCALC_VAL__")
     val currentExpression by rememberUpdatedState(expression)
@@ -354,433 +349,587 @@ private fun GlassDisplayContent(
         }
     }
 
-    LaunchedEffect(isCopyFlashed) {
-        if (isCopyFlashed) {
-            delay(280)
-            isCopyFlashed = false
-        }
+    // Stabile, gecachte Layout- und Stilwerte ohne Layout-Thrashing durch animateContentSize
+    val displayShape = remember(isCompact) {
+        RoundedCornerShape(if (isCompact) 20.dp else 28.dp)
     }
-
-    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-
-    val animatedCornerRadius by animateDpAsState(
-        targetValue = if (isCompact) 20.dp else 28.dp,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-        label = "display_corner_radius"
-    )
-    val animatedHorizontalPadding by animateDpAsState(
-        targetValue = if (isCompact) 14.dp else 20.dp,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-        label = "display_h_padding"
-    )
-    val animatedVerticalPadding by animateDpAsState(
-        targetValue = if (isCompact) 8.dp else 16.dp,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-        label = "display_v_padding"
-    )
-    val animatedExprTopPadding by animateDpAsState(
-        targetValue = if (isCompact) 4.dp else 8.dp,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-        label = "display_expr_top_padding"
-    )
-    val animatedResultTopPadding by animateDpAsState(
-        targetValue = if (isCompact) 2.dp else 4.dp,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-        label = "display_result_top_padding"
-    )
-    val animatedExprFontSp by animateFloatAsState(
-        targetValue = if (isCompact) 19f else 24f,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-        label = "display_expr_font_size"
-    )
-    val animatedResultFontSp by animateFloatAsState(
-        targetValue = if (isCompact) 26f else 42f,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-        label = "display_result_font_size"
-    )
-
-    val displayShape = RoundedCornerShape(animatedCornerRadius)
+    val horizontalPadding = if (isCompact) 14.dp else 20.dp
+    val verticalPadding = if (isCompact) 8.dp else 16.dp
 
     val colorScheme = MaterialTheme.colorScheme
     val flashColor = colorScheme.primary
-    val badgeAngleColor = colorScheme.primary
-    val badgeSciColor = colorScheme.tertiary
-    val errorTextColor = colorScheme.error
-    val copyIconColor = colorScheme.primary.copy(alpha = 0.75f)
-
     val exprColor by animateColorAsState(
         targetValue = if (expression.isEmpty()) {
             colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
         } else {
             colorScheme.onSurfaceVariant
         },
-        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 130, easing = FastOutSlowInEasing),
         label = "display_expr_color"
     )
-
     val resultColor = colorScheme.onSurface
-
     val displayBorder = glassProps.containerBorderStroke
+    val displayBackgroundColor = remember(glassProps.isTiefschwarz) {
+        if (glassProps.isTiefschwarz) Color.Black else null
+    }
 
-    val displayBackgroundColor = if (glassProps.isTiefschwarz) {
-        Color.Black
-    } else {
-        null
+    val onToggleKeyboard = remember<() -> Unit>(focusManager, keyboardController) {
+        {
+            HapticUtil.performAppHaptic(
+                context = context,
+                view = view,
+                enabled = currentHapticEnabled,
+                intensityLevel = currentHapticIntensity
+            )
+            if (currentKeyboardOpen) {
+                isKeyboardActive = false
+                keyboardController?.hide()
+                focusManager.clearFocus()
+            } else {
+                isKeyboardActive = true
+                keyboardRequestToken++
+            }
+        }
+    }
+    val onCopyClick = remember(context, view, performCopy) {
+        {
+            HapticUtil.performAppHaptic(
+                context = context,
+                view = view,
+                enabled = currentHapticEnabled,
+                intensityLevel = currentHapticIntensity
+            )
+            performCopy()
+        }
     }
 
     GlassSurface(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(
-                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
-            )
             .testTag("calculator_display"),
         glassState = glassState,
         shape = displayShape,
         borderStroke = displayBorder,
         customBgColor = displayBackgroundColor
     ) {
+        DisplayFlashOverlay(
+            isFlashed = isCopyFlashed,
+            flashColor = flashColor,
+            shape = displayShape,
+            modifier = Modifier.matchParentSize()
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(flashColor.copy(alpha = flashAlpha), displayShape)
                 .padding(
-                    horizontal = animatedHorizontalPadding,
-                    vertical = animatedVerticalPadding
+                    horizontal = horizontalPadding,
+                    vertical = verticalPadding
                 ),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Mode Badges (DEG/RAD, SCI, Copy Indicator)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AnimatedContent(
-                        targetState = angleMode.name,
-                        transitionSpec = {
-                            (fadeIn(tween(150, easing = FastOutSlowInEasing)) +
-                                slideInVertically(tween(150, easing = FastOutSlowInEasing)) { it / 3 })
-                                .togetherWith(
-                                    fadeOut(tween(100, easing = FastOutLinearInEasing)) +
-                                        slideOutVertically(tween(100, easing = FastOutLinearInEasing)) { -it / 3 }
-                                )
-                                .using(SizeTransform(clip = false))
-                        },
-                        label = "angle_mode_badge"
-                    ) { modeName ->
-                        Text(
-                            text = modeName,
-                            fontSize = if (isCompact) 10.sp else 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = badgeAngleColor,
-                            fontFamily = FontFamily.Monospace,
-                            modifier = Modifier
-                                .padding(horizontal = 4.dp, vertical = 2.dp)
-                                .testTag("badge_angle_mode")
-                        )
-                    }
+            DisplayStatusBar(
+                angleMode = angleMode,
+                isScientificExpanded = isScientificExpanded,
+                errorMessage = errorMessage,
+                isKeyboardOpen = isKeyboardOpen,
+                isCompact = isCompact,
+                glassState = glassState,
+                onToggleKeyboard = onToggleKeyboard,
+                onCopyClick = onCopyClick
+            )
 
-                    AnimatedVisibility(
-                        visible = isScientificExpanded,
-                        enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.92f, animationSpec = tween(160)),
-                        exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.92f, animationSpec = tween(110))
-                    ) {
-                        Text(
-                            text = "SCI",
-                            fontSize = if (isCompact) 10.sp else 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = badgeSciColor,
-                            fontFamily = FontFamily.Monospace,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AnimatedVisibility(
-                        visible = errorMessage != null,
-                        enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.92f, animationSpec = tween(150)),
-                        exit = fadeOut(tween(110)) + scaleOut(targetScale = 0.92f, animationSpec = tween(110))
-                    ) {
-                        Text(
-                            text = errorMessage ?: "",
-                            fontSize = if (isCompact) 11.sp else 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = errorTextColor,
-                            modifier = Modifier.testTag("display_error_message")
-                        )
-                    }
-
-                    // Keyboard button in corner (Pill Glass Design - toggles system keyboard open/closed)
-                    val keyboardBtnInteraction = remember { MutableInteractionSource() }
-                    GlassSurface(
-                        shape = RoundedCornerShape(50),
-                        customBgColor = if (isKeyboardOpen) {
-                            colorScheme.primary.copy(alpha = 0.22f)
-                        } else {
-                            colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                        },
-                        borderStroke = if (isKeyboardOpen) {
-                            BorderStroke(
-                                width = 1.dp,
-                                color = colorScheme.primary.copy(alpha = 0.6f)
-                            )
-                        } else {
-                            glassProps.containerBorderStroke
-                        },
-                        glassState = glassState,
-                        modifier = Modifier.pressScale(keyboardBtnInteraction)
-                    ) {
-                        IconButton(
-                            onClick = {
-                                HapticUtil.performAppHaptic(
-                                    context = context,
-                                    view = view,
-                                    enabled = hapticFeedbackEnabled,
-                                    intensityLevel = hapticIntensity
-                                )
-                                if (isKeyboardOpen) {
-                                    isKeyboardActive = false
-                                    keyboardController?.hide()
-                                    focusManager.clearFocus()
-                                } else {
-                                    isKeyboardActive = true
-                                    keyboardRequestToken++
-                                }
-                            },
-                            interactionSource = keyboardBtnInteraction,
-                            modifier = Modifier
-                                .size(32.dp)
-                                .padding(4.dp)
-                                .testTag("btn_open_keyboard")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Keyboard,
-                                contentDescription = stringResource(R.string.btn_open_keyboard),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-
-                    // Copy indicator button in corner (Pill Glass Design)
-                    val copyBtnInteraction = remember { MutableInteractionSource() }
-                    val onCopyClick = remember(context, view, performCopy) {
-                        {
-                            HapticUtil.performAppHaptic(
-                                context = context,
-                                view = view,
-                                enabled = currentHapticEnabled,
-                                intensityLevel = currentHapticIntensity
-                            )
-                            performCopy()
-                        }
-                    }
-                    GlassSurface(
-                        shape = RoundedCornerShape(50),
-                        customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        borderStroke = glassProps.containerBorderStroke,
-                        glassState = glassState,
-                        modifier = Modifier.pressScale(copyBtnInteraction)
-                    ) {
-                        IconButton(
-                            onClick = onCopyClick,
-                            interactionSource = copyBtnInteraction,
-                            modifier = Modifier
-                                .size(32.dp)
-                                .padding(4.dp)
-                                .testTag("btn_copy_clipboard")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ContentCopy,
-                                contentDescription = stringResource(R.string.btn_copy_clipboard),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Einheitliches Hauptrechenfeld (exakt identische BasicTextField- & Cursor-Logik wie in den Suchleisten)
-            val safeSelection = cursorPosition.coerceIn(0, expression.length)
-            val exprFontSize = animatedExprFontSp.sp
-            val accentCursorColor = MaterialTheme.colorScheme.primary
-            val keyboardOptions = remember {
-                KeyboardOptions(
-                    keyboardType = KeyboardType.Ascii,
-                    autoCorrectEnabled = false,
-                    imeAction = ImeAction.Done
-                )
-            }
-            val keyboardActions = remember(focusManager, keyboardController) {
-                KeyboardActions(
-                    onDone = {
+            DisplayExpressionField(
+                expression = expression,
+                cursorPosition = cursorPosition,
+                isCompact = isCompact,
+                exprColor = exprColor,
+                placeholderColor = colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                accentCursorColor = colorScheme.primary,
+                focusRequester = focusRequester,
+                isKeyboardActiveProvider = { currentKeyboardActive },
+                isKeyboardOpenProvider = { currentKeyboardOpen },
+                isTextFieldFocused = isTextFieldFocused,
+                onFocusChanged = { focused ->
+                    isTextFieldFocused = focused
+                    if (!focused) {
                         isKeyboardActive = false
-                        focusManager.clearFocus()
-                        keyboardController?.hide()
-                        currentOnEvaluate()
                     }
+                },
+                onExpressionChange = { text, cursor -> currentOnExpressionChange(text, cursor) },
+                onCursorPositionChanged = { cursor -> currentOnCursorPositionChanged(cursor) },
+                onDoneEvaluate = {
+                    isKeyboardActive = false
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                    currentOnEvaluate()
+                }
+            )
+
+            DisplayResultText(
+                result = result,
+                isCompact = isCompact,
+                resultColor = resultColor
+            )
+        }
+    }
+}
+
+@Composable
+private fun DisplayFlashOverlay(
+    isFlashed: Boolean,
+    flashColor: Color,
+    shape: Shape,
+    modifier: Modifier = Modifier
+) {
+    val flashAlphaState = animateFloatAsState(
+        targetValue = if (isFlashed) 0.35f else 0f,
+        animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
+        label = "display_copy_flash"
+    )
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                alpha = flashAlphaState.value
+            }
+            .background(color = flashColor, shape = shape)
+    )
+}
+
+@Composable
+private fun DisplayStatusBar(
+    angleMode: AngleMode,
+    isScientificExpanded: Boolean,
+    errorMessage: String?,
+    isKeyboardOpen: Boolean,
+    isCompact: Boolean,
+    glassState: LiquidGlassState?,
+    onToggleKeyboard: () -> Unit,
+    onCopyClick: () -> Unit
+) {
+    val glassProps = LocalGlassProperties.current
+    val colorScheme = MaterialTheme.colorScheme
+    val pillShape = remember { RoundedCornerShape(50) }
+    val badgeFontSize = if (isCompact) 10.sp else 11.sp
+    val errorFontSize = if (isCompact) 11.sp else 12.sp
+
+    val angleBadgeStyle = remember(badgeFontSize, colorScheme.primary) {
+        TextStyle(
+            fontSize = badgeFontSize,
+            fontWeight = FontWeight.Bold,
+            color = colorScheme.primary,
+            fontFamily = FontFamily.Monospace
+        )
+    }
+    val sciBadgeStyle = remember(badgeFontSize, colorScheme.tertiary) {
+        TextStyle(
+            fontSize = badgeFontSize,
+            fontWeight = FontWeight.Bold,
+            color = colorScheme.tertiary,
+            fontFamily = FontFamily.Monospace
+        )
+    }
+
+    val keyboardBtnBgColor = remember(isKeyboardOpen, colorScheme.primary, colorScheme.surfaceVariant) {
+        if (isKeyboardOpen) {
+            colorScheme.primary.copy(alpha = 0.22f)
+        } else {
+            colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        }
+    }
+    val keyboardBtnBorder = remember(isKeyboardOpen, colorScheme.primary, glassProps.containerBorderStroke) {
+        if (isKeyboardOpen) {
+            BorderStroke(width = 1.dp, color = colorScheme.primary.copy(alpha = 0.6f))
+        } else {
+            glassProps.containerBorderStroke
+        }
+    }
+    val copyBtnBgColor = remember(colorScheme.surfaceVariant) {
+        colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 32.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AnimatedContent(
+                targetState = angleMode.name,
+                transitionSpec = {
+                    (fadeIn(tween(durationMillis = 130, easing = FastOutSlowInEasing)) +
+                        slideInVertically(tween(durationMillis = 130, easing = FastOutSlowInEasing)) { it / 3 })
+                        .togetherWith(
+                            fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)) +
+                                slideOutVertically(tween(durationMillis = 90, easing = FastOutLinearInEasing)) { -it / 3 }
+                        )
+                        .using(SizeTransform(clip = false) { _, _ -> snap() })
+                },
+                label = "angle_mode_badge"
+            ) { modeName ->
+                Text(
+                    text = modeName,
+                    style = angleBadgeStyle,
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .testTag("badge_angle_mode")
                 )
             }
-            val onTextValueChange = remember {
-                { newValue: TextFieldValue ->
-                    val (filteredText, filteredCursor) = filterCalculatorExpression(
-                        text = newValue.text,
-                        cursorPosition = newValue.selection.start
-                    )
-                    if (!currentKeyboardOpen) {
-                        // Bei geschlossenem System-Keyboard dürfen veraltete TextField-Callbacks den Keypad-Input nicht überschreiben
-                        if (filteredText == currentExpression && filteredCursor != currentCursorPosition) {
-                            currentOnCursorPositionChanged(filteredCursor)
-                        }
-                        return@remember
-                    }
-                    if (filteredText != currentExpression) {
-                        currentOnExpressionChange(filteredText, filteredCursor)
-                    } else if (filteredCursor != currentCursorPosition) {
-                        currentOnCursorPositionChanged(filteredCursor)
-                    }
-                }
-            }
 
-            val textFieldValue = remember(expression, safeSelection) {
-                TextFieldValue(
-                    text = expression,
-                    selection = TextRange(safeSelection)
-                )
-            }
-
-            InterceptPlatformTextInput(
-                interceptor = { request, nextHandler ->
-                    if (!currentKeyboardActive) {
-                        snapshotFlow { currentKeyboardActive }.first { it }
-                    }
-                    nextHandler.startInputMethod(request)
-                }
+            AnimatedVisibility(
+                visible = isScientificExpanded,
+                enter = fadeIn(tween(durationMillis = 140, easing = FastOutSlowInEasing)) +
+                    scaleIn(initialScale = 0.92f, animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(durationMillis = 100, easing = FastOutLinearInEasing)) +
+                    scaleOut(targetScale = 0.92f, animationSpec = tween(durationMillis = 100, easing = FastOutLinearInEasing))
             ) {
-                BasicTextField(
-                    value = textFieldValue,
-                    onValueChange = onTextValueChange,
-                    singleLine = true,
-                    keyboardOptions = keyboardOptions,
-                    keyboardActions = keyboardActions,
-                    textStyle = TextStyle(
-                        fontSize = exprFontSize,
-                        fontWeight = FontWeight.Normal,
-                        color = exprColor,
-                        textAlign = TextAlign.End,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                    ),
-                    cursorBrush = SolidColor(accentCursorColor),
-                    onTextLayout = { textLayoutResult = it },
+                Text(
+                    text = "SCI",
+                    style = sciBadgeStyle,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AnimatedVisibility(
+                visible = errorMessage != null,
+                modifier = Modifier.weight(1f, fill = false),
+                enter = fadeIn(tween(durationMillis = 130, easing = FastOutSlowInEasing)) +
+                    scaleIn(initialScale = 0.94f, animationSpec = tween(durationMillis = 130, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)) +
+                    scaleOut(targetScale = 0.94f, animationSpec = tween(durationMillis = 90, easing = FastOutLinearInEasing))
+            ) {
+                Text(
+                    text = errorMessage ?: "",
+                    fontSize = errorFontSize,
+                    fontWeight = FontWeight.Medium,
+                    color = colorScheme.error,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("display_error_message")
+                )
+            }
+
+            val keyboardBtnInteraction = remember { MutableInteractionSource() }
+            GlassSurface(
+                shape = pillShape,
+                customBgColor = keyboardBtnBgColor,
+                borderStroke = keyboardBtnBorder,
+                glassState = glassState,
+                modifier = Modifier.pressScale(keyboardBtnInteraction)
+            ) {
+                IconButton(
+                    onClick = onToggleKeyboard,
+                    interactionSource = keyboardBtnInteraction,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .padding(4.dp)
+                        .testTag("btn_open_keyboard")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Keyboard,
+                        contentDescription = stringResource(R.string.btn_open_keyboard),
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            val copyBtnInteraction = remember { MutableInteractionSource() }
+            GlassSurface(
+                shape = pillShape,
+                customBgColor = copyBtnBgColor,
+                borderStroke = glassProps.containerBorderStroke,
+                glassState = glassState,
+                modifier = Modifier.pressScale(copyBtnInteraction)
+            ) {
+                IconButton(
+                    onClick = onCopyClick,
+                    interactionSource = copyBtnInteraction,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .padding(4.dp)
+                        .testTag("btn_copy_clipboard")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ContentCopy,
+                        contentDescription = stringResource(R.string.btn_copy_clipboard),
+                        tint = colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun DisplayExpressionField(
+    expression: String,
+    cursorPosition: Int,
+    isCompact: Boolean,
+    exprColor: Color,
+    placeholderColor: Color,
+    accentCursorColor: Color,
+    focusRequester: FocusRequester,
+    isKeyboardActiveProvider: () -> Boolean,
+    isKeyboardOpenProvider: () -> Boolean,
+    isTextFieldFocused: Boolean,
+    onFocusChanged: (Boolean) -> Unit,
+    onExpressionChange: (String, Int) -> Unit,
+    onCursorPositionChanged: (Int) -> Unit,
+    onDoneEvaluate: () -> Unit
+) {
+    val density = LocalDensity.current
+    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+
+    val exprTopPadding = if (isCompact) 4.dp else 8.dp
+    val exprMinHeight = if (isCompact) 24.dp else 30.dp
+    val exprFontSize = remember(isCompact) { if (isCompact) 19.sp else 24.sp }
+
+    val exprTextStyle = remember(exprFontSize, exprColor) {
+        TextStyle(
+            fontSize = exprFontSize,
+            fontWeight = FontWeight.Normal,
+            color = exprColor,
+            textAlign = TextAlign.End,
+            platformStyle = PlatformTextStyle(includeFontPadding = false)
+        )
+    }
+    val placeholderTextStyle = remember(exprFontSize, placeholderColor) {
+        TextStyle(
+            fontSize = exprFontSize,
+            fontWeight = FontWeight.Normal,
+            color = placeholderColor,
+            textAlign = TextAlign.End,
+            platformStyle = PlatformTextStyle(includeFontPadding = false)
+        )
+    }
+    val cursorBrush = remember(accentCursorColor) { SolidColor(accentCursorColor) }
+
+    val keyboardOptions = remember {
+        KeyboardOptions(
+            keyboardType = KeyboardType.Ascii,
+            autoCorrectEnabled = false,
+            imeAction = ImeAction.Done
+        )
+    }
+
+    val currentExpression by rememberUpdatedState(expression)
+    val currentCursorPosition by rememberUpdatedState(cursorPosition)
+    val currentOnExpressionChange by rememberUpdatedState(onExpressionChange)
+    val currentOnCursorPositionChanged by rememberUpdatedState(onCursorPositionChanged)
+    val currentOnDoneEvaluate by rememberUpdatedState(onDoneEvaluate)
+    val currentOnFocusChanged by rememberUpdatedState(onFocusChanged)
+
+    val keyboardActions = remember {
+        KeyboardActions(
+            onDone = { currentOnDoneEvaluate() }
+        )
+    }
+    val onTextValueChange = remember {
+        { newValue: TextFieldValue ->
+            val (filteredText, filteredCursor) = filterCalculatorExpression(
+                text = newValue.text,
+                cursorPosition = newValue.selection.start
+            )
+            if (!isKeyboardOpenProvider()) {
+                // Bei geschlossenem System-Keyboard dürfen veraltete TextField-Callbacks den Keypad-Input nicht überschreiben
+                if (filteredText == currentExpression && filteredCursor != currentCursorPosition) {
+                    currentOnCursorPositionChanged(filteredCursor)
+                }
+                return@remember
+            }
+            if (filteredText != currentExpression) {
+                currentOnExpressionChange(filteredText, filteredCursor)
+            } else if (filteredCursor != currentCursorPosition) {
+                currentOnCursorPositionChanged(filteredCursor)
+            }
+        }
+    }
+
+    val safeSelection = cursorPosition.coerceIn(0, expression.length)
+    val textFieldValue = remember(expression, safeSelection) {
+        TextFieldValue(
+            text = expression,
+            selection = TextRange(safeSelection)
+        )
+    }
+
+    val placeholderAlphaState = animateFloatAsState(
+        targetValue = if (expression.isEmpty()) 1f else 0f,
+        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+        label = "display_placeholder_alpha"
+    )
+
+    InterceptPlatformTextInput(
+        interceptor = { request, nextHandler ->
+            if (!isKeyboardActiveProvider()) {
+                snapshotFlow { isKeyboardActiveProvider() }.first { it }
+            }
+            nextHandler.startInputMethod(request)
+        }
+    ) {
+        BasicTextField(
+            value = textFieldValue,
+            onValueChange = onTextValueChange,
+            singleLine = true,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            textStyle = exprTextStyle,
+            cursorBrush = cursorBrush,
+            onTextLayout = { textLayoutResult = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = exprTopPadding, end = 8.dp)
+                .heightIn(min = exprMinHeight)
+                .focusRequester(focusRequester)
+                .onFocusChanged { focusState ->
+                    currentOnFocusChanged(focusState.isFocused)
+                }
+                .testTag("display_expression_text"),
+            decorationBox = { innerTextField ->
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = animatedExprTopPadding, end = 8.dp)
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { focusState ->
-                            isTextFieldFocused = focusState.isFocused
-                            if (!focusState.isFocused) {
-                                isKeyboardActive = false
+                        .heightIn(min = exprMinHeight),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    Text(
+                        text = "0",
+                        style = placeholderTextStyle,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.graphicsLayer {
+                            alpha = placeholderAlphaState.value
+                        }
+                    )
+                    innerTextField()
+                    if (!isTextFieldFocused) {
+                        val layout = textLayoutResult
+                        val maxWidthPx = with(density) { (maxWidth - 2.dp).coerceAtLeast(0.dp).toPx() }
+                        val distanceFromRightPx = if (expression.isEmpty() || layout == null) {
+                            0
+                        } else {
+                            val safePos = cursorPosition.coerceIn(0, layout.layoutInput.text.length)
+                            val rect = runCatching { layout.getCursorRect(safePos) }.getOrNull()
+                            if (rect != null) {
+                                (layout.size.width - rect.left)
+                                    .coerceIn(0f, maxWidthPx)
+                                    .roundToInt()
+                            } else {
+                                0
                             }
                         }
-                        .testTag("display_expression_text"),
-                    decorationBox = { innerTextField ->
-                        BoxWithConstraints(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.CenterEnd
-                        ) {
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = expression.isEmpty(),
-                                enter = fadeIn(tween(120, easing = FastOutSlowInEasing)),
-                                exit = fadeOut(tween(90, easing = FastOutLinearInEasing))
-                            ) {
-                                Text(
-                                    text = "0",
-                                    fontSize = exprFontSize,
-                                    fontWeight = FontWeight.Normal,
-                                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                                    textAlign = TextAlign.End,
-                                    style = TextStyle(
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false)
-                                    )
-                                )
-                            }
-                            innerTextField()
-                            if (!isTextFieldFocused) {
-                                val layout = textLayoutResult
-                                val distanceFromRight = if (expression.isEmpty() || layout == null) {
-                                    0.dp
-                                } else {
-                                    val safePos = cursorPosition.coerceIn(0, layout.layoutInput.text.length)
-                                    val rect = runCatching { layout.getCursorRect(safePos) }.getOrNull()
-                                    if (rect != null) {
-                                        with(density) {
-                                            (layout.size.width - rect.left).coerceAtLeast(0f).toDp()
-                                        }.coerceIn(0.dp, (maxWidth - 2.dp).coerceAtLeast(0.dp))
-                                    } else {
-                                        0.dp
-                                    }
-                                }
-                                val fallbackCursorHeight = layout?.let {
-                                    val safePos = cursorPosition.coerceIn(0, it.layoutInput.text.length)
-                                    runCatching { with(density) { it.getCursorRect(safePos).height.toDp() } }.getOrNull()
-                                }?.takeIf { it > 0.dp } ?: if (isCompact) 22.dp else 28.dp
+                        val fallbackCursorHeight = layout?.let {
+                            val safePos = cursorPosition.coerceIn(0, it.layoutInput.text.length)
+                            runCatching { with(density) { it.getCursorRect(safePos).height.toDp() } }.getOrNull()
+                        }?.takeIf { it > 0.dp } ?: if (isCompact) 22.dp else 28.dp
 
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.CenterEnd)
-                                        .offset(x = -distanceFromRight)
-                                        .width(2.dp)
-                                        .height(fallbackCursorHeight)
-                                        .background(
-                                            color = accentCursorColor.copy(alpha = cursorAlpha)
-                                        )
-                                )
-                            }
-                        }
-                    }
-                )
-            }
-
-            // Evaluated result (bottom, large & prominent with smooth crossfade & slide)
-            AnimatedContent(
-                targetState = result,
-                transitionSpec = {
-                    (fadeIn(animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)) +
-                        slideInVertically(animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)) { height -> height / 4 } +
-                        scaleIn(initialScale = 0.97f, animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)))
-                        .togetherWith(
-                            fadeOut(animationSpec = tween(durationMillis = 100, easing = FastOutLinearInEasing)) +
-                                slideOutVertically(animationSpec = tween(durationMillis = 100, easing = FastOutLinearInEasing)) { height -> -height / 4 }
+                        BlinkingFallbackCursor(
+                            color = accentCursorColor,
+                            distanceFromRightPx = distanceFromRightPx,
+                            cursorHeight = fallbackCursorHeight,
+                            modifier = Modifier.align(Alignment.CenterEnd)
                         )
-                        .using(SizeTransform(clip = false))
-                },
-                label = "result_text_anim",
+                    }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun BlinkingFallbackCursor(
+    color: Color,
+    distanceFromRightPx: Int,
+    cursorHeight: Dp,
+    modifier: Modifier = Modifier
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "cursor_blink")
+    val cursorAlphaState = infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "cursor_alpha"
+    )
+
+    Box(
+        modifier = modifier
+            .offset { IntOffset(x = -distanceFromRightPx, y = 0) }
+            .width(2.dp)
+            .height(cursorHeight)
+            .graphicsLayer {
+                alpha = cursorAlphaState.value
+            }
+            .background(color = color)
+    )
+}
+
+@Composable
+private fun DisplayResultText(
+    result: String,
+    isCompact: Boolean,
+    resultColor: Color
+) {
+    val resultTopPadding = if (isCompact) 2.dp else 4.dp
+    val resultMinHeight = if (isCompact) 32.dp else 50.dp
+    val resultFontSize = remember(isCompact) { if (isCompact) 26.sp else 42.sp }
+    val resultTextStyle = remember(resultFontSize, resultColor) {
+        TextStyle(
+            fontSize = resultFontSize,
+            fontWeight = FontWeight.Bold,
+            color = resultColor,
+            textAlign = TextAlign.End,
+            platformStyle = PlatformTextStyle(includeFontPadding = false)
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = resultTopPadding)
+            .heightIn(min = resultMinHeight),
+        contentAlignment = Alignment.CenterEnd
+    ) {
+        AnimatedContent(
+            targetState = result,
+            transitionSpec = {
+                (fadeIn(animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)) +
+                    slideInVertically(animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)) { height -> height / 5 } +
+                    scaleIn(initialScale = 0.98f, animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)))
+                    .togetherWith(
+                        fadeOut(animationSpec = tween(durationMillis = 100, easing = FastOutLinearInEasing)) +
+                            slideOutVertically(animationSpec = tween(durationMillis = 100, easing = FastOutLinearInEasing)) { height -> -height / 5 }
+                    )
+                    .using(SizeTransform(clip = false) { _, _ -> snap() })
+            },
+            label = "result_text_anim",
+            modifier = Modifier.fillMaxWidth()
+        ) { targetResult ->
+            Text(
+                text = targetResult,
+                style = resultTextStyle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = animatedResultTopPadding)
-            ) { targetResult ->
-                Text(
-                    text = targetResult,
-                    fontSize = animatedResultFontSp.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = resultColor,
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("display_result_text")
-                )
-            }
+                    .testTag("display_result_text")
+            )
         }
     }
 }
