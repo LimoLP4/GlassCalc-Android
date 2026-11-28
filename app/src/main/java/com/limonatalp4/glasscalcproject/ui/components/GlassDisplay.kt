@@ -281,8 +281,8 @@ private fun GlassDisplayContent(
         runCatching { focusRequester.requestFocus() }
     }
 
-    LaunchedEffect(expression, cursorPosition) {
-        if (!isTextFieldFocused && !isKeyboardActive) {
+    LaunchedEffect(expression, cursorPosition, isKeyboardActive) {
+        if (!isTextFieldFocused && isKeyboardActive) {
             withFrameNanos { }
             runCatching { focusRequester.requestFocus() }
         }
