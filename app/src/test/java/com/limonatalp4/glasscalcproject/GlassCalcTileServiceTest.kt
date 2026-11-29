@@ -41,6 +41,7 @@ class GlassCalcTileServiceTest {
         assertEquals(MainActivity::class.java.name, startedIntent.component?.className)
         assertTrue((startedIntent.flags and Intent.FLAG_ACTIVITY_NEW_TASK) != 0)
         assertTrue((startedIntent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP) != 0)
+        assertTrue((startedIntent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP) != 0)
     }
 
     @Test
@@ -49,14 +50,14 @@ class GlassCalcTileServiceTest {
         val controller = Robolectric.buildService(GlassCalcTileService::class.java).create()
         val service = controller.get()
 
-        var capturedPendingIntent: PendingIntent? = null
+        val capturedPendingIntents = mutableListOf<PendingIntent>()
         val iqsInterface = Class.forName("android.service.quicksettings.IQSService")
         val proxy = Proxy.newProxyInstance(
             iqsInterface.classLoader,
             arrayOf(iqsInterface)
         ) { _, method, args ->
             if (method.name == "startActivity" && args != null) {
-                capturedPendingIntent = args.filterIsInstance<PendingIntent>().firstOrNull()
+                args.filterIsInstance<PendingIntent>().firstOrNull()?.let { capturedPendingIntents += it }
             }
             null
         }
@@ -74,13 +75,17 @@ class GlassCalcTileServiceTest {
         assertNotNull(tile)
         assertEquals(Tile.STATE_INACTIVE, tile.state)
 
+        // Tap once, then tap again as when reopening from Recents/background
+        service.onClick()
         service.onClick()
 
-        val pendingIntent = capturedPendingIntent
-        assertNotNull("Expected startActivityAndCollapse(PendingIntent) to be invoked on API 35", pendingIntent)
-        val savedIntent = Shadows.shadowOf(pendingIntent!!).savedIntent
-        assertEquals(MainActivity::class.java.name, savedIntent.component?.className)
-        assertTrue((savedIntent.flags and Intent.FLAG_ACTIVITY_NEW_TASK) != 0)
-        assertTrue((savedIntent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP) != 0)
+        assertEquals(2, capturedPendingIntents.size)
+        capturedPendingIntents.forEach { pendingIntent ->
+            val savedIntent = Shadows.shadowOf(pendingIntent).savedIntent
+            assertEquals(MainActivity::class.java.name, savedIntent.component?.className)
+            assertTrue((savedIntent.flags and Intent.FLAG_ACTIVITY_NEW_TASK) != 0)
+            assertTrue((savedIntent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP) != 0)
+            assertTrue((savedIntent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP) != 0)
+        }
     }
 }

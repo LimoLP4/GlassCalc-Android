@@ -1,5 +1,6 @@
 package com.limonatalp4.glasscalcproject.service
 
+import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.Intent
@@ -46,9 +47,26 @@ class GlassCalcTileService : TileService() {
         tile.updateTile()
     }
 
+    private fun findExistingCalculatorTask(): ActivityManager.AppTask? {
+        val activityManager = getSystemService(ActivityManager::class.java) ?: return null
+        return runCatching {
+            activityManager.appTasks.firstOrNull { appTask ->
+                val taskInfo = runCatching { appTask.taskInfo }.getOrNull() ?: return@firstOrNull false
+                val basePkg = taskInfo.baseActivity?.packageName
+                val topClass = taskInfo.topActivity?.className
+                basePkg == packageName || topClass == MainActivity::class.java.name
+            }
+        }.getOrNull()
+    }
+
     private fun launchCalculator() {
+        val existingTask = findExistingCalculatorTask()
         val launchIntent = Intent(this, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            )
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -68,21 +86,37 @@ class GlassCalcTileService : TileService() {
                 this,
                 QS_TILE_REQUEST_CODE,
                 launchIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 balOptions
             )
             runCatching {
                 startActivityAndCollapse(pendingIntent)
             }.onFailure {
-                runCatching { startActivity(launchIntent) }
+                bringExistingTaskOrStartFallback(existingTask, launchIntent)
             }
         } else {
             runCatching {
                 @Suppress("DEPRECATION")
                 startActivityAndCollapse(launchIntent)
             }.onFailure {
-                runCatching { startActivity(launchIntent) }
+                bringExistingTaskOrStartFallback(existingTask, launchIntent)
             }
+        }
+    }
+
+    private fun bringExistingTaskOrStartFallback(
+        existingTask: ActivityManager.AppTask?,
+        launchIntent: Intent
+    ) {
+        val movedToFront = existingTask?.let { task ->
+            runCatching {
+                task.moveToFront()
+                true
+            }.getOrDefault(false)
+        } ?: false
+
+        if (!movedToFront) {
+            runCatching { startActivity(launchIntent) }
         }
     }
 
