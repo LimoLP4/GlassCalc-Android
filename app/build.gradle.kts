@@ -133,6 +133,7 @@ dependencies {
   implementation(libs.converter.moshi)
   implementation(libs.okhttp)
   implementation(libs.moshi.kotlin)
+  ksp(libs.moshi.kotlin.codegen)
   implementation(libs.androidx.glance.appwidget)
   implementation(libs.androidx.glance.material3)
 
