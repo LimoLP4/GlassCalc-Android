@@ -244,6 +244,10 @@ fun CalculatorScreen(
 
     val glassState = rememberAdaptiveGlassState(forceFallback = !glassProps.supportsBlur)
 
+    val rootDensity = LocalDensity.current
+    val isRootImeVisible = WindowInsets.ime.getBottom(rootDensity) > 0
+    val currentRootImeVisible by rememberUpdatedState(isRootImeVisible)
+
     CompositionLocalProvider(
         LocalHapticFeedbackEnabled provides hapticFeedbackEnabled,
         LocalHapticIntensity provides hapticIntensity
@@ -254,8 +258,10 @@ fun CalculatorScreen(
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = {
-                            focusManager.clearFocus()
-                            keyboardController?.hide()
+                            if (currentRootImeVisible) {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                            }
                         }
                     )
                 }
@@ -277,13 +283,7 @@ fun CalculatorScreen(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
-                    val density = LocalDensity.current
-                    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
-                    val topBarVerticalPadding by animateDpAsState(
-                        targetValue = if (isLandscape && isImeVisible) 4.dp else 12.dp,
-                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-                        label = "topbar_vertical_padding"
-                    )
+                    val topBarVerticalPadding = 12.dp
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -388,15 +388,18 @@ fun CalculatorScreen(
                     }
                 }
             ) { innerPadding ->
+                val baseContentInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+                val contentInsets = if (isLandscape) {
+                    baseContentInsets
+                } else {
+                    baseContentInsets.union(WindowInsets.ime)
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
                         .windowInsetsPadding(
-                            WindowInsets.navigationBars
-                                .union(WindowInsets.ime)
-                                .union(WindowInsets.displayCutout)
-                                .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                            contentInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
                         ),
                     contentAlignment = Alignment.TopCenter
                 ) {
@@ -902,11 +905,11 @@ private fun CalculatorVerticalLayout(
         val displayMaxWidth = if (isLargeScreen) 560.dp else 440.dp
 
         val isUltraCompactLandscape = isLandscape && totalAvailableHeight < 480.dp
-        val isCompactDisplay = (isImeVisible && windowHeightDp < 640.dp) ||
+        val isCompactDisplay = (!isLandscape && isImeVisible && windowHeightDp < 640.dp) ||
             (isLandscape && totalAvailableHeight < 540.dp)
 
         val horizontalPadding = if (isUltraCompactLandscape) 12.dp else 16.dp
-        val outerVerticalPadding = if (isUltraCompactLandscape || isImeVisible) 4.dp else 6.dp
+        val outerVerticalPadding = if (isUltraCompactLandscape || (!isLandscape && isImeVisible)) 4.dp else 6.dp
         val displaySectionSpacing = if (isCompactDisplay) 6.dp else 8.dp
         val displayToKeypadSpacing = when {
             isCompactDisplay -> 6.dp

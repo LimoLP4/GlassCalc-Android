@@ -844,4 +844,41 @@ class AppCrashRegressionTest {
             .performScrollTo()
             .assertIsDisplayed()
     }
+
+    @Test
+    @Config(qualifiers = "w800dp-h400dp-land")
+    fun testLandscapeKeyboardToggleKeepsFocusAndDisplayDimensionsRigid() {
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("calculator_display").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_open_keyboard").assertIsDisplayed()
+
+        val boundsBefore = composeTestRule.onNodeWithTag("calculator_display")
+            .fetchSemanticsNode()
+            .boundsInRoot
+
+        composeTestRule.onNodeWithTag("btn_open_keyboard").performClick()
+        composeTestRule.waitUntil(timeoutMillis = 3000) {
+            composeTestRule.onAllNodesWithTag("display_expression_text")
+                .fetchSemanticsNodes()
+                .firstOrNull()
+                ?.config
+                ?.getOrNull(SemanticsProperties.Focused) == true
+        }
+
+        val boundsAfter = composeTestRule.onNodeWithTag("calculator_display")
+            .fetchSemanticsNode()
+            .boundsInRoot
+        assert(boundsBefore == boundsAfter) {
+            "Expected rigid calculator_display bounds in landscape, before=$boundsBefore after=$boundsAfter"
+        }
+
+        composeTestRule.onNodeWithTag("display_expression_text").performTextInput("42")
+        composeTestRule.waitUntil(timeoutMillis = 3000) {
+            val node = composeTestRule.onAllNodesWithTag("display_expression_text")
+                .fetchSemanticsNodes()
+                .firstOrNull()
+            node?.config?.getOrNull(SemanticsProperties.EditableText)?.text == "42" &&
+                node.config.getOrNull(SemanticsProperties.Focused) == true
+        }
+    }
 }

@@ -26,6 +26,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -49,7 +51,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +61,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -73,6 +75,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -81,6 +84,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
@@ -271,7 +275,7 @@ private fun GlassDisplayContent(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
 
-    var isKeyboardActive by remember { mutableStateOf(false) }
+    var isKeyboardActive by rememberSaveable { mutableStateOf(false) }
     val currentKeyboardActive by rememberUpdatedState(isKeyboardActive)
     var isTextFieldFocused by remember { mutableStateOf(false) }
     var keyboardRequestToken by remember { mutableIntStateOf(0) }
@@ -279,6 +283,10 @@ private fun GlassDisplayContent(
     LaunchedEffect(Unit) {
         withFrameNanos { }
         runCatching { focusRequester.requestFocus() }
+        if (isKeyboardActive) {
+            withFrameNanos { }
+            keyboardController?.show()
+        }
     }
 
     LaunchedEffect(expression, cursorPosition, isKeyboardActive) {
@@ -290,6 +298,7 @@ private fun GlassDisplayContent(
 
     LaunchedEffect(keyboardRequestToken) {
         if (keyboardRequestToken > 0 && isKeyboardActive) {
+            runCatching { focusRequester.requestFocus() }
             withFrameNanos { }
             runCatching { focusRequester.requestFocus() }
             keyboardController?.show()
@@ -373,7 +382,7 @@ private fun GlassDisplayContent(
         if (glassProps.isTiefschwarz) Color.Black else null
     }
 
-    val onToggleKeyboard = remember<() -> Unit>(focusManager, keyboardController) {
+    val onToggleKeyboard = remember<() -> Unit>(focusManager, keyboardController, focusRequester) {
         {
             HapticUtil.performAppHaptic(
                 context = context,
@@ -387,6 +396,8 @@ private fun GlassDisplayContent(
                 focusManager.clearFocus()
             } else {
                 isKeyboardActive = true
+                runCatching { focusRequester.requestFocus() }
+                keyboardController?.show()
                 keyboardRequestToken++
             }
         }
@@ -406,6 +417,9 @@ private fun GlassDisplayContent(
     GlassSurface(
         modifier = modifier
             .fillMaxWidth()
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { })
+            }
             .testTag("calculator_display"),
         glassState = glassState,
         shape = displayShape,
@@ -451,8 +465,9 @@ private fun GlassDisplayContent(
                 isKeyboardOpenProvider = { currentKeyboardOpen },
                 isTextFieldFocused = isTextFieldFocused,
                 onFocusChanged = { focused ->
+                    val hadFocus = isTextFieldFocused
                     isTextFieldFocused = focused
-                    if (!focused) {
+                    if (hadFocus && !focused) {
                         isKeyboardActive = false
                     }
                 },
@@ -627,15 +642,19 @@ private fun DisplayStatusBar(
                 customBgColor = keyboardBtnBgColor,
                 borderStroke = keyboardBtnBorder,
                 glassState = glassState,
-                modifier = Modifier.pressScale(keyboardBtnInteraction)
+                onClick = onToggleKeyboard,
+                role = Role.Button,
+                interactionSource = keyboardBtnInteraction,
+                modifier = Modifier
+                    .size(32.dp)
+                    .pressScale(keyboardBtnInteraction)
+                    .testTag("btn_open_keyboard")
             ) {
-                IconButton(
-                    onClick = onToggleKeyboard,
-                    interactionSource = keyboardBtnInteraction,
+                Box(
                     modifier = Modifier
-                        .size(32.dp)
-                        .padding(4.dp)
-                        .testTag("btn_open_keyboard")
+                        .fillMaxSize()
+                        .padding(4.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Keyboard,
@@ -652,15 +671,19 @@ private fun DisplayStatusBar(
                 customBgColor = copyBtnBgColor,
                 borderStroke = glassProps.containerBorderStroke,
                 glassState = glassState,
-                modifier = Modifier.pressScale(copyBtnInteraction)
+                onClick = onCopyClick,
+                role = Role.Button,
+                interactionSource = copyBtnInteraction,
+                modifier = Modifier
+                    .size(32.dp)
+                    .pressScale(copyBtnInteraction)
+                    .testTag("btn_copy_clipboard")
             ) {
-                IconButton(
-                    onClick = onCopyClick,
-                    interactionSource = copyBtnInteraction,
+                Box(
                     modifier = Modifier
-                        .size(32.dp)
-                        .padding(4.dp)
-                        .testTag("btn_copy_clipboard")
+                        .fillMaxSize()
+                        .padding(4.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.ContentCopy,
