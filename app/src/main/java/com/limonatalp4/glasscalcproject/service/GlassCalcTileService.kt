@@ -62,29 +62,28 @@ class GlassCalcTileService : TileService() {
     private fun launchCalculator() {
         val existingTask = findExistingCalculatorTask()
         val launchIntent = Intent(this, MainActivity::class.java).apply {
-            addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
-            )
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+            action = Intent.ACTION_MAIN
+            addCategory(Intent.CATEGORY_LAUNCHER)
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val balOptions = ActivityOptions.makeBasic().apply {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                    setPendingIntentCreatorBackgroundActivityStartMode(
+            val balOptions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                ActivityOptions.makeBasic()
+                    .setPendingIntentCreatorBackgroundActivityStartMode(
                         ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
                     )
-                } else {
-                    setPendingIntentBackgroundActivityStartMode(
-                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                    )
-                }
-            }.toBundle()
+                    .toBundle()
+            } else {
+                null
+            }
 
+            val requestCode = (System.currentTimeMillis() and 0x7FFFFFFF).toInt()
             val pendingIntent = PendingIntent.getActivity(
                 this,
-                QS_TILE_REQUEST_CODE,
+                requestCode,
                 launchIntent,
                 PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 balOptions
@@ -118,9 +117,5 @@ class GlassCalcTileService : TileService() {
         if (!movedToFront) {
             runCatching { startActivity(launchIntent) }
         }
-    }
-
-    companion object {
-        private const val QS_TILE_REQUEST_CODE = 1042
     }
 }

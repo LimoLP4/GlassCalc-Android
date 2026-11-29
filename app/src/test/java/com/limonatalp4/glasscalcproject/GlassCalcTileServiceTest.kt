@@ -39,6 +39,8 @@ class GlassCalcTileServiceTest {
         val startedIntent = Shadows.shadowOf(app).nextStartedActivity
         assertNotNull("Expected MainActivity to be started on single tile click", startedIntent)
         assertEquals(MainActivity::class.java.name, startedIntent.component?.className)
+        assertEquals(Intent.ACTION_MAIN, startedIntent.action)
+        assertTrue(startedIntent.categories?.contains(Intent.CATEGORY_LAUNCHER) == true)
         assertTrue((startedIntent.flags and Intent.FLAG_ACTIVITY_NEW_TASK) != 0)
         assertTrue((startedIntent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP) != 0)
         assertTrue((startedIntent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP) != 0)
@@ -83,6 +85,8 @@ class GlassCalcTileServiceTest {
         capturedPendingIntents.forEach { pendingIntent ->
             val savedIntent = Shadows.shadowOf(pendingIntent).savedIntent
             assertEquals(MainActivity::class.java.name, savedIntent.component?.className)
+            assertEquals(Intent.ACTION_MAIN, savedIntent.action)
+            assertTrue(savedIntent.categories?.contains(Intent.CATEGORY_LAUNCHER) == true)
             assertTrue((savedIntent.flags and Intent.FLAG_ACTIVITY_NEW_TASK) != 0)
             assertTrue((savedIntent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP) != 0)
             assertTrue((savedIntent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP) != 0)
