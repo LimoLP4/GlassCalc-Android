@@ -107,6 +107,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -871,8 +872,41 @@ fun UnitConverterDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Button to import converted value into calculator (voller Pill-Shape wie in den Einstellungen)
+                // Button to import converted value into calculator (Liquid-Glass Pill-Stil)
+                // Button to import converted value into calculator (Liquid-Glass Pill with dynamic theme accent shimmer)
+                // Button to import converted value into calculator (Deep Liquid-Glass Pill with translucent glass depth and accent gradient)
                 val importInteraction = remember { MutableInteractionSource() }
-                Button(
+                val glassBgColor = if (isTiefschwarz) Color(0xFF121212).copy(alpha = 0.75f) else colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                val glassGradient = remember(primaryColor, isTiefschwarz) {
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            primaryColor.copy(alpha = if (isTiefschwarz) 0.22f else 0.18f),
+                            primaryColor.copy(alpha = if (isTiefschwarz) 0.08f else 0.05f),
+                            primaryColor.copy(alpha = if (isTiefschwarz) 0.18f else 0.14f)
+                        )
+                    )
+                }
+                val borderBrush = remember(primaryColor) {
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            primaryColor.copy(alpha = 0.55f),
+                            primaryColor.copy(alpha = 0.20f),
+                            primaryColor.copy(alpha = 0.45f)
+                        )
+                    )
+                }
+
+                GlassSurface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = GlassDialogDefaults.ActionButtonMinHeight)
+                        .pressScale(importInteraction)
+                        .testTag("btn_import_converter"),
+                    shape = GlassDialogDefaults.PillShape,
+                    customBgColor = glassBgColor,
+                    customBorderColor = Color.Transparent,
+                    borderWidth = 0.dp,
+                    borderStroke = BorderStroke(0.8.dp, borderBrush),
                     onClick = {
                         triggerHaptic()
                         val cleaned = convertedResult.replace(",", ".").replace(" ", "")
@@ -881,33 +915,37 @@ fun UnitConverterDialog(
                             dialogTransition.dismiss()
                         }
                     },
-                    interactionSource = importInteraction,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = GlassDialogDefaults.ActionButtonMinHeight)
-                        .pressScale(importInteraction)
-                        .testTag("btn_import_converter"),
-                    contentPadding = PaddingValues(
-                        horizontal = GlassDialogDefaults.PillHorizontalPadding,
-                        vertical = 12.dp
-                    ),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colorScheme.primaryContainer,
-                        contentColor = primaryColor
-                    ),
-                    shape = GlassDialogDefaults.PillShape
+                    interactionSource = importInteraction
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.ContentCopy,
-                        contentDescription = null,
+                    Box(
                         modifier = Modifier
-                            .padding(end = 8.dp)
-                            .size(18.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.converter_import),
-                        fontWeight = FontWeight.Bold
-                    )
+                            .fillMaxWidth()
+                            .background(glassGradient, GlassDialogDefaults.PillShape)
+                            .padding(
+                                horizontal = GlassDialogDefaults.PillHorizontalPadding,
+                                vertical = 12.dp
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ContentCopy,
+                                contentDescription = null,
+                                tint = primaryColor,
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.converter_import),
+                                fontWeight = FontWeight.Bold,
+                                color = primaryColor
+                            )
+                        }
+                    }
                 }
                                     }
                                 }
