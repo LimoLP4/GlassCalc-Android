@@ -1,0 +1,86 @@
+package com.limonatalp4.glasscalcproject
+
+import android.app.Application
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.Binder
+import android.service.quicksettings.Tile
+import android.service.quicksettings.TileService
+import androidx.test.core.app.ApplicationProvider
+import com.limonatalp4.glasscalcproject.service.GlassCalcTileService
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import java.lang.reflect.Proxy
+
+@RunWith(RobolectricTestRunner::class)
+class GlassCalcTileServiceTest {
+
+    @Test
+    @Config(sdk = [33])
+    fun onClickOnApi33StartsMainActivityAndCollapsesImmediately() {
+        val controller = Robolectric.buildService(GlassCalcTileService::class.java).create()
+        val service = controller.get()
+
+        service.onTileAdded()
+        val tile = service.qsTile
+        assertNotNull(tile)
+        assertEquals(Tile.STATE_INACTIVE, tile.state)
+
+        service.onClick()
+
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val startedIntent = Shadows.shadowOf(app).nextStartedActivity
+        assertNotNull("Expected MainActivity to be started on single tile click", startedIntent)
+        assertEquals(MainActivity::class.java.name, startedIntent.component?.className)
+        assertTrue((startedIntent.flags and Intent.FLAG_ACTIVITY_NEW_TASK) != 0)
+        assertTrue((startedIntent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP) != 0)
+    }
+
+    @Test
+    @Config(sdk = [35])
+    fun onClickOnApi35StartsPendingIntentForMainActivityImmediately() {
+        val controller = Robolectric.buildService(GlassCalcTileService::class.java).create()
+        val service = controller.get()
+
+        var capturedPendingIntent: PendingIntent? = null
+        val iqsInterface = Class.forName("android.service.quicksettings.IQSService")
+        val proxy = Proxy.newProxyInstance(
+            iqsInterface.classLoader,
+            arrayOf(iqsInterface)
+        ) { _, method, args ->
+            if (method.name == "startActivity" && args != null) {
+                capturedPendingIntent = args.filterIsInstance<PendingIntent>().firstOrNull()
+            }
+            null
+        }
+        TileService::class.java.getDeclaredField("mService").apply {
+            isAccessible = true
+            set(service, proxy)
+        }
+        TileService::class.java.getDeclaredField("mTileToken").apply {
+            isAccessible = true
+            set(service, Binder())
+        }
+
+        service.onStartListening()
+        val tile = service.qsTile
+        assertNotNull(tile)
+        assertEquals(Tile.STATE_INACTIVE, tile.state)
+
+        service.onClick()
+
+        val pendingIntent = capturedPendingIntent
+        assertNotNull("Expected startActivityAndCollapse(PendingIntent) to be invoked on API 35", pendingIntent)
+        val savedIntent = Shadows.shadowOf(pendingIntent!!).savedIntent
+        assertEquals(MainActivity::class.java.name, savedIntent.component?.className)
+        assertTrue((savedIntent.flags and Intent.FLAG_ACTIVITY_NEW_TASK) != 0)
+        assertTrue((savedIntent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP) != 0)
+    }
+}

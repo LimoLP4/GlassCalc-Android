@@ -1,5 +1,6 @@
 package com.limonatalp4.glasscalcproject.service
 
+import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -11,8 +12,26 @@ import com.limonatalp4.glasscalcproject.R
 
 class GlassCalcTileService : TileService() {
 
+    override fun onTileAdded() {
+        super.onTileAdded()
+        syncTileState()
+    }
+
     override fun onStartListening() {
         super.onStartListening()
+        syncTileState()
+    }
+
+    override fun onClick() {
+        super.onClick()
+        if (isLocked) {
+            unlockAndRun { launchCalculator() }
+        } else {
+            launchCalculator()
+        }
+    }
+
+    private fun syncTileState() {
         val tile = qsTile ?: return
         tile.label = getString(R.string.app_name)
         tile.icon = Icon.createWithResource(this, R.drawable.ic_qs_tile_gc)
@@ -27,22 +46,43 @@ class GlassCalcTileService : TileService() {
         tile.updateTile()
     }
 
-    override fun onClick() {
-        super.onClick()
+    private fun launchCalculator() {
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val balOptions = ActivityOptions.makeBasic().apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    setPendingIntentCreatorBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    )
+                } else {
+                    setPendingIntentBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    )
+                }
+            }.toBundle()
+
             val pendingIntent = PendingIntent.getActivity(
                 this,
                 QS_TILE_REQUEST_CODE,
                 launchIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                balOptions
             )
-            startActivityAndCollapse(pendingIntent)
+            runCatching {
+                startActivityAndCollapse(pendingIntent)
+            }.onFailure {
+                runCatching { startActivity(launchIntent) }
+            }
         } else {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(launchIntent)
+            runCatching {
+                @Suppress("DEPRECATION")
+                startActivityAndCollapse(launchIntent)
+            }.onFailure {
+                runCatching { startActivity(launchIntent) }
+            }
         }
     }
 
