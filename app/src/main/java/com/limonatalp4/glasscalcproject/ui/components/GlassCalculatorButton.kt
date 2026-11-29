@@ -93,9 +93,9 @@ internal fun resolveButtonVisualColors(
     val (bgTopColor, bgBottomColor) = when (type) {
         ButtonType.EQUALS -> {
             if (customAccentColor != null) {
-                customAccentColor.copy(alpha = 0.94f) to customAccentColor.copy(alpha = 0.82f)
+                customAccentColor.copy(alpha = 0.96f) to customAccentColor.copy(alpha = 0.85f)
             } else {
-                primaryContainerColor.copy(alpha = 0.85f) to primaryContainerColor.copy(alpha = 0.65f)
+                primaryContainerColor.copy(alpha = 0.88f) to primaryContainerColor.copy(alpha = 0.68f)
             }
         }
         ButtonType.ACTION_CLEAR -> {
@@ -128,12 +128,7 @@ internal fun resolveButtonVisualColors(
         ButtonType.EQUALS,
         ButtonType.ACTION_CLEAR,
         ButtonType.OPERATOR -> {
-            calculateContrastContentColor(
-                backgroundColor = effectiveBackgroundColor,
-                lightColor = Color.White,
-                darkColor = Color.Black,
-                preferredOnColor = if (customAccentColor == null) onPrimaryContainerColor else null
-            )
+            Color.White
         }
         ButtonType.FUNCTION -> {
             calculateContrastContentColor(
