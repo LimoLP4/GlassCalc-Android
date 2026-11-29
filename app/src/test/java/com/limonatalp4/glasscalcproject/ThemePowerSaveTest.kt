@@ -11,10 +11,14 @@ import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
 import com.limonatalp4.glasscalcproject.data.model.AccentColorOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
+import com.limonatalp4.glasscalcproject.ui.components.ButtonType
+import com.limonatalp4.glasscalcproject.ui.components.GlassCalculatorButton
+import com.limonatalp4.glasscalcproject.ui.components.resolveButtonVisualColors
 import com.limonatalp4.glasscalcproject.ui.theme.DarkPrimaryBlue
 import com.limonatalp4.glasscalcproject.ui.theme.GlassCalcTheme
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 import com.limonatalp4.glasscalcproject.ui.theme.PrimaryBlue
+import com.limonatalp4.glasscalcproject.ui.theme.calculateContrastContentColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -401,6 +405,138 @@ class ThemePowerSaveTest {
         composeTestRule.waitForIdle()
 
         assertEquals(materialYouDefaultPrimary, materialYouWithCustomPrimary)
+    }
+
+    @Test
+    fun calculateContrastContentColorPicksDarkForLightAndLightForDarkLuminance() {
+        assertEquals(Color.Black, calculateContrastContentColor(Color(0xFFFFFFFF)))
+        assertEquals(Color.Black, calculateContrastContentColor(Color(0xFFFFF59D)))
+        assertEquals(Color.Black, calculateContrastContentColor(Color(0xFF80DEEA)))
+
+        assertEquals(Color.White, calculateContrastContentColor(Color(0xFF000000)))
+        assertEquals(Color.White, calculateContrastContentColor(Color(0xFF1A237E)))
+        assertEquals(Color.White, calculateContrastContentColor(Color(0xFF4F46E5)))
+    }
+
+    @Test
+    fun customAccentButtonTextContrastAdaptsToLightAndDarkAccentsAcrossThemes() {
+        val lightYellowAccent = 0xFFFFF59D.toInt() // luminance > 0.5
+        val pureWhiteAccent = 0xFFFFFFFF.toInt()   // luminance == 1.0
+        val darkNavyAccent = 0xFF1A237E.toInt()    // luminance < 0.05
+        val pureBlackAccent = 0xFF000000.toInt()   // luminance == 0.0
+
+        val accentTypes = listOf(ButtonType.ACTION_CLEAR, ButtonType.OPERATOR, ButtonType.EQUALS)
+        val lightDarkResults = mutableListOf<Pair<Color, Color>>()
+        val lightWhiteResults = mutableListOf<Pair<Color, Color>>()
+        val darkNavyResults = mutableListOf<Pair<Color, Color>>()
+        val darkBlackResults = mutableListOf<Pair<Color, Color>>()
+
+        composeTestRule.setContent {
+            // Light yellow accent in DARK_MODE
+            GlassCalcTheme(selectedTheme = AppTheme.DARK_MODE, customAccentColorArgb = lightYellowAccent) {
+                val props = LocalGlassProperties.current
+                val cs = MaterialTheme.colorScheme
+                accentTypes.forEach { type ->
+                    val colors = resolveButtonVisualColors(
+                        type = type,
+                        customAccentColor = props.customAccentColor,
+                        primaryColor = cs.primary,
+                        primaryContainerColor = cs.primaryContainer,
+                        onPrimaryContainerColor = cs.onPrimaryContainer,
+                        tertiaryContainerColor = cs.tertiaryContainer,
+                        onTertiaryContainerColor = cs.onTertiaryContainer,
+                        surfaceVariantColor = cs.surfaceVariant,
+                        screenBackgroundColor = cs.background,
+                        buttonBackgroundAlpha = props.buttonBackgroundAlpha
+                    )
+                    lightDarkResults += colors.contentColor to colors.effectiveBackground
+                }
+                GlassCalculatorButton(text = "AC", type = ButtonType.ACTION_CLEAR, onClick = {})
+                GlassCalculatorButton(text = "+", type = ButtonType.OPERATOR, onClick = {})
+                GlassCalculatorButton(text = "=", type = ButtonType.EQUALS, onClick = {})
+            }
+
+            // Pure white accent in WHITE_MODE
+            GlassCalcTheme(selectedTheme = AppTheme.WHITE_MODE, customAccentColorArgb = pureWhiteAccent) {
+                val props = LocalGlassProperties.current
+                val cs = MaterialTheme.colorScheme
+                accentTypes.forEach { type ->
+                    val colors = resolveButtonVisualColors(
+                        type = type,
+                        customAccentColor = props.customAccentColor,
+                        primaryColor = cs.primary,
+                        primaryContainerColor = cs.primaryContainer,
+                        onPrimaryContainerColor = cs.onPrimaryContainer,
+                        tertiaryContainerColor = cs.tertiaryContainer,
+                        onTertiaryContainerColor = cs.onTertiaryContainer,
+                        surfaceVariantColor = cs.surfaceVariant,
+                        screenBackgroundColor = cs.background,
+                        buttonBackgroundAlpha = props.buttonBackgroundAlpha
+                    )
+                    lightWhiteResults += colors.contentColor to colors.effectiveBackground
+                }
+            }
+
+            // Dark navy accent in WHITE_MODE
+            GlassCalcTheme(selectedTheme = AppTheme.WHITE_MODE, customAccentColorArgb = darkNavyAccent) {
+                val props = LocalGlassProperties.current
+                val cs = MaterialTheme.colorScheme
+                accentTypes.forEach { type ->
+                    val colors = resolveButtonVisualColors(
+                        type = type,
+                        customAccentColor = props.customAccentColor,
+                        primaryColor = cs.primary,
+                        primaryContainerColor = cs.primaryContainer,
+                        onPrimaryContainerColor = cs.onPrimaryContainer,
+                        tertiaryContainerColor = cs.tertiaryContainer,
+                        onTertiaryContainerColor = cs.onTertiaryContainer,
+                        surfaceVariantColor = cs.surfaceVariant,
+                        screenBackgroundColor = cs.background,
+                        buttonBackgroundAlpha = props.buttonBackgroundAlpha
+                    )
+                    darkNavyResults += colors.contentColor to colors.effectiveBackground
+                }
+            }
+
+            // Pure black accent in DARK_MODE
+            GlassCalcTheme(selectedTheme = AppTheme.DARK_MODE, customAccentColorArgb = pureBlackAccent) {
+                val props = LocalGlassProperties.current
+                val cs = MaterialTheme.colorScheme
+                accentTypes.forEach { type ->
+                    val colors = resolveButtonVisualColors(
+                        type = type,
+                        customAccentColor = props.customAccentColor,
+                        primaryColor = cs.primary,
+                        primaryContainerColor = cs.primaryContainer,
+                        onPrimaryContainerColor = cs.onPrimaryContainer,
+                        tertiaryContainerColor = cs.tertiaryContainer,
+                        onTertiaryContainerColor = cs.onTertiaryContainer,
+                        surfaceVariantColor = cs.surfaceVariant,
+                        screenBackgroundColor = cs.background,
+                        buttonBackgroundAlpha = props.buttonBackgroundAlpha
+                    )
+                    darkBlackResults += colors.contentColor to colors.effectiveBackground
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        lightDarkResults.forEach { (textColor, bgColor) ->
+            assertEquals(Color.Black, textColor)
+            assertTrue(ColorUtils.calculateContrast(textColor.toArgb(), bgColor.toArgb()) >= 4.5)
+        }
+        lightWhiteResults.forEach { (textColor, bgColor) ->
+            assertEquals(Color.Black, textColor)
+            assertTrue(ColorUtils.calculateContrast(textColor.toArgb(), bgColor.toArgb()) >= 4.5)
+        }
+        darkNavyResults.forEach { (textColor, bgColor) ->
+            assertEquals(Color.White, textColor)
+            assertTrue(ColorUtils.calculateContrast(textColor.toArgb(), bgColor.toArgb()) >= 4.5)
+        }
+        darkBlackResults.forEach { (textColor, bgColor) ->
+            assertEquals(Color.White, textColor)
+            assertTrue(ColorUtils.calculateContrast(textColor.toArgb(), bgColor.toArgb()) >= 4.5)
+        }
     }
 }
 

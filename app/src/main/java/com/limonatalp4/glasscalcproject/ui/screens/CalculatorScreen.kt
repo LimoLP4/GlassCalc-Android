@@ -140,6 +140,7 @@ import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
 import com.limonatalp4.glasscalcproject.ui.components.pressScale
 import com.limonatalp4.glasscalcproject.ui.components.rememberAdaptiveGlassState
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
+import com.limonatalp4.glasscalcproject.ui.theme.calculateContrastContentColor
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticFeedbackEnabled
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticIntensity
@@ -665,9 +666,13 @@ fun CalculatorScreen(
                                             menuItems.forEachIndexed { index, (icon, labelRes, tag) ->
                                                 val isSelected = selectedNavTag == tag
                                                 val menuItemInteraction = remember { MutableInteractionSource() }
+                                                val selectedPillContentColor = calculateContrastContentColor(
+                                                    backgroundColor = activePillBgColor,
+                                                    preferredOnColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                                )
                                                 val iconTint by animateColorAsState(
                                                     targetValue = if (isSelected) {
-                                                        MaterialTheme.colorScheme.primary
+                                                        selectedPillContentColor
                                                     } else {
                                                         MaterialTheme.colorScheme.primary
                                                     },
@@ -676,7 +681,7 @@ fun CalculatorScreen(
                                                 )
                                                 val labelColor by animateColorAsState(
                                                     targetValue = if (isSelected) {
-                                                        MaterialTheme.colorScheme.primary
+                                                        selectedPillContentColor
                                                     } else {
                                                         MaterialTheme.colorScheme.primary
                                                     },

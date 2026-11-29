@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -53,7 +54,8 @@ data class GlassThemeProperties(
     val isMaterialYou: Boolean,
     val supportsBlur: Boolean,
     val supportsPredictiveBack: Boolean,
-    val effectiveApiLevel: Int
+    val effectiveApiLevel: Int,
+    val customAccentColor: Color? = null
 )
 
 val LocalGlassProperties = staticCompositionLocalOf {
@@ -192,6 +194,38 @@ internal fun resolveAccentSwatchColor(
     return derivePrimaryColor(colorArgb = colorArgb, isDark = isDark)
 }
 
+/**
+ * Berechnet die optimale Schrift- und Iconfarbe auf Basis der Luminanz (`Color.luminance()`)
+ * und des WCAG-Kontrasts des effektiven Hintergrunds.
+ *
+ * - Helle Hintergrund-/Akzentfarbe (`luminance > 0.5f`): dunkle Schriftfarbe ([darkColor])
+ * - Dunkle Hintergrund-/Akzentfarbe (`luminance <= 0.5f`): helle Schriftfarbe ([lightColor]),
+ *   sofern [darkColor] im mittleren Helligkeitsbereich keinen deutlich höheren Kontrast erzielt.
+ */
+fun calculateContrastContentColor(
+    backgroundColor: Color,
+    lightColor: Color = Color.White,
+    darkColor: Color = Color.Black,
+    preferredOnColor: Color? = null
+): Color {
+    val bgLuminance = backgroundColor.luminance()
+    val bgArgb = backgroundColor.toArgb()
+
+    if (preferredOnColor != null &&
+        ColorUtils.calculateContrast(preferredOnColor.toArgb(), bgArgb) >= 4.5
+    ) {
+        return preferredOnColor
+    }
+
+    if (bgLuminance > 0.5f) {
+        return darkColor
+    }
+
+    val darkContrast = ColorUtils.calculateContrast(darkColor.toArgb(), bgArgb)
+    val lightContrast = ColorUtils.calculateContrast(lightColor.toArgb(), bgArgb)
+    return if (darkContrast > lightContrast) darkColor else lightColor
+}
+
 private fun derivePrimaryColor(
     colorArgb: Int,
     isDark: Boolean
@@ -202,12 +236,12 @@ private fun derivePrimaryColor(
     val baseSat = hsl[1]
 
     if (isDark) {
-        val sat = baseSat.coerceIn(0.60f, 0.90f)
+        val sat = if (baseSat < 0.05f) 0f else baseSat.coerceIn(0.60f, 0.90f)
         val argb = ColorUtils.HSLToColor(floatArrayOf(hue, sat, 0.72f))
         return Color(argb)
     }
 
-    val sat = baseSat.coerceIn(0.58f, 0.92f)
+    val sat = if (baseSat < 0.05f) 0f else baseSat.coerceIn(0.58f, 0.92f)
     var lightness = 0.38f
     var argb = ColorUtils.HSLToColor(floatArrayOf(hue, sat, lightness))
     val whiteArgb = android.graphics.Color.WHITE
@@ -640,6 +674,12 @@ fun GlassCalcTheme(
         else -> Color.White.copy(alpha = 0.75f)
     }
 
+    val resolvedCustomAccentColor = if (!isMaterialYou && customAccentColorArgb != null) {
+        Color(customAccentColorArgb)
+    } else {
+        null
+    }
+
     val glassProps = remember(
         backgroundBrush,
         buttonAlpha,
@@ -651,7 +691,8 @@ fun GlassCalcTheme(
         isMaterialYou,
         supportsBlur,
         supportsPredictiveBack,
-        effectiveApi
+        effectiveApi,
+        resolvedCustomAccentColor
     ) {
         GlassThemeProperties(
             backgroundBrush = backgroundBrush,
@@ -664,7 +705,8 @@ fun GlassCalcTheme(
             isMaterialYou = isMaterialYou,
             supportsBlur = supportsBlur,
             supportsPredictiveBack = supportsPredictiveBack,
-            effectiveApiLevel = effectiveApi
+            effectiveApiLevel = effectiveApi,
+            customAccentColor = resolvedCustomAccentColor
         )
     }
 
