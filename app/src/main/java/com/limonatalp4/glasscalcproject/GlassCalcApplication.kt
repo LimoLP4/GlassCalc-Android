@@ -10,7 +10,7 @@ class GlassCalcApplication : Application() {
         // mXparser Dual License Non-Commercial Confirmation
         try {
             org.mariuszgromada.math.mxparser.License.iConfirmNonCommercialUse("limonatalp4")
-        } catch (e: Exception) {
+        } catch (t: Throwable) {
             // Ignore license confirmation failures in release
         }
     }

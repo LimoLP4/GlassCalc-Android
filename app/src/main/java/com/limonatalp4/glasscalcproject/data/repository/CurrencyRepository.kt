@@ -63,7 +63,13 @@ class CurrencyRepository(
     private val apiService: FrankfurterApiService by lazy {
         apiServiceOverride ?: run {
             val moshi = Moshi.Builder()
-                .addLast(KotlinJsonAdapterFactory())
+                .apply {
+                    try {
+                        addLast(KotlinJsonAdapterFactory())
+                    } catch (_: Throwable) {
+                        // KSP codegen generates FrankfurterRatesResponseJsonAdapter
+                    }
+                }
                 .build()
             Retrofit.Builder()
                 .baseUrl(FrankfurterApiService.BASE_URL)

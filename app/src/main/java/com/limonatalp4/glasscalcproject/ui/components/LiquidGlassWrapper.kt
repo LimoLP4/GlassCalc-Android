@@ -36,8 +36,8 @@ import io.github.nadeemiqbal.liquidglass.rememberLiquidGlassState
  */
 fun isBlurHardwareSupported(): Boolean {
     return try {
-        // 1. Must be at least Android 12 (API 31)
-        if (Build.VERSION.SDK_INT < 31) return false
+        // 1. Must be at least Android 13 (API 33) for AGSL RuntimeShader support
+        if (Build.VERSION.SDK_INT < 33) return false
 
         // 2. Detect Android emulators / virtualized GPU environments.
         // In emulators (emu64a, goldfish, ranchu), Skia RenderThread segfaults (SEGV_ACCERR)

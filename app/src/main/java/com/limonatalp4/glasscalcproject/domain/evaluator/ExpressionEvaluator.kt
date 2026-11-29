@@ -36,7 +36,7 @@ class ExpressionEvaluator {
         init {
             try {
                 License.iConfirmNonCommercialUse("limonatalp4")
-            } catch (_: Exception) {}
+            } catch (_: Throwable) {}
         }
 
         private val DECIMAL_FORMAT = ThreadLocal.withInitial {

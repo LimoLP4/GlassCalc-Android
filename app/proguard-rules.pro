@@ -2,9 +2,12 @@
 # ProGuard / R8 Configuration for GlassCalc
 # ===================================================================
 
+# Disable aggressive bytecode optimization passes (keeps shrinking and obfuscation intact)
+-dontoptimize
+
 # Preserve line numbers and source file attributes for actionable crash stacktraces
 -keepattributes SourceFile,LineNumberTable
--keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod, Exceptions
 -keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations, AnnotationDefault
 
 # ===================================================================
@@ -36,13 +39,10 @@
 # Glance AppWidgets execute actions across processes via RemoteViews,
 # BroadcastReceivers, and reflective ActionCallback invocation.
 # ===================================================================
--keep class androidx.glance.appwidget.** { *; }
+-keep class androidx.glance.** { *; }
 -keep class * extends androidx.glance.appwidget.GlanceAppWidget { *; }
 -keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { *; }
--keep class * implements androidx.glance.appwidget.action.ActionCallback {
-    public <init>();
-    public *** onAction(android.content.Context, androidx.glance.GlanceId, androidx.glance.action.ActionParameters);
-}
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { *; }
 -keep class com.limonatalp4.glasscalcproject.widget.** { *; }
 -keepclassmembers class * extends androidx.glance.appwidget.protobuf.GeneratedMessageLite {
     <fields>;
@@ -52,25 +52,14 @@
 # ===================================================================
 # Jetpack ViewModel & Lifecycle (androidx.lifecycle)
 #
-# Prevent R8 full-mode from stripping or devirtualizing constructors
-# used reflectively by ViewModelProvider.Factory (e.g. AndroidViewModel(Application)).
+# Prevent R8 from stripping or devirtualizing constructors or methods
+# used reflectively by ViewModelProvider.Factory.
 # ===================================================================
--keep class * extends androidx.lifecycle.ViewModel {
-    public <init>();
-    public <init>(android.app.Application);
-    public <init>(androidx.lifecycle.SavedStateHandle);
-    public <init>(android.app.Application, androidx.lifecycle.SavedStateHandle);
-}
--keep class * extends androidx.lifecycle.AndroidViewModel {
-    public <init>(android.app.Application);
-    public <init>(android.app.Application, androidx.lifecycle.SavedStateHandle);
-}
--keepclassmembers class * extends androidx.lifecycle.ViewModel {
-    public <init>(...);
-}
--keepclassmembers class * extends androidx.lifecycle.AndroidViewModel {
-    public <init>(...);
-}
+-keep class * extends androidx.lifecycle.ViewModel { *; }
+-keep class * extends androidx.lifecycle.AndroidViewModel { *; }
+-keepclassmembers class * extends androidx.lifecycle.ViewModel { *; }
+-keepclassmembers class * extends androidx.lifecycle.AndroidViewModel { *; }
+-keep class com.limonatalp4.glasscalcproject.ui.viewmodel.** { *; }
 -keep class * implements androidx.lifecycle.LifecycleObserver { *; }
 -keep class * implements androidx.lifecycle.DefaultLifecycleObserver { *; }
 -keep class com.limonatalp4.glasscalcproject.lifecycle.** { *; }
@@ -81,7 +70,8 @@
 #
 # Preferences DataStore uses lightweight protobuf internally.
 # ===================================================================
--keep class androidx.datastore.preferences.** { *; }
+-keep class androidx.datastore.** { *; }
+-keepclassmembers class androidx.datastore.** { *; }
 -keepclassmembers class * extends androidx.datastore.preferences.protobuf.GeneratedMessageLite {
     <fields>;
 }
@@ -90,21 +80,25 @@
 # ===================================================================
 # Jetpack Compose & Material 3 (androidx.compose)
 # ===================================================================
+-keep class androidx.compose.runtime.** { *; }
+-keepclassmembers class androidx.compose.runtime.** { *; }
+-keepclassmembers class * {
+    @androidx.compose.runtime.Composable *;
+}
 -dontwarn androidx.compose.**
 
 # ===================================================================
-# Android Core & Jetpack AppCompat / Activity Entry Points
+# Android Core & Jetpack AppCompat / Activity Entry Points & Aliases
 # ===================================================================
--keep public class com.limonatalp4.glasscalcproject.GlassCalcApplication { public <init>(); }
--keep public class com.limonatalp4.glasscalcproject.MainActivity { public <init>(); }
--keep public class com.limonatalp4.glasscalcproject.service.GlassCalcTileService { public <init>(); }
--keep public class com.limonatalp4.glasscalcproject.widget.GlassCalcWidgetReceiver { public <init>(); }
+-keep public class com.limonatalp4.glasscalcproject.GlassCalcApplication { *; }
+-keep public class com.limonatalp4.glasscalcproject.MainActivity { *; }
+-keep class com.limonatalp4.glasscalcproject.MainActivity* { *; }
+-keep public class com.limonatalp4.glasscalcproject.service.GlassCalcTileService { *; }
+-keep public class com.limonatalp4.glasscalcproject.widget.GlassCalcWidgetReceiver { *; }
 -dontwarn androidx.appcompat.**
 
 # ===================================================================
 # App Data Models, Enums & Preferences Persistence
-#
-# Ensure enum values(), valueOf(), and serialization models are preserved.
 # ===================================================================
 -keepclassmembers enum com.limonatalp4.glasscalcproject.data.model.** {
     public static **[] values();
@@ -113,19 +107,15 @@
     public *;
 }
 -keep class com.limonatalp4.glasscalcproject.data.model.** { *; }
--keep class com.limonatalp4.glasscalcproject.data.preferences.CachedCurrencyRates { *; }
--keep class com.limonatalp4.glasscalcproject.data.model.CalculationHistoryItem { *; }
+-keep class com.limonatalp4.glasscalcproject.data.preferences.** { *; }
 
 # ===================================================================
 # Retrofit, Moshi & OkHttp (Currency Conversion & Networking)
 # ===================================================================
 -keep class com.limonatalp4.glasscalcproject.data.remote.** { *; }
+-keep class com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponseJsonAdapter { *; }
 -keep interface com.limonatalp4.glasscalcproject.data.remote.FrankfurterApiService { *; }
--keep class * extends com.squareup.moshi.JsonAdapter {
-    public <init>(com.squareup.moshi.Moshi);
-    public <init>(com.squareup.moshi.Moshi, ...);
-    public <init>();
-}
+-keep class * extends com.squareup.moshi.JsonAdapter { *; }
 -keepclassmembers class * {
     @com.squareup.moshi.FromJson *;
     @com.squareup.moshi.ToJson *;
@@ -158,3 +148,4 @@
 -keep class kotlin.Metadata { *; }
 -dontwarn kotlin.reflect.**
 -dontwarn kotlinx.coroutines.**
+-keepclassmembers class kotlinx.coroutines.** { *; }
