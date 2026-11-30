@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.preferences.WidgetAppSettings
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
+import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.widget.GlassCalcWidget
 import com.limonatalp4.glasscalcproject.widget.GlassCalcWidgetReceiver
 import com.limonatalp4.glasscalcproject.widget.WidgetAppendKeyAction
@@ -20,8 +21,10 @@ import com.limonatalp4.glasscalcproject.widget.WidgetBackspaceAction
 import com.limonatalp4.glasscalcproject.widget.WidgetClearAction
 import com.limonatalp4.glasscalcproject.widget.WidgetEqualsAction
 import com.limonatalp4.glasscalcproject.widget.WidgetExpressionHelper
+import com.limonatalp4.glasscalcproject.widget.WidgetSyncHelper
 import com.limonatalp4.glasscalcproject.widget.WidgetToggleSignAction
 import com.limonatalp4.glasscalcproject.widget.resolveWidgetThemeStyle
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -332,5 +335,104 @@ class GlassCalcWidgetTest {
         assertEquals("63", vm.displayState.value.result)
         assertFalse(activity.intent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION))
         assertFalse(activity.intent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT))
+    }
+
+    @Test
+    fun widgetSyncHelperFiltersComplexFormulasAndPermitsKeypadCharacters() {
+        // Compatible expressions: digits, decimals, basic operators, %, ± (minus sign)
+        assertTrue(WidgetSyncHelper.isWidgetCompatible(""))
+        assertTrue(WidgetSyncHelper.isWidgetCompatible("   "))
+        assertTrue(WidgetSyncHelper.isWidgetCompatible("0"))
+        assertTrue(WidgetSyncHelper.isWidgetCompatible("1234567890"))
+        assertTrue(WidgetSyncHelper.isWidgetCompatible("12+8"))
+        assertTrue(WidgetSyncHelper.isWidgetCompatible("5-3"))
+        assertTrue(WidgetSyncHelper.isWidgetCompatible("5−3"))
+        assertTrue(WidgetSyncHelper.isWidgetCompatible("6×7"))
+        assertTrue(WidgetSyncHelper.isWidgetCompatible("6*7"))
+        assertTrue(WidgetSyncHelper.isWidgetCompatible("15÷3"))
+        assertTrue(WidgetSyncHelper.isWidgetCompatible("15/3"))
+        assertTrue(WidgetSyncHelper.isWidgetCompatible("50%"))
+        assertTrue(WidgetSyncHelper.isWidgetCompatible("0,5 + 2.5"))
+        assertTrue(WidgetSyncHelper.isWidgetCompatible("−8+2"))
+
+        // Incompatible expressions: scientific functions, constants, powers, roots, variables, parentheses
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("sin(30)"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("cos(0)"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("tan(45)"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("arcsin(0.5)"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("sinh(1)"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("ln(10)"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("log(10)"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("√16"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("³√8"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("ⁿ√(3; 8)"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("5^2"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("5²"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("5³"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("π * 2"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("e + 1"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("int(x, 0, 1)"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("d/dx(x^2)"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("abs(-5)"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("(2+3)*4"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("5!"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("x + y"))
+    }
+
+    @Test
+    fun widgetSyncHelperSyncAppToWidgetRejectsComplexAndAppliesCompatibleOrClear() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = GlassCalcPreferences(context)
+
+        // Seed initial compatible expression
+        val synced1 = WidgetSyncHelper.syncAppToWidget(context, "12+8", "20")
+        assertTrue("Compatible expression must be synced", synced1)
+        val (savedExpr1, savedRes1) = prefs.savedStateFlow.first()
+        assertEquals("12+8", savedExpr1)
+        assertEquals("20", savedRes1)
+
+        // Complex expression must be rejected and not overwrite the stored state
+        val syncedComplex = WidgetSyncHelper.syncAppToWidget(context, "sin(45) + √16", "4.7071")
+        assertFalse("Complex formula must NOT be synced to widget", syncedComplex)
+        val (savedExpr2, savedRes2) = prefs.savedStateFlow.first()
+        assertEquals("12+8", savedExpr2)
+        assertEquals("20", savedRes2)
+
+        // AC / Clear ("") must cleanly reset the widget and stored state
+        val syncedClear = WidgetSyncHelper.syncAppToWidget(context, "", "0")
+        assertTrue("Clear / AC must be synced to reset the widget", syncedClear)
+        val (savedExpr3, savedRes3) = prefs.savedStateFlow.first()
+        assertEquals("", savedExpr3)
+        assertEquals("0", savedRes3)
+    }
+
+    @Test
+    fun widgetActionSyncsToSharedDataStoreAndCleansOnClearAction() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = GlassCalcPreferences(context)
+
+        // Simulate widget calculation
+        WidgetSyncHelper.syncWidgetAction(
+            context = context,
+            expression = "7×6",
+            result = "42",
+            hasError = false,
+            justCalculated = true
+        )
+        val (expr, res) = prefs.savedStateFlow.first()
+        assertEquals("7×6", expr)
+        assertEquals("42", res)
+
+        // Simulate widget AC / clear
+        WidgetSyncHelper.syncWidgetAction(
+            context = context,
+            expression = "",
+            result = "0",
+            hasError = false,
+            justCalculated = false
+        )
+        val (clearExpr, clearRes) = prefs.savedStateFlow.first()
+        assertEquals("", clearExpr)
+        assertEquals("0", clearRes)
     }
 }

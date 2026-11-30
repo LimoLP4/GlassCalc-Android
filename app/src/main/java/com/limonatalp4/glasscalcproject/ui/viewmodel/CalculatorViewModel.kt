@@ -35,6 +35,7 @@ import com.limonatalp4.glasscalcproject.domain.formulas.FormulaCatalog
 import com.limonatalp4.glasscalcproject.domain.formulas.MathFormula
 import com.limonatalp4.glasscalcproject.lifecycle.AppLifecycleObserver
 import com.limonatalp4.glasscalcproject.widget.GlassCalcWidget
+import com.limonatalp4.glasscalcproject.widget.WidgetSyncHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -438,6 +439,52 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             }
         }
 
+        // Synchronize widget-compatible expressions and AC/clear to Glance widget (Variante A)
+        viewModelScope.launch {
+            var lastSyncedExpr: String? = null
+            var lastSyncedResult: String? = null
+            var lastSyncedError: Boolean? = null
+
+            displayState.collect { state ->
+                val expr = state.expression.trim()
+                val res = state.result.trim()
+                val hasError = state.errorMessage != null
+
+                if (expr.isEmpty()) {
+                    // AC / Clear: reset widget cleanly to empty expression and "0"
+                    if (lastSyncedExpr != "" || lastSyncedResult != "0" || lastSyncedError != false) {
+                        lastSyncedExpr = ""
+                        lastSyncedResult = "0"
+                        lastSyncedError = false
+                        WidgetSyncHelper.syncAppToWidget(
+                            context = appContext,
+                            expression = "",
+                            result = "0",
+                            hasError = false,
+                            justCalculated = false
+                        )
+                    }
+                } else if (WidgetSyncHelper.isWidgetCompatible(expr)) {
+                    // Widget-compatible expression: sync to widget if changed
+                    if (lastSyncedExpr != expr || lastSyncedResult != res || lastSyncedError != hasError) {
+                        lastSyncedExpr = expr
+                        lastSyncedResult = res
+                        lastSyncedError = hasError
+                        WidgetSyncHelper.syncAppToWidget(
+                            context = appContext,
+                            expression = expr,
+                            result = res,
+                            hasError = hasError,
+                            justCalculated = justCalculated
+                        )
+                    }
+                } else {
+                    // Complex formula: do NOT overwrite the widget!
+                    // Widget retains its existing expression/result.
+                }
+            }
+        }
+
         // Load initial history once from DataStore without overwriting optimistic updates
         viewModelScope.launch {
             runCatching {
@@ -603,6 +650,19 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         // Re-check device locale and power save mode in case system settings changed while in background
         _systemLocaleRefreshTrigger.value += 1
         refreshPowerSaveMode()
+        viewModelScope.launch {
+            runCatching {
+                val (savedExpr, savedRes) = preferences.savedStateFlow.first()
+                val currentExpr = synchronized(displayStateLock) { _displayState.value.expression.trim() }
+                if (savedExpr != currentExpr && WidgetSyncHelper.isWidgetCompatible(savedExpr)) {
+                    if (savedExpr.isEmpty() && currentExpr.isNotEmpty()) {
+                        onClearAll()
+                    } else if (savedExpr.isNotEmpty()) {
+                        importFromWidget(savedExpr, savedRes)
+                    }
+                }
+            }
+        }
     }
 
     fun simulateBackgroundSave() {
@@ -880,6 +940,13 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         }
         viewModelScope.launch(Dispatchers.IO) {
             preferences.saveCalculationState("", "0")
+            WidgetSyncHelper.syncAppToWidget(
+                context = appContext,
+                expression = "",
+                result = "0",
+                hasError = false,
+                justCalculated = false
+            )
         }
     }
 
@@ -1124,7 +1191,13 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         _isScientificExpanded.value = false
         viewModelScope.launch {
             preferences.resetAll()
-            GlassCalcWidget.requestUpdateAll(appContext)
+            WidgetSyncHelper.syncAppToWidget(
+                context = appContext,
+                expression = "",
+                result = "0",
+                hasError = false,
+                justCalculated = false
+            )
         }
     }
 
