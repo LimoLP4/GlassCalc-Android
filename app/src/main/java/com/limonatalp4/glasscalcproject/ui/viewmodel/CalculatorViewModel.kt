@@ -34,6 +34,7 @@ import com.limonatalp4.glasscalcproject.domain.evaluator.ExpressionEvaluator
 import com.limonatalp4.glasscalcproject.domain.formulas.FormulaCatalog
 import com.limonatalp4.glasscalcproject.domain.formulas.MathFormula
 import com.limonatalp4.glasscalcproject.lifecycle.AppLifecycleObserver
+import com.limonatalp4.glasscalcproject.widget.GlassCalcWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -279,6 +280,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             } catch (e: Throwable) {
                 Log.e("GlassCalc", "Fehler beim Setzen von setApplicationLocales", e)
             }
+            GlassCalcWidget.requestUpdateAll(appContext)
         }
     }
 
@@ -491,6 +493,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         val latest = readPowerSaveMode(appContext)
         if (_isPowerSaveMode.value != latest) {
             _isPowerSaveMode.value = latest
+            GlassCalcWidget.requestUpdateAll(appContext)
         }
     }
 
@@ -960,6 +963,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         val next = if (angleMode.value == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
         viewModelScope.launch {
             preferences.setAngleMode(next)
+            GlassCalcWidget.requestUpdateAll(appContext)
         }
         val (expr, rev) = synchronized(displayStateLock) {
             _displayState.value.expression to inputRevision.get()
@@ -970,6 +974,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     fun setTheme(theme: AppTheme) {
         viewModelScope.launch {
             preferences.setTheme(theme)
+            GlassCalcWidget.requestUpdateAll(appContext)
         }
     }
 
@@ -991,6 +996,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             if (colorArgb != null) {
                 preferences.saveRecentAccentColors(currentRecent)
             }
+            GlassCalcWidget.requestUpdateAll(appContext)
         }
     }
 
@@ -1007,6 +1013,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             viewModelScope.launch {
                 preferences.setCustomAccentColor(parsedArgb)
                 preferences.saveRecentAccentColors(currentRecent)
+                GlassCalcWidget.requestUpdateAll(appContext)
             }
         }
     }
@@ -1061,6 +1068,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     fun setSimulatedApi(enabled: Boolean, level: Int) {
         viewModelScope.launch {
             preferences.setSimulatedApi(enabled, level)
+            GlassCalcWidget.requestUpdateAll(appContext)
         }
     }
 
@@ -1091,6 +1099,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         _isScientificExpanded.value = false
         viewModelScope.launch {
             preferences.resetAll()
+            GlassCalcWidget.requestUpdateAll(appContext)
         }
     }
 

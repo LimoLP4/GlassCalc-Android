@@ -75,7 +75,7 @@ val LocalGlassProperties = staticCompositionLocalOf {
     )
 }
 
-private val DarkColorScheme = darkColorScheme(
+internal val DarkColorScheme = darkColorScheme(
     primary = DarkPrimaryBlue,
     onPrimary = Color(0xFF003258),
     primaryContainer = Color(0xFF00497D),
@@ -95,7 +95,13 @@ private val DarkColorScheme = darkColorScheme(
     outline = Color(0xFF8C9199)
 )
 
-private val TiefschwarzColorScheme = darkColorScheme(
+internal val StandardDarkColorScheme = DarkColorScheme.copy(
+    background = Color(0xFF1A1C1E),
+    surface = Color(0xFF1C1B1F),
+    surfaceVariant = Color(0xFF44474E)
+)
+
+internal val TiefschwarzColorScheme = darkColorScheme(
     primary = DarkPrimaryBlue,
     onPrimary = Color(0xFF003258),
     primaryContainer = Color(0xFF00497D),
@@ -120,7 +126,7 @@ private val TiefschwarzColorScheme = darkColorScheme(
     outline = Color(0xFF8C9199)
 )
 
-private val LightColorScheme = lightColorScheme(
+internal val LightColorScheme = lightColorScheme(
     primary = PrimaryBlue,
     onPrimary = Color(0xFFE8F2FF),
     primaryContainer = Color(0xFFD1E4FF),
@@ -429,6 +435,55 @@ internal fun applyCustomAccentColor(
     }
 }
 
+internal fun resolveGlassColorScheme(
+    context: Context,
+    resolvedTheme: AppTheme,
+    systemDark: Boolean,
+    customAccentColorArgb: Int?
+): ColorScheme {
+    val isMaterialYou = resolvedTheme == AppTheme.MATERIAL_YOU
+    val isTiefschwarz = resolvedTheme == AppTheme.DARK_MODE
+    val isDark = when (resolvedTheme) {
+        AppTheme.DARK_MODE, AppTheme.STANDARD_DARK -> true
+        AppTheme.MATERIAL_YOU -> systemDark
+        else -> false
+    }
+
+    return when {
+        isMaterialYou -> {
+            if (Build.VERSION.SDK_INT >= 31) {
+                runCatching {
+                    if (systemDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+                }.getOrElse {
+                    if (systemDark) DarkColorScheme else LightColorScheme
+                }
+            } else {
+                if (systemDark) DarkColorScheme else LightColorScheme
+            }
+        }
+        isTiefschwarz -> applyCustomAccentColor(
+            baseScheme = TiefschwarzColorScheme,
+            customAccentArgb = customAccentColorArgb,
+            isDark = true
+        )
+        resolvedTheme == AppTheme.STANDARD_DARK -> applyCustomAccentColor(
+            baseScheme = StandardDarkColorScheme,
+            customAccentArgb = customAccentColorArgb,
+            isDark = true
+        )
+        isDark -> applyCustomAccentColor(
+            baseScheme = DarkColorScheme,
+            customAccentArgb = customAccentColorArgb,
+            isDark = true
+        )
+        else -> applyCustomAccentColor(
+            baseScheme = LightColorScheme,
+            customAccentArgb = customAccentColorArgb,
+            isDark = false
+        )
+    }
+}
+
 @Composable
 fun GlassCalcTheme(
     selectedTheme: AppTheme = AppTheme.AUTOMATIC,
@@ -548,44 +603,12 @@ fun GlassCalcTheme(
     // Predictive back animations supported on Android 13+ (API 33+)
     val supportsPredictiveBack = effectiveApi >= 33
 
-    val colorScheme = when {
-        isMaterialYou -> {
-            if (Build.VERSION.SDK_INT >= 31) {
-                runCatching {
-                    if (systemDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-                }.getOrElse {
-                    if (systemDark) DarkColorScheme else LightColorScheme
-                }
-            } else {
-                // This branch shouldn't be reached due to fallback but kept for safety
-                if (systemDark) DarkColorScheme else LightColorScheme
-            }
-        }
-        isTiefschwarz -> applyCustomAccentColor(
-            baseScheme = TiefschwarzColorScheme,
-            customAccentArgb = customAccentColorArgb,
-            isDark = true
-        )
-        resolvedTheme == AppTheme.STANDARD_DARK -> applyCustomAccentColor(
-            baseScheme = DarkColorScheme.copy(
-                background = Color(0xFF1A1C1E),
-                surface = Color(0xFF1C1B1F),
-                surfaceVariant = Color(0xFF44474E)
-            ),
-            customAccentArgb = customAccentColorArgb,
-            isDark = true
-        )
-        isDark -> applyCustomAccentColor(
-            baseScheme = DarkColorScheme,
-            customAccentArgb = customAccentColorArgb,
-            isDark = true
-        )
-        else -> applyCustomAccentColor(
-            baseScheme = LightColorScheme,
-            customAccentArgb = customAccentColorArgb,
-            isDark = false
-        )
-    }
+    val colorScheme = resolveGlassColorScheme(
+        context = context,
+        resolvedTheme = resolvedTheme,
+        systemDark = systemDark,
+        customAccentColorArgb = customAccentColorArgb
+    )
 
     // Adaptive background gradient according to theme
     val backgroundBrush = when {

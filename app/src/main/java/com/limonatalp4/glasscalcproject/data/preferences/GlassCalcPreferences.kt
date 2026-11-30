@@ -146,6 +146,39 @@ class GlassCalcPreferences(private val context: Context) {
         parseCurrencyRatesJson(raw)
     }
 
+    val widgetAppSettingsFlow: Flow<WidgetAppSettings> = safeDataFlow.map { prefs ->
+        val themeName = prefs[PreferencesKeys.APP_THEME]
+        val savedTheme = if (themeName != null) {
+            try {
+                if (themeName == "AMOLED_DARK") AppTheme.DARK_MODE else AppTheme.valueOf(themeName)
+            } catch (_: Exception) {
+                null
+            }
+        } else {
+            null
+        }
+        val angleName = prefs[PreferencesKeys.ANGLE_MODE] ?: AngleMode.DEG.name
+        val angleMode = try {
+            AngleMode.valueOf(angleName)
+        } catch (_: Exception) {
+            AngleMode.DEG
+        }
+        val rawLang = prefs[PreferencesKeys.LANGUAGE]
+        val language = if (rawLang.isNullOrBlank() || rawLang.equals("SYSTEM", ignoreCase = true)) {
+            "SYSTEM"
+        } else {
+            rawLang
+        }
+        WidgetAppSettings(
+            savedTheme = savedTheme,
+            customAccentColorArgb = prefs[PreferencesKeys.CUSTOM_ACCENT_COLOR],
+            simulatedApiEnabled = prefs[PreferencesKeys.SIMULATED_API_ENABLED] ?: false,
+            simulatedApiLevel = prefs[PreferencesKeys.SIMULATED_API_LEVEL] ?: 30,
+            languageTag = language,
+            angleMode = angleMode
+        )
+    }
+
     suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
         try {
             context.dataStore.edit { prefs ->
@@ -450,4 +483,13 @@ data class CachedCurrencyRates(
     val date: String,
     val rates: Map<String, Double>,
     val fetchedAtMillis: Long
+)
+
+data class WidgetAppSettings(
+    val savedTheme: AppTheme? = null,
+    val customAccentColorArgb: Int? = null,
+    val simulatedApiEnabled: Boolean = false,
+    val simulatedApiLevel: Int = 30,
+    val languageTag: String = "SYSTEM",
+    val angleMode: AngleMode = AngleMode.DEG
 )
