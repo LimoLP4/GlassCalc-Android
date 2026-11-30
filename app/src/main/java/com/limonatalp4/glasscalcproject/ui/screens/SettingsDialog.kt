@@ -74,6 +74,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DashboardCustomize
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.ExpandMore
@@ -171,6 +172,7 @@ import com.limonatalp4.glasscalcproject.ui.components.GlassCardContainer
 import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
 import com.limonatalp4.glasscalcproject.ui.components.GlassPillOptionContainer
 import com.limonatalp4.glasscalcproject.ui.components.GlassPillTabItem
+import com.limonatalp4.glasscalcproject.ui.components.GlassPrimaryActionPillButton
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
 import com.limonatalp4.glasscalcproject.ui.components.SettingsDevCard
 import com.limonatalp4.glasscalcproject.ui.components.SettingsInfoCard
@@ -950,7 +952,6 @@ private fun AppearanceSection(
                 toggleButtonTestTag = "btn_toggle_qs_tile_accordion",
                 chevronLabel = "qs_tile_chevron_rotation"
             ) {
-                val qsTileBtnInteraction = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -984,10 +985,9 @@ private fun AppearanceSection(
                     }
                 }
 
-                GlassSurface(
-                    shape = GlassDialogDefaults.PillShape,
-                    customBgColor = colorScheme.primaryContainer.copy(alpha = if (isTiefschwarz) 0.55f else 0.72f),
-                    borderStroke = glassProps.containerBorderStroke,
+                GlassPrimaryActionPillButton(
+                    text = stringResource(R.string.info_qs_tile_btn),
+                    icon = Icons.Default.DashboardCustomize,
                     onClick = {
                         triggerHaptic()
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -1021,29 +1021,8 @@ private fun AppearanceSection(
                             ).show()
                         }
                     },
-                    role = Role.Button,
-                    interactionSource = qsTileBtnInteraction,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp)
-                        .pressScale(qsTileBtnInteraction)
-                        .testTag("btn_add_qs_tile")
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.info_qs_tile_btn),
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colorScheme.primary,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
+                    testTag = "btn_add_qs_tile"
+                )
             }
         }
     }

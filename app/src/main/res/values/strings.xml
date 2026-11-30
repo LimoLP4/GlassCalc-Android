@@ -267,7 +267,7 @@
     <string name="graph_zoom_in">Vergrößern</string>
     <string name="graph_zoom_out">Verkleinern</string>
     <string name="graph_reset">Zurücksetzen</string>
-    <string name="graph_btn_apply_to_calc">In Rechner übernehmen</string>
+    <string name="graph_btn_apply_to_calc">Im Rechner verwenden</string>
 
     <!-- Settings Dialog Titles & Tabs -->
     <string name="title_settings">Einstellungen</string>
@@ -615,7 +615,7 @@
     <!-- v1.3.8: Quick Settings Tile & Widget -->
     <string name="qs_tile_desc">GlassCalc schnell über die Statusleiste starten</string>
     <string name="info_qs_tile_title">Schnelleinstellungs-Kachel</string>
-    <string name="info_qs_tile_desc">Starte GlassCalc direkt aus der Android-Statusleiste mit dem GC-Logo.</string>
+    <string name="info_qs_tile_desc">Öffne GlassCalc direkt über die Android-Schnelleinstellungen mit dem GC-Symbol.</string>
     <string name="info_qs_tile_btn">Kachel zu Schnelleinstellungen hinzufügen</string>
     <string name="qs_tile_added">Kachel zu den Schnelleinstellungen hinzugefügt</string>
     <string name="qs_tile_already_added">Die Kachel ist bereits in den Schnelleinstellungen</string>

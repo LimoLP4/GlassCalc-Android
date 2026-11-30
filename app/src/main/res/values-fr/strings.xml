@@ -616,7 +616,7 @@
     <string name="qs_tile_desc">Lancer GlassCalc rapidement depuis la barre d\'état</string>
     <string name="info_qs_tile_title">Vignette Paramètres rapides</string>
     <string name="info_qs_tile_desc">Ouvrez GlassCalc directement depuis les Paramètres rapides Android avec le logo GC.</string>
-    <string name="info_qs_tile_btn">Ajouter aux Paramètres rapides</string>
+    <string name="info_qs_tile_btn">Ajouter la vignette aux Paramètres rapides</string>
     <string name="qs_tile_added">Vignette ajoutée aux Paramètres rapides</string>
     <string name="qs_tile_already_added">La vignette est déjà dans les Paramètres rapides</string>
     <string name="qs_tile_not_added">Impossible d\'ajouter la vignette</string>

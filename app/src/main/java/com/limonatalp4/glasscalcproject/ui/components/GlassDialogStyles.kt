@@ -30,10 +30,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +56,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
@@ -61,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limonatalp4.glasscalcproject.ui.theme.GlassThemeProperties
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
+import io.github.nadeemiqbal.liquidglass.LiquidGlassState
 import kotlin.math.roundToInt
 
 /**
@@ -75,11 +80,13 @@ object GlassDialogDefaults {
     val NestedPanelShape: Shape = RoundedCornerShape(28.dp)
     val SearchEmptyStateShape: Shape = RoundedCornerShape(24.dp)
     val PillShape: Shape = CircleShape
+    val PrimaryActionButtonShape: Shape = RoundedCornerShape(50)
 
     val SearchBarHeight: Dp = 48.dp
     val PillOptionMinHeight: Dp = 56.dp
     val PillOptionExpandedMinHeight: Dp = 74.dp
-    val ActionButtonMinHeight: Dp = 48.dp
+    val ActionButtonMinHeight: Dp = 56.dp
+    val PrimaryActionButtonHeight: Dp = 56.dp
     val PillHorizontalPadding: Dp = 18.dp
     val PillVerticalPadding: Dp = 10.dp
 
@@ -410,6 +417,89 @@ fun GlassAutoCenterPillTabBar(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun GlassPrimaryActionPillButton(
+    text: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    glassState: LiquidGlassState? = null,
+    testTag: String? = null
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val glassProps = LocalGlassProperties.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = GlassDialogDefaults.PrimaryActionButtonShape
+
+    val backgroundColor = if (enabled) {
+        colorScheme.primary.copy(alpha = 0.95f)
+    } else {
+        colorScheme.surfaceVariant.copy(alpha = 0.32f)
+    }
+    val borderStroke = remember(enabled, colorScheme.primary, glassProps.containerBorderStroke) {
+        if (enabled) {
+            BorderStroke(width = 1.dp, color = colorScheme.primary.copy(alpha = 0.30f))
+        } else {
+            glassProps.containerBorderStroke
+        }
+    }
+    val contentColor = if (enabled) {
+        colorScheme.onPrimary
+    } else {
+        colorScheme.onSurfaceVariant.copy(alpha = 0.40f)
+    }
+
+    CompositionLocalProvider(LocalContentColor provides contentColor) {
+        GlassSurface(
+            modifier = modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = GlassDialogDefaults.PrimaryActionButtonHeight)
+                .pressScale(interactionSource, enabled = enabled)
+                .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+            glassState = glassState,
+            shape = shape,
+            customBgColor = backgroundColor,
+            borderStroke = borderStroke,
+            onClick = onClick,
+            enabled = enabled,
+            role = Role.Button,
+            interactionSource = interactionSource
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = GlassDialogDefaults.PrimaryActionButtonHeight)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = text,
+                        fontSize = 14.5.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = contentColor,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

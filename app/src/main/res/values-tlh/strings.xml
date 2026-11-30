@@ -267,7 +267,7 @@
     <string name="graph_zoom_in">tInmoH</string>
     <string name="graph_zoom_out">machmoH</string>
     <string name="graph_reset">naDevmoH</string>
-    <string name="graph_btn_apply_to_calc">mI\' qelwI\'Daq lan</string>
+    <string name="graph_btn_apply_to_calc">mI\' qelwI\'Daq yIlo\'</string>
 
     <!-- Settings Dialog Titles & Tabs -->
     <string name="title_settings">DuH</string>
@@ -615,8 +615,8 @@
     <!-- v1.3.8: Quick Settings Tile & Widget -->
     <string name="qs_tile_desc">GlassCalc nom yIpoSmoH</string>
     <string name="info_qs_tile_title">Quick Settings Tile</string>
-    <string name="info_qs_tile_desc">GlassCalc yIpoSmoH Quick Settings \'ej GC Degh yIlo\'.</string>
-    <string name="info_qs_tile_btn">Quick Settings chel</string>
+    <string name="info_qs_tile_desc">GC Degh lo\'taHvIS Android Quick Settings vo\' GlassCalc yIpoSmoH.</string>
+    <string name="info_qs_tile_btn">Quick SettingsDaq tile yIchel</string>
     <string name="qs_tile_added">Tile chelpu\'</string>
     <string name="qs_tile_already_added">Tile tu\'lu\'ba\'</string>
     <string name="qs_tile_not_added">Tile chellaHbe\'</string>

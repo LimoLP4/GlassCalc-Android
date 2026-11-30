@@ -144,6 +144,7 @@ import com.limonatalp4.glasscalcproject.ui.components.GlassCardContainer
 import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
 import com.limonatalp4.glasscalcproject.ui.components.GlassPillOptionContainer
 import com.limonatalp4.glasscalcproject.ui.components.GlassPillTabItem
+import com.limonatalp4.glasscalcproject.ui.components.GlassPrimaryActionPillButton
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
 import com.limonatalp4.glasscalcproject.ui.components.LocalizedUnitSuggestion
 import com.limonatalp4.glasscalcproject.ui.components.UnitConverterSearchBar
@@ -872,41 +873,10 @@ fun UnitConverterDialog(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // Button to import converted value into calculator (voller Pill-Shape wie in den Einstellungen)
-                // Button to import converted value into calculator (Liquid-Glass Pill-Stil)
-                // Button to import converted value into calculator (Liquid-Glass Pill with dynamic theme accent shimmer)
-                // Button to import converted value into calculator (Deep Liquid-Glass Pill with translucent glass depth and accent gradient)
-                val importInteraction = remember { MutableInteractionSource() }
-                val glassBgColor = if (isTiefschwarz) Color(0xFF121212).copy(alpha = 0.75f) else colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                val glassGradient = remember(primaryColor, isTiefschwarz) {
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            primaryColor.copy(alpha = if (isTiefschwarz) 0.22f else 0.18f),
-                            primaryColor.copy(alpha = if (isTiefschwarz) 0.08f else 0.05f),
-                            primaryColor.copy(alpha = if (isTiefschwarz) 0.18f else 0.14f)
-                        )
-                    )
-                }
-                val borderBrush = remember(primaryColor) {
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            primaryColor.copy(alpha = 0.55f),
-                            primaryColor.copy(alpha = 0.20f),
-                            primaryColor.copy(alpha = 0.45f)
-                        )
-                    )
-                }
-
-                GlassSurface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = GlassDialogDefaults.ActionButtonMinHeight)
-                        .pressScale(importInteraction)
-                        .testTag("btn_import_converter"),
-                    shape = GlassDialogDefaults.PillShape,
-                    customBgColor = glassBgColor,
-                    customBorderColor = Color.Transparent,
-                    borderWidth = 0.dp,
-                    borderStroke = BorderStroke(0.8.dp, borderBrush),
+                // Unified primary action pill button (inverted accent scheme)
+                GlassPrimaryActionPillButton(
+                    text = stringResource(R.string.converter_import),
+                    icon = Icons.Default.ContentCopy,
                     onClick = {
                         triggerHaptic()
                         val cleaned = convertedResult.replace(",", ".").replace(" ", "")
@@ -915,38 +885,8 @@ fun UnitConverterDialog(
                             dialogTransition.dismiss()
                         }
                     },
-                    interactionSource = importInteraction
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(glassGradient, GlassDialogDefaults.PillShape)
-                            .padding(
-                                horizontal = GlassDialogDefaults.PillHorizontalPadding,
-                                vertical = 12.dp
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ContentCopy,
-                                contentDescription = null,
-                                tint = primaryColor,
-                                modifier = Modifier
-                                    .padding(end = 8.dp)
-                                    .size(18.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.converter_import),
-                                fontWeight = FontWeight.Bold,
-                                color = primaryColor
-                            )
-                        }
-                    }
-                }
+                    testTag = "btn_import_converter"
+                )
                                     }
                                 }
                             }

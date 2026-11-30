@@ -1996,25 +1996,9 @@ fun FunctionGraphView(
                 val activePoint = if (nextPointIndex == 1 && point2 != null) point2 else point1 ?: point2
                 val hasActivePoint = activePoint != null
 
-                val applyInteraction = remember { MutableInteractionSource() }
-                GlassSurface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 48.dp)
-                        .pressScale(applyInteraction, enabled = hasActivePoint)
-                        .testTag("btn_apply_graph_point"),
-                    glassState = glassState,
-                    shape = RoundedCornerShape(50),
-                    borderStroke = if (hasActivePoint) {
-                        BorderStroke(1.dp, colorScheme.primary)
-                    } else {
-                        glassProps.containerBorderStroke
-                    },
-                    customBgColor = if (hasActivePoint) {
-                        colorScheme.primaryContainer
-                    } else {
-                        colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                    },
+                GlassPrimaryActionPillButton(
+                    text = stringResource(R.string.graph_btn_apply_to_calc),
+                    icon = Icons.Default.Calculate,
                     onClick = {
                         activePoint?.let { pt ->
                             triggerClickHaptic()
@@ -2022,36 +2006,9 @@ fun FunctionGraphView(
                         }
                     },
                     enabled = hasActivePoint,
-                    role = Role.Button,
-                    interactionSource = applyInteraction
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val contentColor = if (hasActivePoint) {
-                            colorScheme.primary
-                        } else {
-                            colorScheme.primary.copy(alpha = 0.3f)
-                        }
-                        Icon(
-                            imageVector = Icons.Default.Calculate,
-                            contentDescription = null,
-                            tint = contentColor,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.graph_btn_apply_to_calc),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = contentColor
-                        )
-                    }
-                }
+                    glassState = glassState,
+                    testTag = "btn_apply_graph_point"
+                )
             }
         }
     }
