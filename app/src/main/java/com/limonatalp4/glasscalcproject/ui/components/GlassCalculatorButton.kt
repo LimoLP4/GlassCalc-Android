@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
-import com.limonatalp4.glasscalcproject.ui.theme.calculateContrastContentColor
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticFeedbackEnabled
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticIntensity
@@ -82,6 +81,7 @@ internal fun resolveButtonVisualColors(
     type: ButtonType,
     customAccentColor: Color?,
     primaryColor: Color,
+    onPrimaryColor: Color = Color.White,
     primaryContainerColor: Color,
     onPrimaryContainerColor: Color,
     tertiaryContainerColor: Color,
@@ -91,26 +91,10 @@ internal fun resolveButtonVisualColors(
     buttonBackgroundAlpha: Float
 ): ButtonVisualColors {
     val (bgTopColor, bgBottomColor) = when (type) {
-        ButtonType.EQUALS -> {
-            if (customAccentColor != null) {
-                customAccentColor.copy(alpha = 0.96f) to customAccentColor.copy(alpha = 0.85f)
-            } else {
-                primaryContainerColor.copy(alpha = 0.88f) to primaryContainerColor.copy(alpha = 0.68f)
-            }
-        }
-        ButtonType.ACTION_CLEAR -> {
-            if (customAccentColor != null) {
-                customAccentColor.copy(alpha = 0.82f) to customAccentColor.copy(alpha = 0.70f)
-            } else {
-                primaryContainerColor.copy(alpha = 0.68f) to primaryContainerColor.copy(alpha = 0.48f)
-            }
-        }
+        ButtonType.EQUALS,
+        ButtonType.ACTION_CLEAR,
         ButtonType.OPERATOR -> {
-            if (customAccentColor != null) {
-                customAccentColor.copy(alpha = 0.72f) to customAccentColor.copy(alpha = 0.60f)
-            } else {
-                primaryContainerColor.copy(alpha = 0.56f) to primaryContainerColor.copy(alpha = 0.36f)
-            }
+            primaryColor.copy(alpha = 0.98f) to primaryColor.copy(alpha = 0.92f)
         }
         ButtonType.FUNCTION -> {
             tertiaryContainerColor.copy(alpha = 0.52f) to tertiaryContainerColor.copy(alpha = 0.34f)
@@ -128,23 +112,13 @@ internal fun resolveButtonVisualColors(
         ButtonType.EQUALS,
         ButtonType.ACTION_CLEAR,
         ButtonType.OPERATOR -> {
-            Color.White
+            onPrimaryColor
         }
         ButtonType.FUNCTION -> {
-            calculateContrastContentColor(
-                backgroundColor = effectiveBackgroundColor,
-                lightColor = Color.White,
-                darkColor = Color.Black,
-                preferredOnColor = onTertiaryContainerColor
-            )
+            onTertiaryContainerColor
         }
         ButtonType.NUMBER -> {
-            calculateContrastContentColor(
-                backgroundColor = effectiveBackgroundColor,
-                lightColor = Color.White,
-                darkColor = Color.Black,
-                preferredOnColor = primaryColor
-            )
+            primaryColor
         }
     }
 
@@ -195,6 +169,7 @@ fun GlassCalculatorButton(
         type,
         customAccentColor,
         colorScheme.primary,
+        colorScheme.onPrimary,
         colorScheme.primaryContainer,
         colorScheme.onPrimaryContainer,
         colorScheme.tertiaryContainer,
@@ -207,6 +182,7 @@ fun GlassCalculatorButton(
             type = type,
             customAccentColor = customAccentColor,
             primaryColor = colorScheme.primary,
+            onPrimaryColor = colorScheme.onPrimary,
             primaryContainerColor = colorScheme.primaryContainer,
             onPrimaryContainerColor = colorScheme.onPrimaryContainer,
             tertiaryContainerColor = colorScheme.tertiaryContainer,
@@ -224,14 +200,26 @@ fun GlassCalculatorButton(
         label = "flash_color"
     )
 
-    val unifiedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
-    val buttonBorderStroke = BorderStroke(
-        width = 1.dp,
-        color = if (isLongPressTriggered) colorScheme.error else unifiedBorderColor
-    )
+    val unifiedBorderColor = remember(colorScheme.primary) {
+        colorScheme.primary.copy(alpha = 0.30f)
+    }
+    val buttonBorderStroke = remember(isLongPressTriggered, colorScheme.error, unifiedBorderColor) {
+        BorderStroke(
+            width = 1.dp,
+            color = if (isLongPressTriggered) colorScheme.error else unifiedBorderColor
+        )
+    }
 
     val bgBrush = remember(visualColors.topColor, visualColors.bottomColor) {
         Brush.verticalGradient(listOf(visualColors.topColor, visualColors.bottomColor))
+    }
+    val highlightBrush = remember(colorScheme.onSurface, glassProps.isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                colorScheme.onSurface.copy(alpha = if (glassProps.isDark) 0.08f else 0.14f),
+                Color.Transparent
+            )
+        )
     }
 
     val currentOnClick by rememberUpdatedState(onClick)
@@ -407,14 +395,7 @@ fun GlassCalculatorButton(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            colorScheme.onSurface.copy(alpha = if (glassProps.isDark) 0.08f else 0.14f),
-                            Color.Transparent
-                        )
-                    )
-                )
+                .background(highlightBrush)
         )
 
         val hasCjk = remember(text) {

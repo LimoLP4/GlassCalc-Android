@@ -315,11 +315,13 @@ class AppCrashRegressionTest {
             composeTestRule.onAllNodesWithTag("dialog_settings").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Initially collapsed: accordion headers visible, inner radio pills hidden
+        // Initially collapsed: accordion headers visible, inner radio pills and QS tile button hidden
         composeTestRule.onNodeWithTag("card_theme_accordion").assertIsDisplayed()
         composeTestRule.onNodeWithTag("card_app_icon_accordion").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("card_qs_tile").performScrollTo().assertIsDisplayed()
         assert(composeTestRule.onAllNodesWithTag("radio_theme_DARK_MODE").fetchSemanticsNodes().isEmpty())
         assert(composeTestRule.onAllNodesWithTag("radio_app_icon_BLUE").fetchSemanticsNodes().isEmpty())
+        assert(composeTestRule.onAllNodesWithTag("btn_add_qs_tile").fetchSemanticsNodes().isEmpty())
 
         // Expand Theme accordion
         composeTestRule.onNodeWithTag("card_theme_accordion").performScrollTo().performClick()
@@ -335,7 +337,14 @@ class AppCrashRegressionTest {
         }
         composeTestRule.onNodeWithTag("radio_app_icon_BLUE").performScrollTo().assertIsDisplayed()
 
-        // Recreate activity (simulates rotation / configuration change) -> both stay expanded
+        // Expand Quick Settings Tile accordion
+        composeTestRule.onNodeWithTag("card_qs_tile").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 3000) {
+            composeTestRule.onAllNodesWithTag("btn_add_qs_tile").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag("btn_add_qs_tile").performScrollTo().assertIsDisplayed()
+
+        // Recreate activity (simulates rotation / configuration change) -> all stay expanded
         composeTestRule.runOnUiThread {
             composeTestRule.activity.recreate()
         }
@@ -344,6 +353,7 @@ class AppCrashRegressionTest {
         }
         composeTestRule.onNodeWithTag("radio_theme_DARK_MODE").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("radio_app_icon_BLUE").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_add_qs_tile").performScrollTo().assertIsDisplayed()
 
         // Switch to Units tab: angle mode accordion initially collapsed
         composeTestRule.onNodeWithTag("tab_settings_1").performScrollTo().performClick()
@@ -801,18 +811,27 @@ class AppCrashRegressionTest {
                 ?.getOrNull(SemanticsProperties.Selected) == true
         }
 
-        // Switch to Developer tab -> expand System & API accordion -> Quick Settings Tile card is displayed
+        // Still in Design tab -> Quick Settings Tile accordion starts collapsed, expands on click, and shows btn_add_qs_tile
+        composeTestRule.onNodeWithTag("card_qs_tile").performScrollTo().assertIsDisplayed()
+        assert(composeTestRule.onAllNodesWithTag("btn_add_qs_tile").fetchSemanticsNodes().isEmpty())
+        composeTestRule.onNodeWithTag("card_qs_tile").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 3000) {
+            composeTestRule.onAllNodesWithTag("btn_add_qs_tile").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag("btn_add_qs_tile").performScrollTo().assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        // Switch to Developer tab -> expand System & API accordion -> Quick Settings Tile is absent
         composeTestRule.onNodeWithTag("tab_settings_2").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 3000) {
             composeTestRule.onAllNodesWithTag("card_dev_system_api_accordion").fetchSemanticsNodes().isNotEmpty()
         }
         composeTestRule.onNodeWithTag("card_dev_system_api_accordion").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 3000) {
-            composeTestRule.onAllNodesWithTag("card_qs_tile").fetchSemanticsNodes().isNotEmpty()
+            composeTestRule.onAllNodesWithTag("switch_simulate_api").fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.onNodeWithTag("card_qs_tile").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("btn_add_qs_tile").performScrollTo().assertIsDisplayed().performClick()
-        composeTestRule.waitForIdle()
+        assert(composeTestRule.onAllNodesWithTag("card_qs_tile").fetchSemanticsNodes().isEmpty())
+        assert(composeTestRule.onAllNodesWithTag("btn_add_qs_tile").fetchSemanticsNodes().isEmpty())
 
         // Switch to Info tab -> Frankfurter API card is displayed and Quick Settings Tile is absent
         composeTestRule.onNodeWithTag("tab_settings_3").performScrollTo().performClick()

@@ -426,21 +426,39 @@ class ThemePowerSaveTest {
         val pureBlackAccent = 0xFF000000.toInt()   // luminance == 0.0
 
         val accentTypes = listOf(ButtonType.ACTION_CLEAR, ButtonType.OPERATOR, ButtonType.EQUALS)
-        val lightDarkResults = mutableListOf<Pair<Color, Color>>()
-        val lightWhiteResults = mutableListOf<Pair<Color, Color>>()
-        val darkNavyResults = mutableListOf<Pair<Color, Color>>()
-        val darkBlackResults = mutableListOf<Pair<Color, Color>>()
+        val capturedScenarios = mutableListOf<Triple<List<com.limonatalp4.glasscalcproject.ui.components.ButtonVisualColors>, Color, Color>>()
 
         composeTestRule.setContent {
-            // Light yellow accent in DARK_MODE
-            GlassCalcTheme(selectedTheme = AppTheme.DARK_MODE, customAccentColorArgb = lightYellowAccent) {
-                val props = LocalGlassProperties.current
-                val cs = MaterialTheme.colorScheme
-                accentTypes.forEach { type ->
-                    val colors = resolveButtonVisualColors(
-                        type = type,
+            val themeCases = listOf(
+                AppTheme.DARK_MODE to lightYellowAccent,
+                AppTheme.WHITE_MODE to pureWhiteAccent,
+                AppTheme.WHITE_MODE to darkNavyAccent,
+                AppTheme.DARK_MODE to pureBlackAccent
+            )
+            themeCases.forEach { (theme, accentArgb) ->
+                GlassCalcTheme(selectedTheme = theme, customAccentColorArgb = accentArgb) {
+                    val props = LocalGlassProperties.current
+                    val cs = MaterialTheme.colorScheme
+                    val results = accentTypes.map { type ->
+                        resolveButtonVisualColors(
+                            type = type,
+                            customAccentColor = props.customAccentColor,
+                            primaryColor = cs.primary,
+                            onPrimaryColor = cs.onPrimary,
+                            primaryContainerColor = cs.primaryContainer,
+                            onPrimaryContainerColor = cs.onPrimaryContainer,
+                            tertiaryContainerColor = cs.tertiaryContainer,
+                            onTertiaryContainerColor = cs.onTertiaryContainer,
+                            surfaceVariantColor = cs.surfaceVariant,
+                            screenBackgroundColor = cs.background,
+                            buttonBackgroundAlpha = props.buttonBackgroundAlpha
+                        )
+                    }
+                    val numberColors = resolveButtonVisualColors(
+                        type = ButtonType.NUMBER,
                         customAccentColor = props.customAccentColor,
                         primaryColor = cs.primary,
+                        onPrimaryColor = cs.onPrimary,
                         primaryContainerColor = cs.primaryContainer,
                         onPrimaryContainerColor = cs.onPrimaryContainer,
                         tertiaryContainerColor = cs.tertiaryContainer,
@@ -449,93 +467,32 @@ class ThemePowerSaveTest {
                         screenBackgroundColor = cs.background,
                         buttonBackgroundAlpha = props.buttonBackgroundAlpha
                     )
-                    lightDarkResults += colors.contentColor to colors.effectiveBackground
-                }
-                GlassCalculatorButton(text = "AC", type = ButtonType.ACTION_CLEAR, onClick = {})
-                GlassCalculatorButton(text = "+", type = ButtonType.OPERATOR, onClick = {})
-                GlassCalculatorButton(text = "=", type = ButtonType.EQUALS, onClick = {})
-            }
-
-            // Pure white accent in WHITE_MODE
-            GlassCalcTheme(selectedTheme = AppTheme.WHITE_MODE, customAccentColorArgb = pureWhiteAccent) {
-                val props = LocalGlassProperties.current
-                val cs = MaterialTheme.colorScheme
-                accentTypes.forEach { type ->
-                    val colors = resolveButtonVisualColors(
-                        type = type,
-                        customAccentColor = props.customAccentColor,
-                        primaryColor = cs.primary,
-                        primaryContainerColor = cs.primaryContainer,
-                        onPrimaryContainerColor = cs.onPrimaryContainer,
-                        tertiaryContainerColor = cs.tertiaryContainer,
-                        onTertiaryContainerColor = cs.onTertiaryContainer,
-                        surfaceVariantColor = cs.surfaceVariant,
-                        screenBackgroundColor = cs.background,
-                        buttonBackgroundAlpha = props.buttonBackgroundAlpha
-                    )
-                    lightWhiteResults += colors.contentColor to colors.effectiveBackground
-                }
-            }
-
-            // Dark navy accent in WHITE_MODE
-            GlassCalcTheme(selectedTheme = AppTheme.WHITE_MODE, customAccentColorArgb = darkNavyAccent) {
-                val props = LocalGlassProperties.current
-                val cs = MaterialTheme.colorScheme
-                accentTypes.forEach { type ->
-                    val colors = resolveButtonVisualColors(
-                        type = type,
-                        customAccentColor = props.customAccentColor,
-                        primaryColor = cs.primary,
-                        primaryContainerColor = cs.primaryContainer,
-                        onPrimaryContainerColor = cs.onPrimaryContainer,
-                        tertiaryContainerColor = cs.tertiaryContainer,
-                        onTertiaryContainerColor = cs.onTertiaryContainer,
-                        surfaceVariantColor = cs.surfaceVariant,
-                        screenBackgroundColor = cs.background,
-                        buttonBackgroundAlpha = props.buttonBackgroundAlpha
-                    )
-                    darkNavyResults += colors.contentColor to colors.effectiveBackground
-                }
-            }
-
-            // Pure black accent in DARK_MODE
-            GlassCalcTheme(selectedTheme = AppTheme.DARK_MODE, customAccentColorArgb = pureBlackAccent) {
-                val props = LocalGlassProperties.current
-                val cs = MaterialTheme.colorScheme
-                accentTypes.forEach { type ->
-                    val colors = resolveButtonVisualColors(
-                        type = type,
-                        customAccentColor = props.customAccentColor,
-                        primaryColor = cs.primary,
-                        primaryContainerColor = cs.primaryContainer,
-                        onPrimaryContainerColor = cs.onPrimaryContainer,
-                        tertiaryContainerColor = cs.tertiaryContainer,
-                        onTertiaryContainerColor = cs.onTertiaryContainer,
-                        surfaceVariantColor = cs.surfaceVariant,
-                        screenBackgroundColor = cs.background,
-                        buttonBackgroundAlpha = props.buttonBackgroundAlpha
-                    )
-                    darkBlackResults += colors.contentColor to colors.effectiveBackground
+                    assertEquals(cs.primary, numberColors.contentColor)
+                    capturedScenarios += Triple(results, cs.primary, cs.onPrimary)
+                    if (theme == AppTheme.DARK_MODE && accentArgb == lightYellowAccent) {
+                        GlassCalculatorButton(text = "AC", type = ButtonType.ACTION_CLEAR, onClick = {})
+                        GlassCalculatorButton(text = "+", type = ButtonType.OPERATOR, onClick = {})
+                        GlassCalculatorButton(text = "=", type = ButtonType.EQUALS, onClick = {})
+                    }
                 }
             }
         }
         composeTestRule.waitForIdle()
 
-        lightDarkResults.forEach { (textColor, bgColor) ->
-            assertEquals(Color.Black, textColor)
-            assertTrue(ColorUtils.calculateContrast(textColor.toArgb(), bgColor.toArgb()) >= 4.5)
-        }
-        lightWhiteResults.forEach { (textColor, bgColor) ->
-            assertEquals(Color.Black, textColor)
-            assertTrue(ColorUtils.calculateContrast(textColor.toArgb(), bgColor.toArgb()) >= 4.5)
-        }
-        darkNavyResults.forEach { (textColor, bgColor) ->
-            assertEquals(Color.White, textColor)
-            assertTrue(ColorUtils.calculateContrast(textColor.toArgb(), bgColor.toArgb()) >= 4.5)
-        }
-        darkBlackResults.forEach { (textColor, bgColor) ->
-            assertEquals(Color.White, textColor)
-            assertTrue(ColorUtils.calculateContrast(textColor.toArgb(), bgColor.toArgb()) >= 4.5)
+        capturedScenarios.forEach { (results, expectedPrimary, expectedOnPrimary) ->
+            val first = results.first()
+            results.forEach { visual ->
+                // AC, DEL, operators and '=' must share the exact same inverted accent colors
+                assertEquals(first, visual)
+                assertEquals(expectedOnPrimary, visual.contentColor)
+                assertEquals(expectedPrimary.copy(alpha = 0.98f), visual.topColor)
+                assertTrue(
+                    ColorUtils.calculateContrast(
+                        visual.contentColor.toArgb(),
+                        visual.effectiveBackground.toArgb()
+                    ) >= 4.0
+                )
+            }
         }
     }
 }

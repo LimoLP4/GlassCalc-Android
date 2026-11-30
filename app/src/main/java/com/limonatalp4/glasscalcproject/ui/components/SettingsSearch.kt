@@ -70,7 +70,7 @@ import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 
 enum class SettingsUnitCard { DEG, RAD }
 
-enum class SettingsDevCard { SCREEN, QUICK_SETTINGS_TILE, API, HAPTIC, AUTO_RESULT, LIFECYCLE, CLEAR_CACHE, RESET_STORAGE }
+enum class SettingsDevCard { SCREEN, API, HAPTIC, AUTO_RESULT, LIFECYCLE, CLEAR_CACHE, RESET_STORAGE }
 
 enum class SettingsInfoCard { VERSION, GITHUB, FRANKFURTER_API, OSS, APACHE }
 
@@ -79,11 +79,11 @@ data class SettingsSearchVisibility(
     val matchingThemes: List<AppTheme>,
     val showAccentColorCard: Boolean = true,
     val matchingAppIcons: List<AppIconOption> = AppIconOption.entries,
+    val showQsTileCard: Boolean = true,
     val showDegCard: Boolean,
     val showRadCard: Boolean,
     val showDevScreenCard: Boolean,
     val showDevApiCard: Boolean,
-    val showDevQsTileCard: Boolean = true,
     val showDevHapticCard: Boolean,
     val showDevAutoResultCard: Boolean,
     val showDevLifecycleCard: Boolean,
@@ -101,7 +101,7 @@ data class SettingsSearchVisibility(
     val bestTabIndex: Int? = null
 ) {
     val hasAnyAppearanceMatch: Boolean
-        get() = matchingThemes.isNotEmpty() || showAccentColorCard || matchingAppIcons.isNotEmpty()
+        get() = matchingThemes.isNotEmpty() || showAccentColorCard || matchingAppIcons.isNotEmpty() || showQsTileCard
 
     val hasAnyUnitsMatch: Boolean
         get() = showDegCard || showRadCard
@@ -109,7 +109,6 @@ data class SettingsSearchVisibility(
     val hasAnyDeveloperMatch: Boolean
         get() = showDevScreenCard ||
             showDevApiCard ||
-            showDevQsTileCard ||
             showDevHapticCard ||
             showDevAutoResultCard ||
             showDevLifecycleCard ||
@@ -177,11 +176,11 @@ fun rememberSettingsSearchVisibility(
             matchingThemes = AppTheme.entries,
             showAccentColorCard = !isMaterialYouActive,
             matchingAppIcons = AppIconOption.entries,
+            showQsTileCard = true,
             showDegCard = true,
             showRadCard = true,
             showDevScreenCard = true,
             showDevApiCard = true,
-            showDevQsTileCard = true,
             showDevHapticCard = true,
             showDevAutoResultCard = true,
             showDevLifecycleCard = true,
@@ -295,7 +294,28 @@ fun rememberSettingsSearchVisibility(
         null
     }
 
-    val bestAppearanceScore = listOfNotNull(bestThemeScore, accentColorScore, bestAppIconScore).minOfOrNull { it }
+    val qsTileScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(
+            stringResource(R.string.info_qs_tile_title),
+            stringResource(R.string.info_qs_tile_btn)
+        ),
+        secondaryTexts = listOf(
+            stringResource(R.string.info_qs_tile_desc),
+            appearanceTabTitle
+        ),
+        keywordStrings = listOf(
+            stringResource(R.string.settings_keywords_info_qs_tile),
+            appearanceKeywords
+        )
+    )
+
+    val bestAppearanceScore = listOfNotNull(
+        bestThemeScore,
+        accentColorScore,
+        bestAppIconScore,
+        qsTileScore
+    ).minOfOrNull { it }
 
     val unitsTabTitle = stringResource(R.string.title_units)
     val unitsHeading = stringResource(R.string.units_angle_heading)
@@ -408,28 +428,14 @@ fun rememberSettingsSearchVisibility(
         ),
         keywordStrings = listOf(stringResource(R.string.settings_keywords_dev_reset))
     )
-    val devQsTileScore = scoreSettingsEntry(
-        tokens = tokens,
-        primaryNames = listOf(
-            stringResource(R.string.info_qs_tile_title),
-            stringResource(R.string.info_qs_tile_btn)
-        ),
-        secondaryTexts = listOf(
-            stringResource(R.string.info_qs_tile_desc),
-            devAccordionSystemApi,
-            devTabTitle
-        ),
-        keywordStrings = listOf(stringResource(R.string.settings_keywords_info_qs_tile))
-    )
     val scoredDevCards = listOfNotNull(
         devScreenScore?.let { Triple(SettingsDevCard.SCREEN, it, 0) },
-        devQsTileScore?.let { Triple(SettingsDevCard.QUICK_SETTINGS_TILE, it, 1) },
-        devApiScore?.let { Triple(SettingsDevCard.API, it, 2) },
-        devHapticScore?.let { Triple(SettingsDevCard.HAPTIC, it, 3) },
-        devAutoResultScore?.let { Triple(SettingsDevCard.AUTO_RESULT, it, 4) },
-        devLifecycleScore?.let { Triple(SettingsDevCard.LIFECYCLE, it, 5) },
-        devClearCacheScore?.let { Triple(SettingsDevCard.CLEAR_CACHE, it, 6) },
-        devResetStorageScore?.let { Triple(SettingsDevCard.RESET_STORAGE, it, 7) }
+        devApiScore?.let { Triple(SettingsDevCard.API, it, 1) },
+        devHapticScore?.let { Triple(SettingsDevCard.HAPTIC, it, 2) },
+        devAutoResultScore?.let { Triple(SettingsDevCard.AUTO_RESULT, it, 3) },
+        devLifecycleScore?.let { Triple(SettingsDevCard.LIFECYCLE, it, 4) },
+        devClearCacheScore?.let { Triple(SettingsDevCard.CLEAR_CACHE, it, 5) },
+        devResetStorageScore?.let { Triple(SettingsDevCard.RESET_STORAGE, it, 6) }
     ).sortedWith(compareBy<Triple<SettingsDevCard, Int, Int>> { it.second }.thenBy { it.third })
     val orderedDevCards = scoredDevCards.map { it.first }
     val bestDevScore = scoredDevCards.minOfOrNull { it.second }
@@ -535,11 +541,11 @@ fun rememberSettingsSearchVisibility(
         matchingThemes = matchingThemes,
         showAccentColorCard = accentColorScore != null,
         matchingAppIcons = matchingAppIcons,
+        showQsTileCard = qsTileScore != null,
         showDegCard = degScore != null,
         showRadCard = radScore != null,
         showDevScreenCard = devScreenScore != null,
         showDevApiCard = devApiScore != null,
-        showDevQsTileCard = devQsTileScore != null,
         showDevHapticCard = devHapticScore != null,
         showDevAutoResultCard = devAutoResultScore != null,
         showDevLifecycleCard = devLifecycleScore != null,

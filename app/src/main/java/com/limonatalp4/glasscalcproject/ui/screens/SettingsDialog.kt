@@ -249,6 +249,7 @@ fun SettingsDialog(
     var themeAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var accentColorAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var appIconAccordionOpen by rememberSaveable { mutableStateOf(false) }
+    var qsTileAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var angleModeAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var languageAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var selectedAppIconPreview by rememberSaveable(currentAppIcon) { mutableStateOf(currentAppIcon) }
@@ -532,9 +533,11 @@ fun SettingsDialog(
                                     themeAccordionOpen = isSearchActive || themeAccordionOpen,
                                     accentColorAccordionOpen = isSearchActive || accentColorAccordionOpen,
                                     appIconAccordionOpen = isSearchActive || appIconAccordionOpen,
+                                    qsTileAccordionOpen = isSearchActive || qsTileAccordionOpen,
                                     onToggleThemeAccordion = { themeAccordionOpen = !themeAccordionOpen },
                                     onToggleAccentColorAccordion = { accentColorAccordionOpen = !accentColorAccordionOpen },
                                     onToggleAppIconAccordion = { appIconAccordionOpen = !appIconAccordionOpen },
+                                    onToggleQsTileAccordion = { qsTileAccordionOpen = !qsTileAccordionOpen },
                                     onSelectTheme = onSelectTheme,
                                     onSelectAccentColor = onSelectAccentColor,
                                     onAccentHexChanged = onAccentHexChanged,
@@ -546,7 +549,8 @@ fun SettingsDialog(
                                     visibleThemes = searchVisibility.matchingThemes,
                                     showAccentColorCard = searchVisibility.showAccentColorCard && !glassProps.isMaterialYou,
                                     isMaterialYouActive = glassProps.isMaterialYou,
-                                    visibleAppIcons = searchVisibility.matchingAppIcons
+                                    visibleAppIcons = searchVisibility.matchingAppIcons,
+                                    showQsTileCard = searchVisibility.showQsTileCard
                                 )
                                 1 -> UnitsSection(
                                     currentAngleMode = currentAngleMode,
@@ -680,9 +684,11 @@ private fun AppearanceSection(
     themeAccordionOpen: Boolean,
     accentColorAccordionOpen: Boolean,
     appIconAccordionOpen: Boolean,
+    qsTileAccordionOpen: Boolean,
     onToggleThemeAccordion: () -> Unit,
     onToggleAccentColorAccordion: () -> Unit,
     onToggleAppIconAccordion: () -> Unit,
+    onToggleQsTileAccordion: () -> Unit,
     onSelectTheme: (AppTheme) -> Unit,
     onSelectAccentColor: (Int?, Int?) -> Unit,
     onAccentHexChanged: (String) -> Unit,
@@ -691,8 +697,10 @@ private fun AppearanceSection(
     visibleThemes: List<AppTheme> = AppTheme.entries,
     showAccentColorCard: Boolean = true,
     isMaterialYouActive: Boolean = false,
-    visibleAppIcons: List<AppIconOption> = AppIconOption.entries
+    visibleAppIcons: List<AppIconOption> = AppIconOption.entries,
+    showQsTileCard: Boolean = true
 ) {
+    val context = LocalContext.current
     val matchedPreset = AccentColorOption.findPresetOrNull(currentAccentColor)
     val defaultSwatchColorArgb = remember(glassProps.isDark) {
         resolveAccentSwatchColor(colorArgb = null, isDark = glassProps.isDark).toArgb()
@@ -925,6 +933,116 @@ private fun AppearanceSection(
                         },
                         glassProps = glassProps
                     )
+                }
+            }
+        }
+
+        if (showQsTileCard) {
+            SettingsAccordionCard(
+                title = stringResource(id = R.string.info_qs_tile_title),
+                expanded = qsTileAccordionOpen,
+                onToggle = onToggleQsTileAccordion,
+                isTiefschwarz = isTiefschwarz,
+                colorScheme = colorScheme,
+                glassProps = glassProps,
+                triggerHaptic = triggerHaptic,
+                cardTestTag = "card_qs_tile",
+                toggleButtonTestTag = "btn_toggle_qs_tile_accordion",
+                chevronLabel = "qs_tile_chevron_rotation"
+            ) {
+                val qsTileBtnInteraction = remember { MutableInteractionSource() }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.info_qs_tile_desc),
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        color = colorScheme.primary,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp)
+                    )
+                    GlassSurface(
+                        shape = CircleShape,
+                        customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        borderStroke = glassProps.containerBorderStroke
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_qs_tile_gc),
+                                contentDescription = stringResource(R.string.info_qs_tile_title),
+                                tint = colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+
+                GlassSurface(
+                    shape = GlassDialogDefaults.PillShape,
+                    customBgColor = colorScheme.primaryContainer.copy(alpha = if (isTiefschwarz) 0.55f else 0.72f),
+                    borderStroke = glassProps.containerBorderStroke,
+                    onClick = {
+                        triggerHaptic()
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val statusBarManager = context.getSystemService(StatusBarManager::class.java)
+                            if (statusBarManager != null) {
+                                statusBarManager.requestAddTileService(
+                                    ComponentName(context, GlassCalcTileService::class.java),
+                                    context.getString(R.string.app_name),
+                                    Icon.createWithResource(context, R.drawable.ic_qs_tile_gc),
+                                    context.mainExecutor
+                                ) { resultCode ->
+                                    val msgRes = when (resultCode) {
+                                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> R.string.qs_tile_added
+                                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> R.string.qs_tile_already_added
+                                        else -> R.string.qs_tile_not_added
+                                    }
+                                    Toast.makeText(context, context.getString(msgRes), Toast.LENGTH_SHORT).show()
+                                }
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.qs_tile_not_added),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        } else {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.qs_tile_requires_android_13),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    },
+                    role = Role.Button,
+                    interactionSource = qsTileBtnInteraction,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .pressScale(qsTileBtnInteraction)
+                        .testTag("btn_add_qs_tile")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.info_qs_tile_btn),
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colorScheme.primary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }
@@ -1663,7 +1781,7 @@ private enum class SettingsDevGroup {
 }
 
 private fun SettingsDevCard.group(): SettingsDevGroup = when (this) {
-    SettingsDevCard.SCREEN, SettingsDevCard.QUICK_SETTINGS_TILE, SettingsDevCard.API -> SettingsDevGroup.SYSTEM_API
+    SettingsDevCard.SCREEN, SettingsDevCard.API -> SettingsDevGroup.SYSTEM_API
     SettingsDevCard.HAPTIC -> SettingsDevGroup.HAPTIC_FEEDBACK
     SettingsDevCard.AUTO_RESULT, SettingsDevCard.LIFECYCLE -> SettingsDevGroup.APP_BEHAVIOR
     SettingsDevCard.CLEAR_CACHE, SettingsDevCard.RESET_STORAGE -> SettingsDevGroup.STORAGE_CACHE
@@ -1813,124 +1931,6 @@ private fun DeveloperOptionsSection(
                                         fontFamily = FontFamily.Monospace,
                                         color = colorScheme.primary
                                     )
-                                }
-                            }
-                        }
-                        SettingsDevCard.QUICK_SETTINGS_TILE -> {
-                            // Card 2: Quick Settings Tile (StatusBarManager Android 13+)
-                            val qsTileBtnInteraction = remember { MutableInteractionSource() }
-                            SettingsGlassCard(
-                                glassProps = glassProps,
-                                shape = GlassDialogDefaults.NestedPanelShape,
-                                modifier = Modifier.testTag("card_qs_tile")
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .padding(end = 12.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.info_qs_tile_title),
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = colorScheme.primary
-                                            )
-                                            Text(
-                                                text = stringResource(R.string.info_qs_tile_desc),
-                                                fontSize = 12.sp,
-                                                lineHeight = 16.sp,
-                                                color = colorScheme.primary
-                                            )
-                                        }
-                                        GlassSurface(
-                                            shape = CircleShape,
-                                            customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                            borderStroke = glassProps.containerBorderStroke
-                                        ) {
-                                            Box(
-                                                modifier = Modifier.padding(10.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    painter = painterResource(id = R.drawable.ic_qs_tile_gc),
-                                                    contentDescription = stringResource(R.string.info_qs_tile_title),
-                                                    tint = colorScheme.primary,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    GlassSurface(
-                                        shape = GlassDialogDefaults.PillShape,
-                                        customBgColor = colorScheme.primaryContainer.copy(alpha = if (isTiefschwarz) 0.55f else 0.72f),
-                                        borderStroke = glassProps.containerBorderStroke,
-                                        onClick = {
-                                            triggerHaptic()
-                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                val statusBarManager = context.getSystemService(StatusBarManager::class.java)
-                                                if (statusBarManager != null) {
-                                                    statusBarManager.requestAddTileService(
-                                                        ComponentName(context, GlassCalcTileService::class.java),
-                                                        context.getString(R.string.app_name),
-                                                        Icon.createWithResource(context, R.drawable.ic_qs_tile_gc),
-                                                        context.mainExecutor
-                                                    ) { resultCode ->
-                                                        val msgRes = when (resultCode) {
-                                                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> R.string.qs_tile_added
-                                                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> R.string.qs_tile_already_added
-                                                            else -> R.string.qs_tile_not_added
-                                                        }
-                                                        Toast.makeText(context, context.getString(msgRes), Toast.LENGTH_SHORT).show()
-                                                    }
-                                                } else {
-                                                    Toast.makeText(
-                                                        context,
-                                                        context.getString(R.string.qs_tile_not_added),
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
-                                                }
-                                            } else {
-                                                Toast.makeText(
-                                                    context,
-                                                    context.getString(R.string.qs_tile_requires_android_13),
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
-                                            }
-                                        },
-                                        role = Role.Button,
-                                        interactionSource = qsTileBtnInteraction,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .defaultMinSize(minHeight = 48.dp)
-                                            .pressScale(qsTileBtnInteraction)
-                                            .testTag("btn_add_qs_tile")
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.info_qs_tile_btn),
-                                                fontSize = 13.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = colorScheme.primary,
-                                                textAlign = TextAlign.Center
-                                            )
-                                        }
-                                    }
                                 }
                             }
                         }
