@@ -80,6 +80,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 class GlassCalcWidget : GlanceAppWidget() {
@@ -98,8 +99,10 @@ class GlassCalcWidget : GlanceAppWidget() {
         val appContext = context.applicationContext ?: context
         val preferences = GlassCalcPreferences(appContext)
         val initialSettings = runCatching {
-            preferences.widgetAppSettingsFlow.first()
-        }.getOrDefault(WidgetAppSettings())
+            withTimeoutOrNull(1500L) {
+                preferences.widgetAppSettingsFlow.first()
+            }
+        }.getOrNull() ?: WidgetAppSettings()
 
         provideContent {
             val appSettings by remember(appContext) {
@@ -109,6 +112,7 @@ class GlassCalcWidget : GlanceAppWidget() {
             val widgetPrefs = currentState<Preferences>()
             val expression = widgetPrefs[KEY_EXPRESSION] ?: ""
             val result = widgetPrefs[KEY_RESULT] ?: "0"
+            val hasError = widgetPrefs[KEY_HAS_ERROR] ?: false
 
             val localizedContext = remember(appContext, appSettings.languageTag) {
                 createLocalizedWidgetContext(appContext, appSettings.languageTag)
@@ -123,6 +127,7 @@ class GlassCalcWidget : GlanceAppWidget() {
                         context = localizedContext,
                         expression = expression,
                         result = result,
+                        hasError = hasError,
                         themeStyle = themeStyle
                     )
                 }
@@ -132,6 +137,7 @@ class GlassCalcWidget : GlanceAppWidget() {
                         context = localizedContext,
                         expression = expression,
                         result = result,
+                        hasError = hasError,
                         themeStyle = themeStyle
                     )
                 }
@@ -436,6 +442,7 @@ internal fun GlassCalcQuickWidgetContent(
     context: Context,
     expression: String,
     result: String,
+    hasError: Boolean = false,
     themeStyle: WidgetThemeStyle
 ) {
     val size = LocalSize.current
@@ -468,27 +475,52 @@ internal fun GlassCalcQuickWidgetContent(
                 Row(
                     modifier = GlanceModifier
                         .fillMaxWidth()
-                        .cornerRadius(12.dp)
-                        .clickable(actionStartActivity<MainActivity>())
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Image(
-                        provider = ImageProvider(R.drawable.ic_qs_tile_gc),
-                        contentDescription = context.getString(R.string.widget_open_app_desc),
-                        colorFilter = ColorFilter.tint(colors.primary),
-                        modifier = GlanceModifier.size(15.dp)
-                    )
+                    Row(
+                        modifier = GlanceModifier
+                            .defaultWeight()
+                            .cornerRadius(10.dp)
+                            .clickable(actionStartActivity<MainActivity>())
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            provider = ImageProvider(R.drawable.ic_qs_tile_gc),
+                            contentDescription = context.getString(R.string.app_name),
+                            colorFilter = ColorFilter.tint(colors.primary),
+                            modifier = GlanceModifier.size(15.dp)
+                        )
+                        Spacer(modifier = GlanceModifier.width(6.dp))
+                        Text(
+                            text = context.getString(R.string.app_name),
+                            style = TextStyle(
+                                color = colors.primary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            maxLines = 1
+                        )
+                    }
+
                     Spacer(modifier = GlanceModifier.width(6.dp))
-                    Text(
-                        text = context.getString(R.string.app_name),
-                        style = TextStyle(
-                            color = colors.primary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        maxLines = 1
-                    )
+
+                    Box(
+                        modifier = GlanceModifier
+                            .size(24.dp)
+                            .cornerRadius(12.dp)
+                            .background(themeStyle.numberKeyBgColor ?: colors.surfaceVariant)
+                            .clickable(actionStartActivity<MainActivity>()),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            provider = ImageProvider(R.drawable.ic_widget_open_app),
+                            contentDescription = context.getString(R.string.widget_open_app_desc),
+                            colorFilter = ColorFilter.tint(colors.primary),
+                            modifier = GlanceModifier.size(14.dp)
+                        )
+                    }
                 }
 
                 Spacer(modifier = GlanceModifier.height(metrics.headerSpacing))
@@ -507,19 +539,44 @@ internal fun GlassCalcQuickWidgetContent(
                     ),
                 horizontalAlignment = Alignment.End
             ) {
-                Text(
-                    text = if (expression.isEmpty()) "0" else expression,
-                    style = TextStyle(
-                        color = colors.onSurfaceVariant,
-                        fontSize = metrics.expressionFontSize,
-                        textAlign = TextAlign.End
-                    ),
-                    maxLines = 1
-                )
+                if (!metrics.showHeader) {
+                    Row(
+                        modifier = GlanceModifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            provider = ImageProvider(R.drawable.ic_widget_open_app),
+                            contentDescription = context.getString(R.string.widget_open_app_desc),
+                            colorFilter = ColorFilter.tint(colors.primary),
+                            modifier = GlanceModifier.size(12.dp)
+                        )
+                        Spacer(modifier = GlanceModifier.width(6.dp))
+                        Text(
+                            text = if (expression.isEmpty()) "0" else expression,
+                            style = TextStyle(
+                                color = colors.onSurfaceVariant,
+                                fontSize = metrics.expressionFontSize,
+                                textAlign = TextAlign.End
+                            ),
+                            modifier = GlanceModifier.defaultWeight(),
+                            maxLines = 1
+                        )
+                    }
+                } else {
+                    Text(
+                        text = if (expression.isEmpty()) "0" else expression,
+                        style = TextStyle(
+                            color = colors.onSurfaceVariant,
+                            fontSize = metrics.expressionFontSize,
+                            textAlign = TextAlign.End
+                        ),
+                        maxLines = 1
+                    )
+                }
                 Text(
                     text = result,
                     style = TextStyle(
-                        color = colors.primary,
+                        color = if (hasError) colors.error else colors.primary,
                         fontSize = metrics.resultFontSize,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.End
@@ -532,7 +589,7 @@ internal fun GlassCalcQuickWidgetContent(
 
             // 4x5 Basic Arithmetic Keypad (Liquid-Glass & inverted accent scheme)
             val rows = listOf(
-                listOf("C" to WidgetButtonKind.ACTION, "⌫" to WidgetButtonKind.ACTION, "%" to WidgetButtonKind.OPERATOR, "÷" to WidgetButtonKind.OPERATOR),
+                listOf("AC" to WidgetButtonKind.ACTION, "DEL" to WidgetButtonKind.ACTION, "%" to WidgetButtonKind.OPERATOR, "÷" to WidgetButtonKind.OPERATOR),
                 listOf("7" to WidgetButtonKind.NUMBER, "8" to WidgetButtonKind.NUMBER, "9" to WidgetButtonKind.NUMBER, "×" to WidgetButtonKind.OPERATOR),
                 listOf("4" to WidgetButtonKind.NUMBER, "5" to WidgetButtonKind.NUMBER, "6" to WidgetButtonKind.NUMBER, "−" to WidgetButtonKind.OPERATOR),
                 listOf("1" to WidgetButtonKind.NUMBER, "2" to WidgetButtonKind.NUMBER, "3" to WidgetButtonKind.NUMBER, "+" to WidgetButtonKind.OPERATOR),
@@ -593,10 +650,15 @@ private fun WidgetCalcKey(
     } else {
         colors.primary
     }
+    val effectiveFontSize = if (label.length >= 2) {
+        (keyFontSize.value * 0.72f).sp
+    } else {
+        keyFontSize
+    }
 
     val action = when (label) {
-        "C" -> actionRunCallback<WidgetClearAction>()
-        "⌫" -> actionRunCallback<WidgetBackspaceAction>()
+        "AC", "C" -> actionRunCallback<WidgetClearAction>()
+        "DEL", "⌫" -> actionRunCallback<WidgetBackspaceAction>()
         "=" -> actionRunCallback<WidgetEqualsAction>()
         "±" -> actionRunCallback<WidgetToggleSignAction>()
         else -> actionRunCallback<WidgetAppendKeyAction>(
@@ -620,7 +682,7 @@ private fun WidgetCalcKey(
                 text = label,
                 style = TextStyle(
                     color = textColor,
-                    fontSize = keyFontSize,
+                    fontSize = effectiveFontSize,
                     fontWeight = if (isInvertedAccentKey) FontWeight.Bold else FontWeight.Medium,
                     textAlign = TextAlign.Center
                 ),
@@ -715,6 +777,8 @@ internal object WidgetExpressionHelper {
 
     fun evaluatePreviewOrNull(expr: String, angleMode: AngleMode = AngleMode.DEG): String? {
         if (expr.isBlank()) return "0"
+        val lastChar = expr.trimEnd().lastOrNull()?.toString()
+        if (lastChar != null && isBinaryOperator(lastChar)) return null
         return when (val res = evaluator.evaluate(expr, angleMode)) {
             is EvaluationResult.Success -> res.formatted
             is EvaluationResult.Error -> null

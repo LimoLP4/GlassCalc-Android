@@ -87,14 +87,43 @@
 -dontwarn com.google.android.gms.**
 
 # ===================================================================
-# Jetpack Glance & AppWidget
+# Jetpack Glance, AppWidget & WorkManager SessionWorker (R8 Full Mode)
 # ===================================================================
 -keep class androidx.glance.** { *; }
--keep class * extends androidx.glance.appwidget.GlanceAppWidget { *; }
--keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { *; }
--keep class * implements androidx.glance.appwidget.action.ActionCallback { *; }
+-keep interface androidx.glance.** { *; }
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget {
+    public <init>();
+    *;
+}
+-keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver {
+    public <init>();
+    *;
+}
+-keep class * implements androidx.glance.appwidget.action.ActionCallback {
+    public <init>();
+    *;
+}
+-keep class * implements androidx.glance.state.GlanceStateDefinition { *; }
+-keep class * extends androidx.glance.state.GlanceStateDefinition { *; }
 -keep class com.limonatalp4.glasscalcproject.widget.** { *; }
+-keepclassmembers class com.limonatalp4.glasscalcproject.widget.** { *; }
+
+# Glance AppWidgetSession schedules SessionWorker via WorkManager & AndroidX Startup
+-keep class androidx.work.** { *; }
+-keep class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+    *;
+}
+-keep class * extends androidx.work.CoroutineWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+    *;
+}
+-keep class * implements androidx.startup.Initializer {
+    public <init>();
+    *;
+}
 -dontwarn androidx.glance.**
+-dontwarn androidx.work.**
 
 # ===================================================================
 # Jetpack ViewModel & Lifecycle

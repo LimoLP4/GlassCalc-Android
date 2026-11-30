@@ -63,6 +63,23 @@ class GlassCalcWidgetTest {
             "GlassCalcWidgetReceiver must match ACTION_APPWIDGET_UPDATE",
             resolved.any { it.activityInfo.name == GlassCalcWidgetReceiver::class.java.name }
         )
+
+        var initialLayoutResId = 0
+        context.resources.getXml(providerResId).use { parser ->
+            var eventType = parser.eventType
+            while (eventType != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+                if (eventType == org.xmlpull.v1.XmlPullParser.START_TAG && parser.name == "appwidget-provider") {
+                    initialLayoutResId = parser.getAttributeResourceValue(
+                        "http://schemas.android.com/apk/res/android",
+                        "initialLayout",
+                        0
+                    )
+                    break
+                }
+                eventType = parser.next()
+            }
+        }
+        assertEquals(R.layout.widget_glass_initial_layout, initialLayoutResId)
     }
 
     @Test
@@ -114,6 +131,10 @@ class GlassCalcWidgetTest {
         assertEquals("12+", afterPlus)
         val replacedOp = WidgetExpressionHelper.appendToken(afterPlus, "12", false, false, "×")
         assertEquals("12×", replacedOp)
+
+        // Incomplete expression preview returns null safely without error
+        assertNull(WidgetExpressionHelper.evaluatePreviewOrNull("12+"))
+        assertEquals("15", WidgetExpressionHelper.evaluatePreviewOrNull("12+3"))
 
         // Evaluate 5 + 3 = 8, then chain + 2 = 10, then toggle sign -> −10
         val (eqResult, eqSuccess) = WidgetExpressionHelper.evaluateFinal(context, "5+3")
