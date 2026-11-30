@@ -169,6 +169,7 @@ class GlassCalcWidgetTest {
         assertEquals(AppTheme.WHITE_MODE, lightStyle.resolvedTheme)
         assertEquals(R.drawable.widget_glass_bg_light, lightStyle.glassBackgroundResId)
         assertEquals(R.drawable.widget_display_bg_light, lightStyle.displayBackgroundResId)
+        assertEquals(R.drawable.widget_key_pill_glass_light, lightStyle.numberKeyGlassResId)
         assertNotNull(lightStyle.colorProviders)
 
         val darkStyle = resolveWidgetThemeStyle(
@@ -180,7 +181,18 @@ class GlassCalcWidgetTest {
         assertEquals(AppTheme.STANDARD_DARK, darkStyle.resolvedTheme)
         assertEquals(R.drawable.widget_glass_bg_dark, darkStyle.glassBackgroundResId)
         assertEquals(R.drawable.widget_display_bg_dark, darkStyle.displayBackgroundResId)
+        assertEquals(R.drawable.widget_key_pill_glass_dark, darkStyle.numberKeyGlassResId)
         assertNotNull(darkStyle.colorProviders)
+
+        val autoLightStyle = resolveWidgetThemeStyle(
+            context = context,
+            settings = WidgetAppSettings(savedTheme = AppTheme.AUTOMATIC, customAccentColorArgb = customAccent),
+            powerSaveOverride = false,
+            systemDarkOverride = false
+        )
+        assertEquals(AppTheme.WHITE_MODE, autoLightStyle.resolvedTheme)
+        assertEquals(R.drawable.widget_glass_bg_light, autoLightStyle.glassBackgroundResId)
+        assertEquals(R.drawable.widget_key_pill_glass_light, autoLightStyle.numberKeyGlassResId)
 
         val autoPowerSaveStyle = resolveWidgetThemeStyle(
             context = context,
@@ -191,6 +203,7 @@ class GlassCalcWidgetTest {
         assertEquals(AppTheme.DARK_MODE, autoPowerSaveStyle.resolvedTheme)
         assertEquals(R.drawable.widget_glass_bg_amoled, autoPowerSaveStyle.glassBackgroundResId)
         assertEquals(R.drawable.widget_display_bg_amoled, autoPowerSaveStyle.displayBackgroundResId)
+        assertEquals(R.drawable.widget_key_pill_glass_dark, autoPowerSaveStyle.numberKeyGlassResId)
         assertNotNull(autoPowerSaveStyle.colorProviders)
 
         val materialYouStyle = resolveWidgetThemeStyle(
@@ -201,6 +214,32 @@ class GlassCalcWidgetTest {
         )
         assertEquals(AppTheme.MATERIAL_YOU, materialYouStyle.resolvedTheme)
         assertNull(materialYouStyle.colorProviders)
-        assertEquals(R.drawable.widget_glass_bg, materialYouStyle.glassBackgroundResId)
+        assertEquals(R.drawable.widget_glass_bg_material_you, materialYouStyle.glassBackgroundResId)
+        assertEquals(R.drawable.widget_display_bg_material_you, materialYouStyle.displayBackgroundResId)
+        assertEquals(R.drawable.widget_key_pill_glass, materialYouStyle.numberKeyGlassResId)
+    }
+
+    @Test
+    fun buttonMetricsKeepCircularOneToOneAspectRatioAcrossWidgetSizes() {
+        val narrowTall = com.limonatalp4.glasscalcproject.widget.resolveWidgetMetrics(
+            androidx.compose.ui.unit.DpSize(
+                androidx.compose.ui.unit.Dp(130f),
+                androidx.compose.ui.unit.Dp(340f)
+            )
+        )
+        val narrowMaxCellWidth = ((130f - narrowTall.outerPadding.value * 2f) / 4f) - narrowTall.keySpacing.value * 2f
+        assertEquals(narrowMaxCellWidth, narrowTall.buttonSize.value, 0.01f)
+        assertTrue(narrowTall.buttonSize.value * 4f < 130f)
+
+        val wideShort = com.limonatalp4.glasscalcproject.widget.resolveWidgetMetrics(
+            androidx.compose.ui.unit.DpSize(
+                androidx.compose.ui.unit.Dp(320f),
+                androidx.compose.ui.unit.Dp(190f)
+            )
+        )
+        val wideAvailHeight = 190f - wideShort.outerPadding.value * 2f - wideShort.displayHeight.value - wideShort.displaySpacing.value
+        val wideMaxCellHeight = (wideAvailHeight / 5f) - wideShort.keySpacing.value * 2f
+        assertEquals(wideMaxCellHeight, wideShort.buttonSize.value, 0.01f)
+        assertTrue(wideShort.buttonSize.value * 5f < 190f)
     }
 }

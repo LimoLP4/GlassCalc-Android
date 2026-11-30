@@ -46,6 +46,7 @@ import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
@@ -87,13 +88,7 @@ class GlassCalcWidget : GlanceAppWidget() {
 
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
-    override val sizeMode: SizeMode = SizeMode.Responsive(
-        setOf(
-            COMPACT_SIZE,
-            MEDIUM_SIZE,
-            EXPANDED_SIZE
-        )
-    )
+    override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appContext = context.applicationContext ?: context
@@ -152,10 +147,6 @@ class GlassCalcWidget : GlanceAppWidget() {
         val KEY_HAS_ERROR = booleanPreferencesKey("widget_has_error")
         val PARAM_KEY = ActionParameters.Key<String>("key_value")
 
-        internal val COMPACT_SIZE = DpSize(150.dp, 160.dp)
-        internal val MEDIUM_SIZE = DpSize(210.dp, 240.dp)
-        internal val EXPANDED_SIZE = DpSize(270.dp, 320.dp)
-
         private val widgetUpdateScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         suspend fun updateAllWidgets(context: Context) {
@@ -186,7 +177,7 @@ class GlassCalcWidget : GlanceAppWidget() {
 internal enum class WidgetButtonKind {
     NUMBER,
     OPERATOR,
-    ACTION,
+    ACTION_CLEAR,
     EQUALS
 }
 
@@ -195,8 +186,11 @@ internal data class WidgetThemeStyle(
     val colorProviders: ColorProviders?,
     val glassBackgroundResId: Int,
     val displayBackgroundResId: Int,
-    val numberKeyBgColor: ColorProvider?,
-    val accentKeyBgColor: ColorProvider?
+    val numberKeyGlassResId: Int,
+    val numberKeyTintColor: ColorProvider?,
+    val accentKeyTintColor: ColorProvider?,
+    val keyBorderTintColor: ColorProvider?,
+    val mutedExpressionColor: ColorProvider?
 )
 
 internal fun resolveWidgetThemeStyle(
@@ -228,13 +222,31 @@ internal fun resolveWidgetThemeStyle(
     )
 
     if (resolvedTheme == AppTheme.MATERIAL_YOU && Build.VERSION.SDK_INT >= 31) {
+        val lightScheme = resolveGlassColorScheme(
+            context = context,
+            resolvedTheme = AppTheme.MATERIAL_YOU,
+            systemDark = false,
+            customAccentColorArgb = null
+        )
+        val darkScheme = resolveGlassColorScheme(
+            context = context,
+            resolvedTheme = AppTheme.MATERIAL_YOU,
+            systemDark = true,
+            customAccentColorArgb = null
+        )
         return WidgetThemeStyle(
             resolvedTheme = resolvedTheme,
             colorProviders = null,
-            glassBackgroundResId = R.drawable.widget_glass_bg,
-            displayBackgroundResId = R.drawable.widget_display_bg,
-            numberKeyBgColor = null,
-            accentKeyBgColor = null
+            glassBackgroundResId = R.drawable.widget_glass_bg_material_you,
+            displayBackgroundResId = R.drawable.widget_display_bg_material_you,
+            numberKeyGlassResId = R.drawable.widget_key_pill_glass,
+            numberKeyTintColor = null,
+            accentKeyTintColor = null,
+            keyBorderTintColor = null,
+            mutedExpressionColor = ColorProvider(
+                day = lightScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                night = darkScheme.onSurfaceVariant.copy(alpha = 0.45f)
+            )
         )
     }
 
@@ -255,15 +267,24 @@ internal fun resolveWidgetThemeStyle(
             WidgetThemeStyle(
                 resolvedTheme = resolvedTheme,
                 colorProviders = ColorProviders(light = lightScheme, dark = darkScheme),
-                glassBackgroundResId = if (systemDark) R.drawable.widget_glass_bg_dark else R.drawable.widget_glass_bg_light,
-                displayBackgroundResId = if (systemDark) R.drawable.widget_display_bg_dark else R.drawable.widget_display_bg_light,
-                numberKeyBgColor = ColorProvider(
-                    day = lightScheme.surfaceVariant.copy(alpha = 0.72f),
-                    night = darkScheme.surfaceVariant.copy(alpha = 0.45f)
+                glassBackgroundResId = R.drawable.widget_glass_bg,
+                displayBackgroundResId = R.drawable.widget_display_bg,
+                numberKeyGlassResId = R.drawable.widget_key_pill_glass,
+                numberKeyTintColor = ColorProvider(
+                    day = lightScheme.surfaceVariant.copy(alpha = 1f),
+                    night = darkScheme.surfaceVariant.copy(alpha = 1f)
                 ),
-                accentKeyBgColor = ColorProvider(
-                    day = lightScheme.primary.copy(alpha = 0.95f),
-                    night = darkScheme.primary.copy(alpha = 0.95f)
+                accentKeyTintColor = ColorProvider(
+                    day = lightScheme.primary.copy(alpha = 1f),
+                    night = darkScheme.primary.copy(alpha = 1f)
+                ),
+                keyBorderTintColor = ColorProvider(
+                    day = lightScheme.primary.copy(alpha = 1f),
+                    night = darkScheme.primary.copy(alpha = 1f)
+                ),
+                mutedExpressionColor = ColorProvider(
+                    day = lightScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    night = darkScheme.onSurfaceVariant.copy(alpha = 0.45f)
                 )
             )
         }
@@ -279,13 +300,22 @@ internal fun resolveWidgetThemeStyle(
                 colorProviders = ColorProviders(light = lightScheme, dark = lightScheme),
                 glassBackgroundResId = R.drawable.widget_glass_bg_light,
                 displayBackgroundResId = R.drawable.widget_display_bg_light,
-                numberKeyBgColor = ColorProvider(
-                    day = lightScheme.surfaceVariant.copy(alpha = 0.72f),
-                    night = lightScheme.surfaceVariant.copy(alpha = 0.72f)
+                numberKeyGlassResId = R.drawable.widget_key_pill_glass_light,
+                numberKeyTintColor = ColorProvider(
+                    day = lightScheme.surfaceVariant.copy(alpha = 1f),
+                    night = lightScheme.surfaceVariant.copy(alpha = 1f)
                 ),
-                accentKeyBgColor = ColorProvider(
-                    day = lightScheme.primary.copy(alpha = 0.95f),
-                    night = lightScheme.primary.copy(alpha = 0.95f)
+                accentKeyTintColor = ColorProvider(
+                    day = lightScheme.primary.copy(alpha = 1f),
+                    night = lightScheme.primary.copy(alpha = 1f)
+                ),
+                keyBorderTintColor = ColorProvider(
+                    day = lightScheme.primary.copy(alpha = 1f),
+                    night = lightScheme.primary.copy(alpha = 1f)
+                ),
+                mutedExpressionColor = ColorProvider(
+                    day = lightScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    night = lightScheme.onSurfaceVariant.copy(alpha = 0.45f)
                 )
             )
         }
@@ -301,13 +331,22 @@ internal fun resolveWidgetThemeStyle(
                 colorProviders = ColorProviders(light = darkScheme, dark = darkScheme),
                 glassBackgroundResId = R.drawable.widget_glass_bg_dark,
                 displayBackgroundResId = R.drawable.widget_display_bg_dark,
-                numberKeyBgColor = ColorProvider(
-                    day = darkScheme.surfaceVariant.copy(alpha = 0.45f),
-                    night = darkScheme.surfaceVariant.copy(alpha = 0.45f)
+                numberKeyGlassResId = R.drawable.widget_key_pill_glass_dark,
+                numberKeyTintColor = ColorProvider(
+                    day = darkScheme.surfaceVariant.copy(alpha = 1f),
+                    night = darkScheme.surfaceVariant.copy(alpha = 1f)
                 ),
-                accentKeyBgColor = ColorProvider(
-                    day = darkScheme.primary.copy(alpha = 0.95f),
-                    night = darkScheme.primary.copy(alpha = 0.95f)
+                accentKeyTintColor = ColorProvider(
+                    day = darkScheme.primary.copy(alpha = 1f),
+                    night = darkScheme.primary.copy(alpha = 1f)
+                ),
+                keyBorderTintColor = ColorProvider(
+                    day = darkScheme.primary.copy(alpha = 1f),
+                    night = darkScheme.primary.copy(alpha = 1f)
+                ),
+                mutedExpressionColor = ColorProvider(
+                    day = darkScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    night = darkScheme.onSurfaceVariant.copy(alpha = 0.45f)
                 )
             )
         }
@@ -323,13 +362,22 @@ internal fun resolveWidgetThemeStyle(
                 colorProviders = ColorProviders(light = amoledScheme, dark = amoledScheme),
                 glassBackgroundResId = R.drawable.widget_glass_bg_amoled,
                 displayBackgroundResId = R.drawable.widget_display_bg_amoled,
-                numberKeyBgColor = ColorProvider(
-                    day = Color.White.copy(alpha = 0.13f),
-                    night = Color.White.copy(alpha = 0.13f)
+                numberKeyGlassResId = R.drawable.widget_key_pill_glass_dark,
+                numberKeyTintColor = ColorProvider(
+                    day = amoledScheme.surfaceVariant.copy(alpha = 1f),
+                    night = amoledScheme.surfaceVariant.copy(alpha = 1f)
                 ),
-                accentKeyBgColor = ColorProvider(
-                    day = amoledScheme.primary.copy(alpha = 0.95f),
-                    night = amoledScheme.primary.copy(alpha = 0.95f)
+                accentKeyTintColor = ColorProvider(
+                    day = amoledScheme.primary.copy(alpha = 1f),
+                    night = amoledScheme.primary.copy(alpha = 1f)
+                ),
+                keyBorderTintColor = ColorProvider(
+                    day = amoledScheme.primary.copy(alpha = 1f),
+                    night = amoledScheme.primary.copy(alpha = 1f)
+                ),
+                mutedExpressionColor = ColorProvider(
+                    day = amoledScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    night = amoledScheme.onSurfaceVariant.copy(alpha = 0.45f)
                 )
             )
         }
@@ -346,13 +394,22 @@ internal fun resolveWidgetThemeStyle(
                 colorProviders = ColorProviders(light = fallbackScheme, dark = fallbackScheme),
                 glassBackgroundResId = if (systemDark) R.drawable.widget_glass_bg_dark else R.drawable.widget_glass_bg_light,
                 displayBackgroundResId = if (systemDark) R.drawable.widget_display_bg_dark else R.drawable.widget_display_bg_light,
-                numberKeyBgColor = ColorProvider(
-                    day = fallbackScheme.surfaceVariant.copy(alpha = if (systemDark) 0.45f else 0.72f),
-                    night = fallbackScheme.surfaceVariant.copy(alpha = if (systemDark) 0.45f else 0.72f)
+                numberKeyGlassResId = if (systemDark) R.drawable.widget_key_pill_glass_dark else R.drawable.widget_key_pill_glass_light,
+                numberKeyTintColor = ColorProvider(
+                    day = fallbackScheme.surfaceVariant.copy(alpha = 1f),
+                    night = fallbackScheme.surfaceVariant.copy(alpha = 1f)
                 ),
-                accentKeyBgColor = ColorProvider(
-                    day = fallbackScheme.primary.copy(alpha = 0.95f),
-                    night = fallbackScheme.primary.copy(alpha = 0.95f)
+                accentKeyTintColor = ColorProvider(
+                    day = fallbackScheme.primary.copy(alpha = 1f),
+                    night = fallbackScheme.primary.copy(alpha = 1f)
+                ),
+                keyBorderTintColor = ColorProvider(
+                    day = fallbackScheme.primary.copy(alpha = 1f),
+                    night = fallbackScheme.primary.copy(alpha = 1f)
+                ),
+                mutedExpressionColor = ColorProvider(
+                    day = fallbackScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    night = fallbackScheme.onSurfaceVariant.copy(alpha = 0.45f)
                 )
             )
         }
@@ -379,62 +436,103 @@ private fun readPowerSaveMode(context: Context): Boolean {
     }.getOrDefault(false)
 }
 
-private data class WidgetMetrics(
+internal data class WidgetMetrics(
     val outerPadding: Dp,
     val showHeader: Boolean,
+    val headerHeight: Dp,
     val headerSpacing: Dp,
+    val displayHeight: Dp,
     val displaySpacing: Dp,
     val displayVerticalPadding: Dp,
     val displayHorizontalPadding: Dp,
     val expressionFontSize: TextUnit,
     val resultFontSize: TextUnit,
     val keySpacing: Dp,
-    val keyCornerRadius: Dp,
+    val buttonSize: Dp,
     val keyFontSize: TextUnit
 )
 
-private fun resolveWidgetMetrics(size: DpSize): WidgetMetrics {
-    return when {
-        size.height < 200.dp -> WidgetMetrics(
-            outerPadding = 5.dp,
-            showHeader = false,
-            headerSpacing = 0.dp,
-            displaySpacing = 4.dp,
-            displayVerticalPadding = 4.dp,
-            displayHorizontalPadding = 8.dp,
-            expressionFontSize = 10.sp,
-            resultFontSize = 15.sp,
-            keySpacing = 1.5.dp,
-            keyCornerRadius = 10.dp,
-            keyFontSize = 13.sp
-        )
-        size.height < 280.dp -> WidgetMetrics(
-            outerPadding = 7.dp,
-            showHeader = true,
-            headerSpacing = 3.dp,
-            displaySpacing = 5.dp,
-            displayVerticalPadding = 5.dp,
-            displayHorizontalPadding = 10.dp,
-            expressionFontSize = 12.sp,
-            resultFontSize = 18.sp,
-            keySpacing = 2.dp,
-            keyCornerRadius = 13.dp,
-            keyFontSize = 15.sp
-        )
-        else -> WidgetMetrics(
-            outerPadding = 9.dp,
-            showHeader = true,
-            headerSpacing = 4.dp,
-            displaySpacing = 6.dp,
-            displayVerticalPadding = 7.dp,
-            displayHorizontalPadding = 12.dp,
-            expressionFontSize = 13.sp,
-            resultFontSize = 21.sp,
-            keySpacing = 2.5.dp,
-            keyCornerRadius = 15.dp,
-            keyFontSize = 17.sp
-        )
+internal fun resolveWidgetMetrics(size: DpSize): WidgetMetrics {
+    val safeWidth = if (size.width.value.isFinite() && size.width > 0.dp) size.width else 210.dp
+    val safeHeight = if (size.height.value.isFinite() && size.height > 0.dp) size.height else 240.dp
+
+    val isCompact = safeHeight < 200.dp || safeWidth < 170.dp
+    val isMedium = !isCompact && safeHeight < 280.dp
+
+    val outerPadding = when {
+        isCompact -> 5.dp
+        isMedium -> 7.dp
+        else -> 9.dp
     }
+    val showHeader = safeHeight >= 200.dp
+    val headerHeight = if (showHeader) 26.dp else 0.dp
+    val headerSpacing = when {
+        !showHeader -> 0.dp
+        isMedium -> 3.dp
+        else -> 4.dp
+    }
+    val displayVerticalPadding = when {
+        safeHeight < 200.dp -> 4.dp
+        isMedium -> 5.dp
+        else -> 7.dp
+    }
+    val displayHorizontalPadding = when {
+        safeWidth < 180.dp -> 10.dp
+        isMedium -> 12.dp
+        else -> 14.dp
+    }
+    val expressionFontSize = when {
+        safeHeight < 200.dp -> 10.sp
+        isMedium -> 11.sp
+        else -> 13.sp
+    }
+    val resultFontSize = when {
+        safeHeight < 200.dp -> 15.sp
+        isMedium -> 17.sp
+        else -> 21.sp
+    }
+    val displayHeight = when {
+        safeHeight < 200.dp -> 46.dp
+        isMedium -> 52.dp
+        else -> 64.dp
+    }
+    val displaySpacing = when {
+        safeHeight < 200.dp -> 4.dp
+        isMedium -> 5.dp
+        else -> 6.dp
+    }
+    val keySpacing = when {
+        isCompact -> 1.5.dp
+        isMedium -> 2.dp
+        else -> 2.5.dp
+    }
+
+    val availableWidth = (safeWidth - outerPadding * 2).coerceAtLeast(96.dp)
+    val reservedHeaderHeight = if (showHeader) headerHeight + headerSpacing else 0.dp
+    val reservedDisplayHeight = displayHeight + displaySpacing
+    val availableKeypadHeight = (safeHeight - outerPadding * 2 - reservedHeaderHeight - reservedDisplayHeight)
+        .coerceAtLeast(120.dp)
+
+    val maxCellWidth = (availableWidth / 4f) - (keySpacing * 2)
+    val maxCellHeight = (availableKeypadHeight / 5f) - (keySpacing * 2)
+    val buttonSize = minOf(maxCellWidth, maxCellHeight).coerceAtLeast(22.dp)
+    val keyFontSize = (buttonSize.value * 0.38f).coerceIn(10f, 20f).sp
+
+    return WidgetMetrics(
+        outerPadding = outerPadding,
+        showHeader = showHeader,
+        headerHeight = headerHeight,
+        headerSpacing = headerSpacing,
+        displayHeight = displayHeight,
+        displaySpacing = displaySpacing,
+        displayVerticalPadding = displayVerticalPadding,
+        displayHorizontalPadding = displayHorizontalPadding,
+        expressionFontSize = expressionFontSize,
+        resultFontSize = resultFontSize,
+        keySpacing = keySpacing,
+        buttonSize = buttonSize,
+        keyFontSize = keyFontSize
+    )
 }
 
 @Composable
@@ -448,6 +546,7 @@ internal fun GlassCalcQuickWidgetContent(
     val size = LocalSize.current
     val metrics = resolveWidgetMetrics(size)
     val colors = GlanceTheme.colors
+    val openAppAction = actionStartActivity<MainActivity>()
 
     val rootModifier = if (Build.VERSION.SDK_INT >= 31) {
         GlanceModifier
@@ -465,6 +564,14 @@ internal fun GlassCalcQuickWidgetContent(
             .padding(metrics.outerPadding)
     }
 
+    val expressionColor = if (expression.isEmpty()) {
+        themeStyle.mutedExpressionColor ?: colors.onSurfaceVariant
+    } else {
+        colors.onSurfaceVariant
+    }
+    val pillGlassTint = themeStyle.numberKeyTintColor ?: colors.surfaceVariant
+    val pillBorderTint = themeStyle.keyBorderTintColor ?: colors.primary
+
     Box(modifier = rootModifier) {
         Column(
             modifier = GlanceModifier.fillMaxSize(),
@@ -475,14 +582,15 @@ internal fun GlassCalcQuickWidgetContent(
                 Row(
                     modifier = GlanceModifier
                         .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .height(metrics.headerHeight)
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         modifier = GlanceModifier
                             .defaultWeight()
-                            .cornerRadius(10.dp)
-                            .clickable(actionStartActivity<MainActivity>())
+                            .cornerRadius(999.dp)
+                            .clickable(openAppAction)
                             .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -506,19 +614,33 @@ internal fun GlassCalcQuickWidgetContent(
 
                     Spacer(modifier = GlanceModifier.width(6.dp))
 
+                    // Circular 1:1 Liquid-Glass pill button matching GlassDisplay header icon buttons
                     Box(
                         modifier = GlanceModifier
                             .size(24.dp)
                             .cornerRadius(12.dp)
-                            .background(themeStyle.numberKeyBgColor ?: colors.surfaceVariant)
-                            .clickable(actionStartActivity<MainActivity>()),
+                            .clickable(openAppAction),
                         contentAlignment = Alignment.Center
                     ) {
+                        Image(
+                            provider = ImageProvider(themeStyle.numberKeyGlassResId),
+                            contentDescription = null,
+                            contentScale = ContentScale.FillBounds,
+                            colorFilter = ColorFilter.tint(pillGlassTint),
+                            modifier = GlanceModifier.fillMaxSize()
+                        )
+                        Image(
+                            provider = ImageProvider(R.drawable.widget_key_pill_border),
+                            contentDescription = null,
+                            contentScale = ContentScale.FillBounds,
+                            colorFilter = ColorFilter.tint(pillBorderTint),
+                            modifier = GlanceModifier.fillMaxSize()
+                        )
                         Image(
                             provider = ImageProvider(R.drawable.ic_widget_open_app),
                             contentDescription = context.getString(R.string.widget_open_app_desc),
                             colorFilter = ColorFilter.tint(colors.primary),
-                            modifier = GlanceModifier.size(14.dp)
+                            modifier = GlanceModifier.size(13.dp)
                         )
                     }
                 }
@@ -526,17 +648,19 @@ internal fun GlassCalcQuickWidgetContent(
                 Spacer(modifier = GlanceModifier.height(metrics.headerSpacing))
             }
 
-            // Liquid-Glass Display Area (Tap opens full GlassCalc app)
+            // Liquid-Glass Display Area (matches GlassDisplay 20dp rounded container & hairline stroke)
             Column(
                 modifier = GlanceModifier
                     .fillMaxWidth()
-                    .cornerRadius(16.dp)
+                    .height(metrics.displayHeight)
+                    .cornerRadius(20.dp)
                     .background(ImageProvider(themeStyle.displayBackgroundResId))
-                    .clickable(actionStartActivity<MainActivity>())
+                    .clickable(openAppAction)
                     .padding(
                         horizontal = metrics.displayHorizontalPadding,
                         vertical = metrics.displayVerticalPadding
                     ),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalAlignment = Alignment.End
             ) {
                 if (!metrics.showHeader) {
@@ -554,7 +678,7 @@ internal fun GlassCalcQuickWidgetContent(
                         Text(
                             text = if (expression.isEmpty()) "0" else expression,
                             style = TextStyle(
-                                color = colors.onSurfaceVariant,
+                                color = expressionColor,
                                 fontSize = metrics.expressionFontSize,
                                 textAlign = TextAlign.End
                             ),
@@ -566,7 +690,7 @@ internal fun GlassCalcQuickWidgetContent(
                     Text(
                         text = if (expression.isEmpty()) "0" else expression,
                         style = TextStyle(
-                            color = colors.onSurfaceVariant,
+                            color = expressionColor,
                             fontSize = metrics.expressionFontSize,
                             textAlign = TextAlign.End
                         ),
@@ -587,13 +711,13 @@ internal fun GlassCalcQuickWidgetContent(
 
             Spacer(modifier = GlanceModifier.height(metrics.displaySpacing))
 
-            // 4x5 Basic Arithmetic Keypad (Liquid-Glass & inverted accent scheme)
+            // 4x5 Basic Arithmetic Keypad (strict 1:1 circular keys centered in each grid cell)
             val rows = listOf(
-                listOf("AC" to WidgetButtonKind.ACTION, "DEL" to WidgetButtonKind.ACTION, "%" to WidgetButtonKind.OPERATOR, "÷" to WidgetButtonKind.OPERATOR),
+                listOf("AC" to WidgetButtonKind.ACTION_CLEAR, "DEL" to WidgetButtonKind.ACTION_CLEAR, "%" to WidgetButtonKind.OPERATOR, "÷" to WidgetButtonKind.OPERATOR),
                 listOf("7" to WidgetButtonKind.NUMBER, "8" to WidgetButtonKind.NUMBER, "9" to WidgetButtonKind.NUMBER, "×" to WidgetButtonKind.OPERATOR),
                 listOf("4" to WidgetButtonKind.NUMBER, "5" to WidgetButtonKind.NUMBER, "6" to WidgetButtonKind.NUMBER, "−" to WidgetButtonKind.OPERATOR),
                 listOf("1" to WidgetButtonKind.NUMBER, "2" to WidgetButtonKind.NUMBER, "3" to WidgetButtonKind.NUMBER, "+" to WidgetButtonKind.OPERATOR),
-                listOf("±" to WidgetButtonKind.ACTION, "0" to WidgetButtonKind.NUMBER, "," to WidgetButtonKind.NUMBER, "=" to WidgetButtonKind.EQUALS)
+                listOf("±" to WidgetButtonKind.OPERATOR, "0" to WidgetButtonKind.NUMBER, "," to WidgetButtonKind.NUMBER, "=" to WidgetButtonKind.EQUALS)
             )
 
             Column(
@@ -609,17 +733,20 @@ internal fun GlassCalcQuickWidgetContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         rowItems.forEach { (label, kind) ->
-                            WidgetCalcKey(
-                                label = label,
-                                kind = kind,
-                                themeStyle = themeStyle,
-                                keySpacing = metrics.keySpacing,
-                                keyCornerRadius = metrics.keyCornerRadius,
-                                keyFontSize = metrics.keyFontSize,
+                            Box(
                                 modifier = GlanceModifier
                                     .defaultWeight()
-                                    .fillMaxHeight()
-                            )
+                                    .fillMaxHeight(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                WidgetCalcKey(
+                                    label = label,
+                                    kind = kind,
+                                    themeStyle = themeStyle,
+                                    buttonSize = metrics.buttonSize,
+                                    keyFontSize = metrics.keyFontSize
+                                )
+                            }
                         }
                     }
                 }
@@ -633,25 +760,26 @@ private fun WidgetCalcKey(
     label: String,
     kind: WidgetButtonKind,
     themeStyle: WidgetThemeStyle,
-    keySpacing: Dp,
-    keyCornerRadius: Dp,
+    buttonSize: Dp,
     keyFontSize: TextUnit,
     modifier: GlanceModifier = GlanceModifier
 ) {
     val colors = GlanceTheme.colors
+    // Identical role inversion to GlassCalculatorButton: ACTION_CLEAR, OPERATOR & EQUALS share the exact same accent role
     val isInvertedAccentKey = kind != WidgetButtonKind.NUMBER
-    val bgColor = if (isInvertedAccentKey) {
-        themeStyle.accentKeyBgColor ?: colors.primary
+    val fillTintColor = if (isInvertedAccentKey) {
+        themeStyle.accentKeyTintColor ?: colors.primary
     } else {
-        themeStyle.numberKeyBgColor ?: colors.surfaceVariant
+        themeStyle.numberKeyTintColor ?: colors.surfaceVariant
     }
+    val borderTintColor = themeStyle.keyBorderTintColor ?: colors.primary
     val textColor = if (isInvertedAccentKey) {
         colors.onPrimary
     } else {
         colors.primary
     }
     val effectiveFontSize = if (label.length >= 2) {
-        (keyFontSize.value * 0.72f).sp
+        (keyFontSize.value * 0.72f).coerceAtLeast(8.5f).sp
     } else {
         keyFontSize
     }
@@ -666,29 +794,50 @@ private fun WidgetCalcKey(
         )
     }
 
-    // Outer wrapper enforces clean spacing between adjacent glass keys in RemoteViews
+    // Strict 1:1 circle (size(buttonSize) + cornerRadius(buttonSize / 2) + oval drawables) on API 26-37
     Box(
-        modifier = modifier.padding(keySpacing)
+        modifier = modifier
+            .size(buttonSize)
+            .cornerRadius(buttonSize / 2)
+            .clickable(action),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = GlanceModifier
-                .fillMaxSize()
-                .cornerRadius(keyCornerRadius)
-                .background(bgColor)
-                .clickable(action),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = label,
-                style = TextStyle(
-                    color = textColor,
-                    fontSize = effectiveFontSize,
-                    fontWeight = if (isInvertedAccentKey) FontWeight.Bold else FontWeight.Medium,
-                    textAlign = TextAlign.Center
-                ),
-                maxLines = 1
-            )
-        }
+        Image(
+            provider = ImageProvider(
+                if (isInvertedAccentKey) {
+                    R.drawable.widget_key_pill_accent
+                } else {
+                    themeStyle.numberKeyGlassResId
+                }
+            ),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            colorFilter = ColorFilter.tint(fillTintColor),
+            modifier = GlanceModifier.fillMaxSize()
+        )
+        Image(
+            provider = ImageProvider(R.drawable.widget_key_pill_sheen),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = GlanceModifier.fillMaxSize()
+        )
+        Image(
+            provider = ImageProvider(R.drawable.widget_key_pill_border),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            colorFilter = ColorFilter.tint(borderTintColor),
+            modifier = GlanceModifier.fillMaxSize()
+        )
+        Text(
+            text = label,
+            style = TextStyle(
+                color = textColor,
+                fontSize = effectiveFontSize,
+                fontWeight = if (isInvertedAccentKey) FontWeight.Bold else FontWeight.Medium,
+                textAlign = TextAlign.Center
+            ),
+            maxLines = 1
+        )
     }
 }
 
