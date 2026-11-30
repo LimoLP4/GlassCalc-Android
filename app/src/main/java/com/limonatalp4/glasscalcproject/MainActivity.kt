@@ -1,10 +1,12 @@
 package com.limonatalp4.glasscalcproject
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,25 +24,57 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.limonatalp4.glasscalcproject.ui.screens.CalculatorScreen
 import com.limonatalp4.glasscalcproject.ui.theme.GlassCalcTheme
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
+import com.limonatalp4.glasscalcproject.widget.GlassCalcWidget
 
 class MainActivity : AppCompatActivity() {
 
+    private val calculatorViewModel: CalculatorViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
+
         // Edge-to-edge support
         enableEdgeToEdge()
+        consumeWidgetIntent(intent)
 
         // Set UI first so MainActivity is not blocked during launch
         setContent {
-            GlassCalcAppRoot()
+            GlassCalcAppRoot(viewModel = calculatorViewModel)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeWidgetIntent(intent)
+    }
+
+    private fun consumeWidgetIntent(incomingIntent: Intent?) {
+        if (incomingIntent == null) return
+        val hasExpr = incomingIntent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION)
+        val hasResult = incomingIntent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT)
+        if (!hasExpr && !hasResult) return
+
+        val widgetExpression = incomingIntent.getStringExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION)
+        val widgetResult = incomingIntent.getStringExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT)
+
+        incomingIntent.removeExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION)
+        incomingIntent.removeExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT)
+        setIntent(incomingIntent)
+
+        if (!widgetExpression.isNullOrBlank()) {
+            calculatorViewModel.importFromWidget(
+                widgetExpression = widgetExpression,
+                widgetResult = widgetResult
+            )
         }
     }
 }
 
 @Composable
-fun GlassCalcAppRoot() {
-    val viewModel: CalculatorViewModel = viewModel()
+fun GlassCalcAppRoot(
+    viewModel: CalculatorViewModel = viewModel()
+) {
     val currentTheme by viewModel.currentTheme.collectAsState()
     val customAccentColor by viewModel.customAccentColor.collectAsState()
     val isPowerSaveMode by viewModel.isPowerSaveMode.collectAsState()

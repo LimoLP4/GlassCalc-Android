@@ -1,6 +1,7 @@
 package com.limonatalp4.glasscalcproject.widget
 
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.PowerManager
@@ -27,13 +28,13 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
-import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -141,13 +142,56 @@ class GlassCalcWidget : GlanceAppWidget() {
     }
 
     companion object {
+        const val EXTRA_WIDGET_EXPRESSION = "extra_widget_expression"
+        const val EXTRA_WIDGET_RESULT = "extra_widget_result"
+
         val KEY_EXPRESSION = stringPreferencesKey("widget_expression")
         val KEY_RESULT = stringPreferencesKey("widget_result")
         val KEY_JUST_CALCULATED = booleanPreferencesKey("widget_just_calculated")
         val KEY_HAS_ERROR = booleanPreferencesKey("widget_has_error")
         val PARAM_KEY = ActionParameters.Key<String>("key_value")
+        val PARAM_WIDGET_EXPRESSION = ActionParameters.Key<String>(EXTRA_WIDGET_EXPRESSION)
+        val PARAM_WIDGET_RESULT = ActionParameters.Key<String>(EXTRA_WIDGET_RESULT)
 
         private val widgetUpdateScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        internal fun createOpenAppIntent(
+            context: Context,
+            expression: String,
+            result: String?,
+            hasError: Boolean = false
+        ): Intent {
+            val appContext = context.applicationContext ?: context
+            return Intent(appContext, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                if (expression.isNotBlank()) {
+                    putExtra(EXTRA_WIDGET_EXPRESSION, expression)
+                    if (!hasError && !result.isNullOrBlank()) {
+                        putExtra(EXTRA_WIDGET_RESULT, result)
+                    }
+                }
+            }
+        }
+
+        internal fun createOpenAppActionParameters(
+            expression: String,
+            result: String?,
+            hasError: Boolean = false
+        ): ActionParameters {
+            if (expression.isBlank()) return actionParametersOf()
+            return if (!hasError && !result.isNullOrBlank()) {
+                actionParametersOf(
+                    PARAM_WIDGET_EXPRESSION to expression,
+                    PARAM_WIDGET_RESULT to result
+                )
+            } else {
+                actionParametersOf(
+                    PARAM_WIDGET_EXPRESSION to expression
+                )
+            }
+        }
 
         suspend fun updateAllWidgets(context: Context) {
             val appContext = context.applicationContext ?: context
@@ -546,7 +590,18 @@ internal fun GlassCalcQuickWidgetContent(
     val size = LocalSize.current
     val metrics = resolveWidgetMetrics(size)
     val colors = GlanceTheme.colors
-    val openAppAction = actionStartActivity<MainActivity>()
+    val openAppIntent = GlassCalcWidget.createOpenAppIntent(
+        context = context,
+        expression = expression,
+        result = result,
+        hasError = hasError
+    )
+    val openAppParameters = GlassCalcWidget.createOpenAppActionParameters(
+        expression = expression,
+        result = result,
+        hasError = hasError
+    )
+    val openAppAction = actionStartActivity(openAppIntent, openAppParameters)
 
     val rootModifier = if (Build.VERSION.SDK_INT >= 31) {
         GlanceModifier

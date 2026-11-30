@@ -8,9 +8,11 @@ import android.os.PowerManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.glance.action.actionParametersOf
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.preferences.WidgetAppSettings
+import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
 import com.limonatalp4.glasscalcproject.widget.GlassCalcWidget
 import com.limonatalp4.glasscalcproject.widget.GlassCalcWidgetReceiver
 import com.limonatalp4.glasscalcproject.widget.WidgetAppendKeyAction
@@ -28,8 +30,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import android.os.Looper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -241,5 +246,91 @@ class GlassCalcWidgetTest {
         val wideMaxCellHeight = (wideAvailHeight / 5f) - wideShort.keySpacing.value * 2f
         assertEquals(wideMaxCellHeight, wideShort.buttonSize.value, 0.01f)
         assertTrue(wideShort.buttonSize.value * 5f < 190f)
+    }
+
+    @Test
+    fun openAppIntentAndParametersContainFlagsAndWidgetExtras() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val intent = GlassCalcWidget.createOpenAppIntent(
+            context = context,
+            expression = "12+8",
+            result = "20",
+            hasError = false
+        )
+        val expectedFlags = Intent.FLAG_ACTIVITY_NEW_TASK or
+            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+            Intent.FLAG_ACTIVITY_SINGLE_TOP
+        assertEquals(expectedFlags, intent.flags and expectedFlags)
+        assertEquals("12+8", intent.getStringExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION))
+        assertEquals("20", intent.getStringExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT))
+
+        val params = GlassCalcWidget.createOpenAppActionParameters(
+            expression = "12+8",
+            result = "20",
+            hasError = false
+        )
+        assertEquals("12+8", params[GlassCalcWidget.PARAM_WIDGET_EXPRESSION])
+        assertEquals("20", params[GlassCalcWidget.PARAM_WIDGET_RESULT])
+
+        val errorIntent = GlassCalcWidget.createOpenAppIntent(
+            context = context,
+            expression = "5÷0",
+            result = "Fehler",
+            hasError = true
+        )
+        assertEquals("5÷0", errorIntent.getStringExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION))
+        assertFalse(errorIntent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT))
+
+        val emptyIntent = GlassCalcWidget.createOpenAppIntent(
+            context = context,
+            expression = "",
+            result = "0",
+            hasError = false
+        )
+        assertFalse(emptyIntent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION))
+    }
+
+    @Test
+    fun mainActivityImportsWidgetExpressionOnColdStartWarmStartAndConsumesExtraOnce() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val coldIntent = GlassCalcWidget.createOpenAppIntent(
+            context = context,
+            expression = "12+8",
+            result = "20",
+            hasError = false
+        )
+
+        val controller = Robolectric.buildActivity(MainActivity::class.java, coldIntent)
+        val activity = controller.setup().get()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        val vm = ViewModelProvider(activity)[CalculatorViewModel::class.java]
+        assertEquals("12+8", vm.displayState.value.expression)
+        assertEquals(4, vm.displayState.value.cursorPosition)
+        assertEquals("20", vm.displayState.value.result)
+        assertFalse(activity.intent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION))
+        assertFalse(activity.intent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT))
+
+        // Simulate user editing after import; recreating must NOT re-apply old widget extra
+        vm.onCharacterInput("1")
+        assertEquals("12+81", vm.displayState.value.expression)
+        controller.recreate()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("12+81", vm.displayState.value.expression)
+
+        // Warm start via onNewIntent updates expression and clears extra
+        val warmIntent = GlassCalcWidget.createOpenAppIntent(
+            context = context,
+            expression = "9×7",
+            result = "63",
+            hasError = false
+        )
+        controller.newIntent(warmIntent)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("9×7", vm.displayState.value.expression)
+        assertEquals(3, vm.displayState.value.cursorPosition)
+        assertEquals("63", vm.displayState.value.result)
+        assertFalse(activity.intent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION))
+        assertFalse(activity.intent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT))
     }
 }

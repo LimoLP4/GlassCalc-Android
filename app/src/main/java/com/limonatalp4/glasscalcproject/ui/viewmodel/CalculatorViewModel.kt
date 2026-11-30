@@ -168,6 +168,31 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         tryLivePreview(expr = snapshot.expression, targetRevision = rev)
     }
 
+    fun importFromWidget(widgetExpression: String?, widgetResult: String? = null) {
+        val cleanedExpr = widgetExpression?.trim().orEmpty()
+        if (cleanedExpr.isEmpty()) return
+
+        val cleanedResult = widgetResult?.trim()
+            ?.takeIf { it.isNotEmpty() && !it.equals("Error", ignoreCase = true) }
+            ?: "0"
+
+        previewJob?.cancel()
+        equalsJob?.cancel()
+        val (snapshot, rev) = updateDisplayState {
+            justCalculated = false
+            CalculatorDisplayState(
+                expression = cleanedExpr,
+                cursorPosition = cleanedExpr.length,
+                result = cleanedResult,
+                errorMessage = null
+            )
+        }
+        tryLivePreview(expr = snapshot.expression, targetRevision = rev)
+        viewModelScope.launch(Dispatchers.IO) {
+            preferences.saveCalculationState(snapshot.expression, snapshot.result)
+        }
+    }
+
     fun applyGraphPointToCalculator(x: Double, y: Double) {
         if (!x.isFinite() || !y.isFinite()) return
         val xFormatted = formatGraphCoordinate(x)
@@ -397,7 +422,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 val (savedExpr, savedRes) = preferences.savedStateFlow.first()
                 if (savedExpr.isNotEmpty()) {
                     synchronized(displayStateLock) {
-                        if (_displayState.value.expression.isEmpty()) {
+                        if (_displayState.value.expression.isEmpty() && inputRevision.get() == 0L) {
                             inputRevision.incrementAndGet()
                             publishDisplayStateLocked(
                                 CalculatorDisplayState(
