@@ -376,7 +376,7 @@ private fun GlassDisplayContent(
         animationSpec = tween(durationMillis = 130, easing = FastOutSlowInEasing),
         label = "display_expr_color"
     )
-    val resultColor = colorScheme.onSurface
+    val resultColor = MaterialTheme.colorScheme.primary
     val displayBorder = glassProps.containerBorderStroke
     val displayBackgroundColor = remember(glassProps.isTiefschwarz) {
         if (glassProps.isTiefschwarz) Color.Black else null
@@ -907,7 +907,7 @@ private fun BlinkingFallbackCursor(
 private fun DisplayResultText(
     result: String,
     isCompact: Boolean,
-    resultColor: Color
+    resultColor: Color = MaterialTheme.colorScheme.primary
 ) {
     val resultTopPadding = if (isCompact) 2.dp else 4.dp
     val resultMinHeight = if (isCompact) 32.dp else 50.dp
@@ -946,6 +946,7 @@ private fun DisplayResultText(
         ) { targetResult ->
             Text(
                 text = targetResult,
+                color = resultColor,
                 style = resultTextStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
