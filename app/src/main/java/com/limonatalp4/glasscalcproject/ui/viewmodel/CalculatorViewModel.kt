@@ -485,14 +485,15 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             }
         }
 
-        // Load initial history once from DataStore without overwriting optimistic updates
+        // Observe history continuously from DataStore without overwriting optimistic updates
         viewModelScope.launch {
-            runCatching {
-                val stored = preferences.historyFlow.first()
+            preferences.historyFlow.collect { stored ->
                 if (!isHistoryCleared && stored.isNotEmpty()) {
                     val currentLocal = _history.value
                     val merged = (currentLocal + stored.filter { s -> currentLocal.none { it.id == s.id } }).take(20)
-                    _history.value = merged
+                    if (merged != currentLocal) {
+                        _history.value = merged
+                    }
                 }
             }
         }

@@ -321,6 +321,12 @@ class GlassCalcPreferences(private val context: Context) {
             context.dataStore.edit { prefs ->
                 val raw = prefs[PreferencesKeys.CALCULATION_HISTORY] ?: "[]"
                 val currentList = parseHistoryJson(raw).toMutableList()
+                if (currentList.isNotEmpty() &&
+                    currentList[0].expression.trim() == item.expression.trim() &&
+                    currentList[0].result.trim() == item.result.trim()
+                ) {
+                    return@edit
+                }
                 currentList.add(0, item)
                 val trimmed = currentList.take(20)
                 prefs[PreferencesKeys.CALCULATION_HISTORY] = serializeHistoryJson(trimmed)

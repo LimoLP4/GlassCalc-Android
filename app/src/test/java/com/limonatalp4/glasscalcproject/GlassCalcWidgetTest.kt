@@ -435,4 +435,83 @@ class GlassCalcWidgetTest {
         assertEquals("", clearExpr)
         assertEquals("0", clearRes)
     }
+
+    @Test
+    fun archiveComplexFormulaBeforeWidgetOverwriteAndDeduplicate() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = GlassCalcPreferences(context)
+        prefs.clearHistory()
+
+        // 1. Simulate main app holding a complex formula in DataStore
+        prefs.saveCalculationState("sin(30) + √16", "4.5")
+        val initialHistory = prefs.historyFlow.first()
+        assertTrue(initialHistory.isEmpty())
+
+        // 2. User starts typing on the homescreen widget: first key "7"
+        WidgetSyncHelper.syncWidgetAction(
+            context = context,
+            expression = "7",
+            result = "7",
+            hasError = false,
+            justCalculated = false
+        )
+
+        // The complex formula must now be archived into history!
+        val historyAfterFirstKey = prefs.historyFlow.first()
+        assertEquals(1, historyAfterFirstKey.size)
+        assertEquals("sin(30) + √16", historyAfterFirstKey[0].expression)
+        assertEquals("4.5", historyAfterFirstKey[0].result)
+
+        // 3. User continues typing on the widget: "+" then "3"
+        WidgetSyncHelper.syncWidgetAction(
+            context = context,
+            expression = "7+",
+            result = "7",
+            hasError = false,
+            justCalculated = false
+        )
+        WidgetSyncHelper.syncWidgetAction(
+            context = context,
+            expression = "7+3",
+            result = "10",
+            hasError = false,
+            justCalculated = false
+        )
+
+        // History must NOT contain duplicates: still exactly 1 entry!
+        val historyAfterContinuousTyping = prefs.historyFlow.first()
+        assertEquals(1, historyAfterContinuousTyping.size)
+        assertEquals("sin(30) + √16", historyAfterContinuousTyping[0].expression)
+
+        // DataStore must now reflect the widget's current calculation
+        val (currentExpr, currentRes) = prefs.savedStateFlow.first()
+        assertEquals("7+3", currentExpr)
+        assertEquals("10", currentRes)
+
+        // 4. Overwriting a simple widget formula with another simple input must NOT add simple un-evaluated formulas to history
+        WidgetSyncHelper.syncWidgetAction(
+            context = context,
+            expression = "9",
+            result = "9",
+            hasError = false,
+            justCalculated = false
+        )
+        val historyAfterSimpleOverwrite = prefs.historyFlow.first()
+        assertEquals(1, historyAfterSimpleOverwrite.size)
+
+        // 5. If main app again holds a new complex formula and user taps AC in widget, it is also archived
+        prefs.saveCalculationState("ln(20) × π", "9.411")
+        WidgetSyncHelper.syncWidgetAction(
+            context = context,
+            expression = "",
+            result = "0",
+            hasError = false,
+            justCalculated = false
+        )
+        val historyAfterComplexClear = prefs.historyFlow.first()
+        assertEquals(2, historyAfterComplexClear.size)
+        assertEquals("ln(20) × π", historyAfterComplexClear[0].expression)
+        assertEquals("9.411", historyAfterComplexClear[0].result)
+        assertEquals("sin(30) + √16", historyAfterComplexClear[1].expression)
+    }
 }
