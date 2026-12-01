@@ -623,7 +623,7 @@
     <string name="qs_tile_requires_android_13">На Android ниже 13 добавьте плитку через меню изменения быстрых настроек.</string>
     <string name="settings_keywords_info_qs_tile">плитка,быстрые настройки,quick settings,tile,ярлык</string>
     <string name="widget_quick_calc_name">Быстрый калькулятор GlassCalc</string>
-    <string name="widget_quick_calc_desc">Компактный виджет в стиле Liquid-Glass для главного экрана.</string>
+    <string name="widget_quick_calc_desc">Компактный виджет в стиле Liquid-Glass для главного экрана (поддерживает размеры 2x2, 3x4, 3x6 и 4x2).</string>
     <string name="widget_open_app_desc">Открыть GlassCalc</string>
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">Актуальные курсы валют предоставляются через Frankfurter API</string>

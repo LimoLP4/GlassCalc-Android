@@ -623,7 +623,7 @@
     <string name="qs_tile_requires_android_13">Auf Geräten unter Android 13 bitte über das Bearbeiten-Menü der Schnelleinstellungen hinzufügen.</string>
     <string name="settings_keywords_info_qs_tile">kachel,schnelleinstellungen,quick settings,tile,statusleiste,shortcut</string>
     <string name="widget_quick_calc_name">GlassCalc Schnellrechner</string>
-    <string name="widget_quick_calc_desc">Kompakter Taschenrechner im Liquid-Glass-Design für den Startbildschirm.</string>
+    <string name="widget_quick_calc_desc">Kompakter Taschenrechner im Liquid-Glass-Design für den Startbildschirm (unterstützt flexible Größen wie 2x2, 3x4, 3x6 und 4x2).</string>
     <string name="widget_open_app_desc">GlassCalc öffnen</string>
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">Live-Wechselkurse bereitgestellt durch die Frankfurter API</string>

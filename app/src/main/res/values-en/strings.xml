@@ -623,7 +623,7 @@
     <string name="qs_tile_requires_android_13">On Android versions below 13, please add the tile via the Quick Settings edit menu.</string>
     <string name="settings_keywords_info_qs_tile">tile,quick settings,status bar,shortcut</string>
     <string name="widget_quick_calc_name">GlassCalc Quick Calculator</string>
-    <string name="widget_quick_calc_desc">Compact Liquid-Glass calculator widget for your home screen.</string>
+    <string name="widget_quick_calc_desc">Compact Liquid Glass calculator widget for your home screen (supports flexible sizes such as 2x2, 3x4, 3x6, and 4x2).</string>
     <string name="widget_open_app_desc">Open GlassCalc</string>
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">Live exchange rates provided by the Frankfurter API</string>

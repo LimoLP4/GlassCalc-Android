@@ -623,7 +623,7 @@
     <string name="qs_tile_requires_android_13">Android 13 ghorgh bISaH, Quick Settings choHmeH yIchel.</string>
     <string name="settings_keywords_info_qs_tile">tile,quick settings,kachel,schnelleinstellungen</string>
     <string name="widget_quick_calc_name">GlassCalc nom toghtaH</string>
-    <string name="widget_quick_calc_desc">Liquid-Glass toghtaH widget.</string>
+    <string name="widget_quick_calc_desc">Liquid-Glass toghtaH widget (2x2, 3x4, 3x6, 4x2).</string>
     <string name="widget_open_app_desc">GlassCalc yIpoSmoH</string>
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">Frankfurter API vo\' Huch De\' chu\' noblu\'</string>

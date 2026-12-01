@@ -623,7 +623,7 @@
     <string name="qs_tile_requires_android_13">在 Android 13 以下版本中，请通过快捷设置编辑菜单添加。</string>
     <string name="settings_keywords_info_qs_tile">磁贴,快捷设置,quick settings,tile,状态栏</string>
     <string name="widget_quick_calc_name">GlassCalc 快捷计算器</string>
-    <string name="widget_quick_calc_desc">适用于主屏幕的 Liquid-Glass 风格紧凑型计算器微件。</string>
+    <string name="widget_quick_calc_desc">适用于主屏幕的 Liquid-Glass 风格紧凑型计算器微件（支持 2x2、3x4、3x6 和 4x2 等灵活尺寸）。</string>
     <string name="widget_open_app_desc">打开 GlassCalc</string>
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">由 Frankfurter API 提供的实时汇率</string>

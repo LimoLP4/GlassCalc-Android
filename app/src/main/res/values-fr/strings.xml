@@ -623,7 +623,7 @@
     <string name="qs_tile_requires_android_13">Sous Android 12 ou antérieur, ajoutez la vignette via le menu Modifier des Paramètres rapides.</string>
     <string name="settings_keywords_info_qs_tile">vignette,tuile,paramètres rapides,quick settings,tile,raccourci</string>
     <string name="widget_quick_calc_name">Calculatrice rapide GlassCalc</string>
-    <string name="widget_quick_calc_desc">Widget compact Liquid-Glass pour votre écran d\'accueil.</string>
+    <string name="widget_quick_calc_desc">Widget compact Liquid-Glass pour votre écran d\'accueil (tailles flexibles 2x2, 3x4, 3x6 et 4x2).</string>
     <string name="widget_open_app_desc">Ouvrir GlassCalc</string>
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">Taux de change en direct fournis par Frankfurter API</string>

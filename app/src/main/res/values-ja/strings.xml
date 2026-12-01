@@ -623,7 +623,7 @@
     <string name="qs_tile_requires_android_13">Android 13未満では、クイック設定の編集メニューから追加してください。</string>
     <string name="settings_keywords_info_qs_tile">タイル,クイック設定,quick settings,tile,ショートカット</string>
     <string name="widget_quick_calc_name">GlassCalc クイック電卓</string>
-    <string name="widget_quick_calc_desc">ホーム画面向けのLiquid-Glassデザインのコンパクト電卓ウィジェット。</string>
+    <string name="widget_quick_calc_desc">ホーム画面向けのLiquid-Glassデザインのコンパクト電卓ウィジェット（2x2、3x4、3x6、4x2などのサイズに対応）。</string>
     <string name="widget_open_app_desc">GlassCalcを開く</string>
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">Frankfurter API によって提供されるリアルタイム為替レート</string>

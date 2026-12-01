@@ -18,8 +18,8 @@ android {
     applicationId = "com.limonatalp4.glasscalcproject"
     minSdk = 26
     targetSdk = 37
-    versionCode = 22
-    versionName = "1.3.9"
+    versionCode = 23
+    versionName = "1.4.0"
 
     ndk {
       abiFilters += listOf("arm64-v8a", "armeabi-v7a")

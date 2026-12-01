@@ -623,7 +623,7 @@
     <string name="qs_tile_requires_android_13">Android 13 से नीचे के वर्ज़न पर, त्वरित सेटिंग्स के संपादन मेनू से जोड़ें।</string>
     <string name="settings_keywords_info_qs_tile">टाइल,त्वरित सेटिंग,quick settings,tile</string>
     <string name="widget_quick_calc_name">GlassCalc त्वरित कैलकुलेटर</string>
-    <string name="widget_quick_calc_desc">होम स्क्रीन के लिए Liquid-Glass डिज़ाइन वाला कॉम्पैक्ट कैलकुलेटर विजेट।</string>
+    <string name="widget_quick_calc_desc">होम स्क्रीन के लिए Liquid-Glass डिज़ाइन वाला कॉम्पैक्ट कैलकुलेटर विजेट (2x2, 3x4, 3x6 और 4x2 जैसे लचीले आकारों का समर्थन करता है)।</string>
     <string name="widget_open_app_desc">GlassCalc खोलें</string>
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">Frankfurter API द्वारा प्रदान की गई लाइव विनिमय दरें</string>

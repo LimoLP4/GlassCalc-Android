@@ -623,7 +623,7 @@
     <string name="qs_tile_requires_android_13">En versiones anteriores a Android 13, añádelo desde el menú de edición de Ajustes rápidos.</string>
     <string name="settings_keywords_info_qs_tile">mosaico,ajustes rápidos,tile,barra de estado,acceso directo</string>
     <string name="widget_quick_calc_name">Calculadora rápida GlassCalc</string>
-    <string name="widget_quick_calc_desc">Widget compacto con diseño Liquid-Glass para la pantalla de inicio.</string>
+    <string name="widget_quick_calc_desc">Widget compacto con diseño Liquid-Glass para la pantalla de inicio (compatible con tamaños flexibles como 2x2, 3x4, 3x6 y 4x2).</string>
     <string name="widget_open_app_desc">Abrir GlassCalc</string>
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">Tipos de cambio en directo proporcionados por Frankfurter API</string>
