@@ -115,18 +115,15 @@ class GlassCalcWidgetTest {
         val responsive = widget.sizeMode as androidx.glance.appwidget.SizeMode.Responsive
         assertEquals(GlassCalcWidget.RESPONSIVE_SIZES, responsive.sizes)
         assertTrue(responsive.sizes.contains(GlassCalcWidget.SMALL_WIDGET_SIZE))
-        assertTrue(responsive.sizes.contains(GlassCalcWidget.MEDIUM_NARROW_WIDGET_SIZE))
         assertTrue(responsive.sizes.contains(GlassCalcWidget.MEDIUM_WIDGET_SIZE))
         assertTrue(responsive.sizes.contains(GlassCalcWidget.WIDE_SHORT_WIDGET_SIZE))
-        assertTrue(responsive.sizes.contains(GlassCalcWidget.LARGE_WIDGET_SIZE))
+        assertTrue(responsive.sizes.contains(GlassCalcWidget.LARGE_4X4_WIDGET_SIZE))
+        assertTrue(responsive.sizes.contains(GlassCalcWidget.LARGE_4X5_WIDGET_SIZE))
+        assertTrue(responsive.sizes.contains(GlassCalcWidget.XLARGE_4X6_WIDGET_SIZE))
 
         assertEquals(
             com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.SMALL,
             com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.SMALL_WIDGET_SIZE)
-        )
-        assertEquals(
-            com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.MEDIUM,
-            com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.MEDIUM_NARROW_WIDGET_SIZE)
         )
         assertEquals(
             com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.MEDIUM,
@@ -137,9 +134,147 @@ class GlassCalcWidgetTest {
             com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.WIDE_SHORT_WIDGET_SIZE)
         )
         assertEquals(
-            com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.LARGE,
-            com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.LARGE_WIDGET_SIZE)
+            com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.LARGE_4X4,
+            com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.LARGE_4X4_WIDGET_SIZE)
         )
+        assertEquals(
+            com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.LARGE_4X5,
+            com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.LARGE_4X5_WIDGET_SIZE)
+        )
+        assertEquals(
+            com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.XLARGE_4X6,
+            com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.XLARGE_4X6_WIDGET_SIZE)
+        )
+    }
+
+    @OptIn(androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi::class)
+    @Test
+    fun remoteViewsDistributesAllKeypadRowsAndBottomRowZeroKeyEvenly() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val themeStyle = resolveWidgetThemeStyle(
+            context = context,
+            settings = WidgetAppSettings(savedTheme = AppTheme.STANDARD_DARK),
+            powerSaveOverride = false,
+            systemDarkOverride = true
+        )
+
+        val testSizes = listOf(
+            GlassCalcWidget.SMALL_WIDGET_SIZE,
+            GlassCalcWidget.MEDIUM_WIDGET_SIZE,
+            GlassCalcWidget.WIDE_SHORT_WIDGET_SIZE,
+            GlassCalcWidget.LARGE_4X4_WIDGET_SIZE,
+            GlassCalcWidget.LARGE_4X5_WIDGET_SIZE,
+            GlassCalcWidget.XLARGE_4X6_WIDGET_SIZE
+        )
+
+        testSizes.forEach { dpSize ->
+            val remoteViews = androidx.glance.appwidget.GlanceRemoteViews().compose(
+                context = context,
+                size = dpSize
+            ) {
+                androidx.glance.GlanceTheme(colors = themeStyle.colorProviders!!) {
+                    com.limonatalp4.glasscalcproject.widget.GlassCalcQuickWidgetContent(
+                        context = context,
+                        expression = "12+8",
+                        result = "20",
+                        hasError = false,
+                        themeStyle = themeStyle
+                    )
+                }
+            }.remoteViews
+
+            val density = context.resources.displayMetrics.density
+            val widthPx = (dpSize.width.value * density).toInt()
+            val heightPx = (dpSize.height.value * density).toInt()
+            val host = android.widget.FrameLayout(context)
+            val view = remoteViews.apply(context, host)
+            view.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(widthPx, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(heightPx, android.view.View.MeasureSpec.EXACTLY)
+            )
+            view.layout(0, 0, widthPx, heightPx)
+
+            val keypadRows = mutableListOf<android.widget.LinearLayout>()
+            fun collectRows(v: android.view.View) {
+                if (v is android.widget.LinearLayout &&
+                    v.orientation == android.widget.LinearLayout.HORIZONTAL &&
+                    v.childCount == 4
+                ) {
+                    val labels = (0 until v.childCount).mapNotNull { idx ->
+                        findFirstTextView(v.getChildAt(idx))?.text?.toString()
+                    }
+                    if (labels.size == 4) {
+                        keypadRows.add(v)
+                    }
+                }
+                if (v is android.view.ViewGroup) {
+                    for (i in 0 until v.childCount) {
+                        collectRows(v.getChildAt(i))
+                    }
+                }
+            }
+            collectRows(view)
+
+            assertEquals("Expected 5 4-column rows for $dpSize", 5, keypadRows.size)
+            val bottomRowLabels = (0 until 4).map { findFirstTextView(keypadRows.last().getChildAt(it))?.text?.toString() }
+            assertEquals(listOf("±", "0", ",", "="), bottomRowLabels)
+
+            val firstRow = keypadRows.first()
+            val expectedColumnWidths = (0 until 4).map { firstRow.getChildAt(it).width }
+            val expectedColumnLefts = (0 until 4).map { firstRow.getChildAt(it).left }
+
+            keypadRows.forEachIndexed { rowIndex, row ->
+                for (col in 0 until 4) {
+                    val cell = row.getChildAt(col)
+                    val lp = cell.layoutParams as android.widget.LinearLayout.LayoutParams
+                    val tv = findFirstTextView(cell)
+                    val label = tv?.text?.toString()
+                    assertEquals(
+                        "Row $rowIndex col $col ($label) must use 0px width with weight=1f for $dpSize",
+                        0,
+                        lp.width
+                    )
+                    assertEquals(
+                        "Row $rowIndex col $col ($label) must use equal weight=1f for $dpSize",
+                        1f,
+                        lp.weight,
+                        0.01f
+                    )
+                    assertTrue(
+                        "Row $rowIndex col $col ($label) width=${cell.width} should match col 0 width=${expectedColumnWidths[0]} for $dpSize",
+                        kotlin.math.abs(cell.width - expectedColumnWidths[0]) <= 2
+                    )
+                    assertTrue(
+                        "Row $rowIndex col $col ($label) left=${cell.left} should align with row 0 col $col left=${expectedColumnLefts[col]} for $dpSize",
+                        kotlin.math.abs(cell.left - expectedColumnLefts[col]) <= 2
+                    )
+                    if (tv != null) {
+                        val row0Tv = findFirstTextView(firstRow.getChildAt(col))!!
+                        val tvLocation = IntArray(2)
+                        val row0TvLocation = IntArray(2)
+                        tv.getLocationInWindow(tvLocation)
+                        row0Tv.getLocationInWindow(row0TvLocation)
+                        val tvCenter = tvLocation[0] + tv.width / 2f
+                        val row0TvCenter = row0TvLocation[0] + row0Tv.width / 2f
+                        assertTrue(
+                            "Row $rowIndex col $col ($label) text center ($tvCenter) must match row 0 col $col ($row0TvCenter) within 2px",
+                            kotlin.math.abs(tvCenter - row0TvCenter) <= 2f
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun findFirstTextView(view: android.view.View): android.widget.TextView? {
+        if (view is android.widget.TextView) return view
+        if (view is android.view.ViewGroup) {
+            for (i in 0 until view.childCount) {
+                val found = findFirstTextView(view.getChildAt(i))
+                if (found != null) return found
+            }
+        }
+        return null
     }
 
     @Test
@@ -291,13 +426,14 @@ class GlassCalcWidgetTest {
             androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(150f), androidx.compose.ui.unit.Dp(200f))
         )
         assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.SMALL, smallStyle.layoutMode)
-        assertTrue(smallStyle.resultFontSize.value >= 16f)
+        assertTrue(smallStyle.displayHeight.value >= 40f)
+        assertTrue(smallStyle.resultFontSize.value >= 14f)
 
-        val mediumNarrowStyle = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
-            androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(150f), androidx.compose.ui.unit.Dp(300f))
+        val mediumStyle = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
+            androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(150f), androidx.compose.ui.unit.Dp(240f))
         )
-        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.MEDIUM, mediumNarrowStyle.layoutMode)
-        assertTrue(mediumNarrowStyle.keyFontSize.value >= smallStyle.keyFontSize.value)
+        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.MEDIUM, mediumStyle.layoutMode)
+        assertTrue(mediumStyle.displayHeight.value > smallStyle.displayHeight.value)
 
         val wideShortStyle = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
             androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(320f), androidx.compose.ui.unit.Dp(180f))
@@ -305,12 +441,23 @@ class GlassCalcWidgetTest {
         assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.WIDE_SHORT, wideShortStyle.layoutMode)
         assertTrue(wideShortStyle.headerHeight.value >= 20f)
 
-        val largeStyle = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
+        val large4x4Style = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
+            androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(250f), androidx.compose.ui.unit.Dp(270f))
+        )
+        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.LARGE_4X4, large4x4Style.layoutMode)
+
+        val large4x5Style = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
+            androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(240f), androidx.compose.ui.unit.Dp(350f))
+        )
+        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.LARGE_4X5, large4x5Style.layoutMode)
+        assertTrue(large4x5Style.displayHeight.value > large4x4Style.displayHeight.value)
+
+        val xlarge4x6Style = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
             androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(280f), androidx.compose.ui.unit.Dp(420f))
         )
-        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.LARGE, largeStyle.layoutMode)
-        assertTrue(largeStyle.resultFontSize.value > smallStyle.resultFontSize.value)
-        assertTrue(largeStyle.keyFontSize.value > mediumNarrowStyle.keyFontSize.value)
+        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.XLARGE_4X6, xlarge4x6Style.layoutMode)
+        assertTrue(xlarge4x6Style.displayHeight.value > large4x5Style.displayHeight.value)
+        assertTrue(xlarge4x6Style.keyFontSize.value > mediumStyle.keyFontSize.value)
     }
 
     @Test
