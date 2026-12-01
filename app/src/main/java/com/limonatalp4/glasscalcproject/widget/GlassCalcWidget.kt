@@ -159,16 +159,16 @@ class GlassCalcWidget : GlanceAppWidget() {
 
     companion object {
         val SMALL_WIDGET_SIZE = DpSize(150.dp, 160.dp)
-        val STANDARD_WIDGET_SIZE = DpSize(210.dp, 240.dp)
-        val WIDE_SHORT_WIDGET_SIZE = DpSize(300.dp, 160.dp)
-        val TALL_WIDGET_SIZE = DpSize(220.dp, 380.dp)
-        val LARGE_WIDGET_SIZE = DpSize(320.dp, 360.dp)
+        val MEDIUM_NARROW_WIDGET_SIZE = DpSize(150.dp, 260.dp)
+        val MEDIUM_WIDGET_SIZE = DpSize(200.dp, 250.dp)
+        val WIDE_SHORT_WIDGET_SIZE = DpSize(270.dp, 150.dp)
+        val LARGE_WIDGET_SIZE = DpSize(220.dp, 340.dp)
 
         val RESPONSIVE_SIZES = setOf(
             SMALL_WIDGET_SIZE,
-            STANDARD_WIDGET_SIZE,
+            MEDIUM_NARROW_WIDGET_SIZE,
+            MEDIUM_WIDGET_SIZE,
             WIDE_SHORT_WIDGET_SIZE,
-            TALL_WIDGET_SIZE,
             LARGE_WIDGET_SIZE
         )
 
@@ -510,147 +510,113 @@ private fun readPowerSaveMode(context: Context): Boolean {
     }.getOrDefault(false)
 }
 
-internal data class WidgetMetrics(
-    val isHorizontalSplit: Boolean,
+internal enum class WidgetLayoutMode {
+    SMALL,
+    MEDIUM,
+    WIDE_SHORT,
+    LARGE
+}
+
+internal data class WidgetResponsiveStyle(
+    val layoutMode: WidgetLayoutMode,
     val outerPadding: Dp,
-    val showHeader: Boolean,
-    val headerHeight: Dp,
-    val headerSpacing: Dp,
-    val leftPaneWidth: Dp,
-    val paneSpacing: Dp,
-    val displayHeight: Dp,
+    val sectionSpacing: Dp,
+    val cellPadding: Dp,
     val displayCornerRadius: Dp,
-    val displaySpacing: Dp,
-    val displayVerticalPadding: Dp,
     val displayHorizontalPadding: Dp,
+    val displayVerticalPadding: Dp,
+    val headerHeight: Dp,
     val expressionFontSize: TextUnit,
     val resultFontSize: TextUnit,
-    val keySpacing: Dp,
-    val cellWidth: Dp,
-    val cellHeight: Dp,
-    val keypadWidth: Dp,
-    val keypadHeight: Dp,
-    val buttonSize: Dp,
     val keyFontSize: TextUnit
 )
 
-internal fun resolveWidgetMetrics(size: DpSize): WidgetMetrics {
-    val safeWidth = if (size.width.value.isFinite() && size.width > 0.dp) size.width else 210.dp
-    val safeHeight = if (size.height.value.isFinite() && size.height > 0.dp) size.height else 240.dp
-
-    val isHorizontalSplit = safeWidth >= 240.dp &&
-        safeHeight < 230.dp &&
+internal fun resolveWidgetLayoutMode(size: DpSize): WidgetLayoutMode {
+    val safeWidth = if (size.width.value.isFinite() && size.width > 0.dp) size.width else 200.dp
+    val safeHeight = if (size.height.value.isFinite() && size.height > 0.dp) size.height else 250.dp
+    val isWideShort = safeWidth >= 240.dp &&
+        safeHeight < 220.dp &&
         (safeWidth.value / safeHeight.value) >= 1.35f
+    return when {
+        isWideShort -> WidgetLayoutMode.WIDE_SHORT
+        safeHeight < 230.dp -> WidgetLayoutMode.SMALL
+        safeWidth >= 215.dp && safeHeight >= 320.dp -> WidgetLayoutMode.LARGE
+        else -> WidgetLayoutMode.MEDIUM
+    }
+}
 
-    val outerPadding = (minOf(safeWidth, safeHeight) * 0.032f).coerceIn(5.dp, 12.dp)
-    val innerWidth = (safeWidth - outerPadding * 2).coerceAtLeast(88.dp)
-    val innerHeight = (safeHeight - outerPadding * 2).coerceAtLeast(92.dp)
-
-    if (isHorizontalSplit) {
-        val paneSpacing = (innerWidth * 0.025f).coerceIn(6.dp, 12.dp)
-        val showHeader = innerHeight >= 115.dp
-        val headerHeight = if (showHeader) (innerHeight * 0.14f).coerceIn(20.dp, 26.dp) else 0.dp
-        val headerSpacing = if (showHeader) (innerHeight * 0.025f).coerceIn(3.dp, 6.dp) else 0.dp
-
-        val maxKeypadAreaWidth = ((innerWidth - paneSpacing) * 0.58f).coerceAtLeast(80.dp)
-        val rawCellHeight = (innerHeight / 5f).coerceAtMost(52.dp)
-        val rawCellWidth = minOf(maxKeypadAreaWidth / 4f, rawCellHeight * 1.18f)
-        val baseSize = minOf(rawCellWidth, rawCellHeight)
-        val keySpacing = (baseSize * 0.06f).coerceIn(1.2.dp, 4.dp)
-        val buttonSize = (baseSize - keySpacing * 2).coerceAtLeast(16.dp)
-        val keypadWidth = rawCellWidth * 4f
-        val keypadHeight = rawCellHeight * 5f
-
-        val leftPaneWidth = (innerWidth - keypadWidth - paneSpacing).coerceAtLeast(84.dp)
-        val displayHeight = (innerHeight - headerHeight - headerSpacing).coerceAtLeast(48.dp)
-        val displayCornerRadius = (minOf(leftPaneWidth, displayHeight) * 0.16f).coerceIn(14.dp, 22.dp)
-        val displayHorizontalPadding = (leftPaneWidth * 0.07f).coerceIn(8.dp, 14.dp)
-        val displayVerticalPadding = (displayHeight * 0.08f).coerceIn(4.dp, 10.dp)
-
-        val expressionFontSize = minOf(displayHeight.value * 0.17f, leftPaneWidth.value * 0.085f)
-            .coerceIn(10f, 15f).sp
-        val resultFontSize = minOf(displayHeight.value * 0.28f, leftPaneWidth.value * 0.15f)
-            .coerceIn(15f, 26f).sp
-        val keyFontSize = (buttonSize.value * 0.39f).coerceIn(9.5f, 19f).sp
-
-        return WidgetMetrics(
-            isHorizontalSplit = true,
-            outerPadding = outerPadding,
-            showHeader = showHeader,
-            headerHeight = headerHeight,
-            headerSpacing = headerSpacing,
-            leftPaneWidth = leftPaneWidth,
-            paneSpacing = paneSpacing,
-            displayHeight = displayHeight,
-            displayCornerRadius = displayCornerRadius,
-            displaySpacing = 0.dp,
-            displayVerticalPadding = displayVerticalPadding,
-            displayHorizontalPadding = displayHorizontalPadding,
-            expressionFontSize = expressionFontSize,
-            resultFontSize = resultFontSize,
-            keySpacing = keySpacing,
-            cellWidth = rawCellWidth,
-            cellHeight = rawCellHeight,
-            keypadWidth = keypadWidth,
-            keypadHeight = keypadHeight,
-            buttonSize = buttonSize,
-            keyFontSize = keyFontSize
+internal fun resolveWidgetResponsiveStyle(size: DpSize): WidgetResponsiveStyle {
+    val layoutMode = resolveWidgetLayoutMode(size)
+    return when (layoutMode) {
+        WidgetLayoutMode.SMALL -> WidgetResponsiveStyle(
+            layoutMode = layoutMode,
+            outerPadding = 5.dp,
+            sectionSpacing = 4.dp,
+            cellPadding = 1.5.dp,
+            displayCornerRadius = 14.dp,
+            displayHorizontalPadding = 8.dp,
+            displayVerticalPadding = 4.dp,
+            headerHeight = 0.dp,
+            expressionFontSize = 11.sp,
+            resultFontSize = 17.sp,
+            keyFontSize = 12.sp
+        )
+        WidgetLayoutMode.MEDIUM -> WidgetResponsiveStyle(
+            layoutMode = layoutMode,
+            outerPadding = 7.dp,
+            sectionSpacing = 5.dp,
+            cellPadding = 2.dp,
+            displayCornerRadius = 16.dp,
+            displayHorizontalPadding = 10.dp,
+            displayVerticalPadding = 5.dp,
+            headerHeight = 0.dp,
+            expressionFontSize = 12.sp,
+            resultFontSize = 19.sp,
+            keyFontSize = 14.sp
+        )
+        WidgetLayoutMode.WIDE_SHORT -> WidgetResponsiveStyle(
+            layoutMode = layoutMode,
+            outerPadding = 6.dp,
+            sectionSpacing = 8.dp,
+            cellPadding = 1.5.dp,
+            displayCornerRadius = 16.dp,
+            displayHorizontalPadding = 10.dp,
+            displayVerticalPadding = 6.dp,
+            headerHeight = 22.dp,
+            expressionFontSize = 12.sp,
+            resultFontSize = 20.sp,
+            keyFontSize = 12.5.sp
+        )
+        WidgetLayoutMode.LARGE -> WidgetResponsiveStyle(
+            layoutMode = layoutMode,
+            outerPadding = 10.dp,
+            sectionSpacing = 7.dp,
+            cellPadding = 2.5.dp,
+            displayCornerRadius = 20.dp,
+            displayHorizontalPadding = 14.dp,
+            displayVerticalPadding = 8.dp,
+            headerHeight = 28.dp,
+            expressionFontSize = 14.sp,
+            resultFontSize = 24.sp,
+            keyFontSize = 17.sp
         )
     }
-
-    val showHeader = innerHeight >= 210.dp
-    val headerHeight = if (showHeader) (innerHeight * 0.085f).coerceIn(22.dp, 30.dp) else 0.dp
-    val headerSpacing = if (showHeader) (innerHeight * 0.015f).coerceIn(3.dp, 6.dp) else 0.dp
-
-    val contentHeight = (innerHeight - headerHeight - headerSpacing).coerceAtLeast(80.dp)
-    val displayHeight = (contentHeight * 0.25f).coerceIn(36.dp, 92.dp)
-    val displaySpacing = (contentHeight * 0.022f).coerceIn(3.dp, 8.dp)
-
-    val availableKeypadWidth = innerWidth
-    val availableKeypadHeight = (contentHeight - displayHeight - displaySpacing).coerceAtLeast(48.dp)
-
-    val rawCellHeight = (availableKeypadHeight / 5f).coerceAtMost(56.dp)
-    val rawCellWidth = minOf(availableKeypadWidth / 4f, rawCellHeight * 1.25f)
-    val baseSize = minOf(rawCellWidth, rawCellHeight)
-    val keySpacing = (baseSize * 0.06f).coerceIn(1.2.dp, 4.5.dp)
-    val buttonSize = (baseSize - keySpacing * 2).coerceAtLeast(16.dp)
-    val keypadWidth = rawCellWidth * 4f
-    val keypadHeight = rawCellHeight * 5f
-
-    val displayCornerRadius = (displayHeight * 0.30f).coerceIn(14.dp, 22.dp)
-    val displayHorizontalPadding = (innerWidth * 0.055f).coerceIn(8.dp, 16.dp)
-    val displayVerticalPadding = (displayHeight * 0.09f).coerceIn(3.dp, 10.dp)
-
-    val expressionFontSize = minOf(displayHeight.value * 0.21f, innerWidth.value * 0.075f)
-        .coerceIn(10f, 16f).sp
-    val resultFontSize = minOf(displayHeight.value * 0.36f, innerWidth.value * 0.135f)
-        .coerceIn(14f, 28f).sp
-    val keyFontSize = (buttonSize.value * 0.39f).coerceIn(9.5f, 20f).sp
-
-    return WidgetMetrics(
-        isHorizontalSplit = false,
-        outerPadding = outerPadding,
-        showHeader = showHeader,
-        headerHeight = headerHeight,
-        headerSpacing = headerSpacing,
-        leftPaneWidth = innerWidth,
-        paneSpacing = 0.dp,
-        displayHeight = displayHeight,
-        displayCornerRadius = displayCornerRadius,
-        displaySpacing = displaySpacing,
-        displayVerticalPadding = displayVerticalPadding,
-        displayHorizontalPadding = displayHorizontalPadding,
-        expressionFontSize = expressionFontSize,
-        resultFontSize = resultFontSize,
-        keySpacing = keySpacing,
-        cellWidth = rawCellWidth,
-        cellHeight = rawCellHeight,
-        keypadWidth = keypadWidth,
-        keypadHeight = keypadHeight,
-        buttonSize = buttonSize,
-        keyFontSize = keyFontSize
-    )
 }
+
+private val SMALL_KEYPAD_ROWS: List<List<Pair<String, WidgetButtonKind>>> = listOf(
+    listOf("7" to WidgetButtonKind.NUMBER, "8" to WidgetButtonKind.NUMBER, "9" to WidgetButtonKind.NUMBER, "DEL" to WidgetButtonKind.ACTION_CLEAR, "AC" to WidgetButtonKind.ACTION_CLEAR),
+    listOf("4" to WidgetButtonKind.NUMBER, "5" to WidgetButtonKind.NUMBER, "6" to WidgetButtonKind.NUMBER, "÷" to WidgetButtonKind.OPERATOR, "×" to WidgetButtonKind.OPERATOR),
+    listOf("1" to WidgetButtonKind.NUMBER, "2" to WidgetButtonKind.NUMBER, "3" to WidgetButtonKind.NUMBER, "−" to WidgetButtonKind.OPERATOR, "+" to WidgetButtonKind.OPERATOR),
+    listOf("±" to WidgetButtonKind.OPERATOR, "0" to WidgetButtonKind.NUMBER, "," to WidgetButtonKind.NUMBER, "%" to WidgetButtonKind.OPERATOR, "=" to WidgetButtonKind.EQUALS)
+)
+
+private val STANDARD_KEYPAD_ROWS: List<List<Pair<String, WidgetButtonKind>>> = listOf(
+    listOf("AC" to WidgetButtonKind.ACTION_CLEAR, "DEL" to WidgetButtonKind.ACTION_CLEAR, "%" to WidgetButtonKind.OPERATOR, "÷" to WidgetButtonKind.OPERATOR),
+    listOf("7" to WidgetButtonKind.NUMBER, "8" to WidgetButtonKind.NUMBER, "9" to WidgetButtonKind.NUMBER, "×" to WidgetButtonKind.OPERATOR),
+    listOf("4" to WidgetButtonKind.NUMBER, "5" to WidgetButtonKind.NUMBER, "6" to WidgetButtonKind.NUMBER, "−" to WidgetButtonKind.OPERATOR),
+    listOf("1" to WidgetButtonKind.NUMBER, "2" to WidgetButtonKind.NUMBER, "3" to WidgetButtonKind.NUMBER, "+" to WidgetButtonKind.OPERATOR),
+    listOf("±" to WidgetButtonKind.OPERATOR, "0" to WidgetButtonKind.NUMBER, "," to WidgetButtonKind.NUMBER, "=" to WidgetButtonKind.EQUALS)
+)
 
 @Composable
 internal fun GlassCalcQuickWidgetContent(
@@ -661,7 +627,7 @@ internal fun GlassCalcQuickWidgetContent(
     themeStyle: WidgetThemeStyle
 ) {
     val size = LocalSize.current
-    val metrics = resolveWidgetMetrics(size)
+    val style = resolveWidgetResponsiveStyle(size)
     val colors = GlanceTheme.colors
     val openAppIntent = GlassCalcWidget.createOpenAppIntent(
         context = context,
@@ -682,14 +648,14 @@ internal fun GlassCalcQuickWidgetContent(
             .appWidgetBackground()
             .cornerRadius(android.R.dimen.system_app_widget_background_radius)
             .background(ImageProvider(themeStyle.glassBackgroundResId))
-            .padding(metrics.outerPadding)
+            .padding(style.outerPadding)
     } else {
         GlanceModifier
             .fillMaxSize()
             .appWidgetBackground()
             .cornerRadius(24.dp)
             .background(ImageProvider(themeStyle.glassBackgroundResId))
-            .padding(metrics.outerPadding)
+            .padding(style.outerPadding)
     }
 
     val expressionColor = if (expression.isEmpty()) {
@@ -701,103 +667,317 @@ internal fun GlassCalcQuickWidgetContent(
     val pillBorderTint = themeStyle.keyBorderTintColor ?: colors.primary
 
     Box(modifier = rootModifier) {
-        if (metrics.isHorizontalSplit) {
-            Row(
-                modifier = GlanceModifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = GlanceModifier
-                        .width(metrics.leftPaneWidth)
-                        .fillMaxHeight(),
-                    verticalAlignment = Alignment.Top,
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    if (metrics.showHeader) {
-                        WidgetHeaderRow(
-                            context = context,
-                            metrics = metrics,
-                            pillGlassTint = pillGlassTint,
-                            pillBorderTint = pillBorderTint,
-                            openAppAction = openAppAction
-                        )
-                        Spacer(modifier = GlanceModifier.height(metrics.headerSpacing))
-                    }
+        when (style.layoutMode) {
+            WidgetLayoutMode.SMALL -> WidgetSmallLayout(
+                context = context,
+                expression = expression,
+                result = result,
+                hasError = hasError,
+                style = style,
+                themeStyle = themeStyle,
+                expressionColor = expressionColor,
+                openAppAction = openAppAction
+            )
+            WidgetLayoutMode.MEDIUM -> WidgetMediumLayout(
+                context = context,
+                expression = expression,
+                result = result,
+                hasError = hasError,
+                style = style,
+                themeStyle = themeStyle,
+                expressionColor = expressionColor,
+                openAppAction = openAppAction
+            )
+            WidgetLayoutMode.WIDE_SHORT -> WidgetWideLayout(
+                context = context,
+                expression = expression,
+                result = result,
+                hasError = hasError,
+                style = style,
+                themeStyle = themeStyle,
+                expressionColor = expressionColor,
+                pillGlassTint = pillGlassTint,
+                pillBorderTint = pillBorderTint,
+                openAppAction = openAppAction
+            )
+            WidgetLayoutMode.LARGE -> WidgetLargeLayout(
+                context = context,
+                expression = expression,
+                result = result,
+                hasError = hasError,
+                style = style,
+                themeStyle = themeStyle,
+                expressionColor = expressionColor,
+                pillGlassTint = pillGlassTint,
+                pillBorderTint = pillBorderTint,
+                openAppAction = openAppAction
+            )
+        }
+    }
+}
 
-                    WidgetDisplayCard(
-                        context = context,
-                        expression = expression,
-                        result = result,
-                        hasError = hasError,
-                        metrics = metrics,
-                        themeStyle = themeStyle,
-                        expressionColor = expressionColor,
-                        openAppAction = openAppAction,
-                        modifier = GlanceModifier
-                            .fillMaxWidth()
-                            .height(metrics.displayHeight)
-                    )
-                }
+/**
+ * Tailored Small layout (e.g. 2x2):
+ * Compact 4x5 essential keypad with 1/3 weighted Display and 2/3 weighted 4-row grid.
+ */
+@Composable
+private fun WidgetSmallLayout(
+    context: Context,
+    expression: String,
+    result: String,
+    hasError: Boolean,
+    style: WidgetResponsiveStyle,
+    themeStyle: WidgetThemeStyle,
+    expressionColor: ColorProvider,
+    openAppAction: androidx.glance.action.Action
+) {
+    Column(
+        modifier = GlanceModifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        WidgetDisplayCard(
+            context = context,
+            expression = expression,
+            result = result,
+            hasError = hasError,
+            style = style,
+            themeStyle = themeStyle,
+            expressionColor = expressionColor,
+            openAppAction = openAppAction,
+            showInlineOpenIcon = true,
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .defaultWeight()
+        )
 
-                Spacer(modifier = GlanceModifier.width(metrics.paneSpacing))
+        Spacer(modifier = GlanceModifier.height(style.sectionSpacing))
 
-                Box(
-                    modifier = GlanceModifier
-                        .defaultWeight()
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    WidgetKeypadGrid(
-                        metrics = metrics,
-                        themeStyle = themeStyle
-                    )
-                }
-            }
-        } else {
-            Column(
-                modifier = GlanceModifier.fillMaxSize(),
-                verticalAlignment = Alignment.Top,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (metrics.showHeader) {
-                    WidgetHeaderRow(
-                        context = context,
-                        metrics = metrics,
-                        pillGlassTint = pillGlassTint,
-                        pillBorderTint = pillBorderTint,
-                        openAppAction = openAppAction
-                    )
-                    Spacer(modifier = GlanceModifier.height(metrics.headerSpacing))
-                }
+        Column(
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .defaultWeight()
+        ) {
+            WeightedKeypadRow(
+                rowItems = SMALL_KEYPAD_ROWS[0],
+                style = style,
+                themeStyle = themeStyle,
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .defaultWeight()
+            )
+            WeightedKeypadRow(
+                rowItems = SMALL_KEYPAD_ROWS[1],
+                style = style,
+                themeStyle = themeStyle,
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .defaultWeight()
+            )
+        }
 
-                WidgetDisplayCard(
-                    context = context,
-                    expression = expression,
-                    result = result,
-                    hasError = hasError,
-                    metrics = metrics,
+        Column(
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .defaultWeight()
+        ) {
+            WeightedKeypadRow(
+                rowItems = SMALL_KEYPAD_ROWS[2],
+                style = style,
+                themeStyle = themeStyle,
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .defaultWeight()
+            )
+            WeightedKeypadRow(
+                rowItems = SMALL_KEYPAD_ROWS[3],
+                style = style,
+                themeStyle = themeStyle,
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .defaultWeight()
+            )
+        }
+    }
+}
+
+/**
+ * Tailored Medium layout (e.g. 2x3, 2x4, 3x4):
+ * Weighted Display + full classic 4x5 keypad where Display and all 5 rows scale proportionally.
+ */
+@Composable
+private fun WidgetMediumLayout(
+    context: Context,
+    expression: String,
+    result: String,
+    hasError: Boolean,
+    style: WidgetResponsiveStyle,
+    themeStyle: WidgetThemeStyle,
+    expressionColor: ColorProvider,
+    openAppAction: androidx.glance.action.Action
+) {
+    Column(
+        modifier = GlanceModifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        WidgetDisplayCard(
+            context = context,
+            expression = expression,
+            result = result,
+            hasError = hasError,
+            style = style,
+            themeStyle = themeStyle,
+            expressionColor = expressionColor,
+            openAppAction = openAppAction,
+            showInlineOpenIcon = true,
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .defaultWeight()
+        )
+
+        Spacer(modifier = GlanceModifier.height(style.sectionSpacing))
+
+        STANDARD_KEYPAD_ROWS.forEach { rowItems ->
+            WeightedKeypadRow(
+                rowItems = rowItems,
+                style = style,
+                themeStyle = themeStyle,
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .defaultWeight()
+            )
+        }
+    }
+}
+
+/**
+ * Tailored Wide-Short layout (e.g. 4x2):
+ * Horizontal two-pane split using defaultWeight() on both panes, Display, and all 5 keypad rows.
+ */
+@Composable
+private fun WidgetWideLayout(
+    context: Context,
+    expression: String,
+    result: String,
+    hasError: Boolean,
+    style: WidgetResponsiveStyle,
+    themeStyle: WidgetThemeStyle,
+    expressionColor: ColorProvider,
+    pillGlassTint: ColorProvider,
+    pillBorderTint: ColorProvider,
+    openAppAction: androidx.glance.action.Action
+) {
+    Row(
+        modifier = GlanceModifier.fillMaxSize(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = GlanceModifier
+                .fillMaxHeight()
+                .defaultWeight(),
+            horizontalAlignment = Alignment.Start
+        ) {
+            WidgetHeaderRow(
+                context = context,
+                headerHeight = style.headerHeight,
+                pillGlassTint = pillGlassTint,
+                pillBorderTint = pillBorderTint,
+                openAppAction = openAppAction
+            )
+            Spacer(modifier = GlanceModifier.height(4.dp))
+            WidgetDisplayCard(
+                context = context,
+                expression = expression,
+                result = result,
+                hasError = hasError,
+                style = style,
+                themeStyle = themeStyle,
+                expressionColor = expressionColor,
+                openAppAction = openAppAction,
+                showInlineOpenIcon = false,
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .defaultWeight()
+            )
+        }
+
+        Spacer(modifier = GlanceModifier.width(style.sectionSpacing))
+
+        Column(
+            modifier = GlanceModifier
+                .fillMaxHeight()
+                .defaultWeight()
+        ) {
+            STANDARD_KEYPAD_ROWS.forEach { rowItems ->
+                WeightedKeypadRow(
+                    rowItems = rowItems,
+                    style = style,
                     themeStyle = themeStyle,
-                    expressionColor = expressionColor,
-                    openAppAction = openAppAction,
                     modifier = GlanceModifier
                         .fillMaxWidth()
-                        .height(metrics.displayHeight)
+                        .defaultWeight()
                 )
-
-                Spacer(modifier = GlanceModifier.height(metrics.displaySpacing))
-
-                Box(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .defaultWeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    WidgetKeypadGrid(
-                        metrics = metrics,
-                        themeStyle = themeStyle
-                    )
-                }
             }
+        }
+    }
+}
+
+/**
+ * Tailored Large layout (e.g. 3x6, 4x4, 4x6):
+ * Full Liquid Glass header + spacious weighted Display + proportional 4x5 keypad.
+ */
+@Composable
+private fun WidgetLargeLayout(
+    context: Context,
+    expression: String,
+    result: String,
+    hasError: Boolean,
+    style: WidgetResponsiveStyle,
+    themeStyle: WidgetThemeStyle,
+    expressionColor: ColorProvider,
+    pillGlassTint: ColorProvider,
+    pillBorderTint: ColorProvider,
+    openAppAction: androidx.glance.action.Action
+) {
+    Column(
+        modifier = GlanceModifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        WidgetHeaderRow(
+            context = context,
+            headerHeight = style.headerHeight,
+            pillGlassTint = pillGlassTint,
+            pillBorderTint = pillBorderTint,
+            openAppAction = openAppAction
+        )
+
+        Spacer(modifier = GlanceModifier.height(style.sectionSpacing))
+
+        WidgetDisplayCard(
+            context = context,
+            expression = expression,
+            result = result,
+            hasError = hasError,
+            style = style,
+            themeStyle = themeStyle,
+            expressionColor = expressionColor,
+            openAppAction = openAppAction,
+            showInlineOpenIcon = false,
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .defaultWeight()
+        )
+
+        Spacer(modifier = GlanceModifier.height(style.sectionSpacing))
+
+        STANDARD_KEYPAD_ROWS.forEach { rowItems ->
+            WeightedKeypadRow(
+                rowItems = rowItems,
+                style = style,
+                themeStyle = themeStyle,
+                modifier = GlanceModifier
+                    .fillMaxWidth()
+                    .defaultWeight()
+            )
         }
     }
 }
@@ -805,21 +985,21 @@ internal fun GlassCalcQuickWidgetContent(
 @Composable
 private fun WidgetHeaderRow(
     context: Context,
-    metrics: WidgetMetrics,
+    headerHeight: Dp,
     pillGlassTint: ColorProvider,
     pillBorderTint: ColorProvider,
     openAppAction: androidx.glance.action.Action
 ) {
     val colors = GlanceTheme.colors
-    val headerPillSize = (metrics.headerHeight - 2.dp).coerceIn(18.dp, 24.dp)
+    val headerPillSize = (headerHeight - 2.dp).coerceIn(18.dp, 24.dp)
     val headerLogoSize = (headerPillSize * 0.62f).coerceIn(12.dp, 15.dp)
     val headerOpenIconSize = (headerPillSize * 0.54f).coerceIn(10.dp, 13.dp)
-    val headerTextSize = (metrics.headerHeight.value * 0.46f).coerceIn(10f, 12.5f).sp
+    val headerTextSize = (headerHeight.value * 0.46f).coerceIn(10f, 12.5f).sp
 
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
-            .height(metrics.headerHeight)
+            .height(headerHeight)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -851,7 +1031,6 @@ private fun WidgetHeaderRow(
 
         Spacer(modifier = GlanceModifier.width(6.dp))
 
-        // Circular 1:1 Liquid-Glass pill button matching GlassDisplay header icon buttons
         Box(
             modifier = GlanceModifier
                 .size(headerPillSize)
@@ -862,14 +1041,14 @@ private fun WidgetHeaderRow(
             Image(
                 provider = ImageProvider(R.drawable.widget_key_pill_glass),
                 contentDescription = null,
-                contentScale = ContentScale.FillBounds,
+                contentScale = ContentScale.Fit,
                 colorFilter = ColorFilter.tint(pillGlassTint),
                 modifier = GlanceModifier.fillMaxSize()
             )
             Image(
                 provider = ImageProvider(R.drawable.widget_key_pill_border),
                 contentDescription = null,
-                contentScale = ContentScale.FillBounds,
+                contentScale = ContentScale.Fit,
                 colorFilter = ColorFilter.tint(pillBorderTint),
                 modifier = GlanceModifier.fillMaxSize()
             )
@@ -889,26 +1068,27 @@ private fun WidgetDisplayCard(
     expression: String,
     result: String,
     hasError: Boolean,
-    metrics: WidgetMetrics,
+    style: WidgetResponsiveStyle,
     themeStyle: WidgetThemeStyle,
     expressionColor: ColorProvider,
     openAppAction: androidx.glance.action.Action,
+    showInlineOpenIcon: Boolean,
     modifier: GlanceModifier = GlanceModifier
 ) {
     val colors = GlanceTheme.colors
     Column(
         modifier = modifier
-            .cornerRadius(metrics.displayCornerRadius)
+            .cornerRadius(style.displayCornerRadius)
             .background(ImageProvider(themeStyle.displayBackgroundResId))
             .clickable(openAppAction)
             .padding(
-                horizontal = metrics.displayHorizontalPadding,
-                vertical = metrics.displayVerticalPadding
+                horizontal = style.displayHorizontalPadding,
+                vertical = style.displayVerticalPadding
             ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.End
     ) {
-        if (!metrics.showHeader) {
+        if (showInlineOpenIcon) {
             Row(
                 modifier = GlanceModifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -924,7 +1104,7 @@ private fun WidgetDisplayCard(
                     text = if (expression.isEmpty()) "0" else expression,
                     style = TextStyle(
                         color = expressionColor,
-                        fontSize = metrics.expressionFontSize,
+                        fontSize = style.expressionFontSize,
                         textAlign = TextAlign.End
                     ),
                     modifier = GlanceModifier.defaultWeight(),
@@ -936,7 +1116,7 @@ private fun WidgetDisplayCard(
                 text = if (expression.isEmpty()) "0" else expression,
                 style = TextStyle(
                     color = expressionColor,
-                    fontSize = metrics.expressionFontSize,
+                    fontSize = style.expressionFontSize,
                     textAlign = TextAlign.End
                 ),
                 maxLines = 1
@@ -946,7 +1126,7 @@ private fun WidgetDisplayCard(
             text = result,
             style = TextStyle(
                 color = if (hasError) colors.error else colors.primary,
-                fontSize = metrics.resultFontSize,
+                fontSize = style.resultFontSize,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.End
             ),
@@ -956,47 +1136,27 @@ private fun WidgetDisplayCard(
 }
 
 @Composable
-private fun WidgetKeypadGrid(
-    metrics: WidgetMetrics,
-    themeStyle: WidgetThemeStyle
+private fun WeightedKeypadRow(
+    rowItems: List<Pair<String, WidgetButtonKind>>,
+    style: WidgetResponsiveStyle,
+    themeStyle: WidgetThemeStyle,
+    modifier: GlanceModifier = GlanceModifier
 ) {
-    val rows = listOf(
-        listOf("AC" to WidgetButtonKind.ACTION_CLEAR, "DEL" to WidgetButtonKind.ACTION_CLEAR, "%" to WidgetButtonKind.OPERATOR, "÷" to WidgetButtonKind.OPERATOR),
-        listOf("7" to WidgetButtonKind.NUMBER, "8" to WidgetButtonKind.NUMBER, "9" to WidgetButtonKind.NUMBER, "×" to WidgetButtonKind.OPERATOR),
-        listOf("4" to WidgetButtonKind.NUMBER, "5" to WidgetButtonKind.NUMBER, "6" to WidgetButtonKind.NUMBER, "−" to WidgetButtonKind.OPERATOR),
-        listOf("1" to WidgetButtonKind.NUMBER, "2" to WidgetButtonKind.NUMBER, "3" to WidgetButtonKind.NUMBER, "+" to WidgetButtonKind.OPERATOR),
-        listOf("±" to WidgetButtonKind.OPERATOR, "0" to WidgetButtonKind.NUMBER, "," to WidgetButtonKind.NUMBER, "=" to WidgetButtonKind.EQUALS)
-    )
-
-    Column(
-        modifier = GlanceModifier
-            .width(metrics.keypadWidth)
-            .height(metrics.keypadHeight)
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        rows.forEach { rowItems ->
-            Row(
+        rowItems.forEach { (label, kind) ->
+            WidgetCalcKey(
+                label = label,
+                kind = kind,
+                themeStyle = themeStyle,
+                keyFontSize = style.keyFontSize,
+                cellPadding = style.cellPadding,
                 modifier = GlanceModifier
-                    .fillMaxWidth()
-                    .height(metrics.cellHeight),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                rowItems.forEach { (label, kind) ->
-                    Box(
-                        modifier = GlanceModifier
-                            .width(metrics.cellWidth)
-                            .height(metrics.cellHeight),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        WidgetCalcKey(
-                            label = label,
-                            kind = kind,
-                            themeStyle = themeStyle,
-                            buttonSize = metrics.buttonSize,
-                            keyFontSize = metrics.keyFontSize
-                        )
-                    }
-                }
-            }
+                    .fillMaxHeight()
+                    .defaultWeight()
+            )
         }
     }
 }
@@ -1006,8 +1166,8 @@ private fun WidgetCalcKey(
     label: String,
     kind: WidgetButtonKind,
     themeStyle: WidgetThemeStyle,
-    buttonSize: Dp,
     keyFontSize: TextUnit,
+    cellPadding: Dp,
     modifier: GlanceModifier = GlanceModifier
 ) {
     val colors = GlanceTheme.colors
@@ -1040,11 +1200,11 @@ private fun WidgetCalcKey(
         )
     }
 
-    // Strict 1:1 circle (size(buttonSize) + cornerRadius(buttonSize / 2) + oval drawables) on API 26-37
+    // Weighted cell (no fixed width/height) + ContentScale.Fit on 1:1 (64dp x 64dp) oval drawables preserves 1:1 circle in any host size
     Box(
         modifier = modifier
-            .size(buttonSize)
-            .cornerRadius(buttonSize / 2)
+            .padding(cellPadding)
+            .cornerRadius(999.dp)
             .clickable(action),
         contentAlignment = Alignment.Center
     ) {
@@ -1057,20 +1217,20 @@ private fun WidgetCalcKey(
                 }
             ),
             contentDescription = null,
-            contentScale = ContentScale.FillBounds,
+            contentScale = ContentScale.Fit,
             colorFilter = ColorFilter.tint(fillTintColor),
             modifier = GlanceModifier.fillMaxSize()
         )
         Image(
             provider = ImageProvider(R.drawable.widget_key_pill_sheen),
             contentDescription = null,
-            contentScale = ContentScale.FillBounds,
+            contentScale = ContentScale.Fit,
             modifier = GlanceModifier.fillMaxSize()
         )
         Image(
             provider = ImageProvider(R.drawable.widget_key_pill_border),
             contentDescription = null,
-            contentScale = ContentScale.FillBounds,
+            contentScale = ContentScale.Fit,
             colorFilter = ColorFilter.tint(borderTintColor),
             modifier = GlanceModifier.fillMaxSize()
         )
