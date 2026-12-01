@@ -194,17 +194,16 @@ class GlassCalcWidgetTest {
             )
             view.layout(0, 0, widthPx, heightPx)
 
-            val keypadRows = mutableListOf<android.widget.LinearLayout>()
+            val keypadRows = mutableListOf<Pair<android.widget.LinearLayout, List<android.view.View>>>()
             fun collectRows(v: android.view.View) {
                 if (v is android.widget.LinearLayout &&
-                    v.orientation == android.widget.LinearLayout.HORIZONTAL &&
-                    v.childCount == 4
+                    v.orientation == android.widget.LinearLayout.HORIZONTAL
                 ) {
-                    val labels = (0 until v.childCount).mapNotNull { idx ->
-                        findFirstTextView(v.getChildAt(idx))?.text?.toString()
-                    }
-                    if (labels.size == 4) {
-                        keypadRows.add(v)
+                    val keyViews = (0 until v.childCount)
+                        .map { v.getChildAt(it) }
+                        .filter { findFirstTextView(it) != null }
+                    if (keyViews.size == 4 && v.childCount == 7) {
+                        keypadRows.add(v to keyViews)
                     }
                 }
                 if (v is android.view.ViewGroup) {
@@ -216,16 +215,39 @@ class GlassCalcWidgetTest {
             collectRows(view)
 
             assertEquals("Expected 5 4-column rows for $dpSize", 5, keypadRows.size)
-            val bottomRowLabels = (0 until 4).map { findFirstTextView(keypadRows.last().getChildAt(it))?.text?.toString() }
+            val bottomRowKeys = keypadRows.last().second
+            val bottomRowLabels = bottomRowKeys.map { findFirstTextView(it)?.text?.toString() }
             assertEquals(listOf("±", "0", ",", "="), bottomRowLabels)
 
-            val firstRow = keypadRows.first()
-            val expectedColumnWidths = (0 until 4).map { firstRow.getChildAt(it).width }
-            val expectedColumnLefts = (0 until 4).map { firstRow.getChildAt(it).left }
+            val firstRowKeys = keypadRows.first().second
+            val expectedColumnWidths = firstRowKeys.map { it.width }
+            val expectedColumnLefts = firstRowKeys.map { it.left }
+            val expectedKeyHeight = firstRowKeys.first().height
+            val expectedRowGap = keypadRows[1].first.top - keypadRows[0].first.bottom
+            val expectedKeyGap = firstRowKeys[1].left - firstRowKeys[0].right
+            assertTrue("Row gap must be >= 0 for $dpSize", expectedRowGap >= 0)
+            assertTrue("Key gap must be > 0 for $dpSize", expectedKeyGap > 0)
 
-            keypadRows.forEachIndexed { rowIndex, row ->
+            keypadRows.forEachIndexed { rowIndex, (rowLayout, rowKeys) ->
+                assertEquals(
+                    "Row $rowIndex height must remain uniform for $dpSize",
+                    expectedKeyHeight,
+                    rowLayout.height
+                )
+                if (rowIndex > 0) {
+                    val prevRow = keypadRows[rowIndex - 1].first
+                    assertTrue(
+                        "Row $rowIndex must not overlap previous row for $dpSize (prevBottom=${prevRow.bottom}, curTop=${rowLayout.top})",
+                        prevRow.bottom <= rowLayout.top
+                    )
+                    val actualRowGap = rowLayout.top - prevRow.bottom
+                    assertTrue(
+                        "Row $rowIndex vertical gap ($actualRowGap) must match row 1 gap ($expectedRowGap) for $dpSize",
+                        kotlin.math.abs(actualRowGap - expectedRowGap) <= 1
+                    )
+                }
                 for (col in 0 until 4) {
-                    val cell = row.getChildAt(col)
+                    val cell = rowKeys[col]
                     val lp = cell.layoutParams as android.widget.LinearLayout.LayoutParams
                     val tv = findFirstTextView(cell)
                     val label = tv?.text?.toString()
@@ -240,6 +262,11 @@ class GlassCalcWidgetTest {
                         lp.weight,
                         0.01f
                     )
+                    assertEquals(
+                        "Row $rowIndex col $col ($label) height must match fixed keyHeight for $dpSize",
+                        expectedKeyHeight,
+                        cell.height
+                    )
                     assertTrue(
                         "Row $rowIndex col $col ($label) width=${cell.width} should match col 0 width=${expectedColumnWidths[0]} for $dpSize",
                         kotlin.math.abs(cell.width - expectedColumnWidths[0]) <= 2
@@ -248,14 +275,22 @@ class GlassCalcWidgetTest {
                         "Row $rowIndex col $col ($label) left=${cell.left} should align with row 0 col $col left=${expectedColumnLefts[col]} for $dpSize",
                         kotlin.math.abs(cell.left - expectedColumnLefts[col]) <= 2
                     )
+                    if (col > 0) {
+                        val prevCell = rowKeys[col - 1]
+                        assertTrue(
+                            "Row $rowIndex col $col ($label) must not overlap previous key for $dpSize",
+                            prevCell.right < cell.left
+                        )
+                        val actualKeyGap = cell.left - prevCell.right
+                        assertTrue(
+                            "Row $rowIndex col $col ($label) gap ($actualKeyGap) must match col 0-1 gap ($expectedKeyGap) for $dpSize",
+                            kotlin.math.abs(actualKeyGap - expectedKeyGap) <= 1
+                        )
+                    }
                     if (tv != null) {
-                        val row0Tv = findFirstTextView(firstRow.getChildAt(col))!!
-                        val tvLocation = IntArray(2)
-                        val row0TvLocation = IntArray(2)
-                        tv.getLocationInWindow(tvLocation)
-                        row0Tv.getLocationInWindow(row0TvLocation)
-                        val tvCenter = tvLocation[0] + tv.width / 2f
-                        val row0TvCenter = row0TvLocation[0] + row0Tv.width / 2f
+                        val row0Tv = findFirstTextView(firstRowKeys[col])!!
+                        val tvCenter = relativeLeft(tv, view) + tv.width / 2f
+                        val row0TvCenter = relativeLeft(row0Tv, view) + row0Tv.width / 2f
                         assertTrue(
                             "Row $rowIndex col $col ($label) text center ($tvCenter) must match row 0 col $col ($row0TvCenter) within 2px",
                             kotlin.math.abs(tvCenter - row0TvCenter) <= 2f
@@ -264,6 +299,16 @@ class GlassCalcWidgetTest {
                 }
             }
         }
+    }
+
+    private fun relativeLeft(view: android.view.View, root: android.view.View): Int {
+        var left = 0
+        var current: android.view.View? = view
+        while (current != null && current !== root) {
+            left += current.left
+            current = current.parent as? android.view.View
+        }
+        return left
     }
 
     private fun findFirstTextView(view: android.view.View): android.widget.TextView? {

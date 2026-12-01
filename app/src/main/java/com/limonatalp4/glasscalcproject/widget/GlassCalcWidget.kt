@@ -47,10 +47,8 @@ import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
-import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
-import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -525,8 +523,10 @@ internal data class WidgetResponsiveStyle(
     val layoutMode: WidgetLayoutMode,
     val outerPadding: Dp,
     val sectionSpacing: Dp,
-    val cellHorizontalPadding: Dp,
-    val cellVerticalPadding: Dp,
+    val keyHeight: Dp,
+    val keyGap: Dp,
+    val rowGap: Dp,
+    val keyCornerRadius: Dp,
     val displayHeight: Dp,
     val displayCornerRadius: Dp,
     val displayHorizontalPadding: Dp,
@@ -557,45 +557,54 @@ internal fun resolveWidgetLayoutMode(size: DpSize): WidgetLayoutMode {
 internal fun resolveWidgetResponsiveStyle(size: DpSize): WidgetResponsiveStyle {
     val layoutMode = resolveWidgetLayoutMode(size)
     return when (layoutMode) {
+        // 150x160 -> availH = 152: display(40) + gap(3) + 5*key(20) + 4*rowGap(2) = 151dp
         WidgetLayoutMode.SMALL -> WidgetResponsiveStyle(
             layoutMode = layoutMode,
-            outerPadding = 5.dp,
-            sectionSpacing = 4.dp,
-            cellHorizontalPadding = 7.dp,
-            cellVerticalPadding = 1.dp,
-            displayHeight = 42.dp,
-            displayCornerRadius = 13.dp,
+            outerPadding = 4.dp,
+            sectionSpacing = 3.dp,
+            keyHeight = 20.dp,
+            keyGap = 4.dp,
+            rowGap = 2.dp,
+            keyCornerRadius = 10.dp,
+            displayHeight = 40.dp,
+            displayCornerRadius = 12.dp,
             displayHorizontalPadding = 8.dp,
-            displayVerticalPadding = 3.dp,
+            displayVerticalPadding = 2.dp,
             headerHeight = 0.dp,
             headerSpacing = 0.dp,
-            expressionFontSize = 10.sp,
-            resultFontSize = 15.sp,
-            keyFontSize = 11.5.sp
+            expressionFontSize = 9.5.sp,
+            resultFontSize = 14.sp,
+            keyFontSize = 11.sp
         )
+        // 150x240 -> availH = 224: display(52) + gap(6) + 5*key(30) + 4*rowGap(4) = 224dp
         WidgetLayoutMode.MEDIUM -> WidgetResponsiveStyle(
             layoutMode = layoutMode,
-            outerPadding = 7.dp,
-            sectionSpacing = 5.dp,
-            cellHorizontalPadding = 2.dp,
-            cellVerticalPadding = 1.5.dp,
-            displayHeight = 56.dp,
+            outerPadding = 8.dp,
+            sectionSpacing = 6.dp,
+            keyHeight = 30.dp,
+            keyGap = 4.dp,
+            rowGap = 4.dp,
+            keyCornerRadius = 15.dp,
+            displayHeight = 52.dp,
             displayCornerRadius = 16.dp,
             displayHorizontalPadding = 10.dp,
-            displayVerticalPadding = 5.dp,
+            displayVerticalPadding = 4.dp,
             headerHeight = 0.dp,
             headerSpacing = 0.dp,
             expressionFontSize = 12.sp,
             resultFontSize = 19.sp,
             keyFontSize = 14.sp
         )
+        // 270x150 -> availH = 138: left=header(22)+gap(4)+display(110)=136dp; right=5*key(25)+4*rowGap(3)=137dp
         WidgetLayoutMode.WIDE_SHORT -> WidgetResponsiveStyle(
             layoutMode = layoutMode,
             outerPadding = 6.dp,
             sectionSpacing = 8.dp,
-            cellHorizontalPadding = 3.dp,
-            cellVerticalPadding = 1.5.dp,
-            displayHeight = 0.dp, // weighted to fill left pane below header
+            keyHeight = 25.dp,
+            keyGap = 3.dp,
+            rowGap = 3.dp,
+            keyCornerRadius = 12.dp,
+            displayHeight = 110.dp,
             displayCornerRadius = 16.dp,
             displayHorizontalPadding = 10.dp,
             displayVerticalPadding = 6.dp,
@@ -605,52 +614,61 @@ internal fun resolveWidgetResponsiveStyle(size: DpSize): WidgetResponsiveStyle {
             resultFontSize = 20.sp,
             keyFontSize = 12.5.sp
         )
+        // 240x260 -> availH = 244: header(22)+4+display(52)+6+5*key(28)+4*rowGap(5) = 244dp
         WidgetLayoutMode.LARGE_4X4 -> WidgetResponsiveStyle(
             layoutMode = layoutMode,
             outerPadding = 8.dp,
             sectionSpacing = 6.dp,
-            cellHorizontalPadding = 14.dp,
-            cellVerticalPadding = 1.5.dp,
-            displayHeight = 62.dp,
-            displayCornerRadius = 18.dp,
+            keyHeight = 28.dp,
+            keyGap = 6.dp,
+            rowGap = 5.dp,
+            keyCornerRadius = 14.dp,
+            displayHeight = 52.dp,
+            displayCornerRadius = 16.dp,
             displayHorizontalPadding = 12.dp,
-            displayVerticalPadding = 6.dp,
-            headerHeight = 24.dp,
+            displayVerticalPadding = 5.dp,
+            headerHeight = 22.dp,
             headerSpacing = 4.dp,
-            expressionFontSize = 13.sp,
-            resultFontSize = 21.sp,
-            keyFontSize = 14.5.sp
+            expressionFontSize = 12.5.sp,
+            resultFontSize = 20.sp,
+            keyFontSize = 14.sp
         )
+        // 220x340 -> availH = 320: header(24)+4+display(68)+8+5*key(38)+4*rowGap(6) = 318dp
         WidgetLayoutMode.LARGE_4X5 -> WidgetResponsiveStyle(
-            layoutMode = layoutMode,
-            outerPadding = 9.dp,
-            sectionSpacing = 6.dp,
-            cellHorizontalPadding = 6.5.dp,
-            cellVerticalPadding = 2.dp,
-            displayHeight = 82.dp,
-            displayCornerRadius = 19.dp,
-            displayHorizontalPadding = 13.dp,
-            displayVerticalPadding = 7.dp,
-            headerHeight = 26.dp,
-            headerSpacing = 4.dp,
-            expressionFontSize = 14.sp,
-            resultFontSize = 24.sp,
-            keyFontSize = 16.5.sp
-        )
-        WidgetLayoutMode.XLARGE_4X6 -> WidgetResponsiveStyle(
             layoutMode = layoutMode,
             outerPadding = 10.dp,
             sectionSpacing = 8.dp,
-            cellHorizontalPadding = 8.dp,
-            cellVerticalPadding = 2.5.dp,
-            displayHeight = 104.dp,
+            keyHeight = 38.dp,
+            keyGap = 6.dp,
+            rowGap = 6.dp,
+            keyCornerRadius = 19.dp,
+            displayHeight = 68.dp,
+            displayCornerRadius = 18.dp,
+            displayHorizontalPadding = 13.dp,
+            displayVerticalPadding = 6.dp,
+            headerHeight = 24.dp,
+            headerSpacing = 4.dp,
+            expressionFontSize = 14.sp,
+            resultFontSize = 23.sp,
+            keyFontSize = 16.5.sp
+        )
+        // 270x420 -> availH = 396: header(26)+6+display(90)+10+5*key(48)+4*rowGap(6) = 396dp
+        WidgetLayoutMode.XLARGE_4X6 -> WidgetResponsiveStyle(
+            layoutMode = layoutMode,
+            outerPadding = 12.dp,
+            sectionSpacing = 10.dp,
+            keyHeight = 48.dp,
+            keyGap = 8.dp,
+            rowGap = 6.dp,
+            keyCornerRadius = 24.dp,
+            displayHeight = 90.dp,
             displayCornerRadius = 22.dp,
             displayHorizontalPadding = 15.dp,
-            displayVerticalPadding = 9.dp,
-            headerHeight = 28.dp,
-            headerSpacing = 5.dp,
+            displayVerticalPadding = 8.dp,
+            headerHeight = 26.dp,
+            headerSpacing = 6.dp,
             expressionFontSize = 15.sp,
-            resultFontSize = 27.sp,
+            resultFontSize = 26.sp,
             keyFontSize = 19.sp
         )
     }
@@ -710,9 +728,11 @@ internal fun GlassCalcQuickWidgetContent(
         colors.onSurfaceVariant
     }
     val pillGlassTint = themeStyle.numberKeyTintColor ?: colors.surfaceVariant
-    val pillBorderTint = themeStyle.keyBorderTintColor ?: colors.primary
 
-    Box(modifier = rootModifier) {
+    Box(
+        modifier = rootModifier,
+        contentAlignment = Alignment.Center
+    ) {
         when (style.layoutMode) {
             WidgetLayoutMode.SMALL -> WidgetSmallLayout(
                 context = context,
@@ -743,33 +763,10 @@ internal fun GlassCalcQuickWidgetContent(
                 themeStyle = themeStyle,
                 expressionColor = expressionColor,
                 pillGlassTint = pillGlassTint,
-                pillBorderTint = pillBorderTint,
                 openAppAction = openAppAction
             )
-            WidgetLayoutMode.LARGE_4X4 -> WidgetLargeVerticalLayout(
-                context = context,
-                expression = expression,
-                result = result,
-                hasError = hasError,
-                style = style,
-                themeStyle = themeStyle,
-                expressionColor = expressionColor,
-                pillGlassTint = pillGlassTint,
-                pillBorderTint = pillBorderTint,
-                openAppAction = openAppAction
-            )
-            WidgetLayoutMode.LARGE_4X5 -> WidgetLargeVerticalLayout(
-                context = context,
-                expression = expression,
-                result = result,
-                hasError = hasError,
-                style = style,
-                themeStyle = themeStyle,
-                expressionColor = expressionColor,
-                pillGlassTint = pillGlassTint,
-                pillBorderTint = pillBorderTint,
-                openAppAction = openAppAction
-            )
+            WidgetLayoutMode.LARGE_4X4,
+            WidgetLayoutMode.LARGE_4X5,
             WidgetLayoutMode.XLARGE_4X6 -> WidgetLargeVerticalLayout(
                 context = context,
                 expression = expression,
@@ -779,7 +776,6 @@ internal fun GlassCalcQuickWidgetContent(
                 themeStyle = themeStyle,
                 expressionColor = expressionColor,
                 pillGlassTint = pillGlassTint,
-                pillBorderTint = pillBorderTint,
                 openAppAction = openAppAction
             )
         }
@@ -787,7 +783,7 @@ internal fun GlassCalcQuickWidgetContent(
 }
 
 /**
- * Compact layout (2x2): dedicated Display height + weighted 4-column x 5-row grid.
+ * Compact 2x2 layout: fixed display height + fixed-height strict 4-column x 5-row keypad.
  */
 @Composable
 private fun WidgetSmallLayout(
@@ -801,7 +797,7 @@ private fun WidgetSmallLayout(
     openAppAction: androidx.glance.action.Action
 ) {
     Column(
-        modifier = GlanceModifier.fillMaxSize(),
+        modifier = GlanceModifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WidgetDisplayCard(
@@ -821,18 +817,16 @@ private fun WidgetSmallLayout(
 
         Spacer(modifier = GlanceModifier.height(style.sectionSpacing))
 
-        WeightedFourColumnKeypad(
+        StrictFourColumnKeypad(
             style = style,
             themeStyle = themeStyle,
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .defaultWeight()
+            modifier = GlanceModifier.fillMaxWidth()
         )
     }
 }
 
 /**
- * Medium layout (2x3, 2x4, 3x4): dedicated Display height + weighted 4-column x 5-row grid.
+ * Medium layout (2x3 / 2x4 / 3x4): fixed display height + fixed-height strict 4-column x 5-row keypad.
  */
 @Composable
 private fun WidgetMediumLayout(
@@ -846,7 +840,7 @@ private fun WidgetMediumLayout(
     openAppAction: androidx.glance.action.Action
 ) {
     Column(
-        modifier = GlanceModifier.fillMaxSize(),
+        modifier = GlanceModifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WidgetDisplayCard(
@@ -866,18 +860,16 @@ private fun WidgetMediumLayout(
 
         Spacer(modifier = GlanceModifier.height(style.sectionSpacing))
 
-        WeightedFourColumnKeypad(
+        StrictFourColumnKeypad(
             style = style,
             themeStyle = themeStyle,
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .defaultWeight()
+            modifier = GlanceModifier.fillMaxWidth()
         )
     }
 }
 
 /**
- * Wide-Short layout (4x2): horizontal two-pane split with weighted Display & weighted 4x5 keypad.
+ * Wide-Short layout (4x2): two equal-width panes with fixed header/display heights and strict 4x5 keypad.
  */
 @Composable
 private fun WidgetWideLayout(
@@ -889,24 +881,20 @@ private fun WidgetWideLayout(
     themeStyle: WidgetThemeStyle,
     expressionColor: ColorProvider,
     pillGlassTint: ColorProvider,
-    pillBorderTint: ColorProvider,
     openAppAction: androidx.glance.action.Action
 ) {
     Row(
-        modifier = GlanceModifier.fillMaxSize(),
+        modifier = GlanceModifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
-            modifier = GlanceModifier
-                .fillMaxHeight()
-                .defaultWeight(),
+            modifier = GlanceModifier.defaultWeight(),
             horizontalAlignment = Alignment.Start
         ) {
             WidgetHeaderRow(
                 context = context,
                 headerHeight = style.headerHeight,
                 pillGlassTint = pillGlassTint,
-                pillBorderTint = pillBorderTint,
                 openAppAction = openAppAction
             )
             Spacer(modifier = GlanceModifier.height(style.headerSpacing))
@@ -922,24 +910,22 @@ private fun WidgetWideLayout(
                 showInlineOpenIcon = false,
                 modifier = GlanceModifier
                     .fillMaxWidth()
-                    .defaultWeight()
+                    .height(style.displayHeight)
             )
         }
 
         Spacer(modifier = GlanceModifier.width(style.sectionSpacing))
 
-        WeightedFourColumnKeypad(
+        StrictFourColumnKeypad(
             style = style,
             themeStyle = themeStyle,
-            modifier = GlanceModifier
-                .fillMaxHeight()
-                .defaultWeight()
+            modifier = GlanceModifier.defaultWeight()
         )
     }
 }
 
 /**
- * Large layouts (4x4, 4x5, 4x6): GlassCalc header + fixed proportional Display height + weighted 4x5 keypad.
+ * Large layouts (4x4, 4x5, 4x6): header + fixed-height display + fixed-height strict 4-column x 5-row keypad.
  */
 @Composable
 private fun WidgetLargeVerticalLayout(
@@ -951,18 +937,16 @@ private fun WidgetLargeVerticalLayout(
     themeStyle: WidgetThemeStyle,
     expressionColor: ColorProvider,
     pillGlassTint: ColorProvider,
-    pillBorderTint: ColorProvider,
     openAppAction: androidx.glance.action.Action
 ) {
     Column(
-        modifier = GlanceModifier.fillMaxSize(),
+        modifier = GlanceModifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         WidgetHeaderRow(
             context = context,
             headerHeight = style.headerHeight,
             pillGlassTint = pillGlassTint,
-            pillBorderTint = pillBorderTint,
             openAppAction = openAppAction
         )
 
@@ -985,31 +969,64 @@ private fun WidgetLargeVerticalLayout(
 
         Spacer(modifier = GlanceModifier.height(style.sectionSpacing))
 
-        WeightedFourColumnKeypad(
+        StrictFourColumnKeypad(
             style = style,
             themeStyle = themeStyle,
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .defaultWeight()
+            modifier = GlanceModifier.fillMaxWidth()
         )
     }
 }
 
+/**
+ * Strict 5-row x 4-column keypad: fixed row height, exact uniform row gaps, no vertical weight.
+ */
 @Composable
-private fun WeightedFourColumnKeypad(
+private fun StrictFourColumnKeypad(
     style: WidgetResponsiveStyle,
     themeStyle: WidgetThemeStyle,
     modifier: GlanceModifier = GlanceModifier
 ) {
     Column(modifier = modifier) {
-        STANDARD_KEYPAD_ROWS.forEach { rowItems ->
-            WeightedKeypadRow(
+        STANDARD_KEYPAD_ROWS.forEachIndexed { rowIndex, rowItems ->
+            if (rowIndex > 0) {
+                Spacer(modifier = GlanceModifier.height(style.rowGap))
+            }
+            StrictKeypadRow(
                 rowItems = rowItems,
+                style = style,
+                themeStyle = themeStyle
+            )
+        }
+    }
+}
+
+/**
+ * Single keypad row: fillMaxWidth() + fixed height + 4 equal defaultWeight() keys separated by equal Spacers.
+ */
+@Composable
+private fun StrictKeypadRow(
+    rowItems: List<Pair<String, WidgetButtonKind>>,
+    style: WidgetResponsiveStyle,
+    themeStyle: WidgetThemeStyle
+) {
+    Row(
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .height(style.keyHeight),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        rowItems.forEachIndexed { colIndex, (label, kind) ->
+            if (colIndex > 0) {
+                Spacer(modifier = GlanceModifier.width(style.keyGap))
+            }
+            WidgetCalcKey(
+                label = label,
+                kind = kind,
                 style = style,
                 themeStyle = themeStyle,
                 modifier = GlanceModifier
-                    .fillMaxWidth()
                     .defaultWeight()
+                    .height(style.keyHeight)
             )
         }
     }
@@ -1020,7 +1037,6 @@ private fun WidgetHeaderRow(
     context: Context,
     headerHeight: Dp,
     pillGlassTint: ColorProvider,
-    pillBorderTint: ColorProvider,
     openAppAction: androidx.glance.action.Action
 ) {
     val colors = GlanceTheme.colors
@@ -1067,24 +1083,11 @@ private fun WidgetHeaderRow(
         Box(
             modifier = GlanceModifier
                 .size(headerPillSize)
+                .background(pillGlassTint)
                 .cornerRadius(headerPillSize / 2)
                 .clickable(openAppAction),
             contentAlignment = Alignment.Center
         ) {
-            Image(
-                provider = ImageProvider(R.drawable.widget_key_pill_glass),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                colorFilter = ColorFilter.tint(pillGlassTint),
-                modifier = GlanceModifier.fillMaxSize()
-            )
-            Image(
-                provider = ImageProvider(R.drawable.widget_key_pill_border),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                colorFilter = ColorFilter.tint(pillBorderTint),
-                modifier = GlanceModifier.fillMaxSize()
-            )
             Image(
                 provider = ImageProvider(R.drawable.ic_widget_open_app),
                 contentDescription = context.getString(R.string.widget_open_app_desc),
@@ -1169,63 +1172,30 @@ private fun WidgetDisplayCard(
 }
 
 @Composable
-private fun WeightedKeypadRow(
-    rowItems: List<Pair<String, WidgetButtonKind>>,
+private fun WidgetCalcKey(
+    label: String,
+    kind: WidgetButtonKind,
     style: WidgetResponsiveStyle,
     themeStyle: WidgetThemeStyle,
     modifier: GlanceModifier = GlanceModifier
 ) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        rowItems.forEach { (label, kind) ->
-            Box(
-                modifier = GlanceModifier
-                    .defaultWeight()
-                    .fillMaxHeight()
-                    .padding(
-                        horizontal = style.cellHorizontalPadding,
-                        vertical = style.cellVerticalPadding
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                WidgetCalcKey(
-                    label = label,
-                    kind = kind,
-                    themeStyle = themeStyle,
-                    keyFontSize = style.keyFontSize
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun WidgetCalcKey(
-    label: String,
-    kind: WidgetButtonKind,
-    themeStyle: WidgetThemeStyle,
-    keyFontSize: TextUnit
-) {
     val colors = GlanceTheme.colors
-    // Identical role inversion to GlassCalculatorButton: ACTION_CLEAR, OPERATOR & EQUALS share the exact same accent role
+    // Identical role inversion to GlassCalculatorButton: ACTION_CLEAR, OPERATOR & EQUALS share the accent role
     val isInvertedAccentKey = kind != WidgetButtonKind.NUMBER
-    val fillTintColor = if (isInvertedAccentKey) {
+    val backgroundColor = if (isInvertedAccentKey) {
         themeStyle.accentKeyTintColor ?: colors.primary
     } else {
         themeStyle.numberKeyTintColor ?: colors.surfaceVariant
     }
-    val borderTintColor = themeStyle.keyBorderTintColor ?: colors.primary
     val textColor = if (isInvertedAccentKey) {
         colors.onPrimary
     } else {
         colors.primary
     }
     val effectiveFontSize = if (label.length >= 2) {
-        (keyFontSize.value * 0.72f).coerceAtLeast(8.5f).sp
+        (style.keyFontSize.value * 0.72f).coerceAtLeast(8.5f).sp
     } else {
-        keyFontSize
+        style.keyFontSize
     }
 
     val action = when (label) {
@@ -1238,40 +1208,13 @@ private fun WidgetCalcKey(
         )
     }
 
-    // Fills the 1:1 padded cell (no fixed width on key; no fillMaxWidth on Text so label stays strictly centered)
     Box(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .cornerRadius(999.dp)
+        modifier = modifier
+            .background(backgroundColor)
+            .cornerRadius(style.keyCornerRadius)
             .clickable(action),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            provider = ImageProvider(
-                if (isInvertedAccentKey) {
-                    R.drawable.widget_key_pill_accent
-                } else {
-                    themeStyle.numberKeyGlassResId
-                }
-            ),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            colorFilter = ColorFilter.tint(fillTintColor),
-            modifier = GlanceModifier.fillMaxSize()
-        )
-        Image(
-            provider = ImageProvider(R.drawable.widget_key_pill_sheen),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = GlanceModifier.fillMaxSize()
-        )
-        Image(
-            provider = ImageProvider(R.drawable.widget_key_pill_border),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            colorFilter = ColorFilter.tint(borderTintColor),
-            modifier = GlanceModifier.fillMaxSize()
-        )
         Text(
             text = label,
             style = TextStyle(
