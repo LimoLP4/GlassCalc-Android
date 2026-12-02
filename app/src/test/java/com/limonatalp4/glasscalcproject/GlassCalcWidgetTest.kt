@@ -267,6 +267,18 @@ class GlassCalcWidgetTest {
                         expectedKeyHeight,
                         cell.height
                     )
+                    val keyBox = (cell as? android.view.ViewGroup)?.getChildAt(0)
+                    assertNotNull("Column cell must wrap square key Box for $dpSize", keyBox)
+                    assertEquals(
+                        "Row $rowIndex col $col ($label) key must be an exact 1:1 square (width == height) for $dpSize",
+                        keyBox!!.height,
+                        keyBox.width
+                    )
+                    assertEquals(
+                        "Row $rowIndex col $col ($label) square key size must match row height for $dpSize",
+                        expectedKeyHeight,
+                        keyBox.width
+                    )
                     assertTrue(
                         "Row $rowIndex col $col ($label) width=${cell.width} should match col 0 width=${expectedColumnWidths[0]} for $dpSize",
                         kotlin.math.abs(cell.width - expectedColumnWidths[0]) <= 2
