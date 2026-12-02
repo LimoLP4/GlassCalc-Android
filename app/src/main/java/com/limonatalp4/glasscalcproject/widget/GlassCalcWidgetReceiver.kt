@@ -2,6 +2,7 @@ package com.limonatalp4.glasscalcproject.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -17,26 +18,66 @@ import kotlinx.coroutines.launch
 class GlassCalcWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = GlassCalcWidget()
 
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ) {
+        val validIds = filterValidAppWidgetIds(context, appWidgetManager, appWidgetIds)
+        if (validIds.isNotEmpty()) {
+            super.onUpdate(context, appWidgetManager, validIds)
+        }
+    }
+
     override fun onAppWidgetOptionsChanged(
         context: Context,
         appWidgetManager: AppWidgetManager,
         appWidgetId: Int,
         newOptions: Bundle
     ) {
+        if (!isValidAppWidgetId(context, appWidgetManager, appWidgetId)) {
+            return
+        }
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
         val pendingResult: PendingResult? = runCatching { goAsync() }.getOrNull()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val appContext = context.applicationContext ?: context
+                val currentManager = AppWidgetManager.getInstance(appContext) ?: return@launch
+                if (!isValidAppWidgetId(appContext, currentManager, appWidgetId)) {
+                    return@launch
+                }
                 val manager = GlanceAppWidgetManager(appContext)
                 val glanceId = manager.getGlanceIdBy(appWidgetId)
                 glanceAppWidget.update(appContext, glanceId)
             } catch (_: Throwable) {
-                // Ignore if widget ID is not yet registered in GlanceAppWidgetManager
+                // Ignore if widget ID is not yet registered or was removed
             } finally {
                 pendingResult?.let { runCatching { it.finish() } }
             }
         }
+    }
+
+    private fun filterValidAppWidgetIds(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray
+    ): IntArray {
+        return appWidgetIds.filter { id ->
+            isValidAppWidgetId(context, appWidgetManager, id)
+        }.toIntArray()
+    }
+
+    private fun isValidAppWidgetId(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int
+    ): Boolean {
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return false
+        val info = runCatching { appWidgetManager.getAppWidgetInfo(appWidgetId) }.getOrNull()
+            ?: return false
+        val expectedProvider = ComponentName(context, GlassCalcWidgetReceiver::class.java)
+        return info.provider == null || info.provider == expectedProvider
     }
 
     override fun onReceive(context: Context, intent: Intent) {

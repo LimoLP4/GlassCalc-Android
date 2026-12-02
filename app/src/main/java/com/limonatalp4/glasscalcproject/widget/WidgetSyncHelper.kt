@@ -1,9 +1,7 @@
 package com.limonatalp4.glasscalcproject.widget
 
 import android.content.Context
-import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
-import androidx.glance.appwidget.updateAll
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.limonatalp4.glasscalcproject.data.model.CalculationHistoryItem
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
@@ -67,20 +65,22 @@ object WidgetSyncHelper {
         withContext(Dispatchers.IO) {
             runCatching {
                 val effectiveResult = if (trimmedExpr.isEmpty()) "0" else result.trim()
-                val manager = GlanceAppWidgetManager(appContext)
-                val glanceIds = manager.getGlanceIds(GlassCalcWidget::class.java)
-                if (glanceIds.isNotEmpty()) {
-                    glanceIds.forEach { glanceId ->
-                        updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
-                            prefs.toMutablePreferences().apply {
-                                this[GlassCalcWidget.KEY_EXPRESSION] = trimmedExpr
-                                this[GlassCalcWidget.KEY_RESULT] = effectiveResult
-                                this[GlassCalcWidget.KEY_HAS_ERROR] = hasError
-                                this[GlassCalcWidget.KEY_JUST_CALCULATED] = justCalculated
+                val validGlanceIds = GlassCalcWidget.getValidGlanceIds(appContext)
+                if (validGlanceIds.isNotEmpty()) {
+                    val widget = GlassCalcWidget()
+                    validGlanceIds.forEach { glanceId ->
+                        runCatching {
+                            updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
+                                prefs.toMutablePreferences().apply {
+                                    this[GlassCalcWidget.KEY_EXPRESSION] = trimmedExpr
+                                    this[GlassCalcWidget.KEY_RESULT] = effectiveResult
+                                    this[GlassCalcWidget.KEY_HAS_ERROR] = hasError
+                                    this[GlassCalcWidget.KEY_JUST_CALCULATED] = justCalculated
+                                }
                             }
+                            widget.update(appContext, glanceId)
                         }
                     }
-                    GlassCalcWidget().updateAll(appContext)
                 }
 
                 // Persist calculation state to shared GlassCalcPreferences
@@ -149,20 +149,22 @@ object WidgetSyncHelper {
                 archiveComplexExpressionBeforeWidgetOverwriteIfNeeded(prefs)
 
                 val effectiveResult = if (expression.isEmpty()) "0" else result.trim()
-                val manager = GlanceAppWidgetManager(appContext)
-                val glanceIds = manager.getGlanceIds(GlassCalcWidget::class.java)
-                if (glanceIds.isNotEmpty()) {
-                    glanceIds.forEach { glanceId ->
-                        updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
-                            prefs.toMutablePreferences().apply {
-                                this[GlassCalcWidget.KEY_EXPRESSION] = expression
-                                this[GlassCalcWidget.KEY_RESULT] = effectiveResult
-                                this[GlassCalcWidget.KEY_HAS_ERROR] = hasError
-                                this[GlassCalcWidget.KEY_JUST_CALCULATED] = justCalculated
+                val validGlanceIds = GlassCalcWidget.getValidGlanceIds(appContext)
+                if (validGlanceIds.isNotEmpty()) {
+                    val widget = GlassCalcWidget()
+                    validGlanceIds.forEach { glanceId ->
+                        runCatching {
+                            updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
+                                prefs.toMutablePreferences().apply {
+                                    this[GlassCalcWidget.KEY_EXPRESSION] = expression
+                                    this[GlassCalcWidget.KEY_RESULT] = effectiveResult
+                                    this[GlassCalcWidget.KEY_HAS_ERROR] = hasError
+                                    this[GlassCalcWidget.KEY_JUST_CALCULATED] = justCalculated
+                                }
                             }
+                            widget.update(appContext, glanceId)
                         }
                     }
-                    GlassCalcWidget().updateAll(appContext)
                 }
 
                 prefs.saveCalculationState(

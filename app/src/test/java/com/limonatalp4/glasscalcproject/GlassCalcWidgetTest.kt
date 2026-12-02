@@ -98,10 +98,10 @@ class GlassCalcWidgetTest {
             }
         }
         assertEquals(R.layout.widget_glass_initial_layout, initialLayoutResId)
-        assertEquals("150.0dip", minWidth)
-        assertEquals("160.0dip", minHeight)
-        assertEquals(2, targetCellWidth)
-        assertEquals(2, targetCellHeight)
+        assertEquals("160.0dip", minWidth)
+        assertEquals("220.0dip", minHeight)
+        assertEquals(3, targetCellWidth)
+        assertEquals(4, targetCellHeight)
         assertEquals(
             android.appwidget.AppWidgetProviderInfo.RESIZE_BOTH,
             resizeMode
@@ -114,36 +114,29 @@ class GlassCalcWidgetTest {
         assertTrue(widget.sizeMode is androidx.glance.appwidget.SizeMode.Responsive)
         val responsive = widget.sizeMode as androidx.glance.appwidget.SizeMode.Responsive
         assertEquals(GlassCalcWidget.RESPONSIVE_SIZES, responsive.sizes)
-        assertTrue(responsive.sizes.contains(GlassCalcWidget.SMALL_WIDGET_SIZE))
-        assertTrue(responsive.sizes.contains(GlassCalcWidget.MEDIUM_WIDGET_SIZE))
-        assertTrue(responsive.sizes.contains(GlassCalcWidget.WIDE_SHORT_WIDGET_SIZE))
-        assertTrue(responsive.sizes.contains(GlassCalcWidget.LARGE_4X4_WIDGET_SIZE))
-        assertTrue(responsive.sizes.contains(GlassCalcWidget.LARGE_4X5_WIDGET_SIZE))
-        assertTrue(responsive.sizes.contains(GlassCalcWidget.XLARGE_4X6_WIDGET_SIZE))
+        assertEquals(3, responsive.sizes.size)
+        assertTrue(responsive.sizes.contains(GlassCalcWidget.SMALL_COMPACT_SIZE))
+        assertTrue(responsive.sizes.contains(GlassCalcWidget.COMPACT_3X4_SIZE))
+        assertTrue(responsive.sizes.contains(GlassCalcWidget.FULL_4X5_SIZE))
 
         assertEquals(
-            com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.SMALL,
-            com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.SMALL_WIDGET_SIZE)
+            com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.SMALL_COMPACT,
+            com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.SMALL_COMPACT_SIZE)
         )
         assertEquals(
-            com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.MEDIUM,
-            com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.MEDIUM_WIDGET_SIZE)
+            com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.COMPACT_3X4,
+            com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.COMPACT_3X4_SIZE)
         )
         assertEquals(
-            com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.WIDE_SHORT,
-            com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.WIDE_SHORT_WIDGET_SIZE)
+            com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.FULL_4X5,
+            com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.FULL_4X5_SIZE)
         )
+        // Larger sizes keep FULL_4X5 without further vertical stretching
         assertEquals(
-            com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.LARGE_4X4,
-            com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.LARGE_4X4_WIDGET_SIZE)
-        )
-        assertEquals(
-            com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.LARGE_4X5,
-            com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.LARGE_4X5_WIDGET_SIZE)
-        )
-        assertEquals(
-            com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.XLARGE_4X6,
-            com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(GlassCalcWidget.XLARGE_4X6_WIDGET_SIZE)
+            com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.FULL_4X5,
+            com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutMode(
+                androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(320f), androidx.compose.ui.unit.Dp(540f))
+            )
         )
     }
 
@@ -158,16 +151,22 @@ class GlassCalcWidgetTest {
             systemDarkOverride = true
         )
 
+        val extraTallSize = androidx.compose.ui.unit.DpSize(
+            androidx.compose.ui.unit.Dp(300f),
+            androidx.compose.ui.unit.Dp(540f)
+        )
         val testSizes = listOf(
-            GlassCalcWidget.SMALL_WIDGET_SIZE,
-            GlassCalcWidget.MEDIUM_WIDGET_SIZE,
-            GlassCalcWidget.WIDE_SHORT_WIDGET_SIZE,
-            GlassCalcWidget.LARGE_4X4_WIDGET_SIZE,
-            GlassCalcWidget.LARGE_4X5_WIDGET_SIZE,
-            GlassCalcWidget.XLARGE_4X6_WIDGET_SIZE
+            GlassCalcWidget.SMALL_COMPACT_SIZE,
+            GlassCalcWidget.COMPACT_3X4_SIZE,
+            GlassCalcWidget.FULL_4X5_SIZE,
+            extraTallSize
         )
 
+        var full4x5KeyHeightPx = -1
+
         testSizes.forEach { dpSize ->
+            val style = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(dpSize)
+            val expectedRowCount = style.keypadRows.size
             val remoteViews = androidx.glance.appwidget.GlanceRemoteViews().compose(
                 context = context,
                 size = dpSize
@@ -186,6 +185,7 @@ class GlassCalcWidgetTest {
             val density = context.resources.displayMetrics.density
             val widthPx = (dpSize.width.value * density).toInt()
             val heightPx = (dpSize.height.value * density).toInt()
+            val expectedKeyHeightPx = (style.keyHeight.value * density).toInt()
             val host = android.widget.FrameLayout(context)
             val view = remoteViews.apply(context, host)
             view.measure(
@@ -214,18 +214,33 @@ class GlassCalcWidgetTest {
             }
             collectRows(view)
 
-            assertEquals("Expected 5 4-column rows for $dpSize", 5, keypadRows.size)
+            assertEquals("Expected $expectedRowCount 4-column rows for $dpSize", expectedRowCount, keypadRows.size)
             val bottomRowKeys = keypadRows.last().second
             val bottomRowLabels = bottomRowKeys.map { findFirstTextView(it)?.text?.toString() }
-            assertEquals(listOf("±", "0", ",", "="), bottomRowLabels)
+            if (expectedRowCount == 4) {
+                assertEquals(listOf("AC", "0", "=", "+"), bottomRowLabels)
+            } else {
+                assertEquals(listOf("±", "0", ",", "="), bottomRowLabels)
+            }
+
+            if (dpSize == GlassCalcWidget.FULL_4X5_SIZE) {
+                full4x5KeyHeightPx = keypadRows.first().first.height
+            } else if (dpSize == extraTallSize) {
+                assertEquals(
+                    "Taller widget must NOT stretch keypad row height beyond FULL_4X5",
+                    full4x5KeyHeightPx,
+                    keypadRows.first().first.height
+                )
+            }
 
             val firstRowKeys = keypadRows.first().second
             val expectedColumnWidths = firstRowKeys.map { it.width }
             val expectedColumnLefts = firstRowKeys.map { it.left }
             val expectedKeyHeight = firstRowKeys.first().height
+            assertEquals("Row height must equal fixed keyHeight for $dpSize", expectedKeyHeightPx, expectedKeyHeight)
             val expectedRowGap = keypadRows[1].first.top - keypadRows[0].first.bottom
             val expectedKeyGap = firstRowKeys[1].left - firstRowKeys[0].right
-            assertTrue("Row gap must be >= 0 for $dpSize", expectedRowGap >= 0)
+            assertTrue("Row gap must be > 0 for $dpSize", expectedRowGap > 0)
             assertTrue("Key gap must be > 0 for $dpSize", expectedKeyGap > 0)
 
             keypadRows.forEachIndexed { rowIndex, (rowLayout, rowKeys) ->
@@ -263,21 +278,33 @@ class GlassCalcWidgetTest {
                         0.01f
                     )
                     assertEquals(
-                        "Row $rowIndex col $col ($label) height must match fixed keyHeight for $dpSize",
+                        "Row $rowIndex col $col ($label) height must stay fixed at keyHeight for $dpSize",
                         expectedKeyHeight,
                         cell.height
                     )
-                    val keyBox = (cell as? android.view.ViewGroup)?.getChildAt(0)
-                    assertNotNull("Column cell must wrap square key Box for $dpSize", keyBox)
+                    val circleButton = (cell as? android.view.ViewGroup)?.getChildAt(0)
+                    assertNotNull("Row $rowIndex col $col ($label) must wrap circular button for $dpSize", circleButton)
                     assertEquals(
-                        "Row $rowIndex col $col ($label) key must be an exact 1:1 square (width == height) for $dpSize",
-                        keyBox!!.height,
-                        keyBox.width
+                        "Row $rowIndex col $col ($label) circular button width must equal height ($expectedKeyHeight) for $dpSize",
+                        expectedKeyHeight,
+                        circleButton!!.width
                     )
                     assertEquals(
-                        "Row $rowIndex col $col ($label) square key size must match row height for $dpSize",
+                        "Row $rowIndex col $col ($label) circular button height must equal $expectedKeyHeight for $dpSize",
                         expectedKeyHeight,
-                        keyBox.width
+                        circleButton.height
+                    )
+                    val bgImageView = (circleButton as? android.view.ViewGroup)?.let { group ->
+                        (0 until group.childCount)
+                            .map { group.getChildAt(it) }
+                            .filterIsInstance<android.widget.ImageView>()
+                            .firstOrNull()
+                    }
+                    val hasTintedOval = (circleButton.background != null && circleButton.background.colorFilter != null) ||
+                        (bgImageView?.drawable != null && bgImageView.colorFilter != null)
+                    assertTrue(
+                        "Row $rowIndex col $col ($label) must apply tinted oval drawable (bg=${circleButton.background}, img=${bgImageView?.drawable}, cf=${bgImageView?.colorFilter})",
+                        hasTintedOval
                     )
                     assertTrue(
                         "Row $rowIndex col $col ($label) width=${cell.width} should match col 0 width=${expectedColumnWidths[0]} for $dpSize",
@@ -351,6 +378,45 @@ class GlassCalcWidgetTest {
         runBlocking {
             GlassCalcWidget.updateAllWidgets(context)
         }
+    }
+
+    @Test
+    fun staleAppWidgetIdWithoutProviderInfoIsSafelyFilteredAndIgnored() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val appWidgetManager = AppWidgetManager.getInstance(context)
+        val receiver = GlassCalcWidgetReceiver()
+        val widget = GlassCalcWidget()
+
+        // Ensure appWidgetId = 2 has no AppWidgetProviderInfo
+        assertNull(appWidgetManager.getAppWidgetInfo(2))
+
+        // Receiver callbacks must safely ignore unbound/stale widget IDs (including id=2)
+        receiver.onUpdate(
+            context,
+            appWidgetManager,
+            intArrayOf(2, AppWidgetManager.INVALID_APPWIDGET_ID)
+        )
+        receiver.onAppWidgetOptionsChanged(
+            context,
+            appWidgetManager,
+            2,
+            android.os.Bundle()
+        )
+
+        // getValidGlanceIds must never return unbound/stale IDs
+        assertTrue(GlassCalcWidget.getValidGlanceIds(context).isEmpty())
+
+        // onCompositionError must not rethrow when AppWidgetProviderInfo is missing for stale ID
+        val staleGlanceId = object : androidx.glance.GlanceId {}
+        widget.onCompositionError(
+            context = context,
+            glanceId = staleGlanceId,
+            appWidgetId = 2,
+            throwable = IllegalArgumentException("No app widget info for 2")
+        )
+
+        // updateAllWidgets must complete cleanly with no bound widgets
+        GlassCalcWidget.updateAllWidgets(context)
     }
 
     @Test
@@ -479,42 +545,38 @@ class GlassCalcWidgetTest {
 
     @Test
     fun responsiveStylesAdaptCleanlyAcrossSmallMediumWideAndLargeSizes() {
-        val smallStyle = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
-            androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(150f), androidx.compose.ui.unit.Dp(200f))
+        val smallCompactStyle = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
+            GlassCalcWidget.SMALL_COMPACT_SIZE
         )
-        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.SMALL, smallStyle.layoutMode)
-        assertTrue(smallStyle.displayHeight.value >= 40f)
-        assertTrue(smallStyle.resultFontSize.value >= 14f)
+        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.SMALL_COMPACT, smallCompactStyle.layoutMode)
+        assertEquals(4, smallCompactStyle.keypadRows.size)
+        assertEquals(52f, smallCompactStyle.displayHeight.value, 0.01f)
+        assertEquals(34f, smallCompactStyle.keyHeight.value, 0.01f)
+        assertEquals(17f, smallCompactStyle.keyCornerRadius.value, 0.01f)
 
-        val mediumStyle = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
-            androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(150f), androidx.compose.ui.unit.Dp(240f))
+        val compact3x4Style = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
+            GlassCalcWidget.COMPACT_3X4_SIZE
         )
-        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.MEDIUM, mediumStyle.layoutMode)
-        assertTrue(mediumStyle.displayHeight.value > smallStyle.displayHeight.value)
+        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.COMPACT_3X4, compact3x4Style.layoutMode)
+        assertEquals(4, compact3x4Style.keypadRows.size)
+        assertEquals(64f, compact3x4Style.displayHeight.value, 0.01f)
+        assertEquals(38f, compact3x4Style.keyHeight.value, 0.01f)
+        assertEquals(19f, compact3x4Style.keyCornerRadius.value, 0.01f)
 
-        val wideShortStyle = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
-            androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(320f), androidx.compose.ui.unit.Dp(180f))
+        val full4x5Style = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
+            GlassCalcWidget.FULL_4X5_SIZE
         )
-        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.WIDE_SHORT, wideShortStyle.layoutMode)
-        assertTrue(wideShortStyle.headerHeight.value >= 20f)
+        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.FULL_4X5, full4x5Style.layoutMode)
+        assertEquals(5, full4x5Style.keypadRows.size)
+        assertEquals(80f, full4x5Style.displayHeight.value, 0.01f)
+        assertEquals(48f, full4x5Style.keyHeight.value, 0.01f)
+        assertEquals(24f, full4x5Style.keyCornerRadius.value, 0.01f)
 
-        val large4x4Style = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
-            androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(250f), androidx.compose.ui.unit.Dp(270f))
+        // Larger sizes keep identical rigid FULL_4X5 heights (zero vertical stretching)
+        val stretched4x7Style = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
+            androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(320f), androidx.compose.ui.unit.Dp(540f))
         )
-        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.LARGE_4X4, large4x4Style.layoutMode)
-
-        val large4x5Style = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
-            androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(240f), androidx.compose.ui.unit.Dp(350f))
-        )
-        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.LARGE_4X5, large4x5Style.layoutMode)
-        assertTrue(large4x5Style.displayHeight.value > large4x4Style.displayHeight.value)
-
-        val xlarge4x6Style = com.limonatalp4.glasscalcproject.widget.resolveWidgetResponsiveStyle(
-            androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(280f), androidx.compose.ui.unit.Dp(420f))
-        )
-        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetLayoutMode.XLARGE_4X6, xlarge4x6Style.layoutMode)
-        assertTrue(xlarge4x6Style.displayHeight.value > large4x5Style.displayHeight.value)
-        assertTrue(xlarge4x6Style.keyFontSize.value > mediumStyle.keyFontSize.value)
+        assertEquals(full4x5Style, stretched4x7Style)
     }
 
     @Test
