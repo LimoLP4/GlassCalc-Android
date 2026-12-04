@@ -109,45 +109,52 @@ class GlassCalcWidgetTest {
     }
 
     @Test
-    fun widgetUsesSizeModeResponsiveAcrossAllTargetSizes() {
+    fun widgetUsesSizeModeResponsiveWithFixedAspectRatioZoomScaling() {
         val widget = GlassCalcWidget()
         assertTrue(widget.sizeMode is androidx.glance.appwidget.SizeMode.Responsive)
         val responsive = widget.sizeMode as androidx.glance.appwidget.SizeMode.Responsive
         assertEquals(GlassCalcWidget.RESPONSIVE_TARGET_SIZES, responsive.sizes)
-        assertEquals(4, responsive.sizes.size)
+        assertEquals(5, responsive.sizes.size)
 
-        val miniSpec = com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutSpec(GlassCalcWidget.SIZE_MINI_3X3)
-        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetSizeBucket.MINI_3X3, miniSpec.sizeBucket)
-        assertEquals(4, miniSpec.rows.size)
-        assertEquals(34f, miniSpec.buttonSize.value, 0.01f)
-        assertEquals(17f, miniSpec.buttonCornerRadius.value, 0.01f)
-        assertEquals(24f, miniSpec.containerCornerRadius.value, 0.01f)
+        val testSizes = listOf(
+            GlassCalcWidget.SIZE_150X200,
+            GlassCalcWidget.SIZE_200X250,
+            GlassCalcWidget.SIZE_250X300,
+            GlassCalcWidget.SIZE_280X400,
+            GlassCalcWidget.SIZE_320X480,
+            androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(360f), androidx.compose.ui.unit.Dp(260f)),
+            androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(220f), androidx.compose.ui.unit.Dp(520f))
+        )
 
-        val compactSpec = com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutSpec(GlassCalcWidget.SIZE_COMPACT_3X4)
-        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetSizeBucket.COMPACT_3X4, compactSpec.sizeBucket)
-        assertEquals(4, compactSpec.rows.size)
-        assertEquals(60f, compactSpec.displayHeight.value, 0.01f)
-        assertEquals(38f, compactSpec.buttonSize.value, 0.01f)
-        assertEquals(19f, compactSpec.buttonCornerRadius.value, 0.01f)
+        testSizes.forEach { dpSize ->
+            val spec = com.limonatalp4.glasscalcproject.widget.resolveScaledWidgetSpec(dpSize)
+            assertEquals(5, spec.rows.size)
+            // Container aspect ratio must remain strictly locked at 2:3 across all shapes
+            val aspectRatio = spec.containerWidth.value / spec.containerHeight.value
+            assertEquals(2f / 3f, aspectRatio, 0.001f)
 
-        val standardSpec = com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutSpec(GlassCalcWidget.SIZE_STANDARD_4X5)
-        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetSizeBucket.STANDARD_4X5, standardSpec.sizeBucket)
-        assertEquals(5, standardSpec.rows.size)
-        assertEquals(64f, standardSpec.displayHeight.value, 0.01f)
-        assertEquals(46f, standardSpec.buttonSize.value, 0.01f)
-        assertEquals(23f, standardSpec.buttonCornerRadius.value, 0.01f)
-
-        val expandedSpec = com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutSpec(GlassCalcWidget.SIZE_EXPANDED_4X6)
-        assertEquals(com.limonatalp4.glasscalcproject.widget.WidgetSizeBucket.EXPANDED_4X6, expandedSpec.sizeBucket)
-        assertEquals(5, expandedSpec.rows.size)
-        assertEquals(72f, expandedSpec.displayHeight.value, 0.01f)
-        assertEquals(54f, expandedSpec.buttonSize.value, 0.01f)
-        assertEquals(27f, expandedSpec.buttonCornerRadius.value, 0.01f)
+            // Key width and gap must keep exact constant ratio relative to container width
+            val keyToWidthRatio = spec.buttonSize.value / spec.containerWidth.value
+            val gapToWidthRatio = spec.buttonGap.value / spec.containerWidth.value
+            assertEquals(
+                com.limonatalp4.glasscalcproject.widget.WidgetBaseGeometry.BUTTON_SIZE_TO_WIDTH_RATIO,
+                keyToWidthRatio,
+                0.0005f
+            )
+            assertEquals(
+                com.limonatalp4.glasscalcproject.widget.WidgetBaseGeometry.BUTTON_GAP_TO_WIDTH_RATIO,
+                gapToWidthRatio,
+                0.0005f
+            )
+            assertEquals(spec.buttonSize.value / 2f, spec.buttonCornerRadius.value, 0.01f)
+            assertTrue("Scaled container width must fit inside $dpSize", spec.containerWidth.value <= dpSize.width.value + 0.01f)
+            assertTrue("Scaled container height must fit inside $dpSize", spec.containerHeight.value <= dpSize.height.value + 0.01f)
+        }
     }
 
     @OptIn(androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi::class)
     @Test
-    fun remoteViewsRendersFullCellLiquidGlassGridWithEqualWeightedColumnsAndRoundButtons() = runBlocking {
+    fun remoteViewsScalesProportionalZoomedBlockWithoutShiftAcrossAllSizes() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val themeStyle = resolveWidgetThemeStyle(
             context = context,
@@ -156,20 +163,18 @@ class GlassCalcWidgetTest {
             systemDarkOverride = true
         )
 
-        val extraLargeSize = androidx.compose.ui.unit.DpSize(
-            androidx.compose.ui.unit.Dp(320f),
-            androidx.compose.ui.unit.Dp(560f)
-        )
         val testSizes = listOf(
-            GlassCalcWidget.SIZE_MINI_3X3,
-            GlassCalcWidget.SIZE_COMPACT_3X4,
-            GlassCalcWidget.SIZE_STANDARD_4X5,
-            GlassCalcWidget.SIZE_EXPANDED_4X6,
-            extraLargeSize
+            GlassCalcWidget.SIZE_150X200,
+            GlassCalcWidget.SIZE_200X250,
+            GlassCalcWidget.SIZE_250X300,
+            GlassCalcWidget.SIZE_280X400,
+            GlassCalcWidget.SIZE_320X480
         )
 
+        var previousButtonSizePx = 0
+
         testSizes.forEach { dpSize ->
-            val spec = com.limonatalp4.glasscalcproject.widget.resolveWidgetLayoutSpec(dpSize)
+            val spec = com.limonatalp4.glasscalcproject.widget.resolveScaledWidgetSpec(dpSize)
             val remoteViews = androidx.glance.appwidget.GlanceRemoteViews().compose(
                 context = context,
                 size = dpSize
@@ -188,9 +193,16 @@ class GlassCalcWidgetTest {
             val density = context.resources.displayMetrics.density
             val widthPx = (dpSize.width.value * density).toInt()
             val heightPx = (dpSize.height.value * density).toInt()
-            val expectedPaddingPx = (spec.containerPadding.value * density).toInt()
-            val expectedDisplayHeightPx = (spec.displayHeight.value * density).toInt()
-            val expectedButtonSizePx = (spec.buttonSize.value * density).toInt()
+            val expectedButtonSizePx = kotlin.math.round(spec.buttonSize.value * density).toInt()
+            val expectedGapPx = kotlin.math.round(spec.buttonGap.value * density).toInt()
+            val expectedDisplayHeightPx = kotlin.math.round(spec.displayHeight.value * density).toInt()
+            val expectedPaddingVPx = kotlin.math.round(spec.paddingVertical.value * density).toInt()
+
+            assertTrue(
+                "Larger target size ($dpSize) must zoom buttons larger ($expectedButtonSizePx > $previousButtonSizePx)",
+                expectedButtonSizePx > previousButtonSizePx
+            )
+            previousButtonSizePx = expectedButtonSizePx
 
             val host = android.widget.FrameLayout(context)
             val view = remoteViews.apply(context, host)
@@ -200,19 +212,17 @@ class GlassCalcWidgetTest {
             )
             view.layout(0, 0, widthPx, heightPx)
 
-            // Outer Glass container must fill the entire widget cell cleanly
-            assertEquals("Root container width must fill cell for $dpSize", widthPx, view.width)
-            assertEquals("Root container height must fill cell for $dpSize", heightPx, view.height)
-
+            // Collect all 5 keypad rows (each row has 4 keys + 3 spacers = 7 children)
             val keypadRows = mutableListOf<Pair<android.widget.LinearLayout, List<android.view.View>>>()
             fun collectRows(v: android.view.View) {
                 if (v is android.widget.LinearLayout &&
-                    v.orientation == android.widget.LinearLayout.HORIZONTAL &&
-                    v.childCount == 4
+                    v.orientation == android.widget.LinearLayout.HORIZONTAL
                 ) {
-                    val slotViews = (0 until v.childCount).map { v.getChildAt(it) }
-                    if (slotViews.all { findFirstTextView(it) != null }) {
-                        keypadRows.add(v to slotViews)
+                    val keyViews = (0 until v.childCount)
+                        .map { v.getChildAt(it) }
+                        .filter { findFirstTextView(it) != null }
+                    if (keyViews.size == 4 && v.childCount == 7) {
+                        keypadRows.add(v to keyViews)
                     }
                 }
                 if (v is android.view.ViewGroup) {
@@ -223,108 +233,84 @@ class GlassCalcWidgetTest {
             }
             collectRows(view)
 
-            assertEquals("Expected ${spec.rows.size} 4-column rows for $dpSize", spec.rows.size, keypadRows.size)
+            // Every single size must preserve the exact same 5x4 layout
+            assertEquals("Expected all 5 rows for $dpSize", 5, keypadRows.size)
             val bottomRowLabels = keypadRows.last().second.map { findFirstTextView(it)?.text?.toString() }
-            if (spec.rows.size == 4) {
-                assertEquals(listOf("AC", "0", "=", "+"), bottomRowLabels)
-            } else {
-                assertEquals(listOf("±", "0", ",", "="), bottomRowLabels)
-            }
+            assertEquals(listOf("±", "0", ",", "="), bottomRowLabels)
 
-            // Display panel must have fixed height and sit cleanly above the first keypad row
+            // Keypad must start below the scaled display panel without collision
             val firstRowTop = relativeTop(keypadRows.first().first, view)
-            val expectedMinKeypadTop = expectedPaddingPx + expectedDisplayHeightPx
             assertTrue(
-                "Keypad top ($firstRowTop) must stay below fixed display ($expectedMinKeypadTop) for $dpSize",
-                firstRowTop >= expectedMinKeypadTop - 2
+                "Keypad top ($firstRowTop) must not collide with display (${expectedPaddingVPx + expectedDisplayHeightPx}) for $dpSize",
+                firstRowTop >= expectedPaddingVPx + expectedDisplayHeightPx - 2
             )
 
-            // Every row must fill full inner width and distribute all 4 weighted slots evenly (25% each)
-            val expectedInnerWidthPx = widthPx - (expectedPaddingPx * 2)
-            val firstRowSlots = keypadRows.first().second
-            val expectedSlotWidths = firstRowSlots.map { it.width }
-            val expectedSlotLefts = firstRowSlots.map { it.left }
+            val firstRowKeys = keypadRows.first().second
+            val expectedColumnLefts = firstRowKeys.map { it.left }
 
-            keypadRows.forEachIndexed { rowIndex, (rowLayout, slots) ->
-                assertTrue(
-                    "Row $rowIndex width (${rowLayout.width}) must fill inner width ($expectedInnerWidthPx) for $dpSize",
-                    kotlin.math.abs(rowLayout.width - expectedInnerWidthPx) <= 2
-                )
+            keypadRows.forEachIndexed { rowIndex, (rowLayout, rowKeys) ->
                 if (rowIndex > 0) {
                     val prevRow = keypadRows[rowIndex - 1].first
+                    val actualRowGap = rowLayout.top - prevRow.bottom
                     assertTrue(
-                        "Row $rowIndex must not overlap previous row for $dpSize",
-                        prevRow.bottom <= rowLayout.top
+                        "Row $rowIndex vertical gap ($actualRowGap) must match proportional gap ($expectedGapPx) for $dpSize",
+                        kotlin.math.abs(actualRowGap - expectedGapPx) <= 2
                     )
                 }
 
                 for (col in 0 until 4) {
-                    val slotView = slots[col]
-                    val tv = findFirstTextView(slotView)
+                    val keyView = rowKeys[col]
+                    val tv = findFirstTextView(keyView)
                     val label = tv?.text?.toString()
 
-                    // Equal 25% column slot width and alignment across all rows (including bottom row '0')
+                    // Every key must remain strictly square (1:1) and match scaled size
                     assertTrue(
-                        "Row $rowIndex col $col ($label) slot width=${slotView.width} must match col 0 width=${expectedSlotWidths[0]} for $dpSize",
-                        kotlin.math.abs(slotView.width - expectedSlotWidths[0]) <= 1
-                    )
-                    assertTrue(
-                        "Row $rowIndex col $col ($label) slot left=${slotView.left} must match row 0 col $col left=${expectedSlotLefts[col]} for $dpSize",
-                        kotlin.math.abs(slotView.left - expectedSlotLefts[col]) <= 1
-                    )
-
-                    // Inner round button inside slot must remain strictly square (1:1) without stretching
-                    val buttonView = findRoundButtonContainer(slotView, expectedButtonSizePx)
-                    assertNotNull("Round button container not found for $label in $dpSize", buttonView)
-                    assertEquals(
-                        "Button $label width must equal fixed $expectedButtonSizePx for $dpSize",
-                        expectedButtonSizePx,
-                        buttonView!!.width
+                        "Row $rowIndex col $col ($label) width (${keyView.width}) must match scaled $expectedButtonSizePx for $dpSize",
+                        kotlin.math.abs(keyView.width - expectedButtonSizePx) <= 1
                     )
                     assertEquals(
-                        "Button $label height must equal fixed $expectedButtonSizePx for $dpSize (no distortion)",
-                        expectedButtonSizePx,
-                        buttonView.height
+                        "Row $rowIndex col $col ($label) height (${keyView.height}) must equal width (${keyView.width}) for $dpSize",
+                        keyView.width,
+                        keyView.height
                     )
 
-                    val bgImageView = (buttonView as? android.view.ViewGroup)?.let { group ->
+                    // Every row's columns (including bottom row '0') must align with row 0
+                    assertTrue(
+                        "Row $rowIndex col $col ($label) left=${keyView.left} must match row 0 col $col left=${expectedColumnLefts[col]} for $dpSize",
+                        kotlin.math.abs(keyView.left - expectedColumnLefts[col]) <= 1
+                    )
+
+                    if (col > 0) {
+                        val prevKey = rowKeys[col - 1]
+                        val actualColGap = keyView.left - prevKey.right
+                        assertTrue(
+                            "Row $rowIndex col $col ($label) gap ($actualColGap) must match proportional gap ($expectedGapPx) for $dpSize",
+                            kotlin.math.abs(actualColGap - expectedGapPx) <= 2
+                        )
+                    }
+
+                    val bgImageView = (keyView as? android.view.ViewGroup)?.let { group ->
                         (0 until group.childCount)
                             .map { group.getChildAt(it) }
                             .filterIsInstance<android.widget.ImageView>()
                             .firstOrNull()
                     }
-                    val hasTintedOval = (buttonView.background != null && buttonView.background.colorFilter != null) ||
+                    val hasTintedOval = (keyView.background != null && keyView.background.colorFilter != null) ||
                         (bgImageView?.drawable != null && bgImageView.colorFilter != null)
-                    assertTrue(
-                        "Button $label must apply tinted oval drawable for $dpSize",
-                        hasTintedOval
-                    )
+                    assertTrue("Button $label must apply tinted oval drawable for $dpSize", hasTintedOval)
 
                     if (tv != null) {
-                        val row0Tv = findFirstTextView(firstRowSlots[col])!!
+                        val row0Tv = findFirstTextView(firstRowKeys[col])!!
                         val tvCenter = relativeLeft(tv, view) + tv.width / 2f
                         val row0TvCenter = relativeLeft(row0Tv, view) + row0Tv.width / 2f
                         assertTrue(
-                            "Row $rowIndex col $col ($label) text center ($tvCenter) must align with row 0 col $col ($row0TvCenter) within 2px",
+                            "Row $rowIndex col $col ($label) text center ($tvCenter) must match row 0 ($row0TvCenter) within 2px",
                             kotlin.math.abs(tvCenter - row0TvCenter) <= 2f
                         )
                     }
                 }
             }
         }
-    }
-
-    private fun findRoundButtonContainer(slotView: android.view.View, expectedSizePx: Int): android.view.View? {
-        if (slotView.width == expectedSizePx && slotView.height == expectedSizePx && findFirstTextView(slotView) != null) {
-            return slotView
-        }
-        if (slotView is android.view.ViewGroup) {
-            for (i in 0 until slotView.childCount) {
-                val found = findRoundButtonContainer(slotView.getChildAt(i), expectedSizePx)
-                if (found != null) return found
-            }
-        }
-        return null
     }
 
     private fun relativeLeft(view: android.view.View, root: android.view.View): Int {
