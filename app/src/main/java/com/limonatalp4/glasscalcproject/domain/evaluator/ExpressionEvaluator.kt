@@ -32,6 +32,27 @@ class ExpressionEvaluator {
 
     companion object {
         private const val MAX_RECURSION_DEPTH = 16
+        const val MAX_EXPRESSION_LENGTH = 500
+        private const val MAX_RESOLVED_EXPRESSION_LENGTH = 2000
+
+        private val ALLOWED_IDENTIFIERS = setOf(
+            "sin", "cos", "tan",
+            "asin", "acos", "atan",
+            "sinh", "cosh", "tanh",
+            "asinh", "acosh", "atanh",
+            "ln", "log10", "log2", "exp",
+            "sqrt", "cbrt", "abs",
+            "floor", "ceil", "round",
+            "pi", "e"
+        )
+
+        private val FORBIDDEN_VARIABLE_NAMES = setOf(
+            "sum", "prod", "int", "der", "for", "iff"
+        )
+
+        private val TOKEN_SCAN_REGEX = Regex(
+            """(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|([a-zA-Z_][a-zA-Z0-9_]*)"""
+        )
 
         init {
             try {
@@ -69,6 +90,9 @@ class ExpressionEvaluator {
         if (depth > MAX_RECURSION_DEPTH) {
             return EvaluationResult.Error(R.string.error_syntax)
         }
+        if (expression.length > MAX_EXPRESSION_LENGTH) {
+            return EvaluationResult.Error(R.string.error_invalid_expression)
+        }
         if (expression.isBlank()) {
             return EvaluationResult.Success(0.0, "0")
         }
@@ -80,7 +104,11 @@ class ExpressionEvaluator {
             val resolvedNthRoots = resolveNthRoots(resolvedDerivatives)
 
             // Quick check for division by zero pattern after sanitizing
-            val sanitized = sanitizeExpression(resolvedNthRoots)
+            val sanitized = sanitizeExpression(
+                expr = resolvedNthRoots,
+                allowedVariables = emptySet(),
+                maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
+            )
 
             // Check if dividing by literal 0 (e.g. /0 or /0.0, without blocking /0.5)
             if (Regex("""/\s*0+(\.0+)?(?![\d.])""").containsMatchIn(sanitized)) {
@@ -97,6 +125,7 @@ class ExpressionEvaluator {
             if (result == null) {
                 val err = errorMsg
                 val userResId = when {
+                    err == "Timeout" -> R.string.error_calculation
                     err == "ArithmeticException" -> R.string.error_calculation
                     err == "StackOverflowError" -> R.string.error_syntax
                     !err.isNullOrBlank() && !err.contains("no errors", ignoreCase = true) -> R.string.error_syntax
@@ -167,7 +196,12 @@ class ExpressionEvaluator {
                     else -> throw EvalStepException(R.string.error_syntax)
                 }
 
-                if (integrandRaw.isBlank() || !Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""").matches(varName)) {
+                if (integrandRaw.isBlank() ||
+                    varName.length > 8 ||
+                    varName in ALLOWED_IDENTIFIERS ||
+                    varName in FORBIDDEN_VARIABLE_NAMES ||
+                    !Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""").matches(varName)
+                ) {
                     throw EvalStepException(R.string.error_syntax)
                 }
 
@@ -185,7 +219,11 @@ class ExpressionEvaluator {
                 val resolvedInnerRoots = resolveNthRoots(resolvedInnerDerivatives)
 
                 val integralValue = simpsonIntegrate(
-                    integrandSanitized = sanitizeExpression(resolvedInnerRoots),
+                    integrandSanitized = sanitizeExpression(
+                        expr = resolvedInnerRoots,
+                        allowedVariables = setOf(varName),
+                        maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
+                    ),
                     varName = varName,
                     a = lowerVal,
                     b = upperVal,
@@ -261,7 +299,12 @@ class ExpressionEvaluator {
                     else -> throw EvalStepException(R.string.error_syntax)
                 }
 
-                if (fnRaw.isBlank() || !Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""").matches(varName)) {
+                if (fnRaw.isBlank() ||
+                    varName.length > 8 ||
+                    varName in ALLOWED_IDENTIFIERS ||
+                    varName in FORBIDDEN_VARIABLE_NAMES ||
+                    !Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""").matches(varName)
+                ) {
                     throw EvalStepException(R.string.error_syntax)
                 }
 
@@ -274,7 +317,9 @@ class ExpressionEvaluator {
                 }
 
                 val sanitizedFn = sanitizeExpression(
-                    resolveNthRoots(resolveDerivatives(fnRaw, angleMode, depth + 1, checkActive))
+                    expr = resolveNthRoots(resolveDerivatives(fnRaw, angleMode, depth + 1, checkActive)),
+                    allowedVariables = setOf(varName),
+                    maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
                 )
                 val (fPlus, fMinus) = synchronized(MxParserLock) {
                     SafeMathEvaluator.applyAngleMode(angleMode)
@@ -481,8 +526,16 @@ class ExpressionEvaluator {
 
     private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
-    fun sanitizeExpression(expr: String): String {
-        return expr
+    fun sanitizeExpression(
+        expr: String,
+        allowedVariables: Set<String> = emptySet(),
+        maxLength: Int = MAX_EXPRESSION_LENGTH
+    ): String {
+        if (expr.length > maxLength) {
+            throw IllegalArgumentException("Expression exceeds maximum allowed length of $maxLength")
+        }
+
+        val normalized = expr
             .replace("×", "*")
             .replace("÷", "/")
             .replace("⁄", "/")
@@ -498,9 +551,18 @@ class ExpressionEvaluator {
             .replace("arctan", "atan")
             .replace("d/dx", "der")
             .replace("∫", "int")
-            .replace("mod", "#")
+            .replace(Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])"""), "#")
             .replace("|", "abs")
             .replace(Regex("""(?<![a-zA-Z0-9_])log\("""), "log10(")
+
+        TOKEN_SCAN_REGEX.findAll(normalized).forEach { match ->
+            val identifier = match.groups[1]?.value ?: return@forEach
+            if (identifier !in ALLOWED_IDENTIFIERS && identifier !in allowedVariables) {
+                throw IllegalArgumentException("Disallowed identifier in expression: $identifier")
+            }
+        }
+
+        return normalized
     }
 
     fun formatResult(value: Double): String {

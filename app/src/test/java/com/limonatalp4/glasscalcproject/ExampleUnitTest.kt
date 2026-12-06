@@ -1778,6 +1778,55 @@ class ExampleUnitTest {
             )
         )
     }
+
+    @Test
+    fun testEvaluatorDosProtectionsWhitelistLengthAndTimeout() {
+        // 1. Expression length limit (> 500 chars rejected cleanly)
+        val overlong = "1+".repeat(251) + "1"
+        assertTrue(overlong.length > 500)
+        assertTrue(evaluator.evaluate(overlong) is EvaluationResult.Error)
+
+        var threwOnLongSanitize = false
+        try {
+            evaluator.sanitizeExpression(overlong)
+        } catch (_: IllegalArgumentException) {
+            threwOnLongSanitize = true
+        }
+        assertTrue(threwOnLongSanitize)
+
+        // 2. Non-whitelisted identifiers (e.g. sum, prod, arbitrary symbols) rejected
+        assertTrue(evaluator.evaluate("sum(i,1,1e12,i)") is EvaluationResult.Error)
+        assertTrue(evaluator.evaluate("prod(k,1,1000,k)") is EvaluationResult.Error)
+        assertTrue(evaluator.evaluate("unknownFunc(5)") is EvaluationResult.Error)
+
+        var threwOnDisallowedIdentifier = false
+        try {
+            evaluator.sanitizeExpression("sum(i,1,1e12,i)")
+        } catch (_: IllegalArgumentException) {
+            threwOnDisallowedIdentifier = true
+        }
+        assertTrue(threwOnDisallowedIdentifier)
+
+        // Whitelisted functions, constants, and scientific notation remain allowed
+        assertEquals("sin(pi)+1.5e-6", evaluator.sanitizeExpression("sin(π)+1,5e-6"))
+        assertTrue(evaluator.evaluate("1.5e2 + sin(90)", AngleMode.DEG) is EvaluationResult.Success)
+
+        // 3. Defense-in-depth timeout on direct mXparser loop cancels within ~2000ms and recovers cleanly
+        val safeEval = com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator
+        val startMs = System.currentTimeMillis()
+        val (timeoutValue, timeoutErr) = safeEval.safeCalculateFinite(
+            org.mariuszgromada.math.mxparser.Expression("sum(i, 1, 1000000000000, i)")
+        )
+        val elapsedMs = System.currentTimeMillis() - startMs
+        assertNull(timeoutValue)
+        assertEquals("Timeout", timeoutErr)
+        assertTrue("Expected timeout near 2000ms, got ${elapsedMs}ms", elapsedMs in 1500L..5000L)
+
+        // Subsequent valid calculations still succeed after timeout cancellation
+        val recovered = evaluator.evaluate("2+2")
+        assertTrue(recovered is EvaluationResult.Success)
+        assertEquals("4", (recovered as EvaluationResult.Success).formatted)
+    }
 }
 
 

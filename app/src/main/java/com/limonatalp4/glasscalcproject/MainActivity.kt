@@ -55,19 +55,46 @@ class MainActivity : AppCompatActivity() {
         val hasResult = incomingIntent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT)
         if (!hasExpr && !hasResult) return
 
-        val widgetExpression = incomingIntent.getStringExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION)
-        val widgetResult = incomingIntent.getStringExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT)
+        val rawWidgetExpression = incomingIntent.getStringExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION)
+        val rawWidgetResult = incomingIntent.getStringExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT)
 
         incomingIntent.removeExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION)
         incomingIntent.removeExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT)
         setIntent(incomingIntent)
 
-        if (!widgetExpression.isNullOrBlank()) {
-            calculatorViewModel.importFromWidget(
-                widgetExpression = widgetExpression,
-                widgetResult = widgetResult
-            )
-        }
+        val validatedExpression = rawWidgetExpression
+            ?.trim()
+            ?.takeIf {
+                it.isNotEmpty() &&
+                    it.length <= MAX_WIDGET_EXPRESSION_LENGTH &&
+                    WIDGET_EXPRESSION_REGEX.matches(it)
+            }
+            ?: return
+
+        val validatedResult = rawWidgetResult
+            ?.trim()
+            ?.takeIf {
+                it.isNotEmpty() &&
+                    it.length <= MAX_WIDGET_RESULT_LENGTH &&
+                    !it.equals("Error", ignoreCase = true) &&
+                    WIDGET_RESULT_REGEX.matches(it)
+            }
+
+        calculatorViewModel.importFromWidget(
+            widgetExpression = validatedExpression,
+            widgetResult = validatedResult
+        )
+    }
+
+    companion object {
+        private const val MAX_WIDGET_EXPRESSION_LENGTH = 64
+        private const val MAX_WIDGET_RESULT_LENGTH = 40
+        private val WIDGET_EXPRESSION_REGEX = Regex(
+            """^(?:[0-9.,+\-−×*÷/%\s]|(?<=\d)[eE](?=[+\-−]?\d))+$"""
+        )
+        private val WIDGET_RESULT_REGEX = Regex(
+            """^[+\-−]?\d+(?:[.,]\d+)?(?:[eE][+\-−]?\d+)?$"""
+        )
     }
 }
 

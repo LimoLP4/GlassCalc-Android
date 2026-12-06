@@ -6,6 +6,9 @@ import org.mariuszgromada.math.mxparser.Argument
 import org.mariuszgromada.math.mxparser.Expression
 import org.mariuszgromada.math.mxparser.License
 import org.mariuszgromada.math.mxparser.mXparser
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -23,12 +26,39 @@ object SafeMathEvaluator {
     const val MAX_SAFE_VALUE: Double = 1e15
     const val MAX_INTEGRAL_STEPS: Int = 1000
     const val MIN_INTEGRAL_STEPS: Int = 100
+    const val CALCULATION_TIMEOUT_MS: Long = 2000L
     private const val INTEGRATION_BATCH_SIZE: Int = 50
+
+    private val calculationTimeoutExecutor = ScheduledThreadPoolExecutor(1) { runnable ->
+        Thread(runnable, "GlassCalc-EvalTimeout").apply { isDaemon = true }
+    }.apply {
+        removeOnCancelPolicy = true
+    }
 
     init {
         try {
             License.iConfirmNonCommercialUse("limonatalp4")
         } catch (_: Throwable) {
+        }
+    }
+
+    private fun calculateWithTimeout(
+        expression: Expression,
+        timeoutMs: Long = CALCULATION_TIMEOUT_MS
+    ): Pair<Double, Boolean> {
+        mXparser.resetCancelCurrentCalculationFlag()
+        val timedOut = AtomicBoolean(false)
+        val timeoutTask = calculationTimeoutExecutor.schedule({
+            timedOut.set(true)
+            mXparser.cancelCurrentCalculation()
+        }, timeoutMs, TimeUnit.MILLISECONDS)
+        return try {
+            val raw = expression.calculate()
+            val cancelled = timedOut.get() || mXparser.isCurrentCalculationCancelled()
+            raw to cancelled
+        } finally {
+            timeoutTask.cancel(false)
+            mXparser.resetCancelCurrentCalculationFlag()
         }
     }
 
@@ -57,8 +87,8 @@ object SafeMathEvaluator {
         maxAbs: Double = MAX_SAFE_VALUE
     ): Double? {
         return try {
-            val raw = expression.calculate()
-            if (isSafeValue(raw, maxAbs)) raw else null
+            val (raw, timedOut) = calculateWithTimeout(expression)
+            if (!timedOut && isSafeValue(raw, maxAbs)) raw else null
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: ArithmeticException) {
@@ -78,7 +108,10 @@ object SafeMathEvaluator {
      */
     fun safeCalculateFinite(expression: Expression): Pair<Double?, String?> {
         return try {
-            val raw = expression.calculate()
+            val (raw, timedOut) = calculateWithTimeout(expression)
+            if (timedOut) {
+                return null to "Timeout"
+            }
             val err = expression.errorMessage
             val safe = if (!raw.isNaN() && raw.isFinite()) raw else null
             safe to err
@@ -197,10 +230,14 @@ object SafeMathEvaluator {
         var prevX = lower
         var prevY = Double.NaN
 
+        val startNs = System.nanoTime()
         try {
             var k = 0
             while (k <= n) {
                 checkActive()
+                if ((System.nanoTime() - startNs) / 1_000_000L > CALCULATION_TIMEOUT_MS) {
+                    return null
+                }
                 val batchEnd = minOf(k + INTEGRATION_BATCH_SIZE - 1, n)
                 val aborted = synchronized(MxParserLock) {
                     applyAngleMode(angleMode)

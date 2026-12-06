@@ -20,6 +20,6 @@ interface FrankfurterApiService {
     ): FrankfurterRatesResponse
 
     companion object {
-        const val BASE_URL = "https://api.frankfurter.app/"
+        const val BASE_URL = "https://api.frankfurter.dev/v1/"
     }
 }

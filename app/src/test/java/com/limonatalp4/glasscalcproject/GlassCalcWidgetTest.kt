@@ -59,7 +59,7 @@ class GlassCalcWidgetTest {
             component,
             android.content.pm.PackageManager.GET_META_DATA
         )
-        assertTrue("Receiver must be exported for launcher AppWidget updates", receiverInfo.exported)
+        assertFalse("Receiver must not be exported", receiverInfo.exported)
         val providerResId = receiverInfo.metaData?.getInt(AppWidgetManager.META_DATA_APPWIDGET_PROVIDER) ?: 0
         assertEquals(R.xml.glass_calc_widget_info, providerResId)
 
@@ -819,5 +819,74 @@ class GlassCalcWidgetTest {
         assertEquals("ln(20) × π", historyAfterComplexClear[0].expression)
         assertEquals("9.411", historyAfterComplexClear[0].result)
         assertEquals("sin(30) + √16", historyAfterComplexClear[1].expression)
+    }
+
+    @Test
+    fun manifestDisablesBackupAndExportsOnlyLauncherAliases() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val pm = context.packageManager
+        val appInfo = context.applicationInfo
+        assertEquals(
+            "allowBackup must be disabled in AndroidManifest",
+            0,
+            appInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP
+        )
+
+        val mainActivityInfo = pm.getActivityInfo(
+            ComponentName(context, MainActivity::class.java),
+            0
+        )
+        assertFalse("MainActivity must not be exported", mainActivityInfo.exported)
+
+        val classicAliasInfo = pm.getActivityInfo(
+            ComponentName(context, "${context.packageName}.MainActivityClassic"),
+            0
+        )
+        assertTrue("Launcher activity-alias must remain exported", classicAliasInfo.exported)
+    }
+
+    @Test
+    fun mainActivityRejectsOversizedOrInvalidWidgetIntentExtras() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        val oversizedExprIntent = Intent(context, MainActivity::class.java).apply {
+            putExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION, "1+".repeat(40))
+            putExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT, "99")
+        }
+        val oversizedController = Robolectric.buildActivity(MainActivity::class.java, oversizedExprIntent)
+        val oversizedActivity = oversizedController.setup().get()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        val oversizedVm = ViewModelProvider(oversizedActivity)[CalculatorViewModel::class.java]
+        assertEquals("", oversizedVm.displayState.value.expression)
+        assertFalse(oversizedActivity.intent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION))
+
+        val maliciousExprIntent = Intent(context, MainActivity::class.java).apply {
+            putExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION, "sum(i,1,1e12,i)")
+            putExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT, "42")
+        }
+        val maliciousController = Robolectric.buildActivity(MainActivity::class.java, maliciousExprIntent)
+        val maliciousActivity = maliciousController.setup().get()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        val maliciousVm = ViewModelProvider(maliciousActivity)[CalculatorViewModel::class.java]
+        assertEquals("", maliciousVm.displayState.value.expression)
+
+        val badResultIntent = Intent(context, MainActivity::class.java).apply {
+            putExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION, "12+8")
+            putExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT, "not_a_number_".repeat(4))
+        }
+        val badResultController = Robolectric.buildActivity(MainActivity::class.java, badResultIntent)
+        val badResultActivity = badResultController.setup().get()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        val badResultVm = ViewModelProvider(badResultActivity)[CalculatorViewModel::class.java]
+        assertEquals("12+8", badResultVm.displayState.value.expression)
+        assertEquals("20", badResultVm.displayState.value.result)
+    }
+
+    @Test
+    fun frankfurterApiServiceUsesUpdatedBaseUrl() {
+        assertEquals(
+            "https://api.frankfurter.dev/v1/",
+            com.limonatalp4.glasscalcproject.data.remote.FrankfurterApiService.BASE_URL
+        )
     }
 }

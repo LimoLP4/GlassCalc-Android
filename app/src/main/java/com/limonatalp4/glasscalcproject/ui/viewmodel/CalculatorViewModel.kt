@@ -583,7 +583,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 appContext,
                 receiver,
                 IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
-                ContextCompat.RECEIVER_EXPORTED
+                ContextCompat.RECEIVER_NOT_EXPORTED
             )
         }.isSuccess
         if (receiverRegistered) {
