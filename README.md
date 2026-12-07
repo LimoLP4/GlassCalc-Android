@@ -84,6 +84,13 @@ Since this app is not currently on the Google Play Store, you can install it man
 3. Enable "Install from unknown sources" in your device settings.
 4. Install and enjoy!
 
+### 🔐 Release Build & Signature Verification
+Release builds require a dedicated release keystore (`my-upload-key.jks` at the project root or `KEYSTORE_PATH`). Before distributing any release APK, verify its signing certificate (to ensure it was **not** signed with a debug key) using:
+```bash
+apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
+```
+To fail the Gradle build automatically if `my-upload-key.jks` is missing during a release build, pass `-PstrictReleaseSigning=true` (or set `STRICT_RELEASE_SIGNING=true`).
+
 ## 🤝 Contributing
 
 This project was primarily built for learning and experimentation. If you have ideas for improvements or find a bug, feel free to open an issue or submit a pull request!

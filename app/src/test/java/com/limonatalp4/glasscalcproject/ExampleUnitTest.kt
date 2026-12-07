@@ -1822,12 +1822,102 @@ class ExampleUnitTest {
         assertEquals("Timeout", timeoutErr)
         assertTrue("Expected timeout near 2000ms, got ${elapsedMs}ms", elapsedMs in 1500L..5000L)
 
-        // Subsequent valid calculations still succeed after timeout cancellation
+        // 4. Excessive factorial and tetration operators finish cleanly in < 3000ms
+        val factStartMs = System.currentTimeMillis()
+        val factRes = evaluator.evaluate("99999999999!")
+        val factElapsedMs = System.currentTimeMillis() - factStartMs
+        assertTrue(factRes is EvaluationResult.Error)
+        assertTrue("Expected 99999999999! to finish under 3000ms, got ${factElapsedMs}ms", factElapsedMs < 3000L)
+
+        val factDirectStartMs = System.currentTimeMillis()
+        val (factDirectVal, _) = safeEval.safeCalculateFinite(
+            org.mariuszgromada.math.mxparser.Expression("99999999999!")
+        )
+        val factDirectElapsedMs = System.currentTimeMillis() - factDirectStartMs
+        assertNull(factDirectVal)
+        assertTrue(
+            "Expected direct 99999999999! to finish under 3000ms, got ${factDirectElapsedMs}ms",
+            factDirectElapsedMs < 3000L
+        )
+
+        val tetStartMs = System.currentTimeMillis()
+        val tetRes = evaluator.evaluate("2^^1000000000")
+        val tetElapsedMs = System.currentTimeMillis() - tetStartMs
+        assertTrue(tetRes is EvaluationResult.Error)
+        assertTrue("Expected 2^^1000000000 to finish under 3000ms, got ${tetElapsedMs}ms", tetElapsedMs < 3000L)
+
+        val tetDirectStartMs = System.currentTimeMillis()
+        val (tetDirectVal, _) = safeEval.safeCalculateFinite(
+            org.mariuszgromada.math.mxparser.Expression("2^^1000000000")
+        )
+        val tetDirectElapsedMs = System.currentTimeMillis() - tetDirectStartMs
+        assertNull(tetDirectVal)
+        assertTrue(
+            "Expected direct 2^^1000000000 to finish under 3000ms, got ${tetDirectElapsedMs}ms",
+            tetDirectElapsedMs < 3000L
+        )
+
+        // Subsequent valid calculations still succeed after timeout/operator cancellations
         val recovered = evaluator.evaluate("2+2")
         assertTrue(recovered is EvaluationResult.Success)
         assertEquals("4", (recovered as EvaluationResult.Success).formatted)
     }
+
+    @Test
+    fun testGraphParserDosProtectionsWhitelistAndLength() {
+        // 1. Overlong graph formulas (> 500 chars) are rejected
+        val overlongGraphExpr = "sin(x)+" + "1+".repeat(250) + "x"
+        assertTrue(overlongGraphExpr.length > 500)
+        var threwOnLongGraph = false
+        try {
+            com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser(overlongGraphExpr)
+        } catch (_: IllegalArgumentException) {
+            threwOnLongGraph = true
+        }
+        assertTrue(threwOnLongGraph)
+
+        // 2. Disallowed identifiers (sum, prod, arbitrary symbols) are rejected
+        var threwOnSumGraph = false
+        try {
+            com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("sum(i,1,1e12,i)")
+        } catch (_: IllegalArgumentException) {
+            threwOnSumGraph = true
+        }
+        assertTrue(threwOnSumGraph)
+
+        val blockedPoints = com.limonatalp4.glasscalcproject.ui.components.computeGraphCurvePoints(
+            preset = com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+            expression = "sum(i,1,1e12,i)",
+            angleMode = AngleMode.RAD,
+            xMin = -5.0,
+            xMax = 5.0
+        )
+        assertTrue(blockedPoints.isEmpty())
+
+        // 3. Allowed graph identifiers (x, der, int, root, declared calculus variable t) succeed
+        assertEquals(
+            "der(sin(x), x)",
+            com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("der(sin(x), x)")
+        )
+        assertEquals(
+            "int(sin(t), t, 0, x)",
+            com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("int(sin(t), t, 0, x)")
+        )
+        assertEquals(
+            "root(3, x)",
+            com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("³√(x)")
+        )
+        val validSinPoints = com.limonatalp4.glasscalcproject.ui.components.computeGraphCurvePoints(
+            preset = com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+            expression = "sin(x)",
+            angleMode = AngleMode.RAD,
+            xMin = -3.14,
+            xMax = 3.14
+        )
+        assertTrue(validSinPoints.isNotEmpty())
+    }
 }
+
 
 
 

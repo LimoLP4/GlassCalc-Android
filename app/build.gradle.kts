@@ -152,3 +152,37 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
 }
 
+val releaseKeystorePathForCheck = providers.environmentVariable("KEYSTORE_PATH").orNull
+    ?: "${rootDir}/my-upload-key.jks"
+val releaseKeystoreExistsForCheck = file(releaseKeystorePathForCheck).exists()
+val strictReleaseSigningForCheck =
+    (providers.gradleProperty("strictReleaseSigning").orNull?.toBoolean() == true) ||
+        (providers.environmentVariable("STRICT_RELEASE_SIGNING").orNull.equals("true", ignoreCase = true))
+val targetModulePrefix = if (path == ":") ":" else "$path:"
+val buildLogger = logger
+
+gradle.taskGraph.whenReady {
+    val isReleaseBuildRequested = allTasks.any { task ->
+        task.path.startsWith(targetModulePrefix) &&
+            task.name.contains("Release", ignoreCase = true) &&
+            (task.name.startsWith("assemble") ||
+                task.name.startsWith("bundle") ||
+                task.name.startsWith("package") ||
+                task.name.startsWith("sign"))
+    }
+    if (isReleaseBuildRequested && !releaseKeystoreExistsForCheck) {
+        val warningMessage =
+            "SECURITY WARNING: Release build requested, but release keystore '$releaseKeystorePathForCheck' is missing! " +
+                "Falling back to debug.keystore is unsafe for public distribution. " +
+                "Provide my-upload-key.jks / KEYSTORE_PATH and verify certificates with: " +
+                "apksigner verify --print-certs <apk>"
+        if (strictReleaseSigningForCheck) {
+            throw GradleException(warningMessage)
+        } else {
+            buildLogger.error("========================================================================")
+            buildLogger.error(warningMessage)
+            buildLogger.error("========================================================================")
+        }
+    }
+}
+

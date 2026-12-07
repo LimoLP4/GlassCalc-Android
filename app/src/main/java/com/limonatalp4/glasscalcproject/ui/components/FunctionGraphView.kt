@@ -97,7 +97,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.mariuszgromada.math.mxparser.Argument
 import org.mariuszgromada.math.mxparser.Expression
+import org.mariuszgromada.math.mxparser.mXparser
 import java.util.Locale
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -313,7 +317,75 @@ private fun formatAxisLabel(value: Double): String {
     }
 }
 
+internal const val MAX_GRAPH_EXPRESSION_LENGTH = 500
+internal const val MAX_GRAPH_CURVE_TIMEOUT_MS: Long = 5000L
+
+private val ALLOWED_GRAPH_IDENTIFIERS = setOf(
+    "sin", "cos", "tan",
+    "asin", "acos", "atan",
+    "sinh", "cosh", "tanh",
+    "asinh", "acosh", "atanh",
+    "ln", "log10", "log2", "exp",
+    "sqrt", "cbrt", "abs",
+    "floor", "ceil", "round",
+    "pi", "e",
+    "x", "der", "int", "root"
+)
+
+private val FORBIDDEN_GRAPH_VARIABLE_NAMES = setOf(
+    "sum", "prod", "for", "iff"
+)
+
+private val GRAPH_TOKEN_SCAN_REGEX = Regex(
+    """(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|([a-zA-Z_][a-zA-Z0-9_]*)"""
+)
+
+private val graphCurveTimeoutExecutor = ScheduledThreadPoolExecutor(1) { runnable ->
+    Thread(runnable, "GlassCalc-GraphTimeout").apply { isDaemon = true }
+}.apply {
+    removeOnCancelPolicy = true
+}
+
+private class GraphCurveTimeoutException : RuntimeException()
+
+private fun extractDeclaredCalculusVariables(expr: String): Set<String> {
+    val declared = mutableSetOf<String>()
+    val varPattern = Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""")
+    var i = 0
+    while (i < expr.length) {
+        val isInt = expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())
+        val isDer = expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())
+        if (isInt || isDer) {
+            val openParen = i + 3
+            val closeParen = findClosingParen(expr, openParen)
+            if (closeParen != -1) {
+                val args = splitTopLevelCommaArgs(expr.substring(openParen + 1, closeParen))
+                val candidateVar = when {
+                    isInt && args.size == 4 -> args[1].trim()
+                    isDer && args.size == 2 -> args[1].trim()
+                    else -> null
+                }
+                if (candidateVar != null &&
+                    candidateVar.length <= 8 &&
+                    varPattern.matches(candidateVar) &&
+                    candidateVar !in FORBIDDEN_GRAPH_VARIABLE_NAMES
+                ) {
+                    declared.add(candidateVar)
+                }
+            }
+        }
+        i++
+    }
+    return declared
+}
+
 internal fun sanitizeForGraphParser(expr: String): String {
+    if (expr.length > MAX_GRAPH_EXPRESSION_LENGTH) {
+        throw IllegalArgumentException(
+            "Graph expression exceeds maximum allowed length of $MAX_GRAPH_EXPRESSION_LENGTH"
+        )
+    }
+
     var s = expr
         .replace("π", "pi")
         .replace("e", "e")
@@ -341,7 +413,7 @@ internal fun sanitizeForGraphParser(expr: String): String {
         .replace("ln", "ln")
         .replace(Regex("""(?<![a-zA-Z0-9_])log\("""), "log10(")
         .replace(Regex("""\|([^|]+)\|"""), "abs($1)")
-        .replace("mod", "#")
+        .replace(Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])"""), "#")
         .replace("∫(", "int(")
         .replace("d/dx(", "der(")
 
@@ -349,6 +421,14 @@ internal fun sanitizeForGraphParser(expr: String): String {
     s = s.replace(";", ",")
 
     s = expandSingleArgDerivatives(s)
+
+    val declaredVars = extractDeclaredCalculusVariables(s)
+    GRAPH_TOKEN_SCAN_REGEX.findAll(s).forEach { match ->
+        val identifier = match.groups[1]?.value ?: return@forEach
+        if (identifier !in ALLOWED_GRAPH_IDENTIFIERS && identifier !in declaredVars) {
+            throw IllegalArgumentException("Disallowed identifier in graph expression: $identifier")
+        }
+    }
 
     return s
 }
@@ -583,10 +663,10 @@ internal fun evaluateFormulaAtX(
 ): Double? {
     checkActive()
     if (!SafeMathEvaluator.isSafeValue(x)) return null
-    val sanitizedExpr = sanitizeForGraphParser(formula)
-    if (!isWithinDomain(sanitizedExpr, x)) return null
 
     return try {
+        val sanitizedExpr = sanitizeForGraphParser(formula)
+        if (!isWithinDomain(sanitizedExpr, x)) return null
         val resolvedExpr = resolveGraphIntegralsAtX(sanitizedExpr, x, angleMode, checkActive)
             ?: return null
 
@@ -629,6 +709,8 @@ internal fun evaluateFormulaAtX(
         null
     } catch (ce: CancellationException) {
         throw ce
+    } catch (te: GraphCurveTimeoutException) {
+        throw te
     } catch (_: Throwable) {
         null
     }
@@ -647,104 +729,132 @@ internal fun computeGraphCurvePoints(
         return emptyList()
     }
     val formulaString = resolveActiveFormula(preset, expression)
-    val sanitizedExpr = sanitizeForGraphParser(formulaString)
+    val sanitizedExpr = try {
+        sanitizeForGraphParser(formulaString)
+    } catch (_: IllegalArgumentException) {
+        return emptyList()
+    }
     val xSpan = xMax - xMin
     if (!xSpan.isFinite() || xSpan <= 0.0) return emptyList()
 
-    val cumulativeIntegral = extractTopLevelCumulativeIntegral(sanitizedExpr)
-    if (cumulativeIntegral != null) {
-        return computeCumulativeIntegralCurve(
-            parsed = cumulativeIntegral,
-            angleMode = angleMode,
-            xMin = xMin,
-            xMax = xMax,
-            xSpan = xSpan,
-            checkActive = checkActive
-        )
-    }
+    mXparser.resetCancelCurrentCalculationFlag()
+    val curveTimedOut = AtomicBoolean(false)
+    val timeoutTask = graphCurveTimeoutExecutor.schedule({
+        curveTimedOut.set(true)
+        mXparser.cancelCurrentCalculation()
+    }, MAX_GRAPH_CURVE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
 
-    val containsNonCumulativeIntegral = sanitizedExpr.contains("int(")
-    val maxPoints = if (containsNonCumulativeIntegral) 180 else 1000
-    val minPoints = if (containsNonCumulativeIntegral) 80 else 300
-    val steps = (xSpan * 50).let { if (it.isFinite()) it.toInt() else maxPoints }
-        .coerceIn(minPoints, maxPoints)
-
-    val xSamples = ArrayList<Double>(steps + 5)
-    for (i in 0..steps) {
+    val checkBudget: () -> Unit = {
         checkActive()
-        xSamples.add(xMin + (i.toDouble() / steps) * xSpan)
-    }
-    val lowerSanitized = sanitizedExpr.lowercase()
-    if (lowerSanitized.contains("asin") || lowerSanitized.contains("acos")) {
-        if (-1.0 in xMin..xMax) xSamples.add(-1.0)
-        if (1.0 in xMin..xMax) xSamples.add(1.0)
-    }
-    if (lowerSanitized.contains("sqrt") && 0.0 in xMin..xMax) {
-        xSamples.add(0.0)
-    }
-    xSamples.sort()
-
-    if (containsNonCumulativeIntegral) {
-        val calculatedList = ArrayList<Pair<Double, Double>>(xSamples.size)
-        for (x in xSamples) {
-            checkActive()
-            val y = evaluateFormulaAtX(formulaString, x, angleMode, checkActive)
-            calculatedList.add(Pair(x, y ?: Double.NaN))
+        if (curveTimedOut.get()) {
+            throw GraphCurveTimeoutException()
         }
-        return calculatedList
     }
 
-    val calculatedList = ArrayList<Pair<Double, Double>>(xSamples.size)
-    val isDeriv = sanitizedExpr.startsWith("der(")
-    val derivMatch = if (isDeriv) Regex("""der\((.+),\s*([a-zA-Z_][a-zA-Z0-9_]*)\)""").matchEntire(sanitizedExpr) else null
-    val hasTrig = lowerSanitized.contains("sin") || lowerSanitized.contains("cos") || lowerSanitized.contains("tan")
-    val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig && !isDeriv) AngleMode.DEG else AngleMode.RAD
-    val h = 1e-5
-    val batchSize = 30
+    return try {
+        val cumulativeIntegral = extractTopLevelCumulativeIntegral(sanitizedExpr)
+        if (cumulativeIntegral != null) {
+            return computeCumulativeIntegralCurve(
+                parsed = cumulativeIntegral,
+                angleMode = angleMode,
+                xMin = xMin,
+                xMax = xMax,
+                xSpan = xSpan,
+                checkActive = checkBudget
+            )
+        }
 
-    for (startIdx in xSamples.indices step batchSize) {
-        checkActive()
-        val endIdx = minOf(startIdx + batchSize, xSamples.size)
-        synchronized(MxParserLock) {
-            SafeMathEvaluator.applyAngleMode(effectiveAngleMode)
+        val containsNonCumulativeIntegral = sanitizedExpr.contains("int(")
+        val maxPoints = if (containsNonCumulativeIntegral) 180 else 1000
+        val minPoints = if (containsNonCumulativeIntegral) 80 else 300
+        val steps = (xSpan * 50).let { if (it.isFinite()) it.toInt() else maxPoints }
+            .coerceIn(minPoints, maxPoints)
 
-            val argX = Argument("x = 0")
-            val expr = Expression(sanitizedExpr, argX)
-            val subArg = derivMatch?.let { Argument("${it.groupValues[2]} = 0") }
-            val subExpr = derivMatch?.let { Expression(it.groupValues[1], subArg) }
+        val xSamples = ArrayList<Double>(steps + 5)
+        for (i in 0..steps) {
+            checkBudget()
+            xSamples.add(xMin + (i.toDouble() / steps) * xSpan)
+        }
+        val lowerSanitized = sanitizedExpr.lowercase()
+        if (lowerSanitized.contains("asin") || lowerSanitized.contains("acos")) {
+            if (-1.0 in xMin..xMax) xSamples.add(-1.0)
+            if (1.0 in xMin..xMax) xSamples.add(1.0)
+        }
+        if (lowerSanitized.contains("sqrt") && 0.0 in xMin..xMax) {
+            xSamples.add(0.0)
+        }
+        xSamples.sort()
 
-            for (idx in startIdx until endIdx) {
-                val x = xSamples[idx]
-                if (!SafeMathEvaluator.isSafeValue(x) || !isWithinDomain(sanitizedExpr, x)) {
-                    calculatedList.add(Pair(x, Double.NaN))
-                    continue
-                }
+        if (containsNonCumulativeIntegral) {
+            val calculatedList = ArrayList<Pair<Double, Double>>(xSamples.size)
+            for (x in xSamples) {
+                checkBudget()
+                val y = evaluateFormulaAtX(formulaString, x, angleMode, checkBudget)
+                calculatedList.add(Pair(x, y ?: Double.NaN))
+            }
+            return calculatedList
+        }
 
-                argX.argumentValue = x
-                var y = SafeMathEvaluator.safeCalculate(expr)
+        val calculatedList = ArrayList<Pair<Double, Double>>(xSamples.size)
+        val isDeriv = sanitizedExpr.startsWith("der(")
+        val derivMatch = if (isDeriv) Regex("""der\((.+),\s*([a-zA-Z_][a-zA-Z0-9_]*)\)""").matchEntire(sanitizedExpr) else null
+        val hasTrig = lowerSanitized.contains("sin") || lowerSanitized.contains("cos") || lowerSanitized.contains("tan")
+        val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig && !isDeriv) AngleMode.DEG else AngleMode.RAD
+        val h = 1e-5
+        val batchSize = 30
 
-                if (y == null && subExpr != null && subArg != null) {
-                    subArg.argumentValue = x
-                    val yCenter = SafeMathEvaluator.safeCalculate(subExpr)
-                    if (yCenter != null) {
-                        subArg.argumentValue = x + h
-                        val yPlus = SafeMathEvaluator.safeCalculate(subExpr)
-                        subArg.argumentValue = x - h
-                        val yMinus = SafeMathEvaluator.safeCalculate(subExpr)
-                        if (yPlus != null && yMinus != null) {
-                            val deriv = (yPlus - yMinus) / (2.0 * h)
-                            if (SafeMathEvaluator.isSafeValue(deriv)) {
-                                y = deriv
+        for (startIdx in xSamples.indices step batchSize) {
+            checkBudget()
+            val endIdx = minOf(startIdx + batchSize, xSamples.size)
+            synchronized(MxParserLock) {
+                SafeMathEvaluator.applyAngleMode(effectiveAngleMode)
+
+                val argX = Argument("x = 0")
+                val expr = Expression(sanitizedExpr, argX)
+                val subArg = derivMatch?.let { Argument("${it.groupValues[2]} = 0") }
+                val subExpr = derivMatch?.let { Expression(it.groupValues[1], subArg) }
+
+                for (idx in startIdx until endIdx) {
+                    if (curveTimedOut.get()) {
+                        throw GraphCurveTimeoutException()
+                    }
+                    val x = xSamples[idx]
+                    if (!SafeMathEvaluator.isSafeValue(x) || !isWithinDomain(sanitizedExpr, x)) {
+                        calculatedList.add(Pair(x, Double.NaN))
+                        continue
+                    }
+
+                    argX.argumentValue = x
+                    var y = SafeMathEvaluator.safeCalculate(expr)
+
+                    if (y == null && subExpr != null && subArg != null) {
+                        subArg.argumentValue = x
+                        val yCenter = SafeMathEvaluator.safeCalculate(subExpr)
+                        if (yCenter != null) {
+                            subArg.argumentValue = x + h
+                            val yPlus = SafeMathEvaluator.safeCalculate(subExpr)
+                            subArg.argumentValue = x - h
+                            val yMinus = SafeMathEvaluator.safeCalculate(subExpr)
+                            if (yPlus != null && yMinus != null) {
+                                val deriv = (yPlus - yMinus) / (2.0 * h)
+                                if (SafeMathEvaluator.isSafeValue(deriv)) {
+                                    y = deriv
+                                }
                             }
                         }
                     }
-                }
 
-                calculatedList.add(Pair(x, y ?: Double.NaN))
+                    calculatedList.add(Pair(x, y ?: Double.NaN))
+                }
             }
         }
+        calculatedList
+    } catch (_: GraphCurveTimeoutException) {
+        emptyList()
+    } finally {
+        timeoutTask.cancel(false)
+        mXparser.resetCancelCurrentCalculationFlag()
     }
-    return calculatedList
 }
 
 /**
