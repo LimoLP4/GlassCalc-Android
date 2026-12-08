@@ -422,6 +422,10 @@ internal fun sanitizeForGraphParser(expr: String): String {
 
     s = expandSingleArgDerivatives(s)
 
+    if (SafeMathEvaluator.hasUnsafeOperatorPattern(s)) {
+        throw IllegalArgumentException("Disallowed or overflowing operator in graph expression")
+    }
+
     val declaredVars = extractDeclaredCalculusVariables(s)
     GRAPH_TOKEN_SCAN_REGEX.findAll(s).forEach { match ->
         val identifier = match.groups[1]?.value ?: return@forEach

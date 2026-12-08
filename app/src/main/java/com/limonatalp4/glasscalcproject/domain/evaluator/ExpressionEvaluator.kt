@@ -555,6 +555,10 @@ class ExpressionEvaluator {
             .replace("|", "abs")
             .replace(Regex("""(?<![a-zA-Z0-9_])log\("""), "log10(")
 
+        if (SafeMathEvaluator.hasUnsafeOperatorPattern(normalized)) {
+            throw IllegalArgumentException("Disallowed or overflowing operator in expression")
+        }
+
         TOKEN_SCAN_REGEX.findAll(normalized).forEach { match ->
             val identifier = match.groups[1]?.value ?: return@forEach
             if (identifier !in ALLOWED_IDENTIFIERS && identifier !in allowedVariables) {

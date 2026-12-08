@@ -6,8 +6,10 @@ import org.mariuszgromada.math.mxparser.Argument
 import org.mariuszgromada.math.mxparser.Expression
 import org.mariuszgromada.math.mxparser.License
 import org.mariuszgromada.math.mxparser.mXparser
+import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.max
@@ -27,12 +29,19 @@ object SafeMathEvaluator {
     const val MAX_INTEGRAL_STEPS: Int = 1000
     const val MIN_INTEGRAL_STEPS: Int = 100
     const val CALCULATION_TIMEOUT_MS: Long = 2000L
+    const val MAX_SAFE_FACTORIAL: Double = 170.0
     private const val INTEGRATION_BATCH_SIZE: Int = 50
+
+    private val LITERAL_FACTORIAL_REGEX = Regex("""(\d+(?:\.\d+)?)\s*!""")
 
     private val calculationTimeoutExecutor = ScheduledThreadPoolExecutor(1) { runnable ->
         Thread(runnable, "GlassCalc-EvalTimeout").apply { isDaemon = true }
     }.apply {
         removeOnCancelPolicy = true
+    }
+
+    private val calculationWorkerExecutor = Executors.newCachedThreadPool { runnable ->
+        Thread(runnable, "GlassCalc-EvalWorker").apply { isDaemon = true }
     }
 
     init {
@@ -42,23 +51,48 @@ object SafeMathEvaluator {
         }
     }
 
+    /**
+     * Rejects operators that can cause un-cancellable CPU loops or guaranteed IEEE-754 overflow
+     * inside mXparser (tetration `^^`, and factorials of literals > 170 such as 99999999999!).
+     */
+    fun hasUnsafeOperatorPattern(rawExpression: String): Boolean {
+        if (rawExpression.contains("^^")) return true
+        return LITERAL_FACTORIAL_REGEX.findAll(rawExpression).any { match ->
+            val operand = match.groupValues[1].toDoubleOrNull() ?: return@any true
+            !operand.isFinite() || operand > MAX_SAFE_FACTORIAL
+        }
+    }
+
     private fun calculateWithTimeout(
         expression: Expression,
         timeoutMs: Long = CALCULATION_TIMEOUT_MS
     ): Pair<Double, Boolean> {
+        if (hasUnsafeOperatorPattern(expression.expressionString)) {
+            return Double.NaN to false
+        }
         mXparser.resetCancelCurrentCalculationFlag()
         val timedOut = AtomicBoolean(false)
         val timeoutTask = calculationTimeoutExecutor.schedule({
             timedOut.set(true)
             mXparser.cancelCurrentCalculation()
         }, timeoutMs, TimeUnit.MILLISECONDS)
+        val future = calculationWorkerExecutor.submit<Double> {
+            expression.calculate()
+        }
         return try {
-            val raw = expression.calculate()
+            val raw = future.get(timeoutMs + 150L, TimeUnit.MILLISECONDS)
             val cancelled = timedOut.get() || mXparser.isCurrentCalculationCancelled()
             raw to cancelled
+        } catch (_: TimeoutException) {
+            timedOut.set(true)
+            mXparser.cancelCurrentCalculation()
+            future.cancel(true)
+            Double.NaN to true
         } finally {
             timeoutTask.cancel(false)
-            mXparser.resetCancelCurrentCalculationFlag()
+            if (!timedOut.get()) {
+                mXparser.resetCancelCurrentCalculationFlag()
+            }
         }
     }
 
@@ -86,6 +120,7 @@ object SafeMathEvaluator {
         expression: Expression,
         maxAbs: Double = MAX_SAFE_VALUE
     ): Double? {
+        if (hasUnsafeOperatorPattern(expression.expressionString)) return null
         return try {
             val (raw, timedOut) = calculateWithTimeout(expression)
             if (!timedOut && isSafeValue(raw, maxAbs)) raw else null
@@ -107,6 +142,9 @@ object SafeMathEvaluator {
      * the 1e15 graph magnitude cap (e.g. for standard calculator scientific notation like 50!).
      */
     fun safeCalculateFinite(expression: Expression): Pair<Double?, String?> {
+        if (hasUnsafeOperatorPattern(expression.expressionString)) {
+            return null to "UnsafeOperator"
+        }
         return try {
             val (raw, timedOut) = calculateWithTimeout(expression)
             if (timedOut) {
