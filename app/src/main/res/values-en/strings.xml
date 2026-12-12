@@ -656,4 +656,70 @@
     <string name="shortcut_currency_short">Currency</string>
     <string name="shortcut_currency_long">Currency Converter</string>
     <string name="settings_keywords_bg_image">background,wallpaper,live,live wallpaper,palette,image,photo,gallery,scrim,opacity,dim,hintergrund,bild</string>
+
+    <!-- v1.4.1: Fonts, Copy-on-Equals, TalkBack & Currency Widget -->
+    <string name="font_accordion_title">Font</string>
+    <string name="font_desc">Choose the font family used for the large result display.</string>
+    <string name="font_system_default">System Default</string>
+    <string name="font_monospace">Monospace</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_preview_sample">123.45</string>
+    <string name="settings_keywords_font">font,typeface,typography,monospace,serif,system,display,schriftart</string>
+
+    <string name="dev_copy_on_equals_title">Copy result on =</string>
+    <string name="dev_copy_on_equals_desc">Automatically copies the calculated result to the clipboard when tapping =.</string>
+    <string name="settings_keywords_dev_copy_on_equals">copy,clipboard,equals,auto copy,result,kopieren,zwischenablage</string>
+
+    <string name="cd_btn_ac">Clear all</string>
+    <string name="cd_btn_percent">Percent</string>
+    <string name="cd_btn_divide">Divided by</string>
+    <string name="cd_btn_multiply">Multiply</string>
+    <string name="cd_btn_subtract">Minus</string>
+    <string name="cd_btn_add">Plus</string>
+    <string name="cd_btn_toggle_sign">Toggle sign</string>
+    <string name="cd_btn_comma">Decimal point</string>
+    <string name="cd_btn_equals">Equals</string>
+    <string name="cd_digit_format">Digit %s</string>
+    <string name="cd_btn_sin">Sine</string>
+    <string name="cd_btn_cos">Cosine</string>
+    <string name="cd_btn_tan">Tangent</string>
+    <string name="cd_btn_pi">Pi constant</string>
+    <string name="cd_btn_ln">Natural logarithm</string>
+    <string name="cd_btn_log">Common logarithm</string>
+    <string name="cd_btn_pow2">Square x squared</string>
+    <string name="cd_btn_pow3">Cube x cubed</string>
+    <string name="cd_btn_sqrt">Square root</string>
+    <string name="cd_btn_cbrt">Cube root</string>
+    <string name="cd_btn_fact">Factorial</string>
+    <string name="cd_btn_asin">Arcsine</string>
+    <string name="cd_btn_acos">Arccosine</string>
+    <string name="cd_btn_atan">Arctangent</string>
+    <string name="cd_btn_paren_open">Open parenthesis</string>
+    <string name="cd_btn_paren_close">Close parenthesis</string>
+    <string name="cd_btn_sinh">Hyperbolic sine</string>
+    <string name="cd_btn_cosh">Hyperbolic cosine</string>
+    <string name="cd_btn_tanh">Hyperbolic tangent</string>
+    <string name="cd_btn_abs">Absolute value</string>
+    <string name="cd_btn_mod">Modulo</string>
+    <string name="cd_btn_deriv">Derivative d over dx</string>
+    <string name="cd_toggle_angle_mode">Switch angle mode, currently %s</string>
+    <string name="cd_toggle_scientific">Toggle scientific mode</string>
+    <string name="cd_display_expression">Expression input: %s</string>
+    <string name="cd_display_expression_empty">Expression input, empty</string>
+    <string name="cd_display_result">Result: %s</string>
+    <string name="cd_display_error">Error: %s</string>
+    <string name="cd_badge_angle_mode">Angle mode %s</string>
+    <string name="cd_badge_scientific">Scientific mode active</string>
+
+    <string name="widget_currency_name">GlassCalc Currency Converter</string>
+    <string name="widget_currency_desc">Interactive Liquid-Glass currency converter widget with Frankfurter live rates for your home screen.</string>
+    <string name="widget_currency_convert">Convert</string>
+    <string name="widget_currency_swap">Swap currencies</string>
+    <string name="widget_currency_tap_select">Select input field</string>
+    <string name="widget_currency_cycle_currency">Change currency (%s)</string>
+    <string name="widget_currency_offline">Offline rate (%s)</string>
+    <string name="widget_currency_error">Network error – check cache</string>
+    <string name="widget_currency_loading">Loading rates…</string>
+    <string name="widget_currency_del">Delete</string>
+    <string name="widget_currency_clear">Clear</string>
 </resources>

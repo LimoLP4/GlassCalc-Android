@@ -65,12 +65,13 @@ import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AccentColorOption
 import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
+import com.limonatalp4.glasscalcproject.data.model.DisplayFont
 import com.limonatalp4.glasscalcproject.data.model.Language
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 
 enum class SettingsUnitCard { DEG, RAD }
 
-enum class SettingsDevCard { SCREEN, API, HAPTIC, AUTO_RESULT, LIFECYCLE, CLEAR_CACHE, RESET_STORAGE }
+enum class SettingsDevCard { SCREEN, API, HAPTIC, AUTO_RESULT, COPY_ON_EQUALS, LIFECYCLE, CLEAR_CACHE, RESET_STORAGE }
 
 enum class SettingsInfoCard { VERSION, GITHUB, FRANKFURTER_API, OSS, APACHE }
 
@@ -79,6 +80,7 @@ data class SettingsSearchVisibility(
     val matchingThemes: List<AppTheme>,
     val showAccentColorCard: Boolean = true,
     val matchingAppIcons: List<AppIconOption> = AppIconOption.entries,
+    val showFontCard: Boolean = true,
     val showBackgroundImageCard: Boolean = true,
     val showQsTileCard: Boolean = true,
     val showDegCard: Boolean,
@@ -87,6 +89,7 @@ data class SettingsSearchVisibility(
     val showDevApiCard: Boolean,
     val showDevHapticCard: Boolean,
     val showDevAutoResultCard: Boolean,
+    val showDevCopyOnEqualsCard: Boolean = true,
     val showDevLifecycleCard: Boolean,
     val showDevClearCacheCard: Boolean,
     val showDevResetStorageCard: Boolean,
@@ -105,6 +108,7 @@ data class SettingsSearchVisibility(
         get() = matchingThemes.isNotEmpty() ||
             showAccentColorCard ||
             matchingAppIcons.isNotEmpty() ||
+            showFontCard ||
             showBackgroundImageCard ||
             showQsTileCard
 
@@ -116,6 +120,7 @@ data class SettingsSearchVisibility(
             showDevApiCard ||
             showDevHapticCard ||
             showDevAutoResultCard ||
+            showDevCopyOnEqualsCard ||
             showDevLifecycleCard ||
             showDevClearCacheCard ||
             showDevResetStorageCard
@@ -181,6 +186,7 @@ fun rememberSettingsSearchVisibility(
             matchingThemes = AppTheme.entries,
             showAccentColorCard = !isMaterialYouActive,
             matchingAppIcons = AppIconOption.entries,
+            showFontCard = true,
             showBackgroundImageCard = true,
             showQsTileCard = true,
             showDegCard = true,
@@ -189,6 +195,7 @@ fun rememberSettingsSearchVisibility(
             showDevApiCard = true,
             showDevHapticCard = true,
             showDevAutoResultCard = true,
+            showDevCopyOnEqualsCard = true,
             showDevLifecycleCard = true,
             showDevClearCacheCard = true,
             showDevResetStorageCard = true,
@@ -300,6 +307,14 @@ fun rememberSettingsSearchVisibility(
         null
     }
 
+    val fontNames = DisplayFont.entries.map { stringResource(it.labelResId) }
+    val fontScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(stringResource(R.string.font_accordion_title)) + fontNames,
+        secondaryTexts = listOf(stringResource(R.string.font_desc), appearanceTabTitle),
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_font), appearanceKeywords)
+    )
+
     val bgImageScore = scoreSettingsEntry(
         tokens = tokens,
         primaryNames = listOf(
@@ -341,6 +356,7 @@ fun rememberSettingsSearchVisibility(
         bestThemeScore,
         accentColorScore,
         bestAppIconScore,
+        fontScore,
         bgImageScore,
         qsTileScore
     ).minOfOrNull { it }
@@ -423,6 +439,12 @@ fun rememberSettingsSearchVisibility(
         secondaryTexts = listOf(stringResource(R.string.dev_auto_result_desc), devAccordionAppBehavior, devTabTitle),
         keywordStrings = listOf(stringResource(R.string.settings_keywords_dev_auto_result))
     )
+    val devCopyOnEqualsScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(stringResource(R.string.dev_copy_on_equals_title)),
+        secondaryTexts = listOf(stringResource(R.string.dev_copy_on_equals_desc), devAccordionAppBehavior, devTabTitle),
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_dev_copy_on_equals))
+    )
     val crashTestLabel = if (BuildConfig.DEBUG) stringResource(R.string.dev_btn_crash_test) else null
     val devLifecycleScore = scoreSettingsEntry(
         tokens = tokens,
@@ -462,9 +484,10 @@ fun rememberSettingsSearchVisibility(
         devApiScore?.let { Triple(SettingsDevCard.API, it, 1) },
         devHapticScore?.let { Triple(SettingsDevCard.HAPTIC, it, 2) },
         devAutoResultScore?.let { Triple(SettingsDevCard.AUTO_RESULT, it, 3) },
-        devLifecycleScore?.let { Triple(SettingsDevCard.LIFECYCLE, it, 4) },
-        devClearCacheScore?.let { Triple(SettingsDevCard.CLEAR_CACHE, it, 5) },
-        devResetStorageScore?.let { Triple(SettingsDevCard.RESET_STORAGE, it, 6) }
+        devCopyOnEqualsScore?.let { Triple(SettingsDevCard.COPY_ON_EQUALS, it, 4) },
+        devLifecycleScore?.let { Triple(SettingsDevCard.LIFECYCLE, it, 5) },
+        devClearCacheScore?.let { Triple(SettingsDevCard.CLEAR_CACHE, it, 6) },
+        devResetStorageScore?.let { Triple(SettingsDevCard.RESET_STORAGE, it, 7) }
     ).sortedWith(compareBy<Triple<SettingsDevCard, Int, Int>> { it.second }.thenBy { it.third })
     val orderedDevCards = scoredDevCards.map { it.first }
     val bestDevScore = scoredDevCards.minOfOrNull { it.second }
@@ -570,6 +593,7 @@ fun rememberSettingsSearchVisibility(
         matchingThemes = matchingThemes,
         showAccentColorCard = accentColorScore != null,
         matchingAppIcons = matchingAppIcons,
+        showFontCard = fontScore != null,
         showBackgroundImageCard = bgImageScore != null,
         showQsTileCard = qsTileScore != null,
         showDegCard = degScore != null,
@@ -578,6 +602,7 @@ fun rememberSettingsSearchVisibility(
         showDevApiCard = devApiScore != null,
         showDevHapticCard = devHapticScore != null,
         showDevAutoResultCard = devAutoResultScore != null,
+        showDevCopyOnEqualsCard = devCopyOnEqualsScore != null,
         showDevLifecycleCard = devLifecycleScore != null,
         showDevClearCacheCard = devClearCacheScore != null,
         showDevResetStorageCard = devResetStorageScore != null,

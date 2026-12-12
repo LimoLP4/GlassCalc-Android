@@ -37,14 +37,18 @@ class CalculatorViewModelTest {
     @Before
     fun setUp() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        GlassCalcPreferences(app).resetAll()
+        val prefs = GlassCalcPreferences(app)
+        prefs.resetAll()
+        com.limonatalp4.glasscalcproject.data.repository.HistoryRepository(app, prefs).clearHistory()
         AppIconManager.applyAppIcon(app, AppIconOption.CLASSIC)
     }
 
     @After
     fun tearDown() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        GlassCalcPreferences(app).resetAll()
+        val prefs = GlassCalcPreferences(app)
+        prefs.resetAll()
+        com.limonatalp4.glasscalcproject.data.repository.HistoryRepository(app, prefs).clearHistory()
         AppIconManager.applyAppIcon(app, AppIconOption.CLASSIC)
     }
 

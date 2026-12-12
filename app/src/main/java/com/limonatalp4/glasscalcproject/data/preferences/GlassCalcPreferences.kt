@@ -14,6 +14,7 @@ import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.model.CalculationHistoryItem
+import com.limonatalp4.glasscalcproject.data.model.DisplayFont
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -24,6 +25,9 @@ import java.io.IOException
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "glass_calc_preferences")
 
 class GlassCalcPreferences(private val context: Context) {
+
+    internal val appContext: Context
+        get() = context.applicationContext ?: context
 
     private object PreferencesKeys {
         val APP_THEME = stringPreferencesKey("app_theme")
@@ -46,6 +50,9 @@ class GlassCalcPreferences(private val context: Context) {
         val CUSTOM_BACKGROUND_URI = stringPreferencesKey("custom_background_uri")
         val BACKGROUND_SCRIM_ALPHA = floatPreferencesKey("background_scrim_alpha")
         val USE_SYSTEM_LIVE_WALLPAPER = booleanPreferencesKey("use_system_live_wallpaper")
+        val DISPLAY_FONT = stringPreferencesKey("display_font")
+        val COPY_ON_EQUALS_ENABLED = booleanPreferencesKey("copy_on_equals_enabled")
+        val LEGACY_HISTORY_MIGRATED = booleanPreferencesKey("legacy_history_migrated")
     }
 
     private val safeDataFlow: Flow<Preferences> = context.dataStore.data
@@ -161,6 +168,23 @@ class GlassCalcPreferences(private val context: Context) {
 
     val useSystemLiveWallpaperFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
         prefs[PreferencesKeys.USE_SYSTEM_LIVE_WALLPAPER] ?: false
+    }
+
+    val displayFontFlow: Flow<DisplayFont> = safeDataFlow.map { prefs ->
+        val raw = prefs[PreferencesKeys.DISPLAY_FONT] ?: DisplayFont.SYSTEM_DEFAULT.name
+        try {
+            DisplayFont.valueOf(raw)
+        } catch (_: Exception) {
+            DisplayFont.SYSTEM_DEFAULT
+        }
+    }
+
+    val copyOnEqualsEnabledFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
+        prefs[PreferencesKeys.COPY_ON_EQUALS_ENABLED] ?: false
+    }
+
+    val legacyHistoryMigratedFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
+        prefs[PreferencesKeys.LEGACY_HISTORY_MIGRATED] ?: false
     }
 
     val widgetAppSettingsFlow: Flow<WidgetAppSettings> = safeDataFlow.map { prefs ->
@@ -347,6 +371,37 @@ class GlassCalcPreferences(private val context: Context) {
         }
     }
 
+    suspend fun setDisplayFont(font: DisplayFont) {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs[PreferencesKeys.DISPLAY_FONT] = font.name
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
+    suspend fun setCopyOnEqualsEnabled(enabled: Boolean) {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs[PreferencesKeys.COPY_ON_EQUALS_ENABLED] = enabled
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
+    suspend fun markLegacyHistoryMigrated() {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs[PreferencesKeys.LEGACY_HISTORY_MIGRATED] = true
+                prefs[PreferencesKeys.CALCULATION_HISTORY] = "[]"
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
     suspend fun setAngleMode(mode: AngleMode) {
         try {
             context.dataStore.edit { prefs ->
@@ -435,6 +490,9 @@ class GlassCalcPreferences(private val context: Context) {
                 prefs[PreferencesKeys.APP_ICON] = AppIconOption.CLASSIC.name
                 prefs[PreferencesKeys.BACKGROUND_SCRIM_ALPHA] = DEFAULT_BACKGROUND_SCRIM_ALPHA
                 prefs[PreferencesKeys.USE_SYSTEM_LIVE_WALLPAPER] = false
+                prefs[PreferencesKeys.DISPLAY_FONT] = DisplayFont.SYSTEM_DEFAULT.name
+                prefs[PreferencesKeys.COPY_ON_EQUALS_ENABLED] = false
+                prefs[PreferencesKeys.LEGACY_HISTORY_MIGRATED] = true
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e

@@ -656,4 +656,70 @@
     <string name="shortcut_currency_short">Währung</string>
     <string name="shortcut_currency_long">Währungsumrechnung</string>
     <string name="settings_keywords_bg_image">hintergrund,hintergrundbild,bild,foto,wallpaper,live,live-wallpaper,palette,background,image,photo,gallery,galerie,schleier,scrim,deckkraft</string>
+
+    <!-- v1.4.1: Fonts, Copy-on-Equals, TalkBack & Currency Widget -->
+    <string name="font_accordion_title">Schriftart</string>
+    <string name="font_desc">Wähle die Schriftart für das große Ergebnis-Display.</string>
+    <string name="font_system_default">System Standard</string>
+    <string name="font_monospace">Monospace</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_preview_sample">123,45</string>
+    <string name="settings_keywords_font">schriftart,schrift,font,monospace,serif,system,display,typografie</string>
+
+    <string name="dev_copy_on_equals_title">Ergebnis bei = kopieren</string>
+    <string name="dev_copy_on_equals_desc">Kopiert das berechnete Ergebnis beim Tippen auf = automatisch in die Zwischenablage.</string>
+    <string name="settings_keywords_dev_copy_on_equals">kopieren,zwischenablage,clipboard,copy,equals,ist gleich,automatisch</string>
+
+    <string name="cd_btn_ac">Alles löschen</string>
+    <string name="cd_btn_percent">Prozent</string>
+    <string name="cd_btn_divide">Geteilt durch</string>
+    <string name="cd_btn_multiply">Mal</string>
+    <string name="cd_btn_subtract">Minus</string>
+    <string name="cd_btn_add">Plus</string>
+    <string name="cd_btn_toggle_sign">Vorzeichen wechseln</string>
+    <string name="cd_btn_comma">Komma</string>
+    <string name="cd_btn_equals">Ist gleich</string>
+    <string name="cd_digit_format">Ziffer %s</string>
+    <string name="cd_btn_sin">Sinus</string>
+    <string name="cd_btn_cos">Kosinus</string>
+    <string name="cd_btn_tan">Tangens</string>
+    <string name="cd_btn_pi">Kreiszahl Pi</string>
+    <string name="cd_btn_ln">Natürlicher Logarithmus</string>
+    <string name="cd_btn_log">Zehnerlogarithmus</string>
+    <string name="cd_btn_pow2">Quadrat x hoch 2</string>
+    <string name="cd_btn_pow3">Kubik x hoch 3</string>
+    <string name="cd_btn_sqrt">Quadratwurzel</string>
+    <string name="cd_btn_cbrt">Kubikwurzel</string>
+    <string name="cd_btn_fact">Fakultät</string>
+    <string name="cd_btn_asin">Arkussinus</string>
+    <string name="cd_btn_acos">Arkuskosinus</string>
+    <string name="cd_btn_atan">Arkustangens</string>
+    <string name="cd_btn_paren_open">Klammer auf</string>
+    <string name="cd_btn_paren_close">Klammer zu</string>
+    <string name="cd_btn_sinh">Sinus hyperbolicus</string>
+    <string name="cd_btn_cosh">Kosinus hyperbolicus</string>
+    <string name="cd_btn_tanh">Tangens hyperbolicus</string>
+    <string name="cd_btn_abs">Betrag</string>
+    <string name="cd_btn_mod">Modulo</string>
+    <string name="cd_btn_deriv">Ableitung d durch dx</string>
+    <string name="cd_toggle_angle_mode">Winkelmaß wechseln, aktuell %s</string>
+    <string name="cd_toggle_scientific">Wissenschaftlichen Modus umschalten</string>
+    <string name="cd_display_expression">Eingabeausdruck: %s</string>
+    <string name="cd_display_expression_empty">Eingabefeld, leer</string>
+    <string name="cd_display_result">Ergebnis: %s</string>
+    <string name="cd_display_error">Fehler: %s</string>
+    <string name="cd_badge_angle_mode">Winkelmaß %s</string>
+    <string name="cd_badge_scientific">Wissenschaftlicher Modus aktiv</string>
+
+    <string name="widget_currency_name">GlassCalc Währungsrechner</string>
+    <string name="widget_currency_desc">Interaktives Liquid-Glass Währungsrechner-Widget mit Frankfurter-Live-Kursen für deinen Startbildschirm.</string>
+    <string name="widget_currency_convert">Umrechnen</string>
+    <string name="widget_currency_swap">Währungen tauschen</string>
+    <string name="widget_currency_tap_select">Eingabefeld auswählen</string>
+    <string name="widget_currency_cycle_currency">Währung wechseln (%s)</string>
+    <string name="widget_currency_offline">Offline-Kurs (%s)</string>
+    <string name="widget_currency_error">Netzwerkfehler – Cache prüfen</string>
+    <string name="widget_currency_loading">Lade Kurse…</string>
+    <string name="widget_currency_del">Löschen</string>
+    <string name="widget_currency_clear">Leeren</string>
 </resources>

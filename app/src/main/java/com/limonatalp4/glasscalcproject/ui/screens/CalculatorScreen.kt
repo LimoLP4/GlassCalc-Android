@@ -2,7 +2,11 @@
 
 package com.limonatalp4.glasscalcproject.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.res.Configuration
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -117,6 +121,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -215,6 +221,35 @@ fun CalculatorScreen(
     val backgroundScrimAlpha by viewModel.backgroundScrimAlpha.collectAsState()
     val effectiveApiLevel = if (simulatedApiEnabled) simulatedApiLevel else android.os.Build.VERSION.SDK_INT
     val isLiveWallpaperActive = useSystemLiveWallpaper && effectiveApiLevel >= android.os.Build.VERSION_CODES.S
+    val displayFont by viewModel.displayFont.collectAsState()
+    val copyOnEqualsEnabled by viewModel.copyOnEqualsEnabled.collectAsState()
+    val currentHapticEnabledState by rememberUpdatedState(hapticFeedbackEnabled)
+    val currentHapticIntensityState by rememberUpdatedState(hapticIntensity)
+    val copiedToastTemplate = stringResource(R.string.toast_copied, "__GLASSCALC_VAL__")
+
+    LaunchedEffect(viewModel, context, rootView, copiedToastTemplate) {
+        viewModel.copyOnEqualsEvents.collect { value ->
+            if (value.isNotEmpty()) {
+                runCatching {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("GlassCalc", value))
+                        HapticUtil.performAppHaptic(
+                            context = context,
+                            view = rootView,
+                            enabled = currentHapticEnabledState,
+                            intensityLevel = currentHapticIntensityState
+                        )
+                        Toast.makeText(
+                            context,
+                            copiedToastTemplate.replace("__GLASSCALC_VAL__", value),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }
+        }
+    }
 
     androidx.compose.runtime.LaunchedEffect(hapticIntensity) {
         HapticUtil.currentIntensityLevel = hapticIntensity
@@ -450,6 +485,7 @@ fun CalculatorScreen(
                         isLandscape = isLandscape,
                         isTabletOrMedium = isTabletOrMedium,
                         isPowerSaveMode = isPowerSaveMode,
+                        displayFontFamily = displayFont.toFontFamily(),
                         glassState = glassState
                     )
                 }
@@ -844,6 +880,7 @@ fun CalculatorScreen(
                 useSystemLiveWallpaper = useSystemLiveWallpaper,
                 suggestedBackgroundAccentColor = suggestedBackgroundAccentColor,
                 backgroundScrimAlpha = backgroundScrimAlpha,
+                currentDisplayFont = displayFont,
                 currentLanguage = currentLanguage,
                 effectiveApiLevel = effectiveApiLevel,
                 currentAngleMode = angleMode,
@@ -860,6 +897,7 @@ fun CalculatorScreen(
                 },
                 onAccentHexChanged = { rawHex -> viewModel.onAccentHexInput(rawHex) },
                 onSelectAppIcon = { icon -> viewModel.setAppIcon(icon) },
+                onSelectDisplayFont = viewModel::setDisplayFont,
                 onPickBackgroundImage = viewModel::setCustomBackgroundImage,
                 onToggleSystemLiveWallpaper = viewModel::setUseSystemLiveWallpaper,
                 onApplySuggestedAccentColor = viewModel::applySuggestedBackgroundAccentColor,
@@ -873,6 +911,7 @@ fun CalculatorScreen(
                 onToggleHapticFeedback = { enabled -> viewModel.setHapticFeedbackEnabled(enabled) },
                 onSetHapticIntensity = { intensity -> viewModel.setHapticIntensity(intensity) },
                 onToggleAutoResult = { enabled -> viewModel.setAutoResultEnabled(enabled) },
+                onToggleCopyOnEquals = viewModel::setCopyOnEqualsEnabled,
                 onSimulateBackground = { viewModel.simulateBackgroundSave() },
                 onTestCrashProtection = { viewModel.testCrashProtection() },
                 onResetApp = { viewModel.resetApp() },
@@ -881,7 +920,8 @@ fun CalculatorScreen(
                     keyboardController?.hide()
                     isSettingsOpen = false
                 },
-                autoResultEnabled = autoResultEnabled
+                autoResultEnabled = autoResultEnabled,
+                copyOnEqualsEnabled = copyOnEqualsEnabled
             )
         }
 
@@ -939,6 +979,7 @@ private fun CalculatorVerticalLayout(
     isLandscape: Boolean,
     isTabletOrMedium: Boolean,
     isPowerSaveMode: Boolean = false,
+    displayFontFamily: FontFamily = FontFamily.Default,
     glassState: io.github.nadeemiqbal.liquidglass.LiquidGlassState? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -1056,6 +1097,7 @@ private fun CalculatorVerticalLayout(
                             onEvaluate = actions.onEquals,
                             isCompact = true,
                             isPowerSaveMode = isPowerSaveMode,
+                            displayFontFamily = displayFontFamily,
                             glassState = glassState
                         )
 
@@ -1099,6 +1141,7 @@ private fun CalculatorVerticalLayout(
                         onEvaluate = actions.onEquals,
                         isCompact = isCompactDisplay,
                         isPowerSaveMode = isPowerSaveMode,
+                        displayFontFamily = displayFontFamily,
                         glassState = glassState
                     )
 
@@ -1377,10 +1420,12 @@ private fun CalculatorModeBar(
     ) {
         // DEG/RAD Toggle
         val angleBtnInteraction = remember { MutableInteractionSource() }
+        val angleToggleCd = stringResource(R.string.cd_toggle_angle_mode, angleMode.name)
         GlassSurface(
             modifier = Modifier
                 .size(width = 76.dp, height = 36.dp)
                 .pressScale(angleBtnInteraction)
+                .semantics { contentDescription = angleToggleCd }
                 .testTag("btn_toggle_angle_mode"),
             shape = CircleShape,
             borderStroke = angleButtonBorder,
@@ -1415,12 +1460,14 @@ private fun CalculatorModeBar(
 
         // Scientific Expand / Collapse Button
         val sciBtnInteraction = remember { MutableInteractionSource() }
+        val sciToggleCd = stringResource(R.string.cd_toggle_scientific)
         GlassSurface(
             modifier = Modifier
                 .wrapContentWidth()
                 .widthIn(min = 116.dp)
                 .height(36.dp)
                 .pressScale(sciBtnInteraction)
+                .semantics { contentDescription = sciToggleCd }
                 .testTag("btn_toggle_scientific"),
             shape = CircleShape,
             borderStroke = scientificButtonBorder,
@@ -1537,10 +1584,10 @@ private fun ScientificKeyboardGrid(
     ) {
         // Row 1: sin, cos, tan, π, e
         Row(modifier = rowModifier, horizontalArrangement = Arrangement.spacedBy(gridSpacing)) {
-            GlassCalculatorButton(text = "sin", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onSin)
-            GlassCalculatorButton(text = "cos", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onCos)
-            GlassCalculatorButton(text = "tan", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onTan)
-            GlassCalculatorButton(text = "π", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onPi)
+            GlassCalculatorButton(text = "sin", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_sin), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onSin)
+            GlassCalculatorButton(text = "cos", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_cos), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onCos)
+            GlassCalculatorButton(text = "tan", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_tan), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onTan)
+            GlassCalculatorButton(text = "π", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_pi), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onPi)
             GlassCalculatorButton(
                 text = "e",
                 type = ButtonType.FUNCTION,
@@ -1555,14 +1602,15 @@ private fun ScientificKeyboardGrid(
 
         // Row 2: ln, log, x², x³, xʸ
         Row(modifier = rowModifier, horizontalArrangement = Arrangement.spacedBy(gridSpacing)) {
-            GlassCalculatorButton(text = "ln", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onLn)
-            GlassCalculatorButton(text = "log", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onLog)
-            GlassCalculatorButton(text = "x²", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onPow2)
+            GlassCalculatorButton(text = "ln", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_ln), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onLn)
+            GlassCalculatorButton(text = "log", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_log), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onLog)
+            GlassCalculatorButton(text = "x²", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_pow2), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onPow2)
             GlassCalculatorButton(
                 text = "x³",
                 type = ButtonType.FUNCTION,
                 glassState = glassState,
                 testTag = "btn_power_cube",
+                contentDesc = stringResource(R.string.cd_btn_pow3),
                 visualPadding = touchPadding,
                 modifier = buttonModifier(),
                 onClick = onPow3
@@ -1581,8 +1629,8 @@ private fun ScientificKeyboardGrid(
 
         // Row 3: √, ³√, ⁿ√, n!, /
         Row(modifier = rowModifier, horizontalArrangement = Arrangement.spacedBy(gridSpacing)) {
-            GlassCalculatorButton(text = "√", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onSqrt)
-            GlassCalculatorButton(text = "³√", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onCbrt)
+            GlassCalculatorButton(text = "√", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_sqrt), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onSqrt)
+            GlassCalculatorButton(text = "³√", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_cbrt), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onCbrt)
             GlassCalculatorButton(
                 text = "ⁿ√",
                 type = ButtonType.FUNCTION,
@@ -1593,7 +1641,7 @@ private fun ScientificKeyboardGrid(
                 modifier = buttonModifier(),
                 onClick = onNthRoot
             )
-            GlassCalculatorButton(text = "n!", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onFact)
+            GlassCalculatorButton(text = "n!", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_fact), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onFact)
             GlassCalculatorButton(
                 text = "/",
                 type = ButtonType.FUNCTION,
@@ -1608,25 +1656,25 @@ private fun ScientificKeyboardGrid(
 
         // Row 4: asin, acos, atan, (, )
         Row(modifier = rowModifier, horizontalArrangement = Arrangement.spacedBy(gridSpacing)) {
-            GlassCalculatorButton(text = "asin", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onAsin)
-            GlassCalculatorButton(text = "acos", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onAcos)
-            GlassCalculatorButton(text = "atan", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onAtan)
-            GlassCalculatorButton(text = "(", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onOpenParen)
-            GlassCalculatorButton(text = ")", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onCloseParen)
+            GlassCalculatorButton(text = "asin", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_asin), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onAsin)
+            GlassCalculatorButton(text = "acos", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_acos), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onAcos)
+            GlassCalculatorButton(text = "atan", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_atan), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onAtan)
+            GlassCalculatorButton(text = "(", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_paren_open), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onOpenParen)
+            GlassCalculatorButton(text = ")", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_paren_close), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onCloseParen)
         }
 
         // Row 5: sinh, cosh, tanh, |x|, mod
         Row(modifier = rowModifier, horizontalArrangement = Arrangement.spacedBy(gridSpacing)) {
-            GlassCalculatorButton(text = "sinh", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onSinh)
-            GlassCalculatorButton(text = "cosh", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onCosh)
-            GlassCalculatorButton(text = "tanh", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onTanh)
-            GlassCalculatorButton(text = "|x|", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onAbs)
-            GlassCalculatorButton(text = "mod", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onMod)
+            GlassCalculatorButton(text = "sinh", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_sinh), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onSinh)
+            GlassCalculatorButton(text = "cosh", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_cosh), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onCosh)
+            GlassCalculatorButton(text = "tanh", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_tanh), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onTanh)
+            GlassCalculatorButton(text = "|x|", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_abs), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onAbs)
+            GlassCalculatorButton(text = "mod", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_mod), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onMod)
         }
 
         // Row 6: d/dx, ∫, x, ;, Konst.
         Row(modifier = rowModifier, horizontalArrangement = Arrangement.spacedBy(gridSpacing)) {
-            GlassCalculatorButton(text = "d/dx", type = ButtonType.FUNCTION, glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = onDeriv)
+            GlassCalculatorButton(text = "d/dx", type = ButtonType.FUNCTION, glassState = glassState, contentDesc = stringResource(R.string.cd_btn_deriv), visualPadding = touchPadding, modifier = buttonModifier(), onClick = onDeriv)
             GlassCalculatorButton(
                 text = "∫",
                 type = ButtonType.FUNCTION,
@@ -1725,6 +1773,7 @@ private fun MainKeyboardGrid(
                 type = ButtonType.ACTION_CLEAR,
                 glassState = glassState,
                 testTag = "btn_clear",
+                contentDesc = stringResource(R.string.cd_btn_ac),
                 visualPadding = touchPadding,
                 modifier = buttonModifier(),
                 onClick = onClearAll
@@ -1745,6 +1794,7 @@ private fun MainKeyboardGrid(
                 type = ButtonType.OPERATOR,
                 glassState = glassState,
                 testTag = "btn_percent",
+                contentDesc = stringResource(R.string.cd_btn_percent),
                 visualPadding = touchPadding,
                 modifier = buttonModifier(),
                 onClick = onPercent
@@ -1754,6 +1804,7 @@ private fun MainKeyboardGrid(
                 type = ButtonType.OPERATOR,
                 glassState = glassState,
                 testTag = "btn_div",
+                contentDesc = stringResource(R.string.cd_btn_divide),
                 visualPadding = touchPadding,
                 modifier = buttonModifier(),
                 onClick = onDiv
@@ -1762,14 +1813,15 @@ private fun MainKeyboardGrid(
 
         // Row 2: 7, 8, 9, ×
         Row(modifier = rowModifier, horizontalArrangement = Arrangement.spacedBy(gridSpacing)) {
-            GlassCalculatorButton(text = "7", glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = on7)
-            GlassCalculatorButton(text = "8", glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = on8)
-            GlassCalculatorButton(text = "9", glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = on9)
+            GlassCalculatorButton(text = "7", glassState = glassState, contentDesc = stringResource(R.string.cd_digit_format, "7"), visualPadding = touchPadding, modifier = buttonModifier(), onClick = on7)
+            GlassCalculatorButton(text = "8", glassState = glassState, contentDesc = stringResource(R.string.cd_digit_format, "8"), visualPadding = touchPadding, modifier = buttonModifier(), onClick = on8)
+            GlassCalculatorButton(text = "9", glassState = glassState, contentDesc = stringResource(R.string.cd_digit_format, "9"), visualPadding = touchPadding, modifier = buttonModifier(), onClick = on9)
             GlassCalculatorButton(
                 text = "×",
                 type = ButtonType.OPERATOR,
                 glassState = glassState,
                 testTag = "btn_mul",
+                contentDesc = stringResource(R.string.cd_btn_multiply),
                 visualPadding = touchPadding,
                 modifier = buttonModifier(),
                 onClick = onMul
@@ -1778,14 +1830,15 @@ private fun MainKeyboardGrid(
 
         // Row 3: 4, 5, 6, −
         Row(modifier = rowModifier, horizontalArrangement = Arrangement.spacedBy(gridSpacing)) {
-            GlassCalculatorButton(text = "4", glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = on4)
-            GlassCalculatorButton(text = "5", glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = on5)
-            GlassCalculatorButton(text = "6", glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = on6)
+            GlassCalculatorButton(text = "4", glassState = glassState, contentDesc = stringResource(R.string.cd_digit_format, "4"), visualPadding = touchPadding, modifier = buttonModifier(), onClick = on4)
+            GlassCalculatorButton(text = "5", glassState = glassState, contentDesc = stringResource(R.string.cd_digit_format, "5"), visualPadding = touchPadding, modifier = buttonModifier(), onClick = on5)
+            GlassCalculatorButton(text = "6", glassState = glassState, contentDesc = stringResource(R.string.cd_digit_format, "6"), visualPadding = touchPadding, modifier = buttonModifier(), onClick = on6)
             GlassCalculatorButton(
                 text = "−",
                 type = ButtonType.OPERATOR,
                 glassState = glassState,
                 testTag = "btn_sub",
+                contentDesc = stringResource(R.string.cd_btn_subtract),
                 visualPadding = touchPadding,
                 modifier = buttonModifier(),
                 onClick = onSub
@@ -1794,14 +1847,15 @@ private fun MainKeyboardGrid(
 
         // Row 4: 1, 2, 3, +
         Row(modifier = rowModifier, horizontalArrangement = Arrangement.spacedBy(gridSpacing)) {
-            GlassCalculatorButton(text = "1", glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = on1)
-            GlassCalculatorButton(text = "2", glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = on2)
-            GlassCalculatorButton(text = "3", glassState = glassState, visualPadding = touchPadding, modifier = buttonModifier(), onClick = on3)
+            GlassCalculatorButton(text = "1", glassState = glassState, contentDesc = stringResource(R.string.cd_digit_format, "1"), visualPadding = touchPadding, modifier = buttonModifier(), onClick = on1)
+            GlassCalculatorButton(text = "2", glassState = glassState, contentDesc = stringResource(R.string.cd_digit_format, "2"), visualPadding = touchPadding, modifier = buttonModifier(), onClick = on2)
+            GlassCalculatorButton(text = "3", glassState = glassState, contentDesc = stringResource(R.string.cd_digit_format, "3"), visualPadding = touchPadding, modifier = buttonModifier(), onClick = on3)
             GlassCalculatorButton(
                 text = "+",
                 type = ButtonType.OPERATOR,
                 glassState = glassState,
                 testTag = "btn_add",
+                contentDesc = stringResource(R.string.cd_btn_add),
                 visualPadding = touchPadding,
                 modifier = buttonModifier(),
                 onClick = onAdd
@@ -1815,6 +1869,7 @@ private fun MainKeyboardGrid(
                 type = ButtonType.OPERATOR,
                 glassState = glassState,
                 testTag = "btn_sign",
+                contentDesc = stringResource(R.string.cd_btn_toggle_sign),
                 visualPadding = touchPadding,
                 modifier = buttonModifier(),
                 onClick = onSign
@@ -1823,6 +1878,7 @@ private fun MainKeyboardGrid(
                 text = "0",
                 glassState = glassState,
                 testTag = "btn_zero",
+                contentDesc = stringResource(R.string.cd_digit_format, "0"),
                 visualPadding = touchPadding,
                 modifier = buttonModifier(),
                 onClick = on0
@@ -1831,6 +1887,7 @@ private fun MainKeyboardGrid(
                 text = ",",
                 glassState = glassState,
                 testTag = "btn_comma",
+                contentDesc = stringResource(R.string.cd_btn_comma),
                 visualPadding = touchPadding,
                 modifier = buttonModifier(),
                 onClick = onComma
@@ -1840,6 +1897,7 @@ private fun MainKeyboardGrid(
                 type = ButtonType.EQUALS,
                 glassState = glassState,
                 testTag = "btn_equals",
+                contentDesc = stringResource(R.string.cd_btn_equals),
                 visualPadding = touchPadding,
                 modifier = buttonModifier(),
                 onClick = onEquals

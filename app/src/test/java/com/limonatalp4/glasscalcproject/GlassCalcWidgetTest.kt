@@ -44,9 +44,9 @@ import android.os.Looper
 class GlassCalcWidgetTest {
 
     @Test
-    fun versionCodeAndVersionNameMatchUpdate140() {
-        assertEquals(23, BuildConfig.VERSION_CODE)
-        assertEquals("1.4.0", BuildConfig.VERSION_NAME)
+    fun versionCodeAndVersionNameMatchUpdate141() {
+        assertEquals(24, BuildConfig.VERSION_CODE)
+        assertEquals("1.4.1", BuildConfig.VERSION_NAME)
     }
 
     @Test
@@ -746,11 +746,12 @@ class GlassCalcWidgetTest {
     fun archiveComplexFormulaBeforeWidgetOverwriteAndDeduplicate() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = GlassCalcPreferences(context)
-        prefs.clearHistory()
+        val historyRepo = com.limonatalp4.glasscalcproject.data.repository.HistoryRepository(context, prefs)
+        historyRepo.clearHistory()
 
         // 1. Simulate main app holding a complex formula in DataStore
         prefs.saveCalculationState("sin(30) + √16", "4.5")
-        val initialHistory = prefs.historyFlow.first()
+        val initialHistory = historyRepo.getRecentSnapshot()
         assertTrue(initialHistory.isEmpty())
 
         // 2. User starts typing on the homescreen widget: first key "7"
@@ -762,8 +763,8 @@ class GlassCalcWidgetTest {
             justCalculated = false
         )
 
-        // The complex formula must now be archived into history!
-        val historyAfterFirstKey = prefs.historyFlow.first()
+        // The complex formula must now be archived into Room history!
+        val historyAfterFirstKey = historyRepo.getRecentSnapshot()
         assertEquals(1, historyAfterFirstKey.size)
         assertEquals("sin(30) + √16", historyAfterFirstKey[0].expression)
         assertEquals("4.5", historyAfterFirstKey[0].result)
@@ -785,7 +786,7 @@ class GlassCalcWidgetTest {
         )
 
         // History must NOT contain duplicates: still exactly 1 entry!
-        val historyAfterContinuousTyping = prefs.historyFlow.first()
+        val historyAfterContinuousTyping = historyRepo.getRecentSnapshot()
         assertEquals(1, historyAfterContinuousTyping.size)
         assertEquals("sin(30) + √16", historyAfterContinuousTyping[0].expression)
 
@@ -802,7 +803,7 @@ class GlassCalcWidgetTest {
             hasError = false,
             justCalculated = false
         )
-        val historyAfterSimpleOverwrite = prefs.historyFlow.first()
+        val historyAfterSimpleOverwrite = historyRepo.getRecentSnapshot()
         assertEquals(1, historyAfterSimpleOverwrite.size)
 
         // 5. If main app again holds a new complex formula and user taps AC in widget, it is also archived
@@ -814,7 +815,7 @@ class GlassCalcWidgetTest {
             hasError = false,
             justCalculated = false
         )
-        val historyAfterComplexClear = prefs.historyFlow.first()
+        val historyAfterComplexClear = historyRepo.getRecentSnapshot()
         assertEquals(2, historyAfterComplexClear.size)
         assertEquals("ln(20) × π", historyAfterComplexClear[0].expression)
         assertEquals("9.411", historyAfterComplexClear[0].result)

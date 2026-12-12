@@ -656,4 +656,70 @@
     <string name="shortcut_currency_short">Валюты</string>
     <string name="shortcut_currency_long">Конвертер валют</string>
     <string name="settings_keywords_bg_image">фон,изображение,обои,живые обои,фото,галерея,palette,background,wallpaper,live,image,scrim</string>
+
+    <!-- v1.4.1: Fonts, Copy-on-Equals, TalkBack & Currency Widget -->
+    <string name="font_accordion_title">Шрифт</string>
+    <string name="font_desc">Выберите шрифт для крупного отображения результата.</string>
+    <string name="font_system_default">Системный</string>
+    <string name="font_monospace">Моноширинный</string>
+    <string name="font_serif">С засечками (Serif)</string>
+    <string name="font_preview_sample">123,45</string>
+    <string name="settings_keywords_font">шрифт,font,monospace,serif,system,дисплей,типографика</string>
+
+    <string name="dev_copy_on_equals_title">Копировать результат по =</string>
+    <string name="dev_copy_on_equals_desc">Автоматически копирует вычисленный результат в буфер обмена при нажатии =.</string>
+    <string name="settings_keywords_dev_copy_on_equals">копировать,буфер обмена,clipboard,copy,equals,равно</string>
+
+    <string name="cd_btn_ac">Очистить всё</string>
+    <string name="cd_btn_percent">Процент</string>
+    <string name="cd_btn_divide">Разделить на</string>
+    <string name="cd_btn_multiply">Умножить</string>
+    <string name="cd_btn_subtract">Минус</string>
+    <string name="cd_btn_add">Плюс</string>
+    <string name="cd_btn_toggle_sign">Сменить знак</string>
+    <string name="cd_btn_comma">Запятая</string>
+    <string name="cd_btn_equals">Равно</string>
+    <string name="cd_digit_format">Цифра %s</string>
+    <string name="cd_btn_sin">Синус</string>
+    <string name="cd_btn_cos">Косинус</string>
+    <string name="cd_btn_tan">Тангенс</string>
+    <string name="cd_btn_pi">Число Пи</string>
+    <string name="cd_btn_ln">Натуральный логарифм</string>
+    <string name="cd_btn_log">Десятичный логарифм</string>
+    <string name="cd_btn_pow2">В квадрате</string>
+    <string name="cd_btn_pow3">В кубе</string>
+    <string name="cd_btn_sqrt">Квадратный корень</string>
+    <string name="cd_btn_cbrt">Кубический корень</string>
+    <string name="cd_btn_fact">Факториал</string>
+    <string name="cd_btn_asin">Арксинус</string>
+    <string name="cd_btn_acos">Арккосинус</string>
+    <string name="cd_btn_atan">Арктангенс</string>
+    <string name="cd_btn_paren_open">Открыть скобку</string>
+    <string name="cd_btn_paren_close">Закрыть скобку</string>
+    <string name="cd_btn_sinh">Гиперболический синус</string>
+    <string name="cd_btn_cosh">Гиперболический косинус</string>
+    <string name="cd_btn_tanh">Гиперболический тангенс</string>
+    <string name="cd_btn_abs">Модуль числа</string>
+    <string name="cd_btn_mod">Остаток от деления</string>
+    <string name="cd_btn_deriv">Производная</string>
+    <string name="cd_toggle_angle_mode">Переключить единицу угла, сейчас %s</string>
+    <string name="cd_toggle_scientific">Переключить научный режим</string>
+    <string name="cd_display_expression">Выражение: %s</string>
+    <string name="cd_display_expression_empty">Поле ввода пусто</string>
+    <string name="cd_display_result">Результат: %s</string>
+    <string name="cd_display_error">Ошибка: %s</string>
+    <string name="cd_badge_angle_mode">Единица угла %s</string>
+    <string name="cd_badge_scientific">Научный режим активен</string>
+
+    <string name="widget_currency_name">Конвертер валют GlassCalc</string>
+    <string name="widget_currency_desc">Интерактивный виджет Liquid-Glass с живыми курсами валют Frankfurter.</string>
+    <string name="widget_currency_convert">Конвертировать</string>
+    <string name="widget_currency_swap">Поменять валюты</string>
+    <string name="widget_currency_tap_select">Выбрать поле</string>
+    <string name="widget_currency_cycle_currency">Сменить валюту (%s)</string>
+    <string name="widget_currency_offline">Офлайн-курс (%s)</string>
+    <string name="widget_currency_error">Ошибка сети – проверьте кэш</string>
+    <string name="widget_currency_loading">Загрузка курсов…</string>
+    <string name="widget_currency_del">Удалить</string>
+    <string name="widget_currency_clear">Очистить</string>
 </resources>

@@ -30,9 +30,11 @@ import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.model.CalculationHistoryItem
+import com.limonatalp4.glasscalcproject.data.model.DisplayFont
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.data.repository.CurrencyRatesUiState
 import com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository
+import com.limonatalp4.glasscalcproject.data.repository.HistoryRepository
 import com.limonatalp4.glasscalcproject.ui.util.AppIconManager
 import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
@@ -42,13 +44,17 @@ import com.limonatalp4.glasscalcproject.domain.evaluator.ExpressionEvaluator
 import com.limonatalp4.glasscalcproject.domain.formulas.FormulaCatalog
 import com.limonatalp4.glasscalcproject.domain.formulas.MathFormula
 import com.limonatalp4.glasscalcproject.lifecycle.AppLifecycleObserver
+import com.limonatalp4.glasscalcproject.widget.CurrencyWidget
 import com.limonatalp4.glasscalcproject.widget.GlassCalcWidget
 import com.limonatalp4.glasscalcproject.widget.WidgetSyncHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -76,6 +82,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
 
     private val appContext: Context = application.applicationContext ?: application
     private val preferences = GlassCalcPreferences(application)
+    private val historyRepository = HistoryRepository(appContext, preferences)
     private val currencyRepository = CurrencyRepository(appContext, preferences)
     private val evaluator = ExpressionEvaluator()
 
@@ -316,6 +323,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             }
             AppShortcutManager.updateDynamicShortcuts(appContext, currentAppIcon.value)
             GlassCalcWidget.requestUpdateAll(appContext)
+            CurrencyWidget.requestUpdateAll(appContext)
         }
     }
 
@@ -348,6 +356,10 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     private var hasLocalBackgroundScrimChange = false
     @Volatile
     private var hasLocalLiveWallpaperChange = false
+    @Volatile
+    private var hasLocalDisplayFontChange = false
+    @Volatile
+    private var hasLocalCopyOnEqualsChange = false
 
     private val _customAccentColor = MutableStateFlow<Int?>(null)
     val customAccentColor: StateFlow<Int?> = _customAccentColor.asStateFlow()
@@ -404,9 +416,34 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
 
     val lifecycleStatus: StateFlow<String> = AppLifecycleObserver.lastLifecycleEvent
 
+    private val _displayFont = MutableStateFlow(DisplayFont.SYSTEM_DEFAULT)
+    val displayFont: StateFlow<DisplayFont> = _displayFont.asStateFlow()
+
+    private val _copyOnEqualsEnabled = MutableStateFlow(false)
+    val copyOnEqualsEnabled: StateFlow<Boolean> = _copyOnEqualsEnabled.asStateFlow()
+
+    private val _copyOnEqualsEvents = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val copyOnEqualsEvents: SharedFlow<String> = _copyOnEqualsEvents.asSharedFlow()
+
     private val _isAutoResultEnabled = preferences.autoResultEnabledFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val isAutoResultEnabled: StateFlow<Boolean> = _isAutoResultEnabled
+
+    fun setDisplayFont(font: DisplayFont) {
+        hasLocalDisplayFontChange = true
+        _displayFont.value = font
+        viewModelScope.launch(Dispatchers.IO) {
+            preferences.setDisplayFont(font)
+        }
+    }
+
+    fun setCopyOnEqualsEnabled(enabled: Boolean) {
+        hasLocalCopyOnEqualsChange = true
+        _copyOnEqualsEnabled.value = enabled
+        viewModelScope.launch(Dispatchers.IO) {
+            preferences.setCopyOnEqualsEnabled(enabled)
+        }
+    }
 
     fun setAutoResultEnabled(enabled: Boolean) {
         viewModelScope.launch {
@@ -517,15 +554,17 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             }
         }
 
-        // Observe history continuously from DataStore without overwriting optimistic updates
-        viewModelScope.launch {
-            preferences.historyFlow.collect { stored ->
-                if (!isHistoryCleared && stored.isNotEmpty()) {
-                    val currentLocal = _history.value
-                    val merged = (currentLocal + stored.filter { s -> currentLocal.none { it.id == s.id } }).take(20)
-                    if (merged != currentLocal) {
-                        _history.value = merged
+        // Migrate legacy DataStore history once into Room, then observe Room as single source of truth
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                historyRepository.migrateLegacyHistoryIfNeeded()
+            }
+            historyRepository.historyFlow.collect { stored ->
+                if (!isHistoryCleared || stored.isNotEmpty()) {
+                    if (stored.isNotEmpty()) {
+                        isHistoryCleared = false
                     }
+                    _history.value = stored
                 }
             }
         }
@@ -596,6 +635,22 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 }
             }
         }
+        viewModelScope.launch {
+            runCatching {
+                val savedDisplayFont = preferences.displayFontFlow.first()
+                if (!hasLocalDisplayFontChange) {
+                    _displayFont.value = savedDisplayFont
+                }
+            }
+        }
+        viewModelScope.launch {
+            runCatching {
+                val savedCopyOnEquals = preferences.copyOnEqualsEnabledFlow.first()
+                if (!hasLocalCopyOnEqualsChange) {
+                    _copyOnEqualsEnabled.value = savedCopyOnEquals
+                }
+            }
+        }
 
         // Automatically queue launcher alias fallback when Material You icon becomes unsupported (API < 33)
         viewModelScope.launch {
@@ -625,6 +680,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         if (_isPowerSaveMode.value != latest) {
             _isPowerSaveMode.value = latest
             GlassCalcWidget.requestUpdateAll(appContext)
+            CurrencyWidget.requestUpdateAll(appContext)
         }
     }
 
@@ -1043,14 +1099,28 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                     }
                     if (!committed) return@launch
 
-                    val historyItem = CalculationHistoryItem(
-                        expression = expr,
-                        result = formatted
-                    )
-                    isHistoryCleared = false
-                    _history.value = (listOf(historyItem) + _history.value).take(20)
+                    if (_copyOnEqualsEnabled.value) {
+                        _copyOnEqualsEvents.tryEmit(formatted)
+                    }
+
+                    val currentList = _history.value
+                    val isDuplicateLatest = currentList.firstOrNull()?.let {
+                        it.expression.trim() == expr && it.result.trim() == formatted
+                    } ?: false
+                    if (!isDuplicateLatest) {
+                        val historyItem = CalculationHistoryItem(
+                            expression = expr,
+                            result = formatted
+                        )
+                        isHistoryCleared = false
+                        _history.value = (listOf(historyItem) + currentList).take(20)
+                    }
                     withContext(Dispatchers.IO) {
-                        preferences.addHistoryItem(historyItem)
+                        historyRepository.addEntry(
+                            expression = expr,
+                            result = formatted,
+                            timestamp = System.currentTimeMillis()
+                        )
                         preferences.saveCalculationState(expr, formatted)
                     }
                 }
@@ -1127,6 +1197,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             preferences.setTheme(theme)
             GlassCalcWidget.requestUpdateAll(appContext)
+            CurrencyWidget.requestUpdateAll(appContext)
         }
     }
 
@@ -1149,6 +1220,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 preferences.saveRecentAccentColors(currentRecent)
             }
             GlassCalcWidget.requestUpdateAll(appContext)
+            CurrencyWidget.requestUpdateAll(appContext)
         }
     }
 
@@ -1166,6 +1238,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 preferences.setCustomAccentColor(parsedArgb)
                 preferences.saveRecentAccentColors(currentRecent)
                 GlassCalcWidget.requestUpdateAll(appContext)
+                CurrencyWidget.requestUpdateAll(appContext)
             }
         }
     }
@@ -1392,8 +1465,8 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     fun clearHistory() {
         isHistoryCleared = true
         _history.value = emptyList()
-        viewModelScope.launch {
-            preferences.clearHistory()
+        viewModelScope.launch(Dispatchers.IO) {
+            historyRepository.clearHistory()
         }
     }
 
@@ -1401,6 +1474,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             preferences.setSimulatedApi(enabled, level)
             GlassCalcWidget.requestUpdateAll(appContext)
+            CurrencyWidget.requestUpdateAll(appContext)
         }
     }
 
@@ -1417,11 +1491,15 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         hasLocalBackgroundUriChange = true
         hasLocalBackgroundScrimChange = true
         hasLocalLiveWallpaperChange = true
+        hasLocalDisplayFontChange = true
+        hasLocalCopyOnEqualsChange = true
         _customAccentColor.value = null
         _customBackgroundUri.value = null
         _useSystemLiveWallpaper.value = false
         _suggestedBackgroundAccentColor.value = null
         _backgroundScrimAlpha.value = GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA
+        _displayFont.value = DisplayFont.SYSTEM_DEFAULT
+        _copyOnEqualsEnabled.value = false
         _recentAccentColors.value = emptyList()
         _accentHexInput.value = ""
         _isAccentHexInvalid.value = false
@@ -1440,6 +1518,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         _isScientificExpanded.value = false
         viewModelScope.launch(Dispatchers.IO) {
             deleteCustomBackgroundFiles()
+            historyRepository.clearHistory()
             preferences.resetAll()
             WidgetSyncHelper.syncAppToWidget(
                 context = appContext,
@@ -1448,6 +1527,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 hasError = false,
                 justCalculated = false
             )
+            CurrencyWidget.requestUpdateAll(appContext)
         }
     }
 

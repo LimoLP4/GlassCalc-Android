@@ -533,7 +533,7 @@ internal fun resolveWidgetThemeStyle(
     }
 }
 
-private fun createLocalizedWidgetContext(context: Context, languageTag: String): Context {
+internal fun createLocalizedWidgetContext(context: Context, languageTag: String): Context {
     val effectiveTag = CalculatorViewModel.resolveEffectiveLanguageTag(languageTag)
     val locale = Locale.forLanguageTag(effectiveTag)
     val config = Configuration(context.resources.configuration)
@@ -541,7 +541,7 @@ private fun createLocalizedWidgetContext(context: Context, languageTag: String):
     return runCatching { context.createConfigurationContext(config) }.getOrDefault(context)
 }
 
-private fun readPowerSaveMode(context: Context): Boolean {
+internal fun readPowerSaveMode(context: Context): Boolean {
     val powerManager = runCatching {
         context.getSystemService(Context.POWER_SERVICE) as? PowerManager
     }.getOrNull()
@@ -976,7 +976,7 @@ internal object WidgetExpressionHelper {
     }
 }
 
-private suspend fun resolveWidgetActionSettings(context: Context): WidgetAppSettings {
+internal suspend fun resolveWidgetActionSettings(context: Context): WidgetAppSettings {
     val appContext = context.applicationContext ?: context
     return runCatching {
         GlassCalcPreferences(appContext).widgetAppSettingsFlow.first()

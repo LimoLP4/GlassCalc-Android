@@ -90,6 +90,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
@@ -164,6 +166,7 @@ fun GlassDisplay(
     onEvaluate: () -> Unit = {},
     isCompact: Boolean = false,
     isPowerSaveMode: Boolean = false,
+    displayFontFamily: FontFamily = FontFamily.Default,
     glassState: LiquidGlassState? = null
 ) {
     val state by displayStateFlow.collectAsState()
@@ -180,6 +183,7 @@ fun GlassDisplay(
         onEvaluate = onEvaluate,
         isCompact = isCompact,
         isPowerSaveMode = isPowerSaveMode,
+        displayFontFamily = displayFontFamily,
         modifier = modifier,
         glassState = glassState
     )
@@ -203,6 +207,7 @@ fun GlassDisplay(
     onEvaluate: () -> Unit = {},
     isCompact: Boolean = false,
     isPowerSaveMode: Boolean = false,
+    displayFontFamily: FontFamily = FontFamily.Default,
     glassState: LiquidGlassState? = null
 ) {
     val expression by expressionFlow.collectAsState()
@@ -222,6 +227,7 @@ fun GlassDisplay(
         onEvaluate = onEvaluate,
         isCompact = isCompact,
         isPowerSaveMode = isPowerSaveMode,
+        displayFontFamily = displayFontFamily,
         modifier = modifier,
         glassState = glassState
     )
@@ -241,6 +247,7 @@ fun GlassDisplay(
     onEvaluate: () -> Unit = {},
     isCompact: Boolean = false,
     isPowerSaveMode: Boolean = false,
+    displayFontFamily: FontFamily = FontFamily.Default,
     glassState: LiquidGlassState? = null
 ) {
     GlassDisplayContent(
@@ -255,6 +262,7 @@ fun GlassDisplay(
         onEvaluate = onEvaluate,
         isCompact = isCompact,
         isPowerSaveMode = isPowerSaveMode,
+        displayFontFamily = displayFontFamily,
         modifier = modifier,
         glassState = glassState
     )
@@ -275,6 +283,7 @@ private fun GlassDisplayContent(
     onEvaluate: () -> Unit = {},
     isCompact: Boolean = false,
     isPowerSaveMode: Boolean = false,
+    displayFontFamily: FontFamily = FontFamily.Default,
     glassState: LiquidGlassState? = null
 ) {
     val context = LocalContext.current
@@ -506,7 +515,8 @@ private fun GlassDisplayContent(
             DisplayResultText(
                 result = result,
                 isCompact = isCompact,
-                resultColor = resultColor
+                resultColor = resultColor,
+                displayFontFamily = displayFontFamily
             )
         }
     }
@@ -679,11 +689,13 @@ private fun DisplayStatusBar(
                 },
                 label = "angle_mode_badge"
             ) { modeName ->
+                val angleBadgeCd = stringResource(R.string.cd_badge_angle_mode, modeName)
                 Text(
                     text = modeName,
                     style = angleBadgeStyle,
                     modifier = Modifier
                         .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .semantics { contentDescription = angleBadgeCd }
                         .testTag("badge_angle_mode")
                 )
             }
@@ -695,10 +707,13 @@ private fun DisplayStatusBar(
                 exit = fadeOut(tween(durationMillis = 100, easing = FastOutLinearInEasing)) +
                     scaleOut(targetScale = 0.92f, animationSpec = tween(durationMillis = 100, easing = FastOutLinearInEasing))
             ) {
+                val sciBadgeCd = stringResource(R.string.cd_badge_scientific)
                 Text(
                     text = "SCI",
                     style = sciBadgeStyle,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .semantics { contentDescription = sciBadgeCd }
                 )
             }
         }
@@ -716,15 +731,23 @@ private fun DisplayStatusBar(
                 exit = fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)) +
                     scaleOut(targetScale = 0.94f, animationSpec = tween(durationMillis = 90, easing = FastOutLinearInEasing))
             ) {
+                val safeErr = errorMessage ?: ""
+                val errorCd = if (safeErr.isNotEmpty()) stringResource(R.string.cd_display_error, safeErr) else ""
                 Text(
-                    text = errorMessage ?: "",
+                    text = safeErr,
                     fontSize = errorFontSize,
                     fontWeight = FontWeight.Medium,
                     color = colorScheme.error,
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("display_error_message")
+                    modifier = Modifier
+                        .semantics {
+                            if (errorCd.isNotEmpty()) {
+                                contentDescription = errorCd
+                            }
+                        }
+                        .testTag("display_error_message")
                 )
             }
 
@@ -889,6 +912,12 @@ private fun DisplayExpressionField(
         label = "display_placeholder_alpha"
     )
 
+    val expressionCd = if (expression.isEmpty()) {
+        stringResource(R.string.cd_display_expression_empty)
+    } else {
+        stringResource(R.string.cd_display_expression, expression)
+    }
+
     InterceptPlatformTextInput(
         interceptor = { request, nextHandler ->
             if (!isKeyboardActiveProvider()) {
@@ -914,6 +943,7 @@ private fun DisplayExpressionField(
                 .onFocusChanged { focusState ->
                     currentOnFocusChanged(focusState.isFocused)
                 }
+                .semantics { contentDescription = expressionCd }
                 .testTag("display_expression_text"),
             decorationBox = { innerTextField ->
                 BoxWithConstraints(
@@ -999,16 +1029,18 @@ private fun BlinkingFallbackCursor(
 private fun DisplayResultText(
     result: String,
     isCompact: Boolean,
-    resultColor: Color = MaterialTheme.colorScheme.primary
+    resultColor: Color = MaterialTheme.colorScheme.primary,
+    displayFontFamily: FontFamily = FontFamily.Default
 ) {
     val resultTopPadding = if (isCompact) 2.dp else 4.dp
     val resultMinHeight = if (isCompact) 32.dp else 50.dp
     val resultFontSize = remember(isCompact) { if (isCompact) 26.sp else 42.sp }
-    val resultTextStyle = remember(resultFontSize, resultColor) {
+    val resultTextStyle = remember(resultFontSize, resultColor, displayFontFamily) {
         TextStyle(
             fontSize = resultFontSize,
             fontWeight = FontWeight.Bold,
             color = resultColor,
+            fontFamily = displayFontFamily,
             textAlign = TextAlign.End,
             platformStyle = PlatformTextStyle(includeFontPadding = false)
         )
@@ -1036,6 +1068,7 @@ private fun DisplayResultText(
             label = "result_text_anim",
             modifier = Modifier.fillMaxWidth()
         ) { targetResult ->
+            val resultCd = stringResource(R.string.cd_display_result, targetResult)
             Text(
                 text = targetResult,
                 color = resultColor,
@@ -1044,6 +1077,7 @@ private fun DisplayResultText(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .semantics { contentDescription = resultCd }
                     .testTag("display_result_text")
             )
         }

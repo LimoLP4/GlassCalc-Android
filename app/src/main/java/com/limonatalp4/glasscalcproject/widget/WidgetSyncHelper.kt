@@ -5,6 +5,7 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import com.limonatalp4.glasscalcproject.data.model.CalculationHistoryItem
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
+import com.limonatalp4.glasscalcproject.data.repository.HistoryRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -96,33 +97,25 @@ object WidgetSyncHelper {
 
     /**
      * Checks if the previous expression in shared state is a complex formula and archives it into
-     * history before it gets overwritten by a widget action. Deduplication prevents multiple identical
+     * Room history before it gets overwritten by a widget action. Deduplication prevents multiple identical
      * entries in history during continuous typing on the widget.
      */
     suspend fun archiveComplexExpressionBeforeWidgetOverwriteIfNeeded(
-        prefs: GlassCalcPreferences
+        prefs: GlassCalcPreferences,
+        historyRepository: HistoryRepository = HistoryRepository(prefs.appContext, prefs)
     ): Boolean {
         return runCatching {
             val (previousExpr, previousResult) = prefs.savedStateFlow.first()
             val trimmedPrevious = previousExpr.trim()
             if (trimmedPrevious.isNotEmpty() && !isWidgetCompatible(trimmedPrevious)) {
-                val history = prefs.historyFlow.first()
-                val isAlreadyLatest = history.firstOrNull()?.let {
-                    it.expression.trim() == trimmedPrevious && it.result.trim() == previousResult.trim()
-                } ?: false
-
-                if (!isAlreadyLatest) {
-                    prefs.addHistoryItem(
-                        CalculationHistoryItem(
-                            expression = trimmedPrevious,
-                            result = if (previousResult.isBlank()) "0" else previousResult.trim(),
-                            timestamp = System.currentTimeMillis()
-                        )
-                    )
-                    return true
-                }
+                historyRepository.addEntry(
+                    expression = trimmedPrevious,
+                    result = if (previousResult.isBlank()) "0" else previousResult.trim(),
+                    timestamp = System.currentTimeMillis()
+                )
+            } else {
+                false
             }
-            false
         }.getOrDefault(false)
     }
 
@@ -131,7 +124,7 @@ object WidgetSyncHelper {
      * and persists it to the shared GlassCalcPreferences data store.
      *
      * Before overwriting the shared state, any existing complex formula in DataStore
-     * is automatically archived into History.
+     * is automatically archived into Room History.
      */
     suspend fun syncWidgetAction(
         context: Context,
@@ -144,9 +137,10 @@ object WidgetSyncHelper {
         withContext(Dispatchers.IO) {
             runCatching {
                 val prefs = GlassCalcPreferences(appContext)
+                val historyRepository = HistoryRepository(appContext, prefs)
 
-                // Archive complex formula into history before overwriting with widget action
-                archiveComplexExpressionBeforeWidgetOverwriteIfNeeded(prefs)
+                // Archive complex formula into Room history before overwriting with widget action
+                archiveComplexExpressionBeforeWidgetOverwriteIfNeeded(prefs, historyRepository)
 
                 val effectiveResult = if (expression.isEmpty()) "0" else result.trim()
                 val validGlanceIds = GlassCalcWidget.getValidGlanceIds(appContext)

@@ -656,4 +656,70 @@
     <string name="shortcut_currency_short">Divisas</string>
     <string name="shortcut_currency_long">Conversor de divisas</string>
     <string name="settings_keywords_bg_image">fondo,imagen,foto,galería,wallpaper,live,palette,background,image,scrim,opacidad</string>
+
+    <!-- v1.4.1: Fonts, Copy-on-Equals, TalkBack & Currency Widget -->
+    <string name="font_accordion_title">Tipografía</string>
+    <string name="font_desc">Elige la fuente para la pantalla de resultados grandes.</string>
+    <string name="font_system_default">Predeterminada del sistema</string>
+    <string name="font_monospace">Monoespaciada</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_preview_sample">123,45</string>
+    <string name="settings_keywords_font">fuente,tipografía,font,monospace,serif,system,display</string>
+
+    <string name="dev_copy_on_equals_title">Copiar resultado al pulsar =</string>
+    <string name="dev_copy_on_equals_desc">Copia automáticamente el resultado calculado al portapapeles al pulsar =.</string>
+    <string name="settings_keywords_dev_copy_on_equals">copiar,portapapeles,clipboard,copy,equals,igual</string>
+
+    <string name="cd_btn_ac">Borrar todo</string>
+    <string name="cd_btn_percent">Porcentaje</string>
+    <string name="cd_btn_divide">Dividido por</string>
+    <string name="cd_btn_multiply">Multiplicar</string>
+    <string name="cd_btn_subtract">Menos</string>
+    <string name="cd_btn_add">Más</string>
+    <string name="cd_btn_toggle_sign">Cambiar signo</string>
+    <string name="cd_btn_comma">Coma decimal</string>
+    <string name="cd_btn_equals">Igual</string>
+    <string name="cd_digit_format">Dígito %s</string>
+    <string name="cd_btn_sin">Seno</string>
+    <string name="cd_btn_cos">Coseno</string>
+    <string name="cd_btn_tan">Tangente</string>
+    <string name="cd_btn_pi">Número Pi</string>
+    <string name="cd_btn_ln">Logaritmo natural</string>
+    <string name="cd_btn_log">Logaritmo decimal</string>
+    <string name="cd_btn_pow2">Al cuadrado</string>
+    <string name="cd_btn_pow3">Al cubo</string>
+    <string name="cd_btn_sqrt">Raíz cuadrada</string>
+    <string name="cd_btn_cbrt">Raíz cúbica</string>
+    <string name="cd_btn_fact">Factorial</string>
+    <string name="cd_btn_asin">Arcoseno</string>
+    <string name="cd_btn_acos">Arcocoseno</string>
+    <string name="cd_btn_atan">Arcotangente</string>
+    <string name="cd_btn_paren_open">Abrir paréntesis</string>
+    <string name="cd_btn_paren_close">Cerrar paréntesis</string>
+    <string name="cd_btn_sinh">Seno hiperbólico</string>
+    <string name="cd_btn_cosh">Coseno hiperbólico</string>
+    <string name="cd_btn_tanh">Tangente hiperbólica</string>
+    <string name="cd_btn_abs">Valor absoluto</string>
+    <string name="cd_btn_mod">Módulo</string>
+    <string name="cd_btn_deriv">Derivada</string>
+    <string name="cd_toggle_angle_mode">Cambiar unidad angular, actual %s</string>
+    <string name="cd_toggle_scientific">Alternar modo científico</string>
+    <string name="cd_display_expression">Expresión: %s</string>
+    <string name="cd_display_expression_empty">Campo de expresión vacío</string>
+    <string name="cd_display_result">Resultado: %s</string>
+    <string name="cd_display_error">Error: %s</string>
+    <string name="cd_badge_angle_mode">Unidad angular %s</string>
+    <string name="cd_badge_scientific">Modo científico activo</string>
+
+    <string name="widget_currency_name">Conversor de divisas GlassCalc</string>
+    <string name="widget_currency_desc">Widget interactivo Liquid-Glass de divisas con tasas en vivo de Frankfurter.</string>
+    <string name="widget_currency_convert">Convertir</string>
+    <string name="widget_currency_swap">Intercambiar divisas</string>
+    <string name="widget_currency_tap_select">Seleccionar campo</string>
+    <string name="widget_currency_cycle_currency">Cambiar divisa (%s)</string>
+    <string name="widget_currency_offline">Tasa sin conexión (%s)</string>
+    <string name="widget_currency_error">Error de red – revisar caché</string>
+    <string name="widget_currency_loading">Cargando tasas…</string>
+    <string name="widget_currency_del">Borrar</string>
+    <string name="widget_currency_clear">Limpiar</string>
 </resources>

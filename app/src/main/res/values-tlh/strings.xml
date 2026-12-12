@@ -656,4 +656,70 @@
     <string name="shortcut_currency_short">Huch</string>
     <string name="shortcut_currency_long">Huch choH</string>
     <string name="settings_keywords_bg_image">mIlloq,background,wallpaper,live,palette,image,hintergrund,scrim</string>
+
+    <!-- v1.4.1: Fonts, Copy-on-Equals, TalkBack & Currency Widget -->
+    <string name="font_accordion_title">ghItlh Segh</string>
+    <string name="font_desc">Display ghItlh Segh yIwIv.</string>
+    <string name="font_system_default">pat motlh</string>
+    <string name="font_monospace">Monospace</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_preview_sample">123.45</string>
+    <string name="settings_keywords_font">ghItlh,font,monospace,serif,system,schriftart</string>
+
+    <string name="dev_copy_on_equals_title">= ghorgh Qap, qon</string>
+    <string name="dev_copy_on_equals_desc">= bI\'uyDI\' clipboard Daq Daqel.</string>
+    <string name="settings_keywords_dev_copy_on_equals">qon,copy,clipboard,equals,kopieren</string>
+
+    <string name="cd_btn_ac">Hoch teq</string>
+    <string name="cd_btn_percent">vatlhvI\'</string>
+    <string name="cd_btn_divide">wav</string>
+    <string name="cd_btn_multiply">boq\'egh</string>
+    <string name="cd_btn_subtract">chelHa\'</string>
+    <string name="cd_btn_add">boq</string>
+    <string name="cd_btn_toggle_sign">choH</string>
+    <string name="cd_btn_comma">Doq</string>
+    <string name="cd_btn_equals">rap</string>
+    <string name="cd_digit_format">mI\' %s</string>
+    <string name="cd_btn_sin">sinus</string>
+    <string name="cd_btn_cos">cosinus</string>
+    <string name="cd_btn_tan">tangens</string>
+    <string name="cd_btn_pi">Pi</string>
+    <string name="cd_btn_ln">ln</string>
+    <string name="cd_btn_log">log</string>
+    <string name="cd_btn_pow2">x cha\'</string>
+    <string name="cd_btn_pow3">x wej</string>
+    <string name="cd_btn_sqrt">root cha\'</string>
+    <string name="cd_btn_cbrt">root wej</string>
+    <string name="cd_btn_fact">factorial</string>
+    <string name="cd_btn_asin">arcsin</string>
+    <string name="cd_btn_acos">arccos</string>
+    <string name="cd_btn_atan">arctan</string>
+    <string name="cd_btn_paren_open">poSmoH</string>
+    <string name="cd_btn_paren_close">SoQmoH</string>
+    <string name="cd_btn_sinh">sinh</string>
+    <string name="cd_btn_cosh">cosh</string>
+    <string name="cd_btn_tanh">tanh</string>
+    <string name="cd_btn_abs">abs</string>
+    <string name="cd_btn_mod">mod</string>
+    <string name="cd_btn_deriv">d/dx</string>
+    <string name="cd_toggle_angle_mode">taj choH (%s)</string>
+    <string name="cd_toggle_scientific">QeD choH</string>
+    <string name="cd_display_expression">toghwI\': %s</string>
+    <string name="cd_display_expression_empty">chIm</string>
+    <string name="cd_display_result">Qap: %s</string>
+    <string name="cd_display_error">Qagh: %s</string>
+    <string name="cd_badge_angle_mode">%s</string>
+    <string name="cd_badge_scientific">QeD Qap</string>
+
+    <string name="widget_currency_name">GlassCalc Huch choH</string>
+    <string name="widget_currency_desc">Liquid-Glass Huch choH widget (Frankfurter API).</string>
+    <string name="widget_currency_convert">choH</string>
+    <string name="widget_currency_swap">Huch tam</string>
+    <string name="widget_currency_tap_select">Daq yIwIv</string>
+    <string name="widget_currency_cycle_currency">Huch choH (%s)</string>
+    <string name="widget_currency_offline">Offline (%s)</string>
+    <string name="widget_currency_error">Qagh</string>
+    <string name="widget_currency_loading">laDtaH…</string>
+    <string name="widget_currency_del">teq</string>
+    <string name="widget_currency_clear">Say\'</string>
 </resources>

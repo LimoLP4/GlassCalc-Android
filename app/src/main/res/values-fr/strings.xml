@@ -656,4 +656,70 @@
     <string name="shortcut_currency_short">Devises</string>
     <string name="shortcut_currency_long">Convertisseur de devises</string>
     <string name="settings_keywords_bg_image">fond,arrière-plan,image,photo,galerie,wallpaper,live,palette,background,scrim,opacité</string>
+
+    <!-- v1.4.1: Fonts, Copy-on-Equals, TalkBack & Currency Widget -->
+    <string name="font_accordion_title">Police</string>
+    <string name="font_desc">Choisissez la police de caractères pour le grand affichage du résultat.</string>
+    <string name="font_system_default">Système par défaut</string>
+    <string name="font_monospace">Monospace</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_preview_sample">123,45</string>
+    <string name="settings_keywords_font">police,font,typographie,monospace,serif,system,affichage</string>
+
+    <string name="dev_copy_on_equals_title">Copier le résultat avec =</string>
+    <string name="dev_copy_on_equals_desc">Copie automatiquement le résultat dans le presse-papiers lors de l\'appui sur =.</string>
+    <string name="settings_keywords_dev_copy_on_equals">copier,presse-papiers,clipboard,copy,égal,equals</string>
+
+    <string name="cd_btn_ac">Tout effacer</string>
+    <string name="cd_btn_percent">Pour cent</string>
+    <string name="cd_btn_divide">Divisé par</string>
+    <string name="cd_btn_multiply">Multiplier</string>
+    <string name="cd_btn_subtract">Moins</string>
+    <string name="cd_btn_add">Plus</string>
+    <string name="cd_btn_toggle_sign">Changer de signe</string>
+    <string name="cd_btn_comma">Virgule</string>
+    <string name="cd_btn_equals">Égal</string>
+    <string name="cd_digit_format">Chiffre %s</string>
+    <string name="cd_btn_sin">Sinus</string>
+    <string name="cd_btn_cos">Cosinus</string>
+    <string name="cd_btn_tan">Tangente</string>
+    <string name="cd_btn_pi">Nombre Pi</string>
+    <string name="cd_btn_ln">Logarithme népérien</string>
+    <string name="cd_btn_log">Logarithme décimal</string>
+    <string name="cd_btn_pow2">Au carré</string>
+    <string name="cd_btn_pow3">Au cube</string>
+    <string name="cd_btn_sqrt">Racine carrée</string>
+    <string name="cd_btn_cbrt">Racine cubique</string>
+    <string name="cd_btn_fact">Factorielle</string>
+    <string name="cd_btn_asin">Arc sinus</string>
+    <string name="cd_btn_acos">Arc cosinus</string>
+    <string name="cd_btn_atan">Arc tangente</string>
+    <string name="cd_btn_paren_open">Ouvrir parenthèse</string>
+    <string name="cd_btn_paren_close">Fermer parenthèse</string>
+    <string name="cd_btn_sinh">Sinus hyperbolique</string>
+    <string name="cd_btn_cosh">Cosinus hyperbolique</string>
+    <string name="cd_btn_tanh">Tangente hyperbolique</string>
+    <string name="cd_btn_abs">Valeur absolue</string>
+    <string name="cd_btn_mod">Modulo</string>
+    <string name="cd_btn_deriv">Dérivée</string>
+    <string name="cd_toggle_angle_mode">Changer d\'unité d\'angle, actuellement %s</string>
+    <string name="cd_toggle_scientific">Basculer le mode scientifique</string>
+    <string name="cd_display_expression">Expression : %s</string>
+    <string name="cd_display_expression_empty">Champ d\'expression vide</string>
+    <string name="cd_display_result">Résultat : %s</string>
+    <string name="cd_display_error">Erreur : %s</string>
+    <string name="cd_badge_angle_mode">Unité d\'angle %s</string>
+    <string name="cd_badge_scientific">Mode scientifique actif</string>
+
+    <string name="widget_currency_name">Convertisseur de devises GlassCalc</string>
+    <string name="widget_currency_desc">Widget interactif Liquid-Glass de conversion de devises avec taux Frankfurter en direct.</string>
+    <string name="widget_currency_convert">Convertir</string>
+    <string name="widget_currency_swap">Inverser les devises</string>
+    <string name="widget_currency_tap_select">Sélectionner le champ</string>
+    <string name="widget_currency_cycle_currency">Changer de devise (%s)</string>
+    <string name="widget_currency_offline">Taux hors ligne (%s)</string>
+    <string name="widget_currency_error">Erreur réseau – vérifier le cache</string>
+    <string name="widget_currency_loading">Chargement…</string>
+    <string name="widget_currency_del">Effacer</string>
+    <string name="widget_currency_clear">Vider</string>
 </resources>

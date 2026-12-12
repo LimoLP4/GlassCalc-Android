@@ -1,7 +1,20 @@
 package com.limonatalp4.glasscalcproject.data.model
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.text.font.FontFamily
 import com.limonatalp4.glasscalcproject.R
+
+enum class DisplayFont(val labelResId: Int) {
+    SYSTEM_DEFAULT(R.string.font_system_default),
+    MONOSPACE(R.string.font_monospace),
+    SERIF(R.string.font_serif);
+
+    fun toFontFamily(): FontFamily = when (this) {
+        SYSTEM_DEFAULT -> FontFamily.Default
+        MONOSPACE -> FontFamily.Monospace
+        SERIF -> FontFamily.Serif
+    }
+}
 
 enum class AppTheme(val stringResId: Int, val requiresMinApi: Int = 0) {
     MATERIAL_YOU(R.string.theme_material_you, requiresMinApi = 31),

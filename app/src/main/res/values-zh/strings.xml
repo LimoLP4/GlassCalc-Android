@@ -656,4 +656,70 @@
     <string name="shortcut_currency_short">汇率换算</string>
     <string name="shortcut_currency_long">汇率换算</string>
     <string name="settings_keywords_bg_image">背景,图片,壁纸,动态壁纸,照片,相册,palette,background,wallpaper,live,image,scrim</string>
+
+    <!-- v1.4.1: Fonts, Copy-on-Equals, TalkBack & Currency Widget -->
+    <string name="font_accordion_title">字体</string>
+    <string name="font_desc">选择大结果显示屏使用的字体。</string>
+    <string name="font_system_default">系统默认</string>
+    <string name="font_monospace">等宽字体 (Monospace)</string>
+    <string name="font_serif">衬线字体 (Serif)</string>
+    <string name="font_preview_sample">123.45</string>
+    <string name="settings_keywords_font">字体,font,monospace,serif,system,display,排版</string>
+
+    <string name="dev_copy_on_equals_title">按 = 时复制结果</string>
+    <string name="dev_copy_on_equals_desc">点击 = 计算后自动将结果复制到剪贴板。</string>
+    <string name="settings_keywords_dev_copy_on_equals">复制,剪贴板,clipboard,copy,equals,等于</string>
+
+    <string name="cd_btn_ac">全部清除</string>
+    <string name="cd_btn_percent">百分比</string>
+    <string name="cd_btn_divide">除以</string>
+    <string name="cd_btn_multiply">乘以</string>
+    <string name="cd_btn_subtract">减</string>
+    <string name="cd_btn_add">加</string>
+    <string name="cd_btn_toggle_sign">切换正负号</string>
+    <string name="cd_btn_comma">小数点</string>
+    <string name="cd_btn_equals">等于</string>
+    <string name="cd_digit_format">数字 %s</string>
+    <string name="cd_btn_sin">正弦</string>
+    <string name="cd_btn_cos">余弦</string>
+    <string name="cd_btn_tan">正切</string>
+    <string name="cd_btn_pi">圆周率 π</string>
+    <string name="cd_btn_ln">自然对数</string>
+    <string name="cd_btn_log">常用对数</string>
+    <string name="cd_btn_pow2">平方</string>
+    <string name="cd_btn_pow3">立方</string>
+    <string name="cd_btn_sqrt">平方根</string>
+    <string name="cd_btn_cbrt">立方根</string>
+    <string name="cd_btn_fact">阶乘</string>
+    <string name="cd_btn_asin">反正弦</string>
+    <string name="cd_btn_acos">反余弦</string>
+    <string name="cd_btn_atan">反正切</string>
+    <string name="cd_btn_paren_open">左括号</string>
+    <string name="cd_btn_paren_close">右括号</string>
+    <string name="cd_btn_sinh">双曲正弦</string>
+    <string name="cd_btn_cosh">双曲余弦</string>
+    <string name="cd_btn_tanh">双曲正切</string>
+    <string name="cd_btn_abs">绝对值</string>
+    <string name="cd_btn_mod">取模</string>
+    <string name="cd_btn_deriv">求导</string>
+    <string name="cd_toggle_angle_mode">切换角度单位，当前 %s</string>
+    <string name="cd_toggle_scientific">切换科学计算模式</string>
+    <string name="cd_display_expression">表达式：%s</string>
+    <string name="cd_display_expression_empty">输入表达式为空</string>
+    <string name="cd_display_result">结果：%s</string>
+    <string name="cd_display_error">错误：%s</string>
+    <string name="cd_badge_angle_mode">角度单位 %s</string>
+    <string name="cd_badge_scientific">科学计算模式已启用</string>
+
+    <string name="widget_currency_name">GlassCalc 汇率换算</string>
+    <string name="widget_currency_desc">支持 Frankfurter 实时汇率的 Liquid-Glass 风格主屏幕汇率微件。</string>
+    <string name="widget_currency_convert">换算</string>
+    <string name="widget_currency_swap">互换货币</string>
+    <string name="widget_currency_tap_select">选择输入框</string>
+    <string name="widget_currency_cycle_currency">切换货币 (%s)</string>
+    <string name="widget_currency_offline">离线汇率 (%s)</string>
+    <string name="widget_currency_error">网络错误 – 请检查缓存</string>
+    <string name="widget_currency_loading">正在加载汇率…</string>
+    <string name="widget_currency_del">删除</string>
+    <string name="widget_currency_clear">清除</string>
 </resources>

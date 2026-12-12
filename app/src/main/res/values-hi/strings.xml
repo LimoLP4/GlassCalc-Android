@@ -656,4 +656,70 @@
     <string name="shortcut_currency_short">मुद्रा</string>
     <string name="shortcut_currency_long">मुद्रा परिवर्तक</string>
     <string name="settings_keywords_bg_image">पृष्ठभूमि,छवि,फोटो,वॉलपेपर,live,palette,background,wallpaper,image,photo,scrim</string>
+
+    <!-- v1.4.1: Fonts, Copy-on-Equals, TalkBack & Currency Widget -->
+    <string name="font_accordion_title">फ़ॉन्ट</string>
+    <string name="font_desc">बड़े परिणाम डिस्प्ले के लिए फ़ॉन्ट चुनें।</string>
+    <string name="font_system_default">सिस्टम डिफ़ॉल्ट</string>
+    <string name="font_monospace">मोनोस्पेस</string>
+    <string name="font_serif">सेरिफ़</string>
+    <string name="font_preview_sample">123.45</string>
+    <string name="settings_keywords_font">फ़ॉन्ट,font,monospace,serif,system,display,टाइपफेस</string>
+
+    <string name="dev_copy_on_equals_title">= पर परिणाम कॉपी करें</string>
+    <string name="dev_copy_on_equals_desc">= दबाने पर गणना किए गए परिणाम को स्वचालित रूप से क्लिपबोर्ड पर कॉपी करता है।</string>
+    <string name="settings_keywords_dev_copy_on_equals">कॉपी,क्लिपबोर्ड,clipboard,copy,equals</string>
+
+    <string name="cd_btn_ac">सभी साफ़ करें</string>
+    <string name="cd_btn_percent">प्रतिशत</string>
+    <string name="cd_btn_divide">भाग</string>
+    <string name="cd_btn_multiply">गुणा</string>
+    <string name="cd_btn_subtract">घटाना</string>
+    <string name="cd_btn_add">जोड़ना</string>
+    <string name="cd_btn_toggle_sign">चिह्न बदलें</string>
+    <string name="cd_btn_comma">दशमलव</string>
+    <string name="cd_btn_equals">बराबर</string>
+    <string name="cd_digit_format">अंक %s</string>
+    <string name="cd_btn_sin">साइन</string>
+    <string name="cd_btn_cos">कोसाइन</string>
+    <string name="cd_btn_tan">टैनजेंट</string>
+    <string name="cd_btn_pi">पाई</string>
+    <string name="cd_btn_ln">प्राकृतिक लघुगणक</string>
+    <string name="cd_btn_log">लघुगणक</string>
+    <string name="cd_btn_pow2">वर्ग</string>
+    <string name="cd_btn_pow3">घन</string>
+    <string name="cd_btn_sqrt">वर्गमूल</string>
+    <string name="cd_btn_cbrt">घनमूल</string>
+    <string name="cd_btn_fact">क्रमगुणित</string>
+    <string name="cd_btn_asin">आर्कसाइन</string>
+    <string name="cd_btn_acos">आर्ककोसाइन</string>
+    <string name="cd_btn_atan">आर्कटैनजेंट</string>
+    <string name="cd_btn_paren_open">कोष्ठक शुरू</string>
+    <string name="cd_btn_paren_close">कोष्ठक बंद</string>
+    <string name="cd_btn_sinh">हाइपरबोलिक साइन</string>
+    <string name="cd_btn_cosh">हाइपरबोलिक कोसाइन</string>
+    <string name="cd_btn_tanh">हाइपरबोलिक टैनजेंट</string>
+    <string name="cd_btn_abs">निरपेक्ष मान</string>
+    <string name="cd_btn_mod">मॉड्यूलो</string>
+    <string name="cd_btn_deriv">अवकलज</string>
+    <string name="cd_toggle_angle_mode">कोण इकाई बदलें, वर्तमान %s</string>
+    <string name="cd_toggle_scientific">वैज्ञानिक मोड बदलें</string>
+    <string name="cd_display_expression">व्यंजक: %s</string>
+    <string name="cd_display_expression_empty">व्यंजक क्षेत्र खाली है</string>
+    <string name="cd_display_result">परिणाम: %s</string>
+    <string name="cd_display_error">त्रुटि: %s</string>
+    <string name="cd_badge_angle_mode">कोण इकाई %s</string>
+    <string name="cd_badge_scientific">वैज्ञानिक मोड सक्रिय</string>
+
+    <string name="widget_currency_name">GlassCalc मुद्रा परिवर्तक</string>
+    <string name="widget_currency_desc">होम स्क्रीन के लिए Frankfurter लाइव दरों वाला इंटरैक्टिव Liquid-Glass मुद्रा विजेट।</string>
+    <string name="widget_currency_convert">बदलें</string>
+    <string name="widget_currency_swap">मुद्राएँ बदलें</string>
+    <string name="widget_currency_tap_select">इनपुट फ़ील्ड चुनें</string>
+    <string name="widget_currency_cycle_currency">मुद्रा बदलें (%s)</string>
+    <string name="widget_currency_offline">ऑफ़लाइन दर (%s)</string>
+    <string name="widget_currency_error">नेटवर्क त्रुटि – कैश जांचें</string>
+    <string name="widget_currency_loading">दरें लोड हो रही हैं…</string>
+    <string name="widget_currency_del">हटाएं</string>
+    <string name="widget_currency_clear">साफ़ करें</string>
 </resources>

@@ -173,6 +173,7 @@ import com.limonatalp4.glasscalcproject.data.model.AccentColorOption
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
+import com.limonatalp4.glasscalcproject.data.model.DisplayFont
 import com.limonatalp4.glasscalcproject.data.model.Language
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.BuildConfig
@@ -215,6 +216,7 @@ fun SettingsDialog(
     useSystemLiveWallpaper: Boolean = false,
     suggestedBackgroundAccentColor: Int? = null,
     backgroundScrimAlpha: Float = GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA,
+    currentDisplayFont: DisplayFont = DisplayFont.SYSTEM_DEFAULT,
     currentLanguage: String,
     effectiveApiLevel: Int,
     currentAngleMode: AngleMode,
@@ -225,11 +227,13 @@ fun SettingsDialog(
     hapticFeedbackEnabled: Boolean,
     hapticIntensity: Int = 5,
     autoResultEnabled: Boolean,
+    copyOnEqualsEnabled: Boolean = false,
     lifecycleStatus: String,
     onSelectTheme: (AppTheme) -> Unit,
     onSelectAccentColor: (Int?, Int?) -> Unit = { _, _ -> },
     onAccentHexChanged: (String) -> Unit = {},
     onSelectAppIcon: (AppIconOption) -> Unit = {},
+    onSelectDisplayFont: (DisplayFont) -> Unit = {},
     onPickBackgroundImage: (Uri) -> Unit = {},
     onToggleSystemLiveWallpaper: (Boolean) -> Unit = {},
     onApplySuggestedAccentColor: () -> Unit = {},
@@ -241,6 +245,7 @@ fun SettingsDialog(
     onToggleHapticFeedback: (Boolean) -> Unit,
     onSetHapticIntensity: (Int) -> Unit = {},
     onToggleAutoResult: (Boolean) -> Unit,
+    onToggleCopyOnEquals: (Boolean) -> Unit = {},
     onSimulateBackground: () -> Unit,
     onTestCrashProtection: () -> Unit,
     onResetApp: () -> Unit,
@@ -272,6 +277,7 @@ fun SettingsDialog(
     var themeAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var accentColorAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var appIconAccordionOpen by rememberSaveable { mutableStateOf(false) }
+    var fontAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var backgroundAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var qsTileAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var angleModeAccordionOpen by rememberSaveable { mutableStateOf(false) }
@@ -550,6 +556,7 @@ fun SettingsDialog(
                                     accentHexInput = accentHexInput,
                                     isAccentHexInvalid = isAccentHexInvalid,
                                     currentAppIcon = selectedAppIconPreview,
+                                    currentDisplayFont = currentDisplayFont,
                                     customBackgroundUri = customBackgroundUri,
                                     useSystemLiveWallpaper = useSystemLiveWallpaper,
                                     suggestedBackgroundAccentColor = suggestedBackgroundAccentColor,
@@ -561,11 +568,13 @@ fun SettingsDialog(
                                     themeAccordionOpen = isSearchActive || themeAccordionOpen,
                                     accentColorAccordionOpen = isSearchActive || accentColorAccordionOpen,
                                     appIconAccordionOpen = isSearchActive || appIconAccordionOpen,
+                                    fontAccordionOpen = isSearchActive || fontAccordionOpen,
                                     backgroundAccordionOpen = isSearchActive || backgroundAccordionOpen,
                                     qsTileAccordionOpen = isSearchActive || qsTileAccordionOpen,
                                     onToggleThemeAccordion = { themeAccordionOpen = !themeAccordionOpen },
                                     onToggleAccentColorAccordion = { accentColorAccordionOpen = !accentColorAccordionOpen },
                                     onToggleAppIconAccordion = { appIconAccordionOpen = !appIconAccordionOpen },
+                                    onToggleFontAccordion = { fontAccordionOpen = !fontAccordionOpen },
                                     onToggleBackgroundAccordion = { backgroundAccordionOpen = !backgroundAccordionOpen },
                                     onToggleQsTileAccordion = { qsTileAccordionOpen = !qsTileAccordionOpen },
                                     onSelectTheme = onSelectTheme,
@@ -575,6 +584,7 @@ fun SettingsDialog(
                                         selectedAppIconPreview = icon
                                         onSelectAppIcon(icon)
                                     },
+                                    onSelectDisplayFont = onSelectDisplayFont,
                                     onPickBackgroundImage = onPickBackgroundImage,
                                     onToggleSystemLiveWallpaper = onToggleSystemLiveWallpaper,
                                     onApplySuggestedAccentColor = onApplySuggestedAccentColor,
@@ -586,6 +596,7 @@ fun SettingsDialog(
                                     showAccentColorCard = searchVisibility.showAccentColorCard && !glassProps.isMaterialYou,
                                     isMaterialYouActive = glassProps.isMaterialYou,
                                     visibleAppIcons = searchVisibility.matchingAppIcons,
+                                    showFontCard = searchVisibility.showFontCard,
                                     showBackgroundImageCard = searchVisibility.showBackgroundImageCard,
                                     showQsTileCard = searchVisibility.showQsTileCard
                                 )
@@ -612,6 +623,7 @@ fun SettingsDialog(
                                     hapticFeedbackEnabled = hapticFeedbackEnabled,
                                     hapticIntensity = hapticIntensity,
                                     autoResultEnabled = autoResultEnabled,
+                                    copyOnEqualsEnabled = copyOnEqualsEnabled,
                                     lifecycleStatus = lifecycleStatus,
                                     isTiefschwarz = isTiefschwarz,
                                     colorScheme = colorScheme,
@@ -627,6 +639,7 @@ fun SettingsDialog(
                                     onToggleHapticFeedback = onToggleHapticFeedback,
                                     onSetHapticIntensity = onSetHapticIntensity,
                                     onToggleAutoResult = onToggleAutoResult,
+                                    onToggleCopyOnEquals = onToggleCopyOnEquals,
                                     onSimulateBackground = onSimulateBackground,
                                     onTestCrashProtection = onTestCrashProtection,
                                     onResetAppRequest = { showResetConfirmDialog = true },
@@ -714,6 +727,7 @@ private fun AppearanceSection(
     accentHexInput: String,
     isAccentHexInvalid: Boolean,
     currentAppIcon: AppIconOption,
+    currentDisplayFont: DisplayFont = DisplayFont.SYSTEM_DEFAULT,
     customBackgroundUri: String?,
     useSystemLiveWallpaper: Boolean = false,
     suggestedBackgroundAccentColor: Int? = null,
@@ -725,17 +739,20 @@ private fun AppearanceSection(
     themeAccordionOpen: Boolean,
     accentColorAccordionOpen: Boolean,
     appIconAccordionOpen: Boolean,
+    fontAccordionOpen: Boolean = false,
     backgroundAccordionOpen: Boolean,
     qsTileAccordionOpen: Boolean,
     onToggleThemeAccordion: () -> Unit,
     onToggleAccentColorAccordion: () -> Unit,
     onToggleAppIconAccordion: () -> Unit,
+    onToggleFontAccordion: () -> Unit = {},
     onToggleBackgroundAccordion: () -> Unit,
     onToggleQsTileAccordion: () -> Unit,
     onSelectTheme: (AppTheme) -> Unit,
     onSelectAccentColor: (Int?, Int?) -> Unit,
     onAccentHexChanged: (String) -> Unit,
     onSelectAppIcon: (AppIconOption) -> Unit,
+    onSelectDisplayFont: (DisplayFont) -> Unit = {},
     onPickBackgroundImage: (Uri) -> Unit,
     onToggleSystemLiveWallpaper: (Boolean) -> Unit = {},
     onApplySuggestedAccentColor: () -> Unit = {},
@@ -747,6 +764,7 @@ private fun AppearanceSection(
     showAccentColorCard: Boolean = true,
     isMaterialYouActive: Boolean = false,
     visibleAppIcons: List<AppIconOption> = AppIconOption.entries,
+    showFontCard: Boolean = true,
     showBackgroundImageCard: Boolean = true,
     showQsTileCard: Boolean = true
 ) {
@@ -806,6 +824,62 @@ private fun AppearanceSection(
                         testTag = "radio_theme_${themeOption.name}",
                         descriptionTestTag = if (amoledDesc != null) "text_theme_amoled_desc" else null,
                         errorTestTag = if (unsupportedError != null) "text_material_you_unsupported" else null
+                    )
+                }
+            }
+        }
+
+        if (showFontCard) {
+            SettingsAccordionCard(
+                title = stringResource(id = R.string.font_accordion_title),
+                expanded = fontAccordionOpen,
+                onToggle = onToggleFontAccordion,
+                isTiefschwarz = isTiefschwarz,
+                colorScheme = colorScheme,
+                glassProps = glassProps,
+                triggerHaptic = triggerHaptic,
+                cardTestTag = "card_font_accordion",
+                toggleButtonTestTag = "btn_toggle_font_accordion",
+                chevronLabel = "font_chevron_rotation"
+            ) {
+                Text(
+                    text = stringResource(id = R.string.font_desc),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = colorScheme.primary
+                )
+
+                SettingsGlassCard(
+                    glassProps = glassProps,
+                    shape = GlassDialogDefaults.NestedPanelShape
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.font_preview_sample),
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = currentDisplayFont.toFontFamily(),
+                            color = colorScheme.primary,
+                            modifier = Modifier.testTag("text_font_preview")
+                        )
+                    }
+                }
+
+                DisplayFont.entries.forEach { fontOption ->
+                    SettingsPillOption(
+                        selected = currentDisplayFont == fontOption,
+                        onClick = {
+                            triggerHaptic()
+                            onSelectDisplayFont(fontOption)
+                        },
+                        title = stringResource(id = fontOption.labelResId),
+                        glassProps = glassProps,
+                        testTag = "radio_font_${fontOption.name}"
                     )
                 }
             }
@@ -2274,7 +2348,7 @@ private enum class SettingsDevGroup {
 private fun SettingsDevCard.group(): SettingsDevGroup = when (this) {
     SettingsDevCard.SCREEN, SettingsDevCard.API -> SettingsDevGroup.SYSTEM_API
     SettingsDevCard.HAPTIC -> SettingsDevGroup.HAPTIC_FEEDBACK
-    SettingsDevCard.AUTO_RESULT, SettingsDevCard.LIFECYCLE -> SettingsDevGroup.APP_BEHAVIOR
+    SettingsDevCard.AUTO_RESULT, SettingsDevCard.COPY_ON_EQUALS, SettingsDevCard.LIFECYCLE -> SettingsDevGroup.APP_BEHAVIOR
     SettingsDevCard.CLEAR_CACHE, SettingsDevCard.RESET_STORAGE -> SettingsDevGroup.STORAGE_CACHE
 }
 
@@ -2291,6 +2365,7 @@ private fun DeveloperOptionsSection(
     hapticFeedbackEnabled: Boolean,
     hapticIntensity: Int,
     autoResultEnabled: Boolean,
+    copyOnEqualsEnabled: Boolean = false,
     lifecycleStatus: String,
     isTiefschwarz: Boolean,
     colorScheme: androidx.compose.material3.ColorScheme,
@@ -2306,6 +2381,7 @@ private fun DeveloperOptionsSection(
     onToggleHapticFeedback: (Boolean) -> Unit,
     onSetHapticIntensity: (Int) -> Unit,
     onToggleAutoResult: (Boolean) -> Unit,
+    onToggleCopyOnEquals: (Boolean) -> Unit = {},
     onSimulateBackground: () -> Unit,
     onTestCrashProtection: () -> Unit,
     onResetAppRequest: () -> Unit,
@@ -2805,6 +2881,45 @@ private fun DeveloperOptionsSection(
                                             onToggleAutoResult(it)
                                         },
                                         modifier = Modifier.testTag("switch_auto_result")
+                                    )
+                                }
+                            }
+                        }
+                        SettingsDevCard.COPY_ON_EQUALS -> {
+                            SettingsGlassCard(
+                                glassProps = glassProps,
+                                shape = RoundedCornerShape(percent = 50),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    horizontal = 24.dp,
+                                    vertical = 14.dp
+                                ),
+                                modifier = Modifier.defaultMinSize(minHeight = 56.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                        Text(
+                                            text = stringResource(R.string.dev_copy_on_equals_title),
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colorScheme.primary
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.dev_copy_on_equals_desc),
+                                            fontSize = 12.sp,
+                                            color = colorScheme.primary
+                                        )
+                                    }
+                                    Switch(
+                                        checked = copyOnEqualsEnabled,
+                                        onCheckedChange = {
+                                            triggerHaptic()
+                                            onToggleCopyOnEquals(it)
+                                        },
+                                        modifier = Modifier.testTag("switch_copy_on_equals")
                                     )
                                 }
                             }

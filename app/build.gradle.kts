@@ -138,6 +138,9 @@ dependencies {
   implementation(libs.androidx.glance.material3)
   implementation(libs.coil.compose)
   implementation(libs.androidx.palette.ktx)
+  implementation(libs.androidx.room.runtime)
+  implementation(libs.androidx.room.ktx)
+  ksp(libs.androidx.room.compiler)
 
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
