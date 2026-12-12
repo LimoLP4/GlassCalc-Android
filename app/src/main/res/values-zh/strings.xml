@@ -663,8 +663,15 @@
     <string name="font_system_default">系统默认</string>
     <string name="font_monospace">等宽字体 (Monospace)</string>
     <string name="font_serif">衬线字体 (Serif)</string>
+    <string name="font_custom">自定义字体</string>
+    <string name="font_custom_active_desc">已导入的字体文件 (.ttf / .otf)</string>
+    <string name="font_btn_import">导入自定义字体</string>
+    <string name="font_btn_delete_custom">移除自定义字体</string>
+    <string name="font_import_success">字体导入成功：%s</string>
+    <string name="font_import_error_invalid">无效的字体文件（需要 .ttf 或 .otf）</string>
+    <string name="font_import_error_read">无法读取字体文件</string>
     <string name="font_preview_sample">123.45</string>
-    <string name="settings_keywords_font">字体,font,monospace,serif,system,display,排版</string>
+    <string name="settings_keywords_font">字体,font,monospace,serif,system,display,排版,自定义,导入,ttf,otf</string>
 
     <string name="dev_copy_on_equals_title">按 = 时复制结果</string>
     <string name="dev_copy_on_equals_desc">点击 = 计算后自动将结果复制到剪贴板。</string>

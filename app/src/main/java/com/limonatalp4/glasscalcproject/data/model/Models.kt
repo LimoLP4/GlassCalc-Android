@@ -7,12 +7,14 @@ import com.limonatalp4.glasscalcproject.R
 enum class DisplayFont(val labelResId: Int) {
     SYSTEM_DEFAULT(R.string.font_system_default),
     MONOSPACE(R.string.font_monospace),
-    SERIF(R.string.font_serif);
+    SERIF(R.string.font_serif),
+    CUSTOM(R.string.font_custom);
 
-    fun toFontFamily(): FontFamily = when (this) {
+    fun toFontFamily(customFontFamily: FontFamily? = null): FontFamily = when (this) {
         SYSTEM_DEFAULT -> FontFamily.Default
         MONOSPACE -> FontFamily.Monospace
         SERIF -> FontFamily.Serif
+        CUSTOM -> customFontFamily ?: FontFamily.Default
     }
 }
 

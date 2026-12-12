@@ -76,10 +76,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.core.view.WindowCompat
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DashboardCustomize
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.ExpandMore
@@ -217,6 +219,9 @@ fun SettingsDialog(
     suggestedBackgroundAccentColor: Int? = null,
     backgroundScrimAlpha: Float = GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA,
     currentDisplayFont: DisplayFont = DisplayFont.SYSTEM_DEFAULT,
+    customFontPath: String? = null,
+    customFontName: String? = null,
+    customFontFamily: FontFamily? = null,
     currentLanguage: String,
     effectiveApiLevel: Int,
     currentAngleMode: AngleMode,
@@ -234,6 +239,8 @@ fun SettingsDialog(
     onAccentHexChanged: (String) -> Unit = {},
     onSelectAppIcon: (AppIconOption) -> Unit = {},
     onSelectDisplayFont: (DisplayFont) -> Unit = {},
+    onImportCustomFont: (Uri) -> Unit = {},
+    onDeleteCustomFont: () -> Unit = {},
     onPickBackgroundImage: (Uri) -> Unit = {},
     onToggleSystemLiveWallpaper: (Boolean) -> Unit = {},
     onApplySuggestedAccentColor: () -> Unit = {},
@@ -557,6 +564,9 @@ fun SettingsDialog(
                                     isAccentHexInvalid = isAccentHexInvalid,
                                     currentAppIcon = selectedAppIconPreview,
                                     currentDisplayFont = currentDisplayFont,
+                                    customFontPath = customFontPath,
+                                    customFontName = customFontName,
+                                    customFontFamily = customFontFamily,
                                     customBackgroundUri = customBackgroundUri,
                                     useSystemLiveWallpaper = useSystemLiveWallpaper,
                                     suggestedBackgroundAccentColor = suggestedBackgroundAccentColor,
@@ -585,6 +595,8 @@ fun SettingsDialog(
                                         onSelectAppIcon(icon)
                                     },
                                     onSelectDisplayFont = onSelectDisplayFont,
+                                    onImportCustomFont = onImportCustomFont,
+                                    onDeleteCustomFont = onDeleteCustomFont,
                                     onPickBackgroundImage = onPickBackgroundImage,
                                     onToggleSystemLiveWallpaper = onToggleSystemLiveWallpaper,
                                     onApplySuggestedAccentColor = onApplySuggestedAccentColor,
@@ -728,6 +740,9 @@ private fun AppearanceSection(
     isAccentHexInvalid: Boolean,
     currentAppIcon: AppIconOption,
     currentDisplayFont: DisplayFont = DisplayFont.SYSTEM_DEFAULT,
+    customFontPath: String? = null,
+    customFontName: String? = null,
+    customFontFamily: FontFamily? = null,
     customBackgroundUri: String?,
     useSystemLiveWallpaper: Boolean = false,
     suggestedBackgroundAccentColor: Int? = null,
@@ -753,6 +768,8 @@ private fun AppearanceSection(
     onAccentHexChanged: (String) -> Unit,
     onSelectAppIcon: (AppIconOption) -> Unit,
     onSelectDisplayFont: (DisplayFont) -> Unit = {},
+    onImportCustomFont: (Uri) -> Unit = {},
+    onDeleteCustomFont: () -> Unit = {},
     onPickBackgroundImage: (Uri) -> Unit,
     onToggleSystemLiveWallpaper: (Boolean) -> Unit = {},
     onApplySuggestedAccentColor: () -> Unit = {},
@@ -772,6 +789,14 @@ private fun AppearanceSection(
     val matchedPreset = AccentColorOption.findPresetOrNull(currentAccentColor)
     val defaultSwatchColorArgb = remember(glassProps.isDark) {
         resolveAccentSwatchColor(colorArgb = null, isDark = glassProps.isDark).toArgb()
+    }
+
+    val fontPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            onImportCustomFont(uri)
+        }
     }
 
     Column(
@@ -863,14 +888,19 @@ private fun AppearanceSection(
                             text = stringResource(id = R.string.font_preview_sample),
                             fontSize = 26.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = currentDisplayFont.toFontFamily(),
+                            fontFamily = currentDisplayFont.toFontFamily(customFontFamily),
                             color = colorScheme.primary,
                             modifier = Modifier.testTag("text_font_preview")
                         )
                     }
                 }
 
-                DisplayFont.entries.forEach { fontOption ->
+                // Standard-Systemschriftarten
+                listOf(
+                    DisplayFont.SYSTEM_DEFAULT,
+                    DisplayFont.MONOSPACE,
+                    DisplayFont.SERIF
+                ).forEach { fontOption ->
                     SettingsPillOption(
                         selected = currentDisplayFont == fontOption,
                         onClick = {
@@ -878,10 +908,68 @@ private fun AppearanceSection(
                             onSelectDisplayFont(fontOption)
                         },
                         title = stringResource(id = fontOption.labelResId),
+                        fontFamily = fontOption.toFontFamily(),
                         glassProps = glassProps,
                         testTag = "radio_font_${fontOption.name}"
                     )
                 }
+
+                // Eigene Schriftart (falls importiert)
+                if (!customFontPath.isNullOrBlank()) {
+                    SettingsPillOption(
+                        selected = currentDisplayFont == DisplayFont.CUSTOM,
+                        onClick = {
+                            triggerHaptic()
+                            onSelectDisplayFont(DisplayFont.CUSTOM)
+                        },
+                        title = customFontName ?: stringResource(id = R.string.font_custom),
+                        description = stringResource(id = R.string.font_custom_active_desc),
+                        fontFamily = customFontFamily,
+                        glassProps = glassProps,
+                        testTag = "radio_font_CUSTOM",
+                        trailing = {
+                            IconButton(
+                                onClick = {
+                                    triggerHaptic()
+                                    onDeleteCustomFont()
+                                },
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .testTag("btn_delete_custom_font")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = stringResource(id = R.string.font_btn_delete_custom),
+                                    tint = colorScheme.error,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                GlassPrimaryActionPillButton(
+                    text = stringResource(id = R.string.font_btn_import),
+                    icon = Icons.Default.Add,
+                    onClick = {
+                        triggerHaptic()
+                        fontPickerLauncher.launch(
+                            arrayOf(
+                                "font/ttf",
+                                "font/otf",
+                                "font/*",
+                                "application/x-font-ttf",
+                                "application/x-font-opentype",
+                                "application/x-font-truetype",
+                                "application/font-sfnt",
+                                "application/octet-stream"
+                            )
+                        )
+                    },
+                    testTag = "btn_import_custom_font"
+                )
             }
         }
 
@@ -3495,6 +3583,8 @@ private fun SettingsPillOption(
     description: String? = null,
     errorText: String? = null,
     enabled: Boolean = true,
+    fontFamily: FontFamily? = null,
+    trailing: @Composable (() -> Unit)? = null,
     minHeight: Dp = GlassDialogDefaults.PillOptionExpandedMinHeight,
     descriptionTestTag: String? = null,
     errorTestTag: String? = null
@@ -3541,6 +3631,7 @@ private fun SettingsPillOption(
                     fontSize = 14.5.sp,
                     lineHeight = 18.sp,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    fontFamily = fontFamily,
                     color = textColor,
                     maxLines = if (hasSecondaryText) 1 else 2,
                     overflow = TextOverflow.Ellipsis
@@ -3575,6 +3666,10 @@ private fun SettingsPillOption(
                         modifier = if (errorTestTag != null) Modifier.testTag(errorTestTag) else Modifier
                     )
                 }
+            }
+
+            if (trailing != null) {
+                trailing()
             }
         }
     }

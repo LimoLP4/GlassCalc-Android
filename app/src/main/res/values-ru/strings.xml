@@ -663,8 +663,15 @@
     <string name="font_system_default">Системный</string>
     <string name="font_monospace">Моноширинный</string>
     <string name="font_serif">С засечками (Serif)</string>
+    <string name="font_custom">Свой шрифт</string>
+    <string name="font_custom_active_desc">Импортированный файл шрифта (.ttf / .otf)</string>
+    <string name="font_btn_import">Импортировать свой шрифт</string>
+    <string name="font_btn_delete_custom">Удалить свой шрифт</string>
+    <string name="font_import_success">Шрифт успешно импортирован: %s</string>
+    <string name="font_import_error_invalid">Недопустимый файл шрифта (требуется .ttf или .otf)</string>
+    <string name="font_import_error_read">Не удалось прочитать файл шрифта</string>
     <string name="font_preview_sample">123,45</string>
-    <string name="settings_keywords_font">шрифт,font,monospace,serif,system,дисплей,типографика</string>
+    <string name="settings_keywords_font">шрифт,font,monospace,serif,system,дисплей,типографика,пользовательский,импорт,ttf,otf</string>
 
     <string name="dev_copy_on_equals_title">Копировать результат по =</string>
     <string name="dev_copy_on_equals_desc">Автоматически копирует вычисленный результат в буфер обмена при нажатии =.</string>

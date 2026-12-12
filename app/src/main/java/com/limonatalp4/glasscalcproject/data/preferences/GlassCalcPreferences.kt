@@ -51,6 +51,8 @@ class GlassCalcPreferences(private val context: Context) {
         val BACKGROUND_SCRIM_ALPHA = floatPreferencesKey("background_scrim_alpha")
         val USE_SYSTEM_LIVE_WALLPAPER = booleanPreferencesKey("use_system_live_wallpaper")
         val DISPLAY_FONT = stringPreferencesKey("display_font")
+        val CUSTOM_FONT_PATH = stringPreferencesKey("custom_font_path")
+        val CUSTOM_FONT_NAME = stringPreferencesKey("custom_font_name")
         val COPY_ON_EQUALS_ENABLED = booleanPreferencesKey("copy_on_equals_enabled")
         val LEGACY_HISTORY_MIGRATED = booleanPreferencesKey("legacy_history_migrated")
     }
@@ -177,6 +179,14 @@ class GlassCalcPreferences(private val context: Context) {
         } catch (_: Exception) {
             DisplayFont.SYSTEM_DEFAULT
         }
+    }
+
+    val customFontPathFlow: Flow<String?> = safeDataFlow.map { prefs ->
+        prefs[PreferencesKeys.CUSTOM_FONT_PATH]?.takeIf { it.isNotBlank() }
+    }
+
+    val customFontNameFlow: Flow<String?> = safeDataFlow.map { prefs ->
+        prefs[PreferencesKeys.CUSTOM_FONT_NAME]?.takeIf { it.isNotBlank() }
     }
 
     val copyOnEqualsEnabledFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
@@ -381,6 +391,25 @@ class GlassCalcPreferences(private val context: Context) {
         }
     }
 
+    suspend fun setCustomFont(path: String?, name: String?) {
+        try {
+            context.dataStore.edit { prefs ->
+                if (path.isNullOrBlank()) {
+                    prefs.remove(PreferencesKeys.CUSTOM_FONT_PATH)
+                } else {
+                    prefs[PreferencesKeys.CUSTOM_FONT_PATH] = path.trim()
+                }
+                if (name.isNullOrBlank()) {
+                    prefs.remove(PreferencesKeys.CUSTOM_FONT_NAME)
+                } else {
+                    prefs[PreferencesKeys.CUSTOM_FONT_NAME] = name.trim()
+                }
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
     suspend fun setCopyOnEqualsEnabled(enabled: Boolean) {
         try {
             context.dataStore.edit { prefs ->
@@ -491,6 +520,8 @@ class GlassCalcPreferences(private val context: Context) {
                 prefs[PreferencesKeys.BACKGROUND_SCRIM_ALPHA] = DEFAULT_BACKGROUND_SCRIM_ALPHA
                 prefs[PreferencesKeys.USE_SYSTEM_LIVE_WALLPAPER] = false
                 prefs[PreferencesKeys.DISPLAY_FONT] = DisplayFont.SYSTEM_DEFAULT.name
+                prefs.remove(PreferencesKeys.CUSTOM_FONT_PATH)
+                prefs.remove(PreferencesKeys.CUSTOM_FONT_NAME)
                 prefs[PreferencesKeys.COPY_ON_EQUALS_ENABLED] = false
                 prefs[PreferencesKeys.LEGACY_HISTORY_MIGRATED] = true
             }

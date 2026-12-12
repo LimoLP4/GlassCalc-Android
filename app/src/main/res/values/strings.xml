@@ -663,8 +663,15 @@
     <string name="font_system_default">System Standard</string>
     <string name="font_monospace">Monospace</string>
     <string name="font_serif">Serif</string>
+    <string name="font_custom">Eigene Schriftart</string>
+    <string name="font_custom_active_desc">Importierte Schriftartdatei (.ttf / .otf)</string>
+    <string name="font_btn_import">Eigene Schriftart importieren</string>
+    <string name="font_btn_delete_custom">Eigene Schriftart entfernen</string>
+    <string name="font_import_success">Schriftart erfolgreich importiert: %s</string>
+    <string name="font_import_error_invalid">Ungültige Schriftartdatei (.ttf oder .otf erforderlich)</string>
+    <string name="font_import_error_read">Schriftart konnte nicht gelesen werden</string>
     <string name="font_preview_sample">123,45</string>
-    <string name="settings_keywords_font">schriftart,schrift,font,monospace,serif,system,display,typografie</string>
+    <string name="settings_keywords_font">schriftart,schrift,font,monospace,serif,system,display,typografie,custom,eigene,importieren,ttf,otf</string>
 
     <string name="dev_copy_on_equals_title">Ergebnis bei = kopieren</string>
     <string name="dev_copy_on_equals_desc">Kopiert das berechnete Ergebnis beim Tippen auf = automatisch in die Zwischenablage.</string>

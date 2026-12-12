@@ -14,11 +14,14 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Log
+import android.widget.Toast
 import java.io.File
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.text.font.FontFamily
 import androidx.core.content.ContextCompat
 import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
@@ -26,6 +29,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.palette.graphics.Palette
 import com.limonatalp4.glasscalcproject.BuildConfig
+import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
@@ -359,6 +363,8 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     @Volatile
     private var hasLocalDisplayFontChange = false
     @Volatile
+    private var hasLocalCustomFontChange = false
+    @Volatile
     private var hasLocalCopyOnEqualsChange = false
 
     private val _customAccentColor = MutableStateFlow<Int?>(null)
@@ -418,6 +424,15 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
 
     private val _displayFont = MutableStateFlow(DisplayFont.SYSTEM_DEFAULT)
     val displayFont: StateFlow<DisplayFont> = _displayFont.asStateFlow()
+
+    private val _customFontPath = MutableStateFlow<String?>(null)
+    val customFontPath: StateFlow<String?> = _customFontPath.asStateFlow()
+
+    private val _customFontName = MutableStateFlow<String?>(null)
+    val customFontName: StateFlow<String?> = _customFontName.asStateFlow()
+
+    private val _customFontFamily = MutableStateFlow<FontFamily?>(null)
+    val customFontFamily: StateFlow<FontFamily?> = _customFontFamily.asStateFlow()
 
     private val _copyOnEqualsEnabled = MutableStateFlow(false)
     val copyOnEqualsEnabled: StateFlow<Boolean> = _copyOnEqualsEnabled.asStateFlow()
@@ -640,6 +655,27 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 val savedDisplayFont = preferences.displayFontFlow.first()
                 if (!hasLocalDisplayFontChange) {
                     _displayFont.value = savedDisplayFont
+                }
+            }
+        }
+        viewModelScope.launch {
+            runCatching {
+                val savedCustomPath = preferences.customFontPathFlow.first()
+                val savedCustomName = preferences.customFontNameFlow.first()
+                if (!hasLocalCustomFontChange && !savedCustomPath.isNullOrBlank()) {
+                    val fontFile = File(savedCustomPath)
+                    val loaded = loadFontFamilyFromFile(fontFile)
+                    if (loaded != null) {
+                        _customFontPath.value = savedCustomPath
+                        _customFontName.value = savedCustomName ?: fontFile.nameWithoutExtension
+                        _customFontFamily.value = loaded
+                    } else {
+                        preferences.setCustomFont(null, null)
+                        if (_displayFont.value == DisplayFont.CUSTOM) {
+                            _displayFont.value = DisplayFont.SYSTEM_DEFAULT
+                            preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
+                        }
+                    }
                 }
             }
         }
@@ -1332,6 +1368,159 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         _suggestedBackgroundAccentColor.value = null
     }
 
+    private var fontImportJob: Job? = null
+
+    private fun deleteCustomFontFiles() {
+        val fontsDir = File(appContext.filesDir, "fonts")
+        if (fontsDir.exists()) {
+            fontsDir.listFiles()?.forEach { file ->
+                runCatching { file.delete() }
+            }
+        }
+    }
+
+    private fun isValidFontHeader(file: File): Boolean {
+        if (!file.exists() || file.length() < 12L || file.length() > 30L * 1024L * 1024L) return false
+        val header = ByteArray(4)
+        val read = runCatching { file.inputStream().use { it.read(header) } }.getOrDefault(-1)
+        if (read < 4) return false
+        val isTtf = (header[0] == 0x00.toByte() && header[1] == 0x01.toByte() && header[2] == 0x00.toByte() && header[3] == 0x00.toByte()) ||
+            (header[0] == 0x74.toByte() && header[1] == 0x72.toByte() && header[2] == 0x75.toByte() && header[3] == 0x65.toByte())
+        val isOtf = (header[0] == 0x4F.toByte() && header[1] == 0x54.toByte() && header[2] == 0x54.toByte() && header[3] == 0x4F.toByte())
+        val isTtc = (header[0] == 0x74.toByte() && header[1] == 0x74.toByte() && header[2] == 0x63.toByte() && header[3] == 0x66.toByte())
+        return isTtf || isOtf || isTtc
+    }
+
+    fun loadFontFamilyFromFile(file: File): FontFamily? {
+        if (!file.exists() || !file.isFile || file.length() == 0L) return null
+        return runCatching {
+            val typeface = android.graphics.Typeface.createFromFile(file) ?: return null
+            FontFamily(typeface)
+        }.getOrNull()
+    }
+
+    fun importCustomFont(uri: Uri) {
+        hasLocalDisplayFontChange = true
+        hasLocalCustomFontChange = true
+        fontImportJob?.cancel()
+        fontImportJob = viewModelScope.launch(Dispatchers.IO) {
+            var rawDisplayName: String? = null
+            runCatching {
+                appContext.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (nameIndex != -1) {
+                            rawDisplayName = cursor.getString(nameIndex)
+                        }
+                    }
+                }
+            }
+            val originalName = rawDisplayName
+                ?: uri.lastPathSegment?.substringAfterLast('/')
+                ?: "custom_font.ttf"
+            val lowerName = originalName.lowercase(Locale.ROOT)
+            if (!lowerName.endsWith(".ttf") && !lowerName.endsWith(".otf")) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        appContext,
+                        appContext.getString(R.string.font_import_error_invalid),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                return@launch
+            }
+
+            val fontsDir = File(appContext.filesDir, "fonts")
+            if (!fontsDir.exists()) {
+                fontsDir.mkdirs()
+            }
+
+            val extension = if (lowerName.endsWith(".otf")) "otf" else "ttf"
+            val destFile = File(fontsDir, "custom_font_${System.currentTimeMillis()}.$extension")
+
+            val copySuccess = runCatching {
+                appContext.contentResolver.openInputStream(uri)?.use { input ->
+                    destFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                true
+            }.getOrDefault(false)
+
+            if (!copySuccess || !destFile.exists() || destFile.length() == 0L) {
+                runCatching { destFile.delete() }
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        appContext,
+                        appContext.getString(R.string.font_import_error_read),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                return@launch
+            }
+
+            val isValidHeader = isValidFontHeader(destFile)
+            val loadedFamily = if (isValidHeader) loadFontFamilyFromFile(destFile) else null
+
+            if (!isValidHeader || loadedFamily == null) {
+                runCatching { destFile.delete() }
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        appContext,
+                        appContext.getString(R.string.font_import_error_invalid),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                return@launch
+            }
+
+            fontsDir.listFiles()?.forEach { file ->
+                if (file.absolutePath != destFile.absolutePath) {
+                    runCatching { file.delete() }
+                }
+            }
+
+            val fontTitle = originalName.substringBeforeLast('.').trim().ifBlank {
+                appContext.getString(R.string.font_custom)
+            }
+
+            if (!isActive) return@launch
+
+            _customFontPath.value = destFile.absolutePath
+            _customFontName.value = fontTitle
+            _customFontFamily.value = loadedFamily
+            _displayFont.value = DisplayFont.CUSTOM
+
+            preferences.setCustomFont(destFile.absolutePath, fontTitle)
+            preferences.setDisplayFont(DisplayFont.CUSTOM)
+
+            withContext(Dispatchers.Main) {
+                Toast.makeText(
+                    appContext,
+                    appContext.getString(R.string.font_import_success, fontTitle),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    fun deleteCustomFont() {
+        hasLocalCustomFontChange = true
+        hasLocalDisplayFontChange = true
+        fontImportJob?.cancel()
+        fontImportJob = viewModelScope.launch(Dispatchers.IO) {
+            deleteCustomFontFiles()
+            _customFontPath.value = null
+            _customFontName.value = null
+            _customFontFamily.value = null
+            if (_displayFont.value == DisplayFont.CUSTOM) {
+                _displayFont.value = DisplayFont.SYSTEM_DEFAULT
+                preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
+            }
+            preferences.setCustomFont(null, null)
+        }
+    }
+
     fun setBackgroundScrimAlpha(alpha: Float) {
         val clamped = alpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
         hasLocalBackgroundScrimChange = true
@@ -1499,6 +1688,10 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         _suggestedBackgroundAccentColor.value = null
         _backgroundScrimAlpha.value = GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA
         _displayFont.value = DisplayFont.SYSTEM_DEFAULT
+        deleteCustomFontFiles()
+        _customFontPath.value = null
+        _customFontName.value = null
+        _customFontFamily.value = null
         _copyOnEqualsEnabled.value = false
         _recentAccentColors.value = emptyList()
         _accentHexInput.value = ""

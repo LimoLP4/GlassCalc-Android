@@ -663,8 +663,15 @@
     <string name="font_system_default">Système par défaut</string>
     <string name="font_monospace">Monospace</string>
     <string name="font_serif">Serif</string>
+    <string name="font_custom">Police personnalisée</string>
+    <string name="font_custom_active_desc">Fichier de police importé (.ttf / .otf)</string>
+    <string name="font_btn_import">Importer une police personnalisée</string>
+    <string name="font_btn_delete_custom">Supprimer la police personnalisée</string>
+    <string name="font_import_success">Police importée avec succès : %s</string>
+    <string name="font_import_error_invalid">Fichier de police non valide (.ttf ou .otf requis)</string>
+    <string name="font_import_error_read">Impossible de lire le fichier de police</string>
     <string name="font_preview_sample">123,45</string>
-    <string name="settings_keywords_font">police,font,typographie,monospace,serif,system,affichage</string>
+    <string name="settings_keywords_font">police,font,typographie,monospace,serif,system,affichage,personnalisée,importer,ttf,otf</string>
 
     <string name="dev_copy_on_equals_title">Copier le résultat avec =</string>
     <string name="dev_copy_on_equals_desc">Copie automatiquement le résultat dans le presse-papiers lors de l\'appui sur =.</string>

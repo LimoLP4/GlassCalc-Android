@@ -222,6 +222,9 @@ fun CalculatorScreen(
     val effectiveApiLevel = if (simulatedApiEnabled) simulatedApiLevel else android.os.Build.VERSION.SDK_INT
     val isLiveWallpaperActive = useSystemLiveWallpaper && effectiveApiLevel >= android.os.Build.VERSION_CODES.S
     val displayFont by viewModel.displayFont.collectAsState()
+    val customFontPath by viewModel.customFontPath.collectAsState()
+    val customFontName by viewModel.customFontName.collectAsState()
+    val customFontFamily by viewModel.customFontFamily.collectAsState()
     val copyOnEqualsEnabled by viewModel.copyOnEqualsEnabled.collectAsState()
     val currentHapticEnabledState by rememberUpdatedState(hapticFeedbackEnabled)
     val currentHapticIntensityState by rememberUpdatedState(hapticIntensity)
@@ -485,7 +488,7 @@ fun CalculatorScreen(
                         isLandscape = isLandscape,
                         isTabletOrMedium = isTabletOrMedium,
                         isPowerSaveMode = isPowerSaveMode,
-                        displayFontFamily = displayFont.toFontFamily(),
+                        displayFontFamily = displayFont.toFontFamily(customFontFamily),
                         glassState = glassState
                     )
                 }
@@ -881,6 +884,9 @@ fun CalculatorScreen(
                 suggestedBackgroundAccentColor = suggestedBackgroundAccentColor,
                 backgroundScrimAlpha = backgroundScrimAlpha,
                 currentDisplayFont = displayFont,
+                customFontPath = customFontPath,
+                customFontName = customFontName,
+                customFontFamily = customFontFamily,
                 currentLanguage = currentLanguage,
                 effectiveApiLevel = effectiveApiLevel,
                 currentAngleMode = angleMode,
@@ -898,6 +904,8 @@ fun CalculatorScreen(
                 onAccentHexChanged = { rawHex -> viewModel.onAccentHexInput(rawHex) },
                 onSelectAppIcon = { icon -> viewModel.setAppIcon(icon) },
                 onSelectDisplayFont = viewModel::setDisplayFont,
+                onImportCustomFont = viewModel::importCustomFont,
+                onDeleteCustomFont = viewModel::deleteCustomFont,
                 onPickBackgroundImage = viewModel::setCustomBackgroundImage,
                 onToggleSystemLiveWallpaper = viewModel::setUseSystemLiveWallpaper,
                 onApplySuggestedAccentColor = viewModel::applySuggestedBackgroundAccentColor,

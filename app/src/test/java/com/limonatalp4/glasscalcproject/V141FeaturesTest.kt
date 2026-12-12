@@ -6,7 +6,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Looper
+import java.io.File
 import androidx.compose.ui.text.font.FontFamily
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -172,6 +174,57 @@ class V141FeaturesTest {
         waitUntil {
             restoredVm.displayFont.value == DisplayFont.SYSTEM_DEFAULT &&
                 runBlocking { prefs.displayFontFlow.first() == DisplayFont.SYSTEM_DEFAULT }
+        }
+    }
+
+    @Test
+    fun customFontModelAndPreferenceStorageAndViewModelLifecycle() = runBlocking {
+        // 1. Model resolution
+        assertEquals(FontFamily.Default, DisplayFont.CUSTOM.toFontFamily(null))
+        val testFamily = FontFamily.Cursive
+        assertEquals(testFamily, DisplayFont.CUSTOM.toFontFamily(testFamily))
+
+        // 2. Preferences persistence
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        assertNull(prefs.customFontPathFlow.first())
+        assertNull(prefs.customFontNameFlow.first())
+
+        prefs.setCustomFont("/data/test/custom.ttf", "My Font")
+        assertEquals("/data/test/custom.ttf", prefs.customFontPathFlow.first())
+        assertEquals("My Font", prefs.customFontNameFlow.first())
+
+        prefs.setCustomFont(null, null)
+        assertNull(prefs.customFontPathFlow.first())
+        assertNull(prefs.customFontNameFlow.first())
+
+        // 3. ViewModel invalid file import rejection
+        val vm = CalculatorViewModel(app)
+        val tempDir = File(app.cacheDir, "test_fonts").apply { mkdirs() }
+        val invalidFile = File(tempDir, "invalid.ttf").apply {
+            writeBytes("not-a-valid-font-header".toByteArray())
+        }
+        vm.importCustomFont(Uri.fromFile(invalidFile))
+        waitUntil { vm.customFontPath.value == null }
+        assertNull(vm.customFontPath.value)
+        assertNull(vm.customFontFamily.value)
+        assertEquals(DisplayFont.SYSTEM_DEFAULT, vm.displayFont.value)
+
+        // 4. Deleting custom font resets font to SYSTEM_DEFAULT
+        vm.setDisplayFont(DisplayFont.SERIF)
+        vm.deleteCustomFont()
+        assertEquals(DisplayFont.SYSTEM_DEFAULT, vm.displayFont.value)
+        assertNull(vm.customFontPath.value)
+        assertNull(vm.customFontName.value)
+        assertNull(vm.customFontFamily.value)
+
+        // 5. ResetApp restores clean state
+        vm.resetApp()
+        waitUntil {
+            vm.customFontPath.value == null &&
+                vm.customFontName.value == null &&
+                vm.customFontFamily.value == null &&
+                vm.displayFont.value == DisplayFont.SYSTEM_DEFAULT
         }
     }
 

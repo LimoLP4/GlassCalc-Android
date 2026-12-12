@@ -663,8 +663,15 @@
     <string name="font_system_default">सिस्टम डिफ़ॉल्ट</string>
     <string name="font_monospace">मोनोस्पेस</string>
     <string name="font_serif">सेरिफ़</string>
+    <string name="font_custom">कस्टम फ़ॉन्ट</string>
+    <string name="font_custom_active_desc">आयातित फ़ॉन्ट फ़ाइल (.ttf / .otf)</string>
+    <string name="font_btn_import">कस्टम फ़ॉन्ट आयात करें</string>
+    <string name="font_btn_delete_custom">कस्टम फ़ॉन्ट हटाएं</string>
+    <string name="font_import_success">फ़ॉन्ट सफलतापूर्वक आयात किया गया: %s</string>
+    <string name="font_import_error_invalid">अमान्य फ़ॉन्ट फ़ाइल (.ttf या .otf आवश्यक)</string>
+    <string name="font_import_error_read">फ़ॉन्ट फ़ाइल पढ़ने में विफल</string>
     <string name="font_preview_sample">123.45</string>
-    <string name="settings_keywords_font">फ़ॉन्ट,font,monospace,serif,system,display,टाइपफेस</string>
+    <string name="settings_keywords_font">फ़ॉन्ट,font,monospace,serif,system,display,टाइपफेस,कस्टम,आयात,ttf,otf</string>
 
     <string name="dev_copy_on_equals_title">= पर परिणाम कॉपी करें</string>
     <string name="dev_copy_on_equals_desc">= दबाने पर गणना किए गए परिणाम को स्वचालित रूप से क्लिपबोर्ड पर कॉपी करता है।</string>

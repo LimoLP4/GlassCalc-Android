@@ -663,8 +663,15 @@
     <string name="font_system_default">システム標準</string>
     <string name="font_monospace">等幅 (Monospace)</string>
     <string name="font_serif">明朝体 (Serif)</string>
+    <string name="font_custom">カスタムフォント</string>
+    <string name="font_custom_active_desc">インポートされたフォントファイル (.ttf / .otf)</string>
+    <string name="font_btn_import">カスタムフォントをインポート</string>
+    <string name="font_btn_delete_custom">カスタムフォントを削除</string>
+    <string name="font_import_success">フォントが正常にインポートされました: %s</string>
+    <string name="font_import_error_invalid">無効なフォントファイルです (.ttf または .otf が必要)</string>
+    <string name="font_import_error_read">フォントファイルを読み込めませんでした</string>
     <string name="font_preview_sample">123.45</string>
-    <string name="settings_keywords_font">フォント,書体,font,monospace,serif,system,display</string>
+    <string name="settings_keywords_font">フォント,書体,font,monospace,serif,system,display,カスタム,インポート,ttf,otf</string>
 
     <string name="dev_copy_on_equals_title">= で結果を自動コピー</string>
     <string name="dev_copy_on_equals_desc">= を押して計算した結果を自動的にクリップボードへコピーします。</string>

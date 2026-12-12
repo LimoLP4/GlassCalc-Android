@@ -663,8 +663,15 @@
     <string name="font_system_default">pat motlh</string>
     <string name="font_monospace">Monospace</string>
     <string name="font_serif">Serif</string>
+    <string name="font_custom">ghItlh Segh vImughta\'</string>
+    <string name="font_custom_active_desc">teywI\' ghItlh Segh (.ttf / .otf)</string>
+    <string name="font_btn_import">ghItlh Segh yIchel</string>
+    <string name="font_btn_delete_custom">ghItlh Segh yIteq</string>
+    <string name="font_import_success">ghItlh Segh chelta\': %s</string>
+    <string name="font_import_error_invalid">Qagh ghItlh Segh teywI\' (.ttf/.otf)</string>
+    <string name="font_import_error_read">teywI\' laDlaHbe\'</string>
     <string name="font_preview_sample">123.45</string>
-    <string name="settings_keywords_font">ghItlh,font,monospace,serif,system,schriftart</string>
+    <string name="settings_keywords_font">ghItlh,font,monospace,serif,system,schriftart,custom,import,ttf,otf</string>
 
     <string name="dev_copy_on_equals_title">= ghorgh Qap, qon</string>
     <string name="dev_copy_on_equals_desc">= bI\'uyDI\' clipboard Daq Daqel.</string>
