@@ -1,9 +1,14 @@
 package com.limonatalp4.glasscalcproject
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -15,7 +20,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -23,6 +30,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.limonatalp4.glasscalcproject.ui.screens.CalculatorScreen
 import com.limonatalp4.glasscalcproject.ui.theme.GlassCalcTheme
+import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
 import com.limonatalp4.glasscalcproject.widget.GlassCalcWidget
 
@@ -35,7 +43,9 @@ class MainActivity : AppCompatActivity() {
 
         // Edge-to-edge support
         enableEdgeToEdge()
+        AppShortcutManager.updateDynamicShortcuts(this, calculatorViewModel.currentAppIcon.value)
         consumeWidgetIntent(intent)
+        calculatorViewModel.handleShortcutIntent(intent)
 
         // Set UI first so MainActivity is not blocked during launch
         setContent {
@@ -47,6 +57,7 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         consumeWidgetIntent(intent)
+        calculatorViewModel.handleShortcutIntent(intent)
     }
 
     private fun consumeWidgetIntent(incomingIntent: Intent?) {
@@ -110,7 +121,11 @@ fun GlassCalcAppRoot(
     val selectedLanguage by viewModel.language.collectAsState()
     val effectiveLanguage by viewModel.effectiveLanguage.collectAsState()
     val isLanguageLoaded by viewModel.isLanguageLoaded.collectAsState()
+    val useSystemLiveWallpaper by viewModel.useSystemLiveWallpaper.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    val initialWindowBackground = remember(activity) { activity?.window?.decorView?.background }
 
     // Sync Power Save Mode whenever the app starts or resumes (e.g. after closing Quick Settings)
     DisposableEffect(lifecycleOwner, viewModel) {
@@ -157,6 +172,25 @@ fun GlassCalcAppRoot(
     }
 
     val effectiveApi = if (simulatedApiEnabled) simulatedApiLevel else Build.VERSION.SDK_INT
+    val isLiveWallpaperActive = useSystemLiveWallpaper && effectiveApi >= Build.VERSION_CODES.S
+
+    LaunchedEffect(activity, isLiveWallpaperActive) {
+        val targetActivity = activity ?: return@LaunchedEffect
+        val targetWindow = targetActivity.window ?: return@LaunchedEffect
+        if (isLiveWallpaperActive) {
+            targetWindow.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            targetWindow.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                runCatching { targetActivity.setTranslucent(true) }
+            }
+        } else {
+            targetWindow.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            targetWindow.setBackgroundDrawable(initialWindowBackground)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                runCatching { targetActivity.setTranslucent(false) }
+            }
+        }
+    }
 
     GlassCalcTheme(
         selectedTheme = currentTheme,
@@ -169,4 +203,10 @@ fun GlassCalcAppRoot(
             modifier = Modifier.fillMaxSize()
         )
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

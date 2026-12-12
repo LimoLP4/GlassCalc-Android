@@ -1,0 +1,128 @@
+package com.limonatalp4.glasscalcproject.ui.util
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
+import com.limonatalp4.glasscalcproject.R
+import com.limonatalp4.glasscalcproject.data.model.AppIconOption
+
+enum class ShortcutDestination(
+    val action: String,
+    val shortcutId: String
+) {
+    UNIT_CONVERTER(
+        action = "com.limonatalp4.glasscalcproject.action.OPEN_CONVERTER",
+        shortcutId = "shortcut_unit_converter"
+    ),
+    GRAPH(
+        action = "com.limonatalp4.glasscalcproject.action.OPEN_GRAPH",
+        shortcutId = "shortcut_graph"
+    ),
+    CURRENCY_CONVERTER(
+        action = "com.limonatalp4.glasscalcproject.action.OPEN_CURRENCY",
+        shortcutId = "shortcut_currency_converter"
+    )
+}
+
+object AppShortcutManager {
+
+    const val EXTRA_SHORTCUT_DESTINATION = "extra_shortcut_destination"
+
+    fun updateDynamicShortcuts(
+        context: Context,
+        activeIcon: AppIconOption? = null
+    ) {
+        val appContext = context.applicationContext ?: context
+        val launcherComponent = resolveActiveLauncherComponent(appContext, activeIcon)
+
+        val converterIntent = buildShortcutIntent(launcherComponent, ShortcutDestination.UNIT_CONVERTER)
+        val graphIntent = buildShortcutIntent(launcherComponent, ShortcutDestination.GRAPH)
+        val currencyIntent = buildShortcutIntent(launcherComponent, ShortcutDestination.CURRENCY_CONVERTER)
+
+        val shortcuts = listOf(
+            ShortcutInfoCompat.Builder(appContext, ShortcutDestination.UNIT_CONVERTER.shortcutId)
+                .setShortLabel(appContext.getString(R.string.shortcut_converter_short))
+                .setLongLabel(appContext.getString(R.string.shortcut_converter_long))
+                .setIcon(IconCompat.createWithResource(appContext, R.drawable.ic_shortcut_converter))
+                .setActivity(launcherComponent)
+                .setIntent(converterIntent)
+                .setRank(0)
+                .build(),
+            ShortcutInfoCompat.Builder(appContext, ShortcutDestination.GRAPH.shortcutId)
+                .setShortLabel(appContext.getString(R.string.shortcut_graph_short))
+                .setLongLabel(appContext.getString(R.string.shortcut_graph_long))
+                .setIcon(IconCompat.createWithResource(appContext, R.drawable.ic_shortcut_graph))
+                .setActivity(launcherComponent)
+                .setIntent(graphIntent)
+                .setRank(1)
+                .build(),
+            ShortcutInfoCompat.Builder(appContext, ShortcutDestination.CURRENCY_CONVERTER.shortcutId)
+                .setShortLabel(appContext.getString(R.string.shortcut_currency_short))
+                .setLongLabel(appContext.getString(R.string.shortcut_currency_long))
+                .setIcon(IconCompat.createWithResource(appContext, R.drawable.ic_shortcut_currency))
+                .setActivity(launcherComponent)
+                .setIntent(currencyIntent)
+                .setRank(2)
+                .build()
+        )
+
+        runCatching {
+            ShortcutManagerCompat.setDynamicShortcuts(appContext, shortcuts)
+        }
+    }
+
+    fun parseShortcutDestination(intent: Intent?): ShortcutDestination? {
+        if (intent == null) return null
+        val action = intent.action?.trim()
+        if (!action.isNullOrEmpty()) {
+            ShortcutDestination.entries.firstOrNull { it.action == action }?.let { return it }
+        }
+        val extraId = intent.getStringExtra(EXTRA_SHORTCUT_DESTINATION)?.trim()
+        if (!extraId.isNullOrEmpty()) {
+            ShortcutDestination.entries.firstOrNull { it.shortcutId == extraId }?.let { return it }
+        }
+        return null
+    }
+
+    fun clearShortcutExtras(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action?.trim()
+        if (ShortcutDestination.entries.any { it.action == action }) {
+            intent.action = Intent.ACTION_MAIN
+        }
+        intent.removeExtra(EXTRA_SHORTCUT_DESTINATION)
+    }
+
+    private fun buildShortcutIntent(
+        launcherComponent: ComponentName,
+        destination: ShortcutDestination
+    ): Intent {
+        return Intent(destination.action).apply {
+            component = launcherComponent
+            putExtra(EXTRA_SHORTCUT_DESTINATION, destination.shortcutId)
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+    }
+
+    internal fun resolveActiveLauncherComponent(
+        context: Context,
+        explicitIcon: AppIconOption? = null
+    ): ComponentName {
+        if (explicitIcon != null) {
+            return ComponentName(context, explicitIcon.aliasClassName)
+        }
+        val pm = context.packageManager
+        val enabledOption = AppIconOption.entries.firstOrNull { option ->
+            runCatching {
+                val state = pm.getComponentEnabledSetting(ComponentName(context, option.aliasClassName))
+                state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                    (option == AppIconOption.CLASSIC && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+            }.getOrDefault(false)
+        } ?: AppIconOption.CLASSIC
+        return ComponentName(context, enabledOption.aliasClassName)
+    }
+}

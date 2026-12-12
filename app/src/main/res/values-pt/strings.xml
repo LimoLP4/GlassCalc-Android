@@ -628,11 +628,11 @@
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">Taxas de câmbio em tempo real fornecidas pela Frankfurter API</string>
     <string name="info_oss_frankfurter_license">Licença: Open Source (MIT) - Free to use (taxas BCE)</string>
-    <string name="currency_api_disclaimer">Aviso: As taxas de câmbio são obtidas da API externa Frankfurter (frankfurter.app).</string>
+    <string name="currency_api_disclaimer">Aviso: As taxas de câmbio são obtidas da API externa Frankfurter (api.frankfurter.dev).</string>
 
-    <!-- v1.4.1: Custom Background Image & Scrim -->
-    <string name="bg_image_accordion_title">Imagem de fundo</string>
-    <string name="bg_image_desc">Escolha uma imagem personalizada da sua galeria. O desfoque Liquid-Glass continua ativo sobre ela.</string>
+    <!-- v1.4.1: Custom Background, Live Wallpaper, Palette & Shortcuts -->
+    <string name="bg_image_accordion_title">Fundo</string>
+    <string name="bg_image_desc">Escolha uma imagem da galeria ou use o papel de parede animado do sistema. O desfoque Liquid-Glass continua ativo.</string>
     <string name="bg_image_status_custom">Fundo personalizado ativo</string>
     <string name="bg_image_status_default">Gradiente padrão ativo</string>
     <string name="bg_image_btn_select">Escolher imagem</string>
@@ -640,5 +640,20 @@
     <string name="bg_image_scrim_label">Opacidade do véu</string>
     <string name="bg_image_scrim_percent">%d%%</string>
     <string name="bg_image_preview_desc">Pré-visualização da imagem de fundo</string>
-    <string name="settings_keywords_bg_image">fundo,imagem,foto,galeria,papel de parede,background,wallpaper,image,scrim</string>
+    <string name="bg_live_wallpaper_title">Usar papel de parede animado do sistema</string>
+    <string name="bg_live_wallpaper_desc">Exibe seu papel de parede animado ou do sistema atrás do efeito Liquid-Glass.</string>
+    <string name="bg_live_wallpaper_unsupported">Requer Android 12+ (API 31) – ativo: API %d.</string>
+    <string name="bg_live_wallpaper_active">Papel de parede do sistema ativo</string>
+    <string name="bg_live_wallpaper_active_named">Papel de parede: %s</string>
+    <string name="bg_palette_suggestion_title">Cor dominante detectada</string>
+    <string name="bg_palette_suggestion_desc">Aplicar a cor extraída (%s) como nova cor de destaque?</string>
+    <string name="bg_palette_btn_apply">Aplicar</string>
+    <string name="bg_palette_btn_dismiss">Dispensar</string>
+    <string name="shortcut_converter_short">Unidades</string>
+    <string name="shortcut_converter_long">Conversor de unidades</string>
+    <string name="shortcut_graph_short">Gráfico</string>
+    <string name="shortcut_graph_long">Gráfico de funções</string>
+    <string name="shortcut_currency_short">Moedas</string>
+    <string name="shortcut_currency_long">Conversor de moedas</string>
+    <string name="settings_keywords_bg_image">fundo,imagem,foto,galeria,papel de parede,live,palette,background,wallpaper,image,scrim</string>
 </resources>

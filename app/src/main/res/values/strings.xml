@@ -628,11 +628,11 @@
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">Live-Wechselkurse bereitgestellt durch die Frankfurter API</string>
     <string name="info_oss_frankfurter_license">Lizenz: Open Source (MIT) - Free to use (EZB-Referenzkurse)</string>
-    <string name="currency_api_disclaimer">Hinweis: Wechselkurse werden über die externe Frankfurter API (frankfurter.app) geladen.</string>
+    <string name="currency_api_disclaimer">Hinweis: Wechselkurse werden über die externe Frankfurter API (api.frankfurter.dev) geladen.</string>
 
-    <!-- v1.4.1: Custom Background Image & Scrim -->
-    <string name="bg_image_accordion_title">Hintergrundbild</string>
-    <string name="bg_image_desc">Wähle ein eigenes Bild aus deiner Galerie. Der Liquid-Glass-Blur bleibt darüber aktiv.</string>
+    <!-- v1.4.1: Custom Background, Live Wallpaper, Palette & Shortcuts -->
+    <string name="bg_image_accordion_title">Hintergrund</string>
+    <string name="bg_image_desc">Wähle ein eigenes Bild aus deiner Galerie oder nutze dein System-Live-Wallpaper. Der Liquid-Glass-Blur bleibt darüber aktiv.</string>
     <string name="bg_image_status_custom">Eigenes Hintergrundbild aktiv</string>
     <string name="bg_image_status_default">Standard-Verlauf aktiv</string>
     <string name="bg_image_btn_select">Bild auswählen</string>
@@ -640,5 +640,20 @@
     <string name="bg_image_scrim_label">Schleier-Deckkraft</string>
     <string name="bg_image_scrim_percent">%d%%</string>
     <string name="bg_image_preview_desc">Vorschau des Hintergrundbilds</string>
-    <string name="settings_keywords_bg_image">hintergrund,hintergrundbild,bild,foto,wallpaper,background,image,photo,gallery,galerie,schleier,scrim,deckkraft</string>
+    <string name="bg_live_wallpaper_title">System-Live-Wallpaper verwenden</string>
+    <string name="bg_live_wallpaper_desc">Zeigt dein aktives System- oder Live-Wallpaper hinter dem Liquid-Glass-Effekt.</string>
+    <string name="bg_live_wallpaper_unsupported">Erfordert Android 12+ (API 31) – aktiv: API %d.</string>
+    <string name="bg_live_wallpaper_active">System-Live-Wallpaper aktiv</string>
+    <string name="bg_live_wallpaper_active_named">Live-Wallpaper: %s</string>
+    <string name="bg_palette_suggestion_title">Dominante Farbe erkannt</string>
+    <string name="bg_palette_suggestion_desc">Extrahierte Farbe (%s) als neue Akzentfarbe übernehmen?</string>
+    <string name="bg_palette_btn_apply">Übernehmen</string>
+    <string name="bg_palette_btn_dismiss">Verwerfen</string>
+    <string name="shortcut_converter_short">Einheiten</string>
+    <string name="shortcut_converter_long">Einheitenumrechnung</string>
+    <string name="shortcut_graph_short">Graph</string>
+    <string name="shortcut_graph_long">Graph öffnen</string>
+    <string name="shortcut_currency_short">Währung</string>
+    <string name="shortcut_currency_long">Währungsumrechnung</string>
+    <string name="settings_keywords_bg_image">hintergrund,hintergrundbild,bild,foto,wallpaper,live,live-wallpaper,palette,background,image,photo,gallery,galerie,schleier,scrim,deckkraft</string>
 </resources>

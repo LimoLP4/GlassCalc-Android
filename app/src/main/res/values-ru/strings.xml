@@ -628,11 +628,11 @@
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">Актуальные курсы валют предоставляются через Frankfurter API</string>
     <string name="info_oss_frankfurter_license">Лицензия: Open Source (MIT) - Free to use (курсы ЕЦБ)</string>
-    <string name="currency_api_disclaimer">Примечание: Курсы валют загружаются через внешний API Frankfurter (frankfurter.app).</string>
+    <string name="currency_api_disclaimer">Примечание: Курсы валют загружаются через внешний API Frankfurter (api.frankfurter.dev).</string>
 
-    <!-- v1.4.1: Custom Background Image & Scrim -->
-    <string name="bg_image_accordion_title">Фоновое изображение</string>
-    <string name="bg_image_desc">Выберите изображение из галереи. Эффект размытия Liquid-Glass останется активным поверх фото.</string>
+    <!-- v1.4.1: Custom Background, Live Wallpaper, Palette & Shortcuts -->
+    <string name="bg_image_accordion_title">Фон</string>
+    <string name="bg_image_desc">Выберите фото из галереи или используйте живые обои системы. Эффект Liquid-Glass останется активным.</string>
     <string name="bg_image_status_custom">Свой фон активен</string>
     <string name="bg_image_status_default">Стандартный градиент активен</string>
     <string name="bg_image_btn_select">Выбрать изображение</string>
@@ -640,5 +640,20 @@
     <string name="bg_image_scrim_label">Затемнение фона</string>
     <string name="bg_image_scrim_percent">%d%%</string>
     <string name="bg_image_preview_desc">Предпросмотр фонового изображения</string>
-    <string name="settings_keywords_bg_image">фон,изображение,обои,фото,галерея,background,wallpaper,image,scrim</string>
+    <string name="bg_live_wallpaper_title">Использовать системные живые обои</string>
+    <string name="bg_live_wallpaper_desc">Показывает активные системные или живые обои за эффектом Liquid-Glass.</string>
+    <string name="bg_live_wallpaper_unsupported">Требуется Android 12+ (API 31) – сейчас: API %d.</string>
+    <string name="bg_live_wallpaper_active">Системные живые обои активны</string>
+    <string name="bg_live_wallpaper_active_named">Живые обои: %s</string>
+    <string name="bg_palette_suggestion_title">Обнаружен основной цвет</string>
+    <string name="bg_palette_suggestion_desc">Применить извлечённый цвет (%s) как акцентный?</string>
+    <string name="bg_palette_btn_apply">Применить</string>
+    <string name="bg_palette_btn_dismiss">Скрыть</string>
+    <string name="shortcut_converter_short">Единицы</string>
+    <string name="shortcut_converter_long">Конвертер единиц</string>
+    <string name="shortcut_graph_short">График</string>
+    <string name="shortcut_graph_long">График функций</string>
+    <string name="shortcut_currency_short">Валюты</string>
+    <string name="shortcut_currency_long">Конвертер валют</string>
+    <string name="settings_keywords_bg_image">фон,изображение,обои,живые обои,фото,галерея,palette,background,wallpaper,live,image,scrim</string>
 </resources>

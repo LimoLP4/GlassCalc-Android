@@ -305,10 +305,13 @@ fun rememberSettingsSearchVisibility(
         primaryNames = listOf(
             stringResource(R.string.bg_image_accordion_title),
             stringResource(R.string.bg_image_btn_select),
+            stringResource(R.string.bg_live_wallpaper_title),
             stringResource(R.string.bg_image_btn_default)
         ),
         secondaryTexts = listOf(
             stringResource(R.string.bg_image_desc),
+            stringResource(R.string.bg_live_wallpaper_desc),
+            stringResource(R.string.bg_palette_suggestion_title),
             stringResource(R.string.bg_image_scrim_label),
             appearanceTabTitle
         ),
@@ -420,12 +423,13 @@ fun rememberSettingsSearchVisibility(
         secondaryTexts = listOf(stringResource(R.string.dev_auto_result_desc), devAccordionAppBehavior, devTabTitle),
         keywordStrings = listOf(stringResource(R.string.settings_keywords_dev_auto_result))
     )
+    val crashTestLabel = if (BuildConfig.DEBUG) stringResource(R.string.dev_btn_crash_test) else null
     val devLifecycleScore = scoreSettingsEntry(
         tokens = tokens,
         primaryNames = listOf(stringResource(R.string.dev_lifecycle_title)),
-        secondaryTexts = listOf(
+        secondaryTexts = listOfNotNull(
             stringResource(R.string.dev_btn_background),
-            stringResource(R.string.dev_btn_crash_test),
+            crashTestLabel,
             devAccordionAppBehavior,
             devTabTitle
         ),

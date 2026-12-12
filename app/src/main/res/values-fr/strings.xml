@@ -628,11 +628,11 @@
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">Taux de change en direct fournis par Frankfurter API</string>
     <string name="info_oss_frankfurter_license">Licence : Open Source (MIT) - Free to use (taux BCE)</string>
-    <string name="currency_api_disclaimer">Note : Les taux de change proviennent de l\'API externe Frankfurter (frankfurter.app).</string>
+    <string name="currency_api_disclaimer">Note : Les taux de change proviennent de l\'API externe Frankfurter (api.frankfurter.dev).</string>
 
-    <!-- v1.4.1: Custom Background Image & Scrim -->
-    <string name="bg_image_accordion_title">Image d\'arrière-plan</string>
-    <string name="bg_image_desc">Choisissez une image dans votre galerie. Le flou Liquid-Glass reste actif par-dessus.</string>
+    <!-- v1.4.1: Custom Background, Live Wallpaper, Palette & Shortcuts -->
+    <string name="bg_image_accordion_title">Arrière-plan</string>
+    <string name="bg_image_desc">Choisissez une image dans votre galerie ou utilisez le fond animé du système. Le flou Liquid-Glass reste actif par-dessus.</string>
     <string name="bg_image_status_custom">Arrière-plan personnalisé actif</string>
     <string name="bg_image_status_default">Dégradé par défaut actif</string>
     <string name="bg_image_btn_select">Choisir une image</string>
@@ -640,5 +640,20 @@
     <string name="bg_image_scrim_label">Opacité du voile</string>
     <string name="bg_image_scrim_percent">%d%%</string>
     <string name="bg_image_preview_desc">Aperçu de l\'image d\'arrière-plan</string>
-    <string name="settings_keywords_bg_image">fond,arrière-plan,image,photo,galerie,wallpaper,background,scrim,opacité</string>
+    <string name="bg_live_wallpaper_title">Utiliser le fond animé système</string>
+    <string name="bg_live_wallpaper_desc">Affiche votre fond d\'écran système ou animé derrière l\'effet Liquid-Glass.</string>
+    <string name="bg_live_wallpaper_unsupported">Nécessite Android 12+ (API 31) – actif : API %d.</string>
+    <string name="bg_live_wallpaper_active">Fond d\'écran système actif</string>
+    <string name="bg_live_wallpaper_active_named">Fond animé : %s</string>
+    <string name="bg_palette_suggestion_title">Couleur dominante détectée</string>
+    <string name="bg_palette_suggestion_desc">Appliquer la couleur extraite (%s) comme couleur d\'accentuation ?</string>
+    <string name="bg_palette_btn_apply">Appliquer</string>
+    <string name="bg_palette_btn_dismiss">Ignorer</string>
+    <string name="shortcut_converter_short">Unités</string>
+    <string name="shortcut_converter_long">Convertisseur d\'unités</string>
+    <string name="shortcut_graph_short">Graphe</string>
+    <string name="shortcut_graph_long">Graphe de fonction</string>
+    <string name="shortcut_currency_short">Devises</string>
+    <string name="shortcut_currency_long">Convertisseur de devises</string>
+    <string name="settings_keywords_bg_image">fond,arrière-plan,image,photo,galerie,wallpaper,live,palette,background,scrim,opacité</string>
 </resources>

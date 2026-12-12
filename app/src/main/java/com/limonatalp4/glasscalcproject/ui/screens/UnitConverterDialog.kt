@@ -165,7 +165,8 @@ fun UnitConverterDialog(
     onImportToCalculator: (String) -> Unit,
     onDismiss: () -> Unit,
     currencyRatesState: CurrencyRatesUiState = CurrencyRatesUiState(),
-    onEnsureCurrencyRates: (Boolean) -> Unit = {}
+    onEnsureCurrencyRates: (Boolean) -> Unit = {},
+    initialCategory: UnitCategory? = null
 ) {
     val glassProps = LocalGlassProperties.current
     val colorScheme = MaterialTheme.colorScheme
@@ -180,7 +181,11 @@ fun UnitConverterDialog(
     }
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var selectedCategoryIndex by rememberSaveable { mutableIntStateOf(0) }
+    var selectedCategoryIndex by rememberSaveable {
+        mutableIntStateOf(
+            initialCategory?.let { UnitCategory.entries.indexOf(it).takeIf { idx -> idx >= 0 } } ?: 0
+        )
+    }
     val categories = UnitCategory.entries
     val safeCategoryIndex = selectedCategoryIndex.coerceIn(0, categories.lastIndex)
 
@@ -206,11 +211,28 @@ fun UnitConverterDialog(
         filterUnitSuggestions(searchQuery, localizedUnitSuggestions)
     }
 
-    var selectedPair by remember { mutableStateOf(UnitConverter.CONVERSIONS.first()) }
+    var selectedPair by remember {
+        mutableStateOf(
+            initialCategory?.let { cat -> UnitConverter.CONVERSIONS.firstOrNull { it.category == cat } }
+                ?: UnitConverter.CONVERSIONS.first()
+        )
+    }
     val currentPair = if (selectedPair in conversionsInCategory) {
         selectedPair
     } else {
         conversionsInCategory.firstOrNull() ?: selectedPair
+    }
+
+    LaunchedEffect(initialCategory) {
+        if (initialCategory != null) {
+            val targetIdx = categories.indexOf(initialCategory)
+            if (targetIdx >= 0) {
+                selectedCategoryIndex = targetIdx
+            }
+            UnitConverter.CONVERSIONS.firstOrNull { it.category == initialCategory }?.let { firstPair ->
+                selectedPair = firstPair
+            }
+        }
     }
 
     var isForward by rememberSaveable { mutableStateOf(true) }

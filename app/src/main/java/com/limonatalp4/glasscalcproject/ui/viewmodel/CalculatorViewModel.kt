@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Resources
 import android.database.ContentObserver
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -22,6 +24,8 @@ import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.palette.graphics.Palette
+import com.limonatalp4.glasscalcproject.BuildConfig
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
@@ -30,7 +34,9 @@ import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.data.repository.CurrencyRatesUiState
 import com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository
 import com.limonatalp4.glasscalcproject.ui.util.AppIconManager
+import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
+import com.limonatalp4.glasscalcproject.ui.util.ShortcutDestination
 import com.limonatalp4.glasscalcproject.domain.evaluator.EvaluationResult
 import com.limonatalp4.glasscalcproject.domain.evaluator.ExpressionEvaluator
 import com.limonatalp4.glasscalcproject.domain.formulas.FormulaCatalog
@@ -308,6 +314,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             } catch (e: Throwable) {
                 Log.e("GlassCalc", "Fehler beim Setzen von setApplicationLocales", e)
             }
+            AppShortcutManager.updateDynamicShortcuts(appContext, currentAppIcon.value)
             GlassCalcWidget.requestUpdateAll(appContext)
         }
     }
@@ -339,12 +346,23 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     private var hasLocalBackgroundUriChange = false
     @Volatile
     private var hasLocalBackgroundScrimChange = false
+    @Volatile
+    private var hasLocalLiveWallpaperChange = false
 
     private val _customAccentColor = MutableStateFlow<Int?>(null)
     val customAccentColor: StateFlow<Int?> = _customAccentColor.asStateFlow()
 
     private val _customBackgroundUri = MutableStateFlow<String?>(null)
     val customBackgroundUri: StateFlow<String?> = _customBackgroundUri.asStateFlow()
+
+    private val _useSystemLiveWallpaper = MutableStateFlow(false)
+    val useSystemLiveWallpaper: StateFlow<Boolean> = _useSystemLiveWallpaper.asStateFlow()
+
+    private val _suggestedBackgroundAccentColor = MutableStateFlow<Int?>(null)
+    val suggestedBackgroundAccentColor: StateFlow<Int?> = _suggestedBackgroundAccentColor.asStateFlow()
+
+    private val _pendingShortcutDestination = MutableStateFlow<ShortcutDestination?>(null)
+    val pendingShortcutDestination: StateFlow<ShortcutDestination?> = _pendingShortcutDestination.asStateFlow()
 
     private val _backgroundScrimAlpha = MutableStateFlow(GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA)
     val backgroundScrimAlpha: StateFlow<Float> = _backgroundScrimAlpha.asStateFlow()
@@ -570,6 +588,14 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 }
             }
         }
+        viewModelScope.launch {
+            runCatching {
+                val savedLiveWallpaper = preferences.useSystemLiveWallpaperFlow.first()
+                if (!hasLocalLiveWallpaperChange) {
+                    _useSystemLiveWallpaper.value = savedLiveWallpaper
+                }
+            }
+        }
 
         // Automatically queue launcher alias fallback when Material You icon becomes unsupported (API < 33)
         viewModelScope.launch {
@@ -708,6 +734,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun testCrashProtection() {
+        if (!BuildConfig.DEBUG) return
         // Save state immediately first so the test succeeds on restart
         val snapshot = synchronized(displayStateLock) { _displayState.value }
         viewModelScope.launch {
@@ -1147,11 +1174,24 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         _recentAccentColors.value = (listOf(colorArgb) + _recentAccentColors.value.filter { it != colorArgb }).take(5)
     }
 
+    fun handleShortcutIntent(intent: Intent?) {
+        val destination = AppShortcutManager.parseShortcutDestination(intent) ?: return
+        AppShortcutManager.clearShortcutExtras(intent)
+        _pendingShortcutDestination.value = destination
+    }
+
+    fun consumeShortcutDestination() {
+        _pendingShortcutDestination.value = null
+    }
+
     fun setCustomBackgroundImage(uri: Uri) {
         hasLocalBackgroundUriChange = true
+        hasLocalLiveWallpaperChange = true
         val rawUriString = uri.toString()
         if (rawUriString.isBlank()) return
+        _useSystemLiveWallpaper.value = false
         _customBackgroundUri.value = rawUriString
+        _suggestedBackgroundAccentColor.value = null
 
         backgroundImageJob?.cancel()
         backgroundImageJob = viewModelScope.launch(Dispatchers.IO) {
@@ -1162,20 +1202,61 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 )
             }
             val persistedRef = copyBackgroundImageToInternalStorage(uri) ?: rawUriString
+            val extractedColor = extractDominantColorFromUri(Uri.parse(persistedRef))
+                ?: extractDominantColorFromUri(uri)
             if (!isActive) return@launch
             _customBackgroundUri.value = persistedRef
+            _suggestedBackgroundAccentColor.value = extractedColor
+            preferences.setUseSystemLiveWallpaper(false)
             preferences.setCustomBackgroundUri(persistedRef)
+        }
+    }
+
+    fun setUseSystemLiveWallpaper(enabled: Boolean) {
+        if (enabled && getEffectiveApiLevel() < Build.VERSION_CODES.S) return
+        hasLocalLiveWallpaperChange = true
+        hasLocalBackgroundUriChange = true
+        _useSystemLiveWallpaper.value = enabled
+        if (enabled) {
+            _customBackgroundUri.value = null
+            _suggestedBackgroundAccentColor.value = null
+        }
+
+        backgroundImageJob?.cancel()
+        backgroundImageJob = viewModelScope.launch(Dispatchers.IO) {
+            if (enabled) {
+                deleteCustomBackgroundFiles()
+                preferences.setCustomBackgroundUri(null)
+            }
+            preferences.setUseSystemLiveWallpaper(enabled)
         }
     }
 
     fun clearCustomBackgroundImage() {
         hasLocalBackgroundUriChange = true
+        hasLocalLiveWallpaperChange = true
         _customBackgroundUri.value = null
+        _useSystemLiveWallpaper.value = false
+        _suggestedBackgroundAccentColor.value = null
         backgroundImageJob?.cancel()
         backgroundImageJob = viewModelScope.launch(Dispatchers.IO) {
             deleteCustomBackgroundFiles()
             preferences.setCustomBackgroundUri(null)
+            preferences.setUseSystemLiveWallpaper(false)
         }
+    }
+
+    fun applySuggestedBackgroundAccentColor() {
+        val suggestedColor = _suggestedBackgroundAccentColor.value ?: return
+        if (currentTheme.value == AppTheme.MATERIAL_YOU) {
+            setTheme(AppTheme.AUTOMATIC)
+        }
+        setCustomAccentColor(suggestedColor)
+        _suggestedBackgroundAccentColor.value = null
+    }
+
+    fun dismissSuggestedBackgroundAccentColor() {
+        _suggestedBackgroundAccentColor.value = null
     }
 
     fun setBackgroundScrimAlpha(alpha: Float) {
@@ -1185,6 +1266,44 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         scrimPersistJob?.cancel()
         scrimPersistJob = viewModelScope.launch(Dispatchers.IO) {
             preferences.setBackgroundScrimAlpha(clamped)
+        }
+    }
+
+    private fun extractDominantColorFromUri(sourceUri: Uri): Int? {
+        var bitmap: Bitmap? = null
+        return try {
+            val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
+                BitmapFactory.decodeStream(input, null, boundsOptions)
+            }
+            val srcWidth = boundsOptions.outWidth
+            val srcHeight = boundsOptions.outHeight
+            if (srcWidth <= 0 || srcHeight <= 0) return null
+
+            var sampleSize = 1
+            val maxDim = 256
+            while (srcWidth / sampleSize > maxDim || srcHeight / sampleSize > maxDim) {
+                sampleSize *= 2
+            }
+
+            val decodeOptions = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            bitmap = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
+                BitmapFactory.decodeStream(input, null, decodeOptions)
+            }
+            val decoded = bitmap ?: return null
+            val palette = Palette.from(decoded).generate()
+            palette.dominantSwatch?.rgb
+                ?: palette.vibrantSwatch?.rgb
+                ?: palette.mutedSwatch?.rgb
+                ?: palette.lightVibrantSwatch?.rgb
+                ?: palette.darkVibrantSwatch?.rgb
+        } catch (_: Throwable) {
+            null
+        } finally {
+            bitmap?.recycle()
         }
     }
 
@@ -1297,8 +1416,11 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         hasLocalAccentChange = true
         hasLocalBackgroundUriChange = true
         hasLocalBackgroundScrimChange = true
+        hasLocalLiveWallpaperChange = true
         _customAccentColor.value = null
         _customBackgroundUri.value = null
+        _useSystemLiveWallpaper.value = false
+        _suggestedBackgroundAccentColor.value = null
         _backgroundScrimAlpha.value = GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA
         _recentAccentColors.value = emptyList()
         _accentHexInput.value = ""

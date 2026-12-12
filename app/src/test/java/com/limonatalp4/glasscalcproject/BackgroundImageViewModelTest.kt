@@ -1,10 +1,18 @@
 package com.limonatalp4.glasscalcproject
 
 import android.app.Application
+import android.content.Intent
+import android.content.pm.ShortcutManager
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
+import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
+import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
+import com.limonatalp4.glasscalcproject.ui.util.ShortcutDestination
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
 import java.io.File
 import kotlin.math.abs
@@ -12,6 +20,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -52,6 +62,15 @@ class BackgroundImageViewModelTest {
         assertTrue(message(), condition())
     }
 
+    private fun writeSolidPng(target: File, argbColor: Int) {
+        val bmp = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(argbColor)
+        target.outputStream().use { out ->
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+        bmp.recycle()
+    }
+
     @Test
     fun testCustomBackgroundImageAndScrimPersistenceAndReset() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
@@ -61,10 +80,11 @@ class BackgroundImageViewModelTest {
         assertEquals(24, BuildConfig.VERSION_CODE)
         assertEquals("1.4.1", BuildConfig.VERSION_NAME)
         assertNull(vm.customBackgroundUri.value)
+        assertFalse(vm.useSystemLiveWallpaper.value)
         assertEquals(GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA, vm.backgroundScrimAlpha.value, 1e-4f)
 
         val tempSourceFile = File(app.cacheDir, "test_wallpaper_source.png")
-        tempSourceFile.writeBytes(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
+        writeSolidPng(tempSourceFile, Color.rgb(30, 136, 229))
         try {
             vm.setCustomBackgroundImage(Uri.fromFile(tempSourceFile))
             waitUntil(message = { "Waiting for background URI copy & persist; vm=${vm.customBackgroundUri.value}" }) {
@@ -110,6 +130,7 @@ class BackgroundImageViewModelTest {
 
             restoredVm.resetApp()
             assertNull(restoredVm.customBackgroundUri.value)
+            assertFalse(restoredVm.useSystemLiveWallpaper.value)
             assertEquals(
                 GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA,
                 restoredVm.backgroundScrimAlpha.value,
@@ -118,6 +139,7 @@ class BackgroundImageViewModelTest {
             waitUntil {
                 runBlocking {
                     prefs.customBackgroundUriFlow.first() == null &&
+                        !prefs.useSystemLiveWallpaperFlow.first() &&
                         abs(
                             prefs.backgroundScrimAlphaFlow.first() -
                                 GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA
@@ -127,5 +149,121 @@ class BackgroundImageViewModelTest {
         } finally {
             tempSourceFile.delete()
         }
+    }
+
+    @Test
+    fun testPaletteDominantColorSuggestionApplyAndDismiss() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = CalculatorViewModel(app)
+        val tempSourceFile = File(app.cacheDir, "test_palette_teal.png")
+        val targetColor = Color.rgb(0, 150, 136)
+        writeSolidPng(tempSourceFile, targetColor)
+
+        try {
+            vm.setTheme(AppTheme.MATERIAL_YOU)
+            waitUntil { vm.currentTheme.value == AppTheme.MATERIAL_YOU }
+
+            vm.setCustomBackgroundImage(Uri.fromFile(tempSourceFile))
+            waitUntil(message = { "Waiting for Palette dominant color extraction" }) {
+                vm.suggestedBackgroundAccentColor.value != null
+            }
+
+            val suggested = vm.suggestedBackgroundAccentColor.value!!
+            assertEquals(0xFF, (suggested ushr 24) and 0xFF)
+
+            // Apply should switch away from MATERIAL_YOU so custom accent color takes effect and clear suggestion
+            vm.applySuggestedBackgroundAccentColor()
+            assertNull(vm.suggestedBackgroundAccentColor.value)
+            assertEquals(suggested, vm.customAccentColor.value)
+            waitUntil { vm.currentTheme.value == AppTheme.AUTOMATIC }
+
+            // Re-pick and test dismiss keeps previous custom accent color intact
+            vm.setCustomBackgroundImage(Uri.fromFile(tempSourceFile))
+            waitUntil { vm.suggestedBackgroundAccentColor.value != null }
+            vm.dismissSuggestedBackgroundAccentColor()
+            assertNull(vm.suggestedBackgroundAccentColor.value)
+            assertEquals(suggested, vm.customAccentColor.value)
+        } finally {
+            tempSourceFile.delete()
+        }
+    }
+
+    @Test
+    fun testSystemLiveWallpaperMutualExclusivityAndApiGuard() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        val vm = CalculatorViewModel(app)
+
+        val tempSourceFile = File(app.cacheDir, "test_live_wallpaper_clear.png")
+        writeSolidPng(tempSourceFile, Color.rgb(255, 87, 34))
+        try {
+            // Set custom background image first
+            vm.setCustomBackgroundImage(Uri.fromFile(tempSourceFile))
+            waitUntil { !vm.customBackgroundUri.value.isNullOrBlank() }
+
+            // Enabling Live Wallpaper clears custom image and persists
+            vm.setUseSystemLiveWallpaper(true)
+            assertTrue(vm.useSystemLiveWallpaper.value)
+            assertNull(vm.customBackgroundUri.value)
+            assertNull(vm.suggestedBackgroundAccentColor.value)
+            waitUntil {
+                runBlocking {
+                    prefs.useSystemLiveWallpaperFlow.first() &&
+                        prefs.customBackgroundUriFlow.first() == null
+                }
+            }
+
+            // Fresh ViewModel restores Live Wallpaper state
+            val restoredVm = CalculatorViewModel(app)
+            waitUntil { restoredVm.useSystemLiveWallpaper.value }
+
+            // Disabling via clearCustomBackgroundImage reverts to default animated gradient
+            restoredVm.clearCustomBackgroundImage()
+            assertFalse(restoredVm.useSystemLiveWallpaper.value)
+            waitUntil { runBlocking { !prefs.useSystemLiveWallpaperFlow.first() } }
+
+            // Simulated API < 31 prevents enabling System Live Wallpaper
+            restoredVm.setSimulatedApi(true, Build.VERSION_CODES.R)
+            waitUntil { restoredVm.getEffectiveApiLevel() == Build.VERSION_CODES.R }
+            restoredVm.setUseSystemLiveWallpaper(true)
+            assertFalse(restoredVm.useSystemLiveWallpaper.value)
+        } finally {
+            tempSourceFile.delete()
+        }
+    }
+
+    @Test
+    fun testDynamicShortcutsRegistrationAndIntentRouting() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        AppShortcutManager.updateDynamicShortcuts(app)
+
+        val shortcutManager = app.getSystemService(ShortcutManager::class.java)
+        assertNotNull(shortcutManager)
+        val ids = shortcutManager.dynamicShortcuts.sortedBy { it.rank }.map { it.id }
+        assertEquals(
+            listOf(
+                ShortcutDestination.UNIT_CONVERTER.shortcutId,
+                ShortcutDestination.GRAPH.shortcutId,
+                ShortcutDestination.CURRENCY_CONVERTER.shortcutId
+            ),
+            ids
+        )
+
+        val vm = CalculatorViewModel(app)
+        val currencyIntent = Intent(ShortcutDestination.CURRENCY_CONVERTER.action).apply {
+            putExtra(AppShortcutManager.EXTRA_SHORTCUT_DESTINATION, ShortcutDestination.CURRENCY_CONVERTER.shortcutId)
+        }
+        vm.handleShortcutIntent(currencyIntent)
+        assertEquals(ShortcutDestination.CURRENCY_CONVERTER, vm.pendingShortcutDestination.value)
+        assertFalse(currencyIntent.hasExtra(AppShortcutManager.EXTRA_SHORTCUT_DESTINATION))
+        vm.consumeShortcutDestination()
+        assertNull(vm.pendingShortcutDestination.value)
+
+        // Unknown action / extra is safely ignored
+        val unknownIntent = Intent("com.example.UNKNOWN_ACTION").apply {
+            putExtra(AppShortcutManager.EXTRA_SHORTCUT_DESTINATION, "unknown_id")
+        }
+        vm.handleShortcutIntent(unknownIntent)
+        assertNull(vm.pendingShortcutDestination.value)
     }
 }

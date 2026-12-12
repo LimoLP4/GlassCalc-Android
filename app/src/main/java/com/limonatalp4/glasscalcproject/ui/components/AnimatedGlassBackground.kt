@@ -34,6 +34,8 @@ import kotlin.math.max
 
 /**
  * Renders the main root background layer inside the [liquidGlassSource] container:
+ * - When [useSystemLiveWallpaper] is active, keeps the root canvas transparent so the system
+ *   live wallpaper shines through behind Liquid Glass with an adaptive readability scrim.
  * - When a custom background image URI is configured and loads cleanly, renders it cropped full-bleed
  *   with an automatic theme-adaptive readability scrim.
  * - Otherwise renders a smooth, slowly flowing accent gradient via [rememberInfiniteTransition],
@@ -42,6 +44,7 @@ import kotlin.math.max
 @Composable
 fun GlassAppBackgroundLayer(
     customBackgroundUri: String?,
+    useSystemLiveWallpaper: Boolean = false,
     scrimAlpha: Float,
     isPowerSaveMode: Boolean,
     glassState: LiquidGlassState,
@@ -52,7 +55,8 @@ fun GlassAppBackgroundLayer(
     val context = LocalContext.current
 
     var imageLoadFailed by remember(customBackgroundUri) { mutableStateOf(false) }
-    val showCustomImage = !customBackgroundUri.isNullOrBlank() && !imageLoadFailed
+    val showLiveWallpaper = useSystemLiveWallpaper
+    val showCustomImage = !showLiveWallpaper && !customBackgroundUri.isNullOrBlank() && !imageLoadFailed
 
     val sourceModifier = if (glassState.quality != LiquidGlassQuality.Fallback) {
         Modifier.liquidGlassSource(glassState)
@@ -60,10 +64,14 @@ fun GlassAppBackgroundLayer(
         Modifier
     }
 
+    val rootBackgroundModifier = if (showLiveWallpaper) {
+        modifier.background(Color.Transparent)
+    } else {
+        modifier.background(glassProps.backgroundBrush)
+    }
+
     Box(
-        modifier = modifier
-            .background(glassProps.backgroundBrush)
-            .then(sourceModifier)
+        modifier = rootBackgroundModifier.then(sourceModifier)
     ) {
         if (showCustomImage) {
             val imageRequest = remember(context, customBackgroundUri) {
@@ -80,7 +88,9 @@ fun GlassAppBackgroundLayer(
                 onSuccess = { imageLoadFailed = false },
                 modifier = Modifier.fillMaxSize()
             )
+        }
 
+        if (showLiveWallpaper || showCustomImage) {
             val targetScrimColor by animateColorAsState(
                 targetValue = if (glassProps.isDark) {
                     Color.Black.copy(alpha = scrimAlpha.coerceIn(0f, 0.85f))

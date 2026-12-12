@@ -26,27 +26,6 @@
 }
 
 # ===================================================================
-# Room Database (Entities, DAOs, Converters & Generated Implementations)
-# ===================================================================
--keep class androidx.room.** { *; }
--keep class * extends androidx.room.RoomDatabase { *; }
--keepclassmembers class * extends androidx.room.RoomDatabase { *; }
--keep class * implements androidx.room.InvalidationTracker$Observer { *; }
--keepclassmembers class * {
-    @androidx.room.Entity *;
-    @androidx.room.PrimaryKey *;
-    @androidx.room.ColumnInfo *;
-    @androidx.room.Ignore *;
-    @androidx.room.Dao *;
-    @androidx.room.Query *;
-    @androidx.room.Insert *;
-    @androidx.room.Update *;
-    @androidx.room.Delete *;
-    @androidx.room.TypeConverter *;
-}
--dontwarn androidx.room.**
-
-# ===================================================================
 # Moshi & Retrofit (Generated JSON Adapters & Models)
 # ===================================================================
 -keep class com.squareup.moshi.** { *; }
@@ -70,21 +49,7 @@
 -dontwarn okhttp3.**
 -dontwarn okio.**
 
-# ===================================================================
-# Firebase & Google Play Services (Auth, Firestore, App Check, AI Logic)
-# ===================================================================
--keep class com.google.firebase.** { *; }
--keep interface com.google.firebase.** { *; }
--keep class com.google.android.gms.** { *; }
--keep interface com.google.android.gms.** { *; }
--keepclassmembers class * extends com.google.firebase.firestore.FirestoreKt { *; }
--keepclassmembers class * {
-    @com.google.firebase.firestore.PropertyName *;
-    @com.google.firebase.firestore.DocumentId *;
-    @com.google.firebase.firestore.ServerTimestamp *;
-}
--dontwarn com.google.firebase.**
--dontwarn com.google.android.gms.**
+# Note: Unused broad keep rules for Firebase, GMS, and Room were removed in v1.4.1.
 
 # ===================================================================
 # Jetpack Glance, AppWidget & WorkManager SessionWorker (R8 Full Mode)

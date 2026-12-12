@@ -69,6 +69,7 @@ object AppIconManager {
                     }
                 }
             }
+            AppShortcutManager.updateDynamicShortcuts(context, selectedIcon)
         }
     }
 }

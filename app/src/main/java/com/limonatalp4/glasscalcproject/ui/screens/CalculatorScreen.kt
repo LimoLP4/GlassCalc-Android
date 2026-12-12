@@ -129,6 +129,7 @@ import androidx.compose.ui.res.stringResource
 import com.limonatalp4.glasscalcproject.BuildConfig
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
+import com.limonatalp4.glasscalcproject.domain.converter.UnitCategory
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.window.core.layout.WindowWidthSizeClass
@@ -145,6 +146,7 @@ import com.limonatalp4.glasscalcproject.ui.theme.calculateContrastContentColor
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticFeedbackEnabled
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticIntensity
+import com.limonatalp4.glasscalcproject.ui.util.ShortcutDestination
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorDisplayState
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
 
@@ -205,7 +207,14 @@ fun CalculatorScreen(
     val hapticIntensity by viewModel.hapticIntensity.collectAsState()
     val isPowerSaveMode by viewModel.isPowerSaveMode.collectAsState()
     val customBackgroundUri by viewModel.customBackgroundUri.collectAsState()
+    val useSystemLiveWallpaper by viewModel.useSystemLiveWallpaper.collectAsState()
+    val suggestedBackgroundAccentColor by viewModel.suggestedBackgroundAccentColor.collectAsState()
+    val pendingShortcutDestination by viewModel.pendingShortcutDestination.collectAsState()
+    val simulatedApiEnabled by viewModel.simulatedApiEnabled.collectAsState()
+    val simulatedApiLevel by viewModel.simulatedApiLevel.collectAsState()
     val backgroundScrimAlpha by viewModel.backgroundScrimAlpha.collectAsState()
+    val effectiveApiLevel = if (simulatedApiEnabled) simulatedApiLevel else android.os.Build.VERSION.SDK_INT
+    val isLiveWallpaperActive = useSystemLiveWallpaper && effectiveApiLevel >= android.os.Build.VERSION_CODES.S
 
     androidx.compose.runtime.LaunchedEffect(hapticIntensity) {
         HapticUtil.currentIntensityLevel = hapticIntensity
@@ -214,9 +223,38 @@ fun CalculatorScreen(
     var isHistoryOpen by rememberSaveable { mutableStateOf(false) }
     var isSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var isUnitConverterOpen by rememberSaveable { mutableStateOf(false) }
+    var unitConverterInitialCategory by rememberSaveable { mutableStateOf<UnitCategory?>(null) }
     var showConstantsDialog by rememberSaveable { mutableStateOf(false) }
     var isGraphOpen by rememberSaveable { mutableStateOf(false) }
     var formulaSearchQuery by rememberSaveable { mutableStateOf("") }
+
+    LaunchedEffect(pendingShortcutDestination) {
+        val destination = pendingShortcutDestination ?: return@LaunchedEffect
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        isDrawerOpen = false
+        isHistoryOpen = false
+        isSettingsOpen = false
+        showConstantsDialog = false
+        when (destination) {
+            ShortcutDestination.UNIT_CONVERTER -> {
+                isGraphOpen = false
+                unitConverterInitialCategory = UnitCategory.LENGTH
+                isUnitConverterOpen = true
+            }
+            ShortcutDestination.GRAPH -> {
+                isUnitConverterOpen = false
+                unitConverterInitialCategory = null
+                isGraphOpen = true
+            }
+            ShortcutDestination.CURRENCY_CONVERTER -> {
+                isGraphOpen = false
+                unitConverterInitialCategory = UnitCategory.CURRENCY
+                isUnitConverterOpen = true
+            }
+        }
+        viewModel.consumeShortcutDestination()
+    }
 
     val keypadActions = remember(viewModel) {
         CalculatorKeypadActions(
@@ -273,6 +311,7 @@ fun CalculatorScreen(
         ) {
             GlassAppBackgroundLayer(
                 customBackgroundUri = customBackgroundUri,
+                useSystemLiveWallpaper = isLiveWallpaperActive,
                 scrimAlpha = backgroundScrimAlpha,
                 isPowerSaveMode = isPowerSaveMode,
                 glassState = glassState,
@@ -791,8 +830,6 @@ fun CalculatorScreen(
             val recentAccentColors by viewModel.recentAccentColors.collectAsState()
             val accentHexInput by viewModel.accentHexInput.collectAsState()
             val isAccentHexInvalid by viewModel.isAccentHexInvalid.collectAsState()
-            val simulatedApiEnabled by viewModel.simulatedApiEnabled.collectAsState()
-            val simulatedApiLevel by viewModel.simulatedApiLevel.collectAsState()
             val autoResultEnabled by viewModel.isAutoResultEnabled.collectAsState()
             val lifecycleStatus by viewModel.lifecycleStatus.collectAsState()
             val currentLanguage by viewModel.language.collectAsState()
@@ -804,9 +841,11 @@ fun CalculatorScreen(
                 isAccentHexInvalid = isAccentHexInvalid,
                 currentAppIcon = currentAppIcon,
                 customBackgroundUri = customBackgroundUri,
+                useSystemLiveWallpaper = useSystemLiveWallpaper,
+                suggestedBackgroundAccentColor = suggestedBackgroundAccentColor,
                 backgroundScrimAlpha = backgroundScrimAlpha,
                 currentLanguage = currentLanguage,
-                effectiveApiLevel = viewModel.getEffectiveApiLevel(),
+                effectiveApiLevel = effectiveApiLevel,
                 currentAngleMode = angleMode,
                 onSelectLanguage = { tag -> viewModel.setLanguage(tag) },
                 windowSizeClass = adaptiveInfo.windowSizeClass,
@@ -822,6 +861,9 @@ fun CalculatorScreen(
                 onAccentHexChanged = { rawHex -> viewModel.onAccentHexInput(rawHex) },
                 onSelectAppIcon = { icon -> viewModel.setAppIcon(icon) },
                 onPickBackgroundImage = viewModel::setCustomBackgroundImage,
+                onToggleSystemLiveWallpaper = viewModel::setUseSystemLiveWallpaper,
+                onApplySuggestedAccentColor = viewModel::applySuggestedBackgroundAccentColor,
+                onDismissSuggestedAccentColor = viewModel::dismissSuggestedBackgroundAccentColor,
                 onClearBackgroundImage = viewModel::clearCustomBackgroundImage,
                 onBackgroundScrimAlphaChange = viewModel::setBackgroundScrimAlpha,
                 onSelectAngleMode = { mode ->
@@ -848,12 +890,14 @@ fun CalculatorScreen(
             UnitConverterDialog(
                 currencyRatesState = currencyRatesState,
                 onEnsureCurrencyRates = { force -> viewModel.ensureCurrencyRatesLoaded(force) },
+                initialCategory = unitConverterInitialCategory,
                 onImportToCalculator = { value ->
                     viewModel.importConvertedValue(value)
                 },
                 onDismiss = {
                     focusManager.clearFocus()
                     keyboardController?.hide()
+                    unitConverterInitialCategory = null
                     isUnitConverterOpen = false
                 }
             )

@@ -628,11 +628,11 @@
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">Frankfurter API vo\' Huch De\' chu\' noblu\'</string>
     <string name="info_oss_frankfurter_license">chaw\': Open Source (MIT) - Free to use</string>
-    <string name="currency_api_disclaimer">qIm: Huch De\' Frankfurter API (frankfurter.app) vo\' laDlu\'.</string>
+    <string name="currency_api_disclaimer">qIm: Huch De\' Frankfurter API (api.frankfurter.dev) vo\' laDlu\'.</string>
 
-    <!-- v1.4.1: Custom Background Image & Scrim -->
+    <!-- v1.4.1: Custom Background, Live Wallpaper, Palette & Shortcuts -->
     <string name="bg_image_accordion_title">mIlloq</string>
-    <string name="bg_image_desc">mIlloq yIwIv. Liquid-Glass blur QaplaH.</string>
+    <string name="bg_image_desc">mIlloq pagh live wallpaper yIwIv. Liquid-Glass blur QaplaH.</string>
     <string name="bg_image_status_custom">mIlloq chu\' Qap</string>
     <string name="bg_image_status_default">motlh gradient Qap</string>
     <string name="bg_image_btn_select">mIlloq yIwIv</string>
@@ -640,5 +640,20 @@
     <string name="bg_image_scrim_label">So\'wI\' HoS</string>
     <string name="bg_image_scrim_percent">%d%%</string>
     <string name="bg_image_preview_desc">mIlloq legh</string>
-    <string name="settings_keywords_bg_image">mIlloq,background,wallpaper,image,hintergrund,scrim</string>
+    <string name="bg_live_wallpaper_title">Live-Wallpaper yIlo\'</string>
+    <string name="bg_live_wallpaper_desc">Liquid-Glass QapmeH pat live wallpaper cha\'.</string>
+    <string name="bg_live_wallpaper_unsupported">Android 12+ (API 31) poQ – DaH: API %d.</string>
+    <string name="bg_live_wallpaper_active">Live-Wallpaper Qap</string>
+    <string name="bg_live_wallpaper_active_named">Live-Wallpaper: %s</string>
+    <string name="bg_palette_suggestion_title">rItlh chu\' tu\'lu\'</string>
+    <string name="bg_palette_suggestion_desc">rItlh (%s) yIlo\'?</string>
+    <string name="bg_palette_btn_apply">yIlo\'</string>
+    <string name="bg_palette_btn_dismiss">qIl</string>
+    <string name="shortcut_converter_short">juH</string>
+    <string name="shortcut_converter_long">juH choH</string>
+    <string name="shortcut_graph_short">Graph</string>
+    <string name="shortcut_graph_long">Graph yIpoSmoH</string>
+    <string name="shortcut_currency_short">Huch</string>
+    <string name="shortcut_currency_long">Huch choH</string>
+    <string name="settings_keywords_bg_image">mIlloq,background,wallpaper,live,palette,image,hintergrund,scrim</string>
 </resources>

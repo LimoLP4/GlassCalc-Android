@@ -45,6 +45,7 @@ class GlassCalcPreferences(private val context: Context) {
         val CACHED_CURRENCY_RATES = stringPreferencesKey("cached_currency_rates")
         val CUSTOM_BACKGROUND_URI = stringPreferencesKey("custom_background_uri")
         val BACKGROUND_SCRIM_ALPHA = floatPreferencesKey("background_scrim_alpha")
+        val USE_SYSTEM_LIVE_WALLPAPER = booleanPreferencesKey("use_system_live_wallpaper")
     }
 
     private val safeDataFlow: Flow<Preferences> = context.dataStore.data
@@ -156,6 +157,10 @@ class GlassCalcPreferences(private val context: Context) {
     val backgroundScrimAlphaFlow: Flow<Float> = safeDataFlow.map { prefs ->
         (prefs[PreferencesKeys.BACKGROUND_SCRIM_ALPHA] ?: DEFAULT_BACKGROUND_SCRIM_ALPHA)
             .coerceIn(0f, MAX_BACKGROUND_SCRIM_ALPHA)
+    }
+
+    val useSystemLiveWallpaperFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
+        prefs[PreferencesKeys.USE_SYSTEM_LIVE_WALLPAPER] ?: false
     }
 
     val widgetAppSettingsFlow: Flow<WidgetAppSettings> = safeDataFlow.map { prefs ->
@@ -332,6 +337,16 @@ class GlassCalcPreferences(private val context: Context) {
         }
     }
 
+    suspend fun setUseSystemLiveWallpaper(enabled: Boolean) {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs[PreferencesKeys.USE_SYSTEM_LIVE_WALLPAPER] = enabled
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
     suspend fun setAngleMode(mode: AngleMode) {
         try {
             context.dataStore.edit { prefs ->
@@ -419,6 +434,7 @@ class GlassCalcPreferences(private val context: Context) {
                 prefs[PreferencesKeys.AUTO_RESULT_ENABLED] = true
                 prefs[PreferencesKeys.APP_ICON] = AppIconOption.CLASSIC.name
                 prefs[PreferencesKeys.BACKGROUND_SCRIM_ALPHA] = DEFAULT_BACKGROUND_SCRIM_ALPHA
+                prefs[PreferencesKeys.USE_SYSTEM_LIVE_WALLPAPER] = false
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e

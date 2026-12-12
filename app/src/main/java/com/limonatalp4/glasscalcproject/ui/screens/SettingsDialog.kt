@@ -1,6 +1,7 @@
 package com.limonatalp4.glasscalcproject.ui.screens
 
 import android.app.StatusBarManager
+import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -89,6 +90,7 @@ import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BasicAlertDialog
@@ -210,6 +212,8 @@ fun SettingsDialog(
     isAccentHexInvalid: Boolean = false,
     currentAppIcon: AppIconOption = AppIconOption.CLASSIC,
     customBackgroundUri: String? = null,
+    useSystemLiveWallpaper: Boolean = false,
+    suggestedBackgroundAccentColor: Int? = null,
     backgroundScrimAlpha: Float = GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA,
     currentLanguage: String,
     effectiveApiLevel: Int,
@@ -227,6 +231,9 @@ fun SettingsDialog(
     onAccentHexChanged: (String) -> Unit = {},
     onSelectAppIcon: (AppIconOption) -> Unit = {},
     onPickBackgroundImage: (Uri) -> Unit = {},
+    onToggleSystemLiveWallpaper: (Boolean) -> Unit = {},
+    onApplySuggestedAccentColor: () -> Unit = {},
+    onDismissSuggestedAccentColor: () -> Unit = {},
     onClearBackgroundImage: () -> Unit = {},
     onBackgroundScrimAlphaChange: (Float) -> Unit = {},
     onSelectAngleMode: (AngleMode) -> Unit,
@@ -544,6 +551,8 @@ fun SettingsDialog(
                                     isAccentHexInvalid = isAccentHexInvalid,
                                     currentAppIcon = selectedAppIconPreview,
                                     customBackgroundUri = customBackgroundUri,
+                                    useSystemLiveWallpaper = useSystemLiveWallpaper,
+                                    suggestedBackgroundAccentColor = suggestedBackgroundAccentColor,
                                     backgroundScrimAlpha = backgroundScrimAlpha,
                                     effectiveApiLevel = effectiveApiLevel,
                                     isTiefschwarz = isTiefschwarz,
@@ -567,6 +576,9 @@ fun SettingsDialog(
                                         onSelectAppIcon(icon)
                                     },
                                     onPickBackgroundImage = onPickBackgroundImage,
+                                    onToggleSystemLiveWallpaper = onToggleSystemLiveWallpaper,
+                                    onApplySuggestedAccentColor = onApplySuggestedAccentColor,
+                                    onDismissSuggestedAccentColor = onDismissSuggestedAccentColor,
                                     onClearBackgroundImage = onClearBackgroundImage,
                                     onBackgroundScrimAlphaChange = onBackgroundScrimAlphaChange,
                                     triggerHaptic = ::triggerHaptic,
@@ -703,6 +715,8 @@ private fun AppearanceSection(
     isAccentHexInvalid: Boolean,
     currentAppIcon: AppIconOption,
     customBackgroundUri: String?,
+    useSystemLiveWallpaper: Boolean = false,
+    suggestedBackgroundAccentColor: Int? = null,
     backgroundScrimAlpha: Float,
     effectiveApiLevel: Int,
     isTiefschwarz: Boolean,
@@ -723,6 +737,9 @@ private fun AppearanceSection(
     onAccentHexChanged: (String) -> Unit,
     onSelectAppIcon: (AppIconOption) -> Unit,
     onPickBackgroundImage: (Uri) -> Unit,
+    onToggleSystemLiveWallpaper: (Boolean) -> Unit = {},
+    onApplySuggestedAccentColor: () -> Unit = {},
+    onDismissSuggestedAccentColor: () -> Unit = {},
     onClearBackgroundImage: () -> Unit,
     onBackgroundScrimAlphaChange: (Float) -> Unit,
     triggerHaptic: () -> Unit,
@@ -978,7 +995,27 @@ private fun AppearanceSection(
                     onPickBackgroundImage(uri)
                 }
             }
-            val hasCustomBg = !customBackgroundUri.isNullOrBlank()
+            val wallpaperMeta = remember(context, useSystemLiveWallpaper) {
+                runCatching {
+                    val wm = WallpaperManager.getInstance(context)
+                    val supported = runCatching { wm.isWallpaperSupported }.getOrDefault(true)
+                    val infoLabel = runCatching {
+                        wm.wallpaperInfo?.loadLabel(context.packageManager)
+                            ?.toString()
+                            ?.trim()
+                            ?.takeIf { it.isNotEmpty() }
+                    }.getOrNull()
+                    supported to infoLabel
+                }.getOrDefault(true to null)
+            }
+            val isWallpaperSupported = wallpaperMeta.first
+            val liveWallpaperLabel = wallpaperMeta.second
+            val supportsLiveWallpaperApi = effectiveApiLevel >= Build.VERSION_CODES.S
+            val canUseLiveWallpaper = supportsLiveWallpaperApi && isWallpaperSupported
+            val isLiveWallpaperActive = useSystemLiveWallpaper && supportsLiveWallpaperApi
+            val hasCustomBg = !isLiveWallpaperActive && !customBackgroundUri.isNullOrBlank()
+            val hasActiveCustomLayer = hasCustomBg || isLiveWallpaperActive
+
             var sliderScrim by remember(backgroundScrimAlpha) {
                 mutableFloatStateOf(
                     backgroundScrimAlpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
@@ -1061,7 +1098,7 @@ private fun AppearanceSection(
                                 )
                             } else {
                                 Icon(
-                                    imageVector = Icons.Default.Image,
+                                    imageVector = if (isLiveWallpaperActive) Icons.Default.Wallpaper else Icons.Default.Image,
                                     contentDescription = stringResource(R.string.bg_image_preview_desc),
                                     tint = colorScheme.primary,
                                     modifier = Modifier.size(22.dp)
@@ -1070,16 +1107,24 @@ private fun AppearanceSection(
                         }
 
                         Column(modifier = Modifier.weight(1f)) {
+                            val statusText = when {
+                                isLiveWallpaperActive && liveWallpaperLabel != null ->
+                                    stringResource(R.string.bg_live_wallpaper_active_named, liveWallpaperLabel)
+                                isLiveWallpaperActive ->
+                                    stringResource(R.string.bg_live_wallpaper_active)
+                                hasCustomBg ->
+                                    stringResource(R.string.bg_image_status_custom)
+                                else ->
+                                    stringResource(R.string.bg_image_status_default)
+                            }
                             Text(
-                                text = stringResource(
-                                    if (hasCustomBg) R.string.bg_image_status_custom else R.string.bg_image_status_default
-                                ),
+                                text = statusText,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colorScheme.primary,
                                 modifier = Modifier.testTag("text_background_image_status")
                             )
-                            if (hasCustomBg) {
+                            if (hasActiveCustomLayer) {
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = "${stringResource(R.string.bg_image_scrim_label)}: ${
@@ -1094,8 +1139,183 @@ private fun AppearanceSection(
                     }
                 }
 
+                SettingsGlassCard(
+                    glassProps = glassProps,
+                    shape = GlassDialogDefaults.NestedPanelShape,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = 14.dp,
+                        vertical = 10.dp
+                    ),
+                    modifier = Modifier.testTag("card_system_live_wallpaper")
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.bg_live_wallpaper_title),
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (canUseLiveWallpaper) {
+                                        colorScheme.primary
+                                    } else {
+                                        colorScheme.primary.copy(alpha = 0.45f)
+                                    }
+                                )
+                                Text(
+                                    text = stringResource(R.string.bg_live_wallpaper_desc),
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 15.sp,
+                                    color = if (canUseLiveWallpaper) {
+                                        colorScheme.primary.copy(alpha = 0.85f)
+                                    } else {
+                                        colorScheme.primary.copy(alpha = 0.40f)
+                                    }
+                                )
+                            }
+                            Switch(
+                                checked = isLiveWallpaperActive,
+                                onCheckedChange = if (canUseLiveWallpaper) {
+                                    { checked ->
+                                        triggerHaptic()
+                                        onToggleSystemLiveWallpaper(checked)
+                                    }
+                                } else {
+                                    null
+                                },
+                                enabled = canUseLiveWallpaper,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = colorScheme.onPrimary,
+                                    checkedTrackColor = colorScheme.primary,
+                                    uncheckedThumbColor = colorScheme.outline,
+                                    uncheckedTrackColor = colorScheme.surfaceVariant,
+                                    disabledCheckedThumbColor = colorScheme.onSurface.copy(alpha = 0.38f),
+                                    disabledCheckedTrackColor = colorScheme.surfaceVariant.copy(alpha = 0.38f),
+                                    disabledUncheckedThumbColor = colorScheme.outline.copy(alpha = 0.38f),
+                                    disabledUncheckedTrackColor = colorScheme.surfaceVariant.copy(alpha = 0.24f)
+                                ),
+                                modifier = Modifier.testTag("switch_system_live_wallpaper")
+                            )
+                        }
+                        if (!supportsLiveWallpaperApi) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.bg_live_wallpaper_unsupported, effectiveApiLevel),
+                                fontSize = 11.5.sp,
+                                color = colorScheme.error,
+                                modifier = Modifier.testTag("text_live_wallpaper_unsupported")
+                            )
+                        }
+                    }
+                }
+
                 AnimatedVisibility(
-                    visible = hasCustomBg,
+                    visible = suggestedBackgroundAccentColor != null && !isLiveWallpaperActive,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    val suggestedColor = suggestedBackgroundAccentColor ?: return@AnimatedVisibility
+                    val hexLabel = CalculatorViewModel.formatAccentHex(suggestedColor)
+                    SettingsGlassCard(
+                        glassProps = glassProps,
+                        shape = GlassDialogDefaults.NestedPanelShape,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = 14.dp,
+                            vertical = 12.dp
+                        ),
+                        modifier = Modifier.testTag("card_palette_accent_suggestion")
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(suggestedColor))
+                                        .border(1.5.dp, glassProps.buttonBorderColor, CircleShape)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.bg_palette_suggestion_title),
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colorScheme.primary
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.bg_palette_suggestion_desc, hexLabel),
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 15.sp,
+                                        color = colorScheme.primary.copy(alpha = 0.85f)
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        triggerHaptic()
+                                        onDismissSuggestedAccentColor()
+                                    },
+                                    shape = RoundedCornerShape(percent = 50),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("btn_dismiss_palette_accent")
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.bg_palette_btn_dismiss),
+                                        fontSize = 12.5.sp,
+                                        color = colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Button(
+                                    onClick = {
+                                        triggerHaptic()
+                                        onApplySuggestedAccentColor()
+                                    },
+                                    shape = RoundedCornerShape(percent = 50),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colorScheme.primary,
+                                        contentColor = colorScheme.onPrimary
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("btn_apply_palette_accent")
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.bg_palette_btn_apply),
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = hasActiveCustomLayer,
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut()
                 ) {
@@ -1181,10 +1401,10 @@ private fun AppearanceSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = GlassDialogDefaults.PrimaryActionButtonHeight)
-                        .pressScale(resetInteraction, enabled = hasCustomBg)
+                        .pressScale(resetInteraction, enabled = hasActiveCustomLayer)
                         .testTag("btn_reset_background_image"),
                     shape = GlassDialogDefaults.PrimaryActionButtonShape,
-                    customBgColor = if (hasCustomBg) {
+                    customBgColor = if (hasActiveCustomLayer) {
                         colorScheme.surfaceVariant.copy(alpha = 0.45f)
                     } else {
                         colorScheme.surfaceVariant.copy(alpha = 0.22f)
@@ -1194,7 +1414,7 @@ private fun AppearanceSection(
                         triggerHaptic()
                         onClearBackgroundImage()
                     },
-                    enabled = hasCustomBg,
+                    enabled = hasActiveCustomLayer,
                     role = Role.Button,
                     interactionSource = resetInteraction
                 ) {
@@ -1206,7 +1426,7 @@ private fun AppearanceSection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        val resetTint = if (hasCustomBg) {
+                        val resetTint = if (hasActiveCustomLayer) {
                             colorScheme.primary
                         } else {
                             colorScheme.onSurfaceVariant.copy(alpha = 0.40f)
@@ -2630,22 +2850,24 @@ private fun DeveloperOptionsSection(
                                                 maxLines = 1
                                             )
                                         }
-                                        Button(
-                                            onClick = {
-                                                triggerHaptic()
-                                                onTestCrashProtection()
-                                            },
-                                            shape = RoundedCornerShape(percent = 50),
-                                            colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("btn_test_crash_protection")
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.dev_btn_crash_test),
-                                                fontSize = 11.sp,
-                                                maxLines = 1
-                                            )
+                                        if (BuildConfig.DEBUG) {
+                                            Button(
+                                                onClick = {
+                                                    triggerHaptic()
+                                                    onTestCrashProtection()
+                                                },
+                                                shape = RoundedCornerShape(percent = 50),
+                                                colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .testTag("btn_test_crash_protection")
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.dev_btn_crash_test),
+                                                    fontSize = 11.sp,
+                                                    maxLines = 1
+                                                )
+                                            }
                                         }
                                     }
                                 }

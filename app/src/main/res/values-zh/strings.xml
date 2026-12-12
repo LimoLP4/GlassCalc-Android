@@ -628,11 +628,11 @@
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">由 Frankfurter API 提供的实时汇率</string>
     <string name="info_oss_frankfurter_license">许可协议: Open Source (MIT) - Free to use（欧洲央行参考汇率）</string>
-    <string name="currency_api_disclaimer">提示：实时汇率通过外部 Frankfurter API (frankfurter.app) 获取。</string>
+    <string name="currency_api_disclaimer">提示：实时汇率通过外部 Frankfurter API (api.frankfurter.dev) 获取。</string>
 
-    <!-- v1.4.1: Custom Background Image & Scrim -->
-    <string name="bg_image_accordion_title">背景图片</string>
-    <string name="bg_image_desc">从相册选择自定义背景图片。Liquid-Glass 模糊效果仍将在其上方保持激活。</string>
+    <!-- v1.4.1: Custom Background, Live Wallpaper, Palette & Shortcuts -->
+    <string name="bg_image_accordion_title">背景</string>
+    <string name="bg_image_desc">从相册选择图片，或使用系统动态壁纸。Liquid-Glass 模糊效果仍保持激活。</string>
     <string name="bg_image_status_custom">自定义背景已启用</string>
     <string name="bg_image_status_default">默认渐变已启用</string>
     <string name="bg_image_btn_select">选择图片</string>
@@ -640,5 +640,20 @@
     <string name="bg_image_scrim_label">遮罩不透明度</string>
     <string name="bg_image_scrim_percent">%d%%</string>
     <string name="bg_image_preview_desc">背景图片预览</string>
-    <string name="settings_keywords_bg_image">背景,图片,壁纸,照片,相册,background,wallpaper,image,scrim</string>
+    <string name="bg_live_wallpaper_title">使用系统动态壁纸</string>
+    <string name="bg_live_wallpaper_desc">在 Liquid-Glass 效果背后显示系统或动态壁纸。</string>
+    <string name="bg_live_wallpaper_unsupported">需要 Android 12+ (API 31) – 当前：API %d。</string>
+    <string name="bg_live_wallpaper_active">系统动态壁纸已启用</string>
+    <string name="bg_live_wallpaper_active_named">动态壁纸：%s</string>
+    <string name="bg_palette_suggestion_title">已检测到主色调</string>
+    <string name="bg_palette_suggestion_desc">是否将提取的颜色 (%s) 设为新强调色？</string>
+    <string name="bg_palette_btn_apply">应用</string>
+    <string name="bg_palette_btn_dismiss">忽略</string>
+    <string name="shortcut_converter_short">单位换算</string>
+    <string name="shortcut_converter_long">单位换算</string>
+    <string name="shortcut_graph_short">函数图像</string>
+    <string name="shortcut_graph_long">函数图像</string>
+    <string name="shortcut_currency_short">汇率换算</string>
+    <string name="shortcut_currency_long">汇率换算</string>
+    <string name="settings_keywords_bg_image">背景,图片,壁纸,动态壁纸,照片,相册,palette,background,wallpaper,live,image,scrim</string>
 </resources>

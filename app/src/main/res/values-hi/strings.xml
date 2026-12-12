@@ -628,11 +628,11 @@
     <string name="info_oss_frankfurter_title">Frankfurter API</string>
     <string name="info_frankfurter_desc">Frankfurter API द्वारा प्रदान की गई लाइव विनिमय दरें</string>
     <string name="info_oss_frankfurter_license">लाइसेंस: Open Source (MIT) - Free to use (ECB संदर्भ दरें)</string>
-    <string name="currency_api_disclaimer">नोट: लाइव विनिमय दरें बाहरी Frankfurter API (frankfurter.app) से प्राप्त की जाती हैं।</string>
+    <string name="currency_api_disclaimer">नोट: लाइव विनिमय दरें बाहरी Frankfurter API (api.frankfurter.dev) से प्राप्त की जाती हैं।</string>
 
-    <!-- v1.4.1: Custom Background Image & Scrim -->
-    <string name="bg_image_accordion_title">पृष्ठभूमि छवि</string>
-    <string name="bg_image_desc">अपनी गैलरी से एक कस्टम छवि चुनें। इसके ऊपर Liquid-Glass ब्लर सक्रिय रहता है।</string>
+    <!-- v1.4.1: Custom Background, Live Wallpaper, Palette & Shortcuts -->
+    <string name="bg_image_accordion_title">पृष्ठभूमि</string>
+    <string name="bg_image_desc">अपनी गैलरी से छवि चुनें या सिस्टम लाइव वॉलपेपर का उपयोग करें। Liquid-Glass ब्लर सक्रिय रहता है।</string>
     <string name="bg_image_status_custom">कस्टम पृष्ठभूमि सक्रिय</string>
     <string name="bg_image_status_default">डिफ़ॉल्ट ग्रेडिएंट सक्रिय</string>
     <string name="bg_image_btn_select">छवि चुनें</string>
@@ -640,5 +640,20 @@
     <string name="bg_image_scrim_label">स्क्रिम अपारदर्शिता</string>
     <string name="bg_image_scrim_percent">%d%%</string>
     <string name="bg_image_preview_desc">पृष्ठभूमि छवि पूर्वावलोकन</string>
-    <string name="settings_keywords_bg_image">पृष्ठभूमि,छवि,फोटो,वॉलपेपर,background,wallpaper,image,photo,scrim</string>
+    <string name="bg_live_wallpaper_title">सिस्टम लाइव वॉलपेपर उपयोग करें</string>
+    <string name="bg_live_wallpaper_desc">Liquid-Glass प्रभाव के पीछे आपका सक्रिय सिस्टम या लाइव वॉलपेपर दिखाता है।</string>
+    <string name="bg_live_wallpaper_unsupported">Android 12+ (API 31) आवश्यक – सक्रिय: API %d.</string>
+    <string name="bg_live_wallpaper_active">सिस्टम लाइव वॉलपेपर सक्रिय</string>
+    <string name="bg_live_wallpaper_active_named">लाइव वॉलपेपर: %s</string>
+    <string name="bg_palette_suggestion_title">मुख्य रंग पहचाना गया</string>
+    <string name="bg_palette_suggestion_desc">निकाले गए रंग (%s) को एक्सेंट रंग के रूप में लागू करें?</string>
+    <string name="bg_palette_btn_apply">लागू करें</string>
+    <string name="bg_palette_btn_dismiss">खारिज करें</string>
+    <string name="shortcut_converter_short">इकाइयाँ</string>
+    <string name="shortcut_converter_long">इकाई परिवर्तक</string>
+    <string name="shortcut_graph_short">ग्राफ़</string>
+    <string name="shortcut_graph_long">फ़ंक्शन ग्राफ़</string>
+    <string name="shortcut_currency_short">मुद्रा</string>
+    <string name="shortcut_currency_long">मुद्रा परिवर्तक</string>
+    <string name="settings_keywords_bg_image">पृष्ठभूमि,छवि,फोटो,वॉलपेपर,live,palette,background,wallpaper,image,photo,scrim</string>
 </resources>
