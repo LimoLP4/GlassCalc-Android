@@ -629,4 +629,16 @@
     <string name="info_frankfurter_desc">Актуальные курсы валют предоставляются через Frankfurter API</string>
     <string name="info_oss_frankfurter_license">Лицензия: Open Source (MIT) - Free to use (курсы ЕЦБ)</string>
     <string name="currency_api_disclaimer">Примечание: Курсы валют загружаются через внешний API Frankfurter (frankfurter.app).</string>
+
+    <!-- v1.4.1: Custom Background Image & Scrim -->
+    <string name="bg_image_accordion_title">Фоновое изображение</string>
+    <string name="bg_image_desc">Выберите изображение из галереи. Эффект размытия Liquid-Glass останется активным поверх фото.</string>
+    <string name="bg_image_status_custom">Свой фон активен</string>
+    <string name="bg_image_status_default">Стандартный градиент активен</string>
+    <string name="bg_image_btn_select">Выбрать изображение</string>
+    <string name="bg_image_btn_default">Стандартный фон</string>
+    <string name="bg_image_scrim_label">Затемнение фона</string>
+    <string name="bg_image_scrim_percent">%d%%</string>
+    <string name="bg_image_preview_desc">Предпросмотр фонового изображения</string>
+    <string name="settings_keywords_bg_image">фон,изображение,обои,фото,галерея,background,wallpaper,image,scrim</string>
 </resources>

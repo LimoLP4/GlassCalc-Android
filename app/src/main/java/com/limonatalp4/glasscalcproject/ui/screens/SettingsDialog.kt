@@ -4,8 +4,12 @@ import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -78,10 +82,12 @@ import androidx.compose.material.icons.filled.DashboardCustomize
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -159,11 +165,14 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.graphics.ColorUtils
 import androidx.window.core.layout.WindowSizeClass
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.limonatalp4.glasscalcproject.data.model.AccentColorOption
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.model.Language
+import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.BuildConfig
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.ui.components.DialogAnimatedContent
@@ -200,6 +209,8 @@ fun SettingsDialog(
     accentHexInput: String = "",
     isAccentHexInvalid: Boolean = false,
     currentAppIcon: AppIconOption = AppIconOption.CLASSIC,
+    customBackgroundUri: String? = null,
+    backgroundScrimAlpha: Float = GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA,
     currentLanguage: String,
     effectiveApiLevel: Int,
     currentAngleMode: AngleMode,
@@ -215,6 +226,9 @@ fun SettingsDialog(
     onSelectAccentColor: (Int?, Int?) -> Unit = { _, _ -> },
     onAccentHexChanged: (String) -> Unit = {},
     onSelectAppIcon: (AppIconOption) -> Unit = {},
+    onPickBackgroundImage: (Uri) -> Unit = {},
+    onClearBackgroundImage: () -> Unit = {},
+    onBackgroundScrimAlphaChange: (Float) -> Unit = {},
     onSelectAngleMode: (AngleMode) -> Unit,
     onSetSimulatedApi: (Boolean, Int) -> Unit,
     onToggleHapticFeedback: (Boolean) -> Unit,
@@ -251,6 +265,7 @@ fun SettingsDialog(
     var themeAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var accentColorAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var appIconAccordionOpen by rememberSaveable { mutableStateOf(false) }
+    var backgroundAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var qsTileAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var angleModeAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var languageAccordionOpen by rememberSaveable { mutableStateOf(false) }
@@ -444,7 +459,7 @@ fun SettingsDialog(
                         val currentIsSearchActive by rememberUpdatedState(isSearchActive)
                         val currentHapticEnabled by rememberUpdatedState(hapticFeedbackEnabled)
                         val currentHapticIntensity by rememberUpdatedState(hapticIntensity)
-                        val handleTabSelect = remember {
+                        val handleTabSelect = remember(context, view) {
                             { index: Int ->
                                 HapticUtil.performAppHaptic(
                                     context,
@@ -528,6 +543,8 @@ fun SettingsDialog(
                                     accentHexInput = accentHexInput,
                                     isAccentHexInvalid = isAccentHexInvalid,
                                     currentAppIcon = selectedAppIconPreview,
+                                    customBackgroundUri = customBackgroundUri,
+                                    backgroundScrimAlpha = backgroundScrimAlpha,
                                     effectiveApiLevel = effectiveApiLevel,
                                     isTiefschwarz = isTiefschwarz,
                                     colorScheme = colorScheme,
@@ -535,10 +552,12 @@ fun SettingsDialog(
                                     themeAccordionOpen = isSearchActive || themeAccordionOpen,
                                     accentColorAccordionOpen = isSearchActive || accentColorAccordionOpen,
                                     appIconAccordionOpen = isSearchActive || appIconAccordionOpen,
+                                    backgroundAccordionOpen = isSearchActive || backgroundAccordionOpen,
                                     qsTileAccordionOpen = isSearchActive || qsTileAccordionOpen,
                                     onToggleThemeAccordion = { themeAccordionOpen = !themeAccordionOpen },
                                     onToggleAccentColorAccordion = { accentColorAccordionOpen = !accentColorAccordionOpen },
                                     onToggleAppIconAccordion = { appIconAccordionOpen = !appIconAccordionOpen },
+                                    onToggleBackgroundAccordion = { backgroundAccordionOpen = !backgroundAccordionOpen },
                                     onToggleQsTileAccordion = { qsTileAccordionOpen = !qsTileAccordionOpen },
                                     onSelectTheme = onSelectTheme,
                                     onSelectAccentColor = onSelectAccentColor,
@@ -547,11 +566,15 @@ fun SettingsDialog(
                                         selectedAppIconPreview = icon
                                         onSelectAppIcon(icon)
                                     },
+                                    onPickBackgroundImage = onPickBackgroundImage,
+                                    onClearBackgroundImage = onClearBackgroundImage,
+                                    onBackgroundScrimAlphaChange = onBackgroundScrimAlphaChange,
                                     triggerHaptic = ::triggerHaptic,
                                     visibleThemes = searchVisibility.matchingThemes,
                                     showAccentColorCard = searchVisibility.showAccentColorCard && !glassProps.isMaterialYou,
                                     isMaterialYouActive = glassProps.isMaterialYou,
                                     visibleAppIcons = searchVisibility.matchingAppIcons,
+                                    showBackgroundImageCard = searchVisibility.showBackgroundImageCard,
                                     showQsTileCard = searchVisibility.showQsTileCard
                                 )
                                 1 -> UnitsSection(
@@ -679,6 +702,8 @@ private fun AppearanceSection(
     accentHexInput: String,
     isAccentHexInvalid: Boolean,
     currentAppIcon: AppIconOption,
+    customBackgroundUri: String?,
+    backgroundScrimAlpha: Float,
     effectiveApiLevel: Int,
     isTiefschwarz: Boolean,
     colorScheme: androidx.compose.material3.ColorScheme,
@@ -686,20 +711,26 @@ private fun AppearanceSection(
     themeAccordionOpen: Boolean,
     accentColorAccordionOpen: Boolean,
     appIconAccordionOpen: Boolean,
+    backgroundAccordionOpen: Boolean,
     qsTileAccordionOpen: Boolean,
     onToggleThemeAccordion: () -> Unit,
     onToggleAccentColorAccordion: () -> Unit,
     onToggleAppIconAccordion: () -> Unit,
+    onToggleBackgroundAccordion: () -> Unit,
     onToggleQsTileAccordion: () -> Unit,
     onSelectTheme: (AppTheme) -> Unit,
     onSelectAccentColor: (Int?, Int?) -> Unit,
     onAccentHexChanged: (String) -> Unit,
     onSelectAppIcon: (AppIconOption) -> Unit,
+    onPickBackgroundImage: (Uri) -> Unit,
+    onClearBackgroundImage: () -> Unit,
+    onBackgroundScrimAlphaChange: (Float) -> Unit,
     triggerHaptic: () -> Unit,
     visibleThemes: List<AppTheme> = AppTheme.entries,
     showAccentColorCard: Boolean = true,
     isMaterialYouActive: Boolean = false,
     visibleAppIcons: List<AppIconOption> = AppIconOption.entries,
+    showBackgroundImageCard: Boolean = true,
     showQsTileCard: Boolean = true
 ) {
     val context = LocalContext.current
@@ -935,6 +966,267 @@ private fun AppearanceSection(
                         },
                         glassProps = glassProps
                     )
+                }
+            }
+        }
+
+        if (showBackgroundImageCard) {
+            val photoPickerLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.PickVisualMedia()
+            ) { uri ->
+                if (uri != null) {
+                    onPickBackgroundImage(uri)
+                }
+            }
+            val hasCustomBg = !customBackgroundUri.isNullOrBlank()
+            var sliderScrim by remember(backgroundScrimAlpha) {
+                mutableFloatStateOf(
+                    backgroundScrimAlpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
+                )
+            }
+            var lastHapticBucket by remember(backgroundScrimAlpha) {
+                mutableIntStateOf((backgroundScrimAlpha * 20f).roundToInt())
+            }
+
+            SettingsAccordionCard(
+                title = stringResource(id = R.string.bg_image_accordion_title),
+                expanded = backgroundAccordionOpen,
+                onToggle = onToggleBackgroundAccordion,
+                isTiefschwarz = isTiefschwarz,
+                colorScheme = colorScheme,
+                glassProps = glassProps,
+                triggerHaptic = triggerHaptic,
+                cardTestTag = "card_background_image_accordion",
+                toggleButtonTestTag = "btn_toggle_background_image_accordion",
+                chevronLabel = "bg_image_chevron_rotation"
+            ) {
+                Text(
+                    text = stringResource(R.string.bg_image_desc),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = colorScheme.primary
+                )
+
+                SettingsGlassCard(
+                    glassProps = glassProps,
+                    shape = GlassDialogDefaults.NestedPanelShape,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        horizontal = 12.dp,
+                        vertical = 10.dp
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        val previewShape = RoundedCornerShape(14.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(previewShape)
+                                .border(glassProps.containerBorderStroke, previewShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            colorScheme.primary.copy(alpha = 0.35f),
+                                            colorScheme.tertiary.copy(alpha = 0.25f)
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (hasCustomBg) {
+                                val previewRequest = remember(context, customBackgroundUri) {
+                                    ImageRequest.Builder(context)
+                                        .data(customBackgroundUri)
+                                        .crossfade(true)
+                                        .build()
+                                }
+                                AsyncImage(
+                                    model = previewRequest,
+                                    contentDescription = stringResource(R.string.bg_image_preview_desc),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                val previewScrimColor = if (glassProps.isDark) {
+                                    Color.Black.copy(alpha = sliderScrim)
+                                } else {
+                                    colorScheme.surface.copy(alpha = sliderScrim)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(previewScrimColor)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Image,
+                                    contentDescription = stringResource(R.string.bg_image_preview_desc),
+                                    tint = colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(
+                                    if (hasCustomBg) R.string.bg_image_status_custom else R.string.bg_image_status_default
+                                ),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.primary,
+                                modifier = Modifier.testTag("text_background_image_status")
+                            )
+                            if (hasCustomBg) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "${stringResource(R.string.bg_image_scrim_label)}: ${
+                                        stringResource(R.string.bg_image_scrim_percent, (sliderScrim * 100f).roundToInt())
+                                    }",
+                                    fontSize = 11.5.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = colorScheme.primary.copy(alpha = 0.85f)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = hasCustomBg,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    val sliderPillShape = RoundedCornerShape(24.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(sliderPillShape)
+                            .background(colorScheme.surfaceVariant.copy(alpha = 0.30f))
+                            .border(glassProps.containerBorderStroke, shape = sliderPillShape)
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.bg_image_scrim_label),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.primary
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.bg_image_scrim_percent,
+                                    (sliderScrim * 100f).roundToInt()
+                                ),
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = colorScheme.primary,
+                                modifier = Modifier.testTag("text_background_scrim_percent")
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        Slider(
+                            value = sliderScrim,
+                            onValueChange = { newValue ->
+                                val clamped = newValue.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
+                                sliderScrim = clamped
+                                onBackgroundScrimAlphaChange(clamped)
+                                val bucket = (clamped * 20f).roundToInt()
+                                if (bucket != lastHapticBucket) {
+                                    lastHapticBucket = bucket
+                                    triggerHaptic()
+                                }
+                            },
+                            onValueChangeFinished = {
+                                onBackgroundScrimAlphaChange(
+                                    sliderScrim.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
+                                )
+                            },
+                            valueRange = 0f..GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA,
+                            colors = SliderDefaults.colors(
+                                thumbColor = colorScheme.primary,
+                                activeTrackColor = colorScheme.primary,
+                                inactiveTrackColor = colorScheme.onSurface.copy(alpha = 0.14f)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("slider_background_scrim")
+                        )
+                    }
+                }
+
+                GlassPrimaryActionPillButton(
+                    text = stringResource(R.string.bg_image_btn_select),
+                    icon = Icons.Default.Image,
+                    onClick = {
+                        triggerHaptic()
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    testTag = "btn_pick_background_image"
+                )
+
+                val resetInteraction = remember { MutableInteractionSource() }
+                GlassSurface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = GlassDialogDefaults.PrimaryActionButtonHeight)
+                        .pressScale(resetInteraction, enabled = hasCustomBg)
+                        .testTag("btn_reset_background_image"),
+                    shape = GlassDialogDefaults.PrimaryActionButtonShape,
+                    customBgColor = if (hasCustomBg) {
+                        colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                    } else {
+                        colorScheme.surfaceVariant.copy(alpha = 0.22f)
+                    },
+                    borderStroke = glassProps.containerBorderStroke,
+                    onClick = {
+                        triggerHaptic()
+                        onClearBackgroundImage()
+                    },
+                    enabled = hasCustomBg,
+                    role = Role.Button,
+                    interactionSource = resetInteraction
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = GlassDialogDefaults.PrimaryActionButtonHeight)
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        val resetTint = if (hasCustomBg) {
+                            colorScheme.primary
+                        } else {
+                            colorScheme.onSurfaceVariant.copy(alpha = 0.40f)
+                        }
+                        Icon(
+                            imageVector = Icons.Default.Restore,
+                            contentDescription = null,
+                            tint = resetTint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.bg_image_btn_default),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = resetTint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

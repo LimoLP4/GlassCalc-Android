@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -42,6 +43,8 @@ class GlassCalcPreferences(private val context: Context) {
         val CUSTOM_ACCENT_COLOR = intPreferencesKey("custom_accent_color")
         val RECENT_ACCENT_COLORS = stringPreferencesKey("recent_accent_colors")
         val CACHED_CURRENCY_RATES = stringPreferencesKey("cached_currency_rates")
+        val CUSTOM_BACKGROUND_URI = stringPreferencesKey("custom_background_uri")
+        val BACKGROUND_SCRIM_ALPHA = floatPreferencesKey("background_scrim_alpha")
     }
 
     private val safeDataFlow: Flow<Preferences> = context.dataStore.data
@@ -144,6 +147,15 @@ class GlassCalcPreferences(private val context: Context) {
     val cachedCurrencyRatesFlow: Flow<CachedCurrencyRates?> = safeDataFlow.map { prefs ->
         val raw = prefs[PreferencesKeys.CACHED_CURRENCY_RATES] ?: return@map null
         parseCurrencyRatesJson(raw)
+    }
+
+    val customBackgroundUriFlow: Flow<String?> = safeDataFlow.map { prefs ->
+        prefs[PreferencesKeys.CUSTOM_BACKGROUND_URI]?.takeIf { it.isNotBlank() }
+    }
+
+    val backgroundScrimAlphaFlow: Flow<Float> = safeDataFlow.map { prefs ->
+        (prefs[PreferencesKeys.BACKGROUND_SCRIM_ALPHA] ?: DEFAULT_BACKGROUND_SCRIM_ALPHA)
+            .coerceIn(0f, MAX_BACKGROUND_SCRIM_ALPHA)
     }
 
     val widgetAppSettingsFlow: Flow<WidgetAppSettings> = safeDataFlow.map { prefs ->
@@ -295,6 +307,31 @@ class GlassCalcPreferences(private val context: Context) {
         }
     }
 
+    suspend fun setCustomBackgroundUri(uriString: String?) {
+        try {
+            context.dataStore.edit { prefs ->
+                val cleaned = uriString?.trim()?.takeIf { it.isNotEmpty() }
+                if (cleaned == null) {
+                    prefs.remove(PreferencesKeys.CUSTOM_BACKGROUND_URI)
+                } else {
+                    prefs[PreferencesKeys.CUSTOM_BACKGROUND_URI] = cleaned
+                }
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
+    suspend fun setBackgroundScrimAlpha(alpha: Float) {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs[PreferencesKeys.BACKGROUND_SCRIM_ALPHA] = alpha.coerceIn(0f, MAX_BACKGROUND_SCRIM_ALPHA)
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
     suspend fun setAngleMode(mode: AngleMode) {
         try {
             context.dataStore.edit { prefs ->
@@ -381,10 +418,16 @@ class GlassCalcPreferences(private val context: Context) {
                 prefs[PreferencesKeys.HAPTIC_INTENSITY] = 5
                 prefs[PreferencesKeys.AUTO_RESULT_ENABLED] = true
                 prefs[PreferencesKeys.APP_ICON] = AppIconOption.CLASSIC.name
+                prefs[PreferencesKeys.BACKGROUND_SCRIM_ALPHA] = DEFAULT_BACKGROUND_SCRIM_ALPHA
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
         }
+    }
+
+    companion object {
+        const val DEFAULT_BACKGROUND_SCRIM_ALPHA: Float = 0.35f
+        const val MAX_BACKGROUND_SCRIM_ALPHA: Float = 0.85f
     }
 
     private fun parseHistoryJson(jsonStr: String): List<CalculationHistoryItem> {

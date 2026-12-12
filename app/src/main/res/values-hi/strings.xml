@@ -629,4 +629,16 @@
     <string name="info_frankfurter_desc">Frankfurter API द्वारा प्रदान की गई लाइव विनिमय दरें</string>
     <string name="info_oss_frankfurter_license">लाइसेंस: Open Source (MIT) - Free to use (ECB संदर्भ दरें)</string>
     <string name="currency_api_disclaimer">नोट: लाइव विनिमय दरें बाहरी Frankfurter API (frankfurter.app) से प्राप्त की जाती हैं।</string>
+
+    <!-- v1.4.1: Custom Background Image & Scrim -->
+    <string name="bg_image_accordion_title">पृष्ठभूमि छवि</string>
+    <string name="bg_image_desc">अपनी गैलरी से एक कस्टम छवि चुनें। इसके ऊपर Liquid-Glass ब्लर सक्रिय रहता है।</string>
+    <string name="bg_image_status_custom">कस्टम पृष्ठभूमि सक्रिय</string>
+    <string name="bg_image_status_default">डिफ़ॉल्ट ग्रेडिएंट सक्रिय</string>
+    <string name="bg_image_btn_select">छवि चुनें</string>
+    <string name="bg_image_btn_default">डिफ़ॉल्ट पृष्ठभूमि</string>
+    <string name="bg_image_scrim_label">स्क्रिम अपारदर्शिता</string>
+    <string name="bg_image_scrim_percent">%d%%</string>
+    <string name="bg_image_preview_desc">पृष्ठभूमि छवि पूर्वावलोकन</string>
+    <string name="settings_keywords_bg_image">पृष्ठभूमि,छवि,फोटो,वॉलपेपर,background,wallpaper,image,photo,scrim</string>
 </resources>

@@ -629,4 +629,16 @@
     <string name="info_frankfurter_desc">Frankfurter API vo\' Huch De\' chu\' noblu\'</string>
     <string name="info_oss_frankfurter_license">chaw\': Open Source (MIT) - Free to use</string>
     <string name="currency_api_disclaimer">qIm: Huch De\' Frankfurter API (frankfurter.app) vo\' laDlu\'.</string>
+
+    <!-- v1.4.1: Custom Background Image & Scrim -->
+    <string name="bg_image_accordion_title">mIlloq</string>
+    <string name="bg_image_desc">mIlloq yIwIv. Liquid-Glass blur QaplaH.</string>
+    <string name="bg_image_status_custom">mIlloq chu\' Qap</string>
+    <string name="bg_image_status_default">motlh gradient Qap</string>
+    <string name="bg_image_btn_select">mIlloq yIwIv</string>
+    <string name="bg_image_btn_default">motlh mIlloq</string>
+    <string name="bg_image_scrim_label">So\'wI\' HoS</string>
+    <string name="bg_image_scrim_percent">%d%%</string>
+    <string name="bg_image_preview_desc">mIlloq legh</string>
+    <string name="settings_keywords_bg_image">mIlloq,background,wallpaper,image,hintergrund,scrim</string>
 </resources>

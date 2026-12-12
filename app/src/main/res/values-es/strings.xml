@@ -629,4 +629,16 @@
     <string name="info_frankfurter_desc">Tipos de cambio en directo proporcionados por Frankfurter API</string>
     <string name="info_oss_frankfurter_license">Licencia: Open Source (MIT) - Free to use (tipos BCE)</string>
     <string name="currency_api_disclaimer">Aviso: Los tipos de cambio se obtienen de la API externa Frankfurter (frankfurter.app).</string>
+
+    <!-- v1.4.1: Custom Background Image & Scrim -->
+    <string name="bg_image_accordion_title">Imagen de fondo</string>
+    <string name="bg_image_desc">Elige una imagen personalizada de tu galería. El desenfoque Liquid-Glass sigue activo encima.</string>
+    <string name="bg_image_status_custom">Fondo personalizado activo</string>
+    <string name="bg_image_status_default">Degradado predeterminado activo</string>
+    <string name="bg_image_btn_select">Elegir imagen</string>
+    <string name="bg_image_btn_default">Fondo predeterminado</string>
+    <string name="bg_image_scrim_label">Opacidad del velo</string>
+    <string name="bg_image_scrim_percent">%d%%</string>
+    <string name="bg_image_preview_desc">Vista previa de la imagen de fondo</string>
+    <string name="settings_keywords_bg_image">fondo,imagen,foto,galería,wallpaper,background,image,scrim,opacidad</string>
 </resources>

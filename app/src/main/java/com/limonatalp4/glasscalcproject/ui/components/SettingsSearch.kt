@@ -79,6 +79,7 @@ data class SettingsSearchVisibility(
     val matchingThemes: List<AppTheme>,
     val showAccentColorCard: Boolean = true,
     val matchingAppIcons: List<AppIconOption> = AppIconOption.entries,
+    val showBackgroundImageCard: Boolean = true,
     val showQsTileCard: Boolean = true,
     val showDegCard: Boolean,
     val showRadCard: Boolean,
@@ -101,7 +102,11 @@ data class SettingsSearchVisibility(
     val bestTabIndex: Int? = null
 ) {
     val hasAnyAppearanceMatch: Boolean
-        get() = matchingThemes.isNotEmpty() || showAccentColorCard || matchingAppIcons.isNotEmpty() || showQsTileCard
+        get() = matchingThemes.isNotEmpty() ||
+            showAccentColorCard ||
+            matchingAppIcons.isNotEmpty() ||
+            showBackgroundImageCard ||
+            showQsTileCard
 
     val hasAnyUnitsMatch: Boolean
         get() = showDegCard || showRadCard
@@ -176,6 +181,7 @@ fun rememberSettingsSearchVisibility(
             matchingThemes = AppTheme.entries,
             showAccentColorCard = !isMaterialYouActive,
             matchingAppIcons = AppIconOption.entries,
+            showBackgroundImageCard = true,
             showQsTileCard = true,
             showDegCard = true,
             showRadCard = true,
@@ -294,6 +300,24 @@ fun rememberSettingsSearchVisibility(
         null
     }
 
+    val bgImageScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(
+            stringResource(R.string.bg_image_accordion_title),
+            stringResource(R.string.bg_image_btn_select),
+            stringResource(R.string.bg_image_btn_default)
+        ),
+        secondaryTexts = listOf(
+            stringResource(R.string.bg_image_desc),
+            stringResource(R.string.bg_image_scrim_label),
+            appearanceTabTitle
+        ),
+        keywordStrings = listOf(
+            stringResource(R.string.settings_keywords_bg_image),
+            appearanceKeywords
+        )
+    )
+
     val qsTileScore = scoreSettingsEntry(
         tokens = tokens,
         primaryNames = listOf(
@@ -314,6 +338,7 @@ fun rememberSettingsSearchVisibility(
         bestThemeScore,
         accentColorScore,
         bestAppIconScore,
+        bgImageScore,
         qsTileScore
     ).minOfOrNull { it }
 
@@ -541,6 +566,7 @@ fun rememberSettingsSearchVisibility(
         matchingThemes = matchingThemes,
         showAccentColorCard = accentColorScore != null,
         matchingAppIcons = matchingAppIcons,
+        showBackgroundImageCard = bgImageScore != null,
         showQsTileCard = qsTileScore != null,
         showDegCard = degScore != null,
         showRadCard = radScore != null,

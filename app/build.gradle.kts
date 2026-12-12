@@ -18,8 +18,8 @@ android {
     applicationId = "com.limonatalp4.glasscalcproject"
     minSdk = 26
     targetSdk = 37
-    versionCode = 23
-    versionName = "1.4.0"
+    versionCode = 24
+    versionName = "1.4.1"
 
     ndk {
       abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -136,6 +136,7 @@ dependencies {
   ksp(libs.moshi.kotlin.codegen)
   implementation(libs.androidx.glance.appwidget)
   implementation(libs.androidx.glance.material3)
+  implementation(libs.coil.compose)
 
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)

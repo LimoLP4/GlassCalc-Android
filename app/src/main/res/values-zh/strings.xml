@@ -629,4 +629,16 @@
     <string name="info_frankfurter_desc">由 Frankfurter API 提供的实时汇率</string>
     <string name="info_oss_frankfurter_license">许可协议: Open Source (MIT) - Free to use（欧洲央行参考汇率）</string>
     <string name="currency_api_disclaimer">提示：实时汇率通过外部 Frankfurter API (frankfurter.app) 获取。</string>
+
+    <!-- v1.4.1: Custom Background Image & Scrim -->
+    <string name="bg_image_accordion_title">背景图片</string>
+    <string name="bg_image_desc">从相册选择自定义背景图片。Liquid-Glass 模糊效果仍将在其上方保持激活。</string>
+    <string name="bg_image_status_custom">自定义背景已启用</string>
+    <string name="bg_image_status_default">默认渐变已启用</string>
+    <string name="bg_image_btn_select">选择图片</string>
+    <string name="bg_image_btn_default">默认背景</string>
+    <string name="bg_image_scrim_label">遮罩不透明度</string>
+    <string name="bg_image_scrim_percent">%d%%</string>
+    <string name="bg_image_preview_desc">背景图片预览</string>
+    <string name="settings_keywords_bg_image">背景,图片,壁纸,照片,相册,background,wallpaper,image,scrim</string>
 </resources>

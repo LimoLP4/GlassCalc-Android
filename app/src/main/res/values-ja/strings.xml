@@ -629,4 +629,16 @@
     <string name="info_frankfurter_desc">Frankfurter API によって提供されるリアルタイム為替レート</string>
     <string name="info_oss_frankfurter_license">ライセンス: Open Source (MIT) - Free to use (ECB基準レート)</string>
     <string name="currency_api_disclaimer">注: 為替レートは外部の Frankfurter API (frankfurter.app) から取得されます。</string>
+
+    <!-- v1.4.1: Custom Background Image & Scrim -->
+    <string name="bg_image_accordion_title">背景画像</string>
+    <string name="bg_image_desc">ギャラリーから任意の画像を選択できます。Liquid-Glassのぼかし効果はそのまま維持されます。</string>
+    <string name="bg_image_status_custom">カスタム背景が有効</string>
+    <string name="bg_image_status_default">デフォルトのグラデーションが有効</string>
+    <string name="bg_image_btn_select">画像を選択</string>
+    <string name="bg_image_btn_default">デフォルトの背景</string>
+    <string name="bg_image_scrim_label">オーバーレイの不透明度</string>
+    <string name="bg_image_scrim_percent">%d%%</string>
+    <string name="bg_image_preview_desc">背景画像のプレビュー</string>
+    <string name="settings_keywords_bg_image">背景,画像,壁紙,写真,background,wallpaper,image,photo,scrim</string>
 </resources>

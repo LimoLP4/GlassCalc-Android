@@ -1,0 +1,196 @@
+package com.limonatalp4.glasscalcproject.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
+import io.github.nadeemiqbal.liquidglass.LiquidGlassQuality
+import io.github.nadeemiqbal.liquidglass.LiquidGlassState
+import io.github.nadeemiqbal.liquidglass.liquidGlassSource
+import kotlin.math.max
+
+/**
+ * Renders the main root background layer inside the [liquidGlassSource] container:
+ * - When a custom background image URI is configured and loads cleanly, renders it cropped full-bleed
+ *   with an automatic theme-adaptive readability scrim.
+ * - Otherwise renders a smooth, slowly flowing accent gradient via [rememberInfiniteTransition],
+ *   pausing only when device Power Save Mode is active.
+ */
+@Composable
+fun GlassAppBackgroundLayer(
+    customBackgroundUri: String?,
+    scrimAlpha: Float,
+    isPowerSaveMode: Boolean,
+    glassState: LiquidGlassState,
+    modifier: Modifier = Modifier
+) {
+    val glassProps = LocalGlassProperties.current
+    val colorScheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+
+    var imageLoadFailed by remember(customBackgroundUri) { mutableStateOf(false) }
+    val showCustomImage = !customBackgroundUri.isNullOrBlank() && !imageLoadFailed
+
+    val sourceModifier = if (glassState.quality != LiquidGlassQuality.Fallback) {
+        Modifier.liquidGlassSource(glassState)
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = modifier
+            .background(glassProps.backgroundBrush)
+            .then(sourceModifier)
+    ) {
+        if (showCustomImage) {
+            val imageRequest = remember(context, customBackgroundUri) {
+                ImageRequest.Builder(context)
+                    .data(customBackgroundUri)
+                    .crossfade(true)
+                    .build()
+            }
+            AsyncImage(
+                model = imageRequest,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                onError = { imageLoadFailed = true },
+                onSuccess = { imageLoadFailed = false },
+                modifier = Modifier.fillMaxSize()
+            )
+
+            val targetScrimColor by animateColorAsState(
+                targetValue = if (glassProps.isDark) {
+                    Color.Black.copy(alpha = scrimAlpha.coerceIn(0f, 0.85f))
+                } else {
+                    colorScheme.surface.copy(alpha = scrimAlpha.coerceIn(0f, 0.85f))
+                },
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                label = "background_scrim_color"
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(targetScrimColor)
+            )
+        } else if (!isPowerSaveMode) {
+            AnimatedAccentGradientLayer(
+                primaryColor = colorScheme.primary,
+                tertiaryColor = colorScheme.tertiary,
+                containerColor = colorScheme.primaryContainer,
+                isDark = glassProps.isDark,
+                isTiefschwarz = glassProps.isTiefschwarz,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+@Composable
+private fun AnimatedAccentGradientLayer(
+    primaryColor: Color,
+    tertiaryColor: Color,
+    containerColor: Color,
+    isDark: Boolean,
+    isTiefschwarz: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "bg_accent_gradient_transition")
+    val driftPrimary by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 16_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bg_gradient_drift_primary"
+    )
+    val driftSecondary by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 22_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "bg_gradient_drift_secondary"
+    )
+
+    val primaryGlowAlpha = when {
+        isTiefschwarz -> 0.11f
+        isDark -> 0.22f
+        else -> 0.20f
+    }
+    val secondaryGlowAlpha = when {
+        isTiefschwarz -> 0.07f
+        isDark -> 0.16f
+        else -> 0.15f
+    }
+    val softWashAlpha = when {
+        isTiefschwarz -> 0.04f
+        isDark -> 0.10f
+        else -> 0.10f
+    }
+
+    Box(
+        modifier = modifier.drawBehind {
+            val w = size.width
+            val h = size.height
+            if (w <= 0f || h <= 0f) return@drawBehind
+            val maxDim = max(w, h)
+
+            val orb1Center = Offset(
+                x = w * (0.15f + 0.70f * driftPrimary),
+                y = h * (0.14f + 0.28f * driftSecondary)
+            )
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        primaryColor.copy(alpha = primaryGlowAlpha),
+                        containerColor.copy(alpha = softWashAlpha),
+                        Color.Transparent
+                    ),
+                    center = orb1Center,
+                    radius = maxDim * 0.85f
+                )
+            )
+
+            val orb2Center = Offset(
+                x = w * (0.85f - 0.68f * driftSecondary),
+                y = h * (0.84f - 0.30f * driftPrimary)
+            )
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        tertiaryColor.copy(alpha = secondaryGlowAlpha),
+                        primaryColor.copy(alpha = softWashAlpha * 0.8f),
+                        Color.Transparent
+                    ),
+                    center = orb2Center,
+                    radius = maxDim * 0.90f
+                )
+            )
+        }
+    )
+}

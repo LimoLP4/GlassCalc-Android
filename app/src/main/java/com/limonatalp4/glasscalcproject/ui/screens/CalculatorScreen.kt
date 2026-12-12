@@ -134,6 +134,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.window.core.layout.WindowWidthSizeClass
 import com.limonatalp4.glasscalcproject.ui.components.ButtonType
 import com.limonatalp4.glasscalcproject.ui.components.DrawerFormulaSearch
+import com.limonatalp4.glasscalcproject.ui.components.GlassAppBackgroundLayer
 import com.limonatalp4.glasscalcproject.ui.components.GlassCalculatorButton
 import com.limonatalp4.glasscalcproject.ui.components.GlassDisplay
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
@@ -146,7 +147,6 @@ import com.limonatalp4.glasscalcproject.ui.util.LocalHapticFeedbackEnabled
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticIntensity
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorDisplayState
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
-import io.github.nadeemiqbal.liquidglass.liquidGlassSource
 
 @Immutable
 private data class CalculatorKeypadActions(
@@ -184,6 +184,7 @@ fun CalculatorScreen(
         widthSizeClass == WindowWidthSizeClass.MEDIUM
 
     val context = LocalContext.current
+    val rootView = LocalView.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val currentAppIcon by viewModel.currentAppIcon.collectAsState()
@@ -202,6 +203,9 @@ fun CalculatorScreen(
     val angleMode by viewModel.angleMode.collectAsState()
     val hapticFeedbackEnabled by viewModel.hapticFeedbackEnabled.collectAsState()
     val hapticIntensity by viewModel.hapticIntensity.collectAsState()
+    val isPowerSaveMode by viewModel.isPowerSaveMode.collectAsState()
+    val customBackgroundUri by viewModel.customBackgroundUri.collectAsState()
+    val backgroundScrimAlpha by viewModel.backgroundScrimAlpha.collectAsState()
 
     androidx.compose.runtime.LaunchedEffect(hapticIntensity) {
         HapticUtil.currentIntensityLevel = hapticIntensity
@@ -267,17 +271,12 @@ fun CalculatorScreen(
                     )
                 }
         ) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(glassProps.backgroundBrush)
-                    .then(
-                        if (glassState.quality != io.github.nadeemiqbal.liquidglass.LiquidGlassQuality.Fallback) {
-                            Modifier.liquidGlassSource(glassState)
-                        } else {
-                            Modifier
-                        }
-                    )
+            GlassAppBackgroundLayer(
+                customBackgroundUri = customBackgroundUri,
+                scrimAlpha = backgroundScrimAlpha,
+                isPowerSaveMode = isPowerSaveMode,
+                glassState = glassState,
+                modifier = Modifier.matchParentSize()
             )
             // Main Content
             Scaffold(
@@ -411,6 +410,7 @@ fun CalculatorScreen(
                         isScientificExpanded = isScientificExpanded,
                         isLandscape = isLandscape,
                         isTabletOrMedium = isTabletOrMedium,
+                        isPowerSaveMode = isPowerSaveMode,
                         glassState = glassState
                     )
                 }
@@ -419,6 +419,7 @@ fun CalculatorScreen(
             // In-window Floating Navigation Menu (avoids Android PopupWindow BLASTBufferQueue dtor leaks)
             if (isDrawerOpen || menuVisibleState.targetState || menuVisibleState.currentState) {
                 BackHandler(enabled = isDrawerOpen) {
+                    HapticUtil.performAppHaptic(context, rootView, hapticFeedbackEnabled, hapticIntensity)
                     focusManager.clearFocus()
                     keyboardController?.hide()
                     isDrawerOpen = false
@@ -437,6 +438,7 @@ fun CalculatorScreen(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) {
+                                HapticUtil.performAppHaptic(context, rootView, hapticFeedbackEnabled, hapticIntensity)
                                 focusManager.clearFocus()
                                 keyboardController?.hide()
                                 isDrawerOpen = false
@@ -801,6 +803,8 @@ fun CalculatorScreen(
                 accentHexInput = accentHexInput,
                 isAccentHexInvalid = isAccentHexInvalid,
                 currentAppIcon = currentAppIcon,
+                customBackgroundUri = customBackgroundUri,
+                backgroundScrimAlpha = backgroundScrimAlpha,
                 currentLanguage = currentLanguage,
                 effectiveApiLevel = viewModel.getEffectiveApiLevel(),
                 currentAngleMode = angleMode,
@@ -817,6 +821,9 @@ fun CalculatorScreen(
                 },
                 onAccentHexChanged = { rawHex -> viewModel.onAccentHexInput(rawHex) },
                 onSelectAppIcon = { icon -> viewModel.setAppIcon(icon) },
+                onPickBackgroundImage = viewModel::setCustomBackgroundImage,
+                onClearBackgroundImage = viewModel::clearCustomBackgroundImage,
+                onBackgroundScrimAlphaChange = viewModel::setBackgroundScrimAlpha,
                 onSelectAngleMode = { mode ->
                     if (mode != angleMode) viewModel.toggleAngleMode()
                 },
@@ -887,6 +894,7 @@ private fun CalculatorVerticalLayout(
     isScientificExpanded: Boolean,
     isLandscape: Boolean,
     isTabletOrMedium: Boolean,
+    isPowerSaveMode: Boolean = false,
     glassState: io.github.nadeemiqbal.liquidglass.LiquidGlassState? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -1003,6 +1011,7 @@ private fun CalculatorVerticalLayout(
                             onExpressionChange = actions.onExpressionChange,
                             onEvaluate = actions.onEquals,
                             isCompact = true,
+                            isPowerSaveMode = isPowerSaveMode,
                             glassState = glassState
                         )
 
@@ -1045,6 +1054,7 @@ private fun CalculatorVerticalLayout(
                         onExpressionChange = actions.onExpressionChange,
                         onEvaluate = actions.onEquals,
                         isCompact = isCompactDisplay,
+                        isPowerSaveMode = isPowerSaveMode,
                         glassState = glassState
                     )
 

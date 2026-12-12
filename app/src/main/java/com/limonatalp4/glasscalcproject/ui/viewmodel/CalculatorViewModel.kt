@@ -7,12 +7,14 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Resources
 import android.database.ContentObserver
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
+import java.io.File
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.Immutable
 import androidx.core.content.ContextCompat
@@ -333,9 +335,19 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     private var pendingAppIconToApply: AppIconOption? = null
     @Volatile
     private var hasLocalAccentChange = false
+    @Volatile
+    private var hasLocalBackgroundUriChange = false
+    @Volatile
+    private var hasLocalBackgroundScrimChange = false
 
     private val _customAccentColor = MutableStateFlow<Int?>(null)
     val customAccentColor: StateFlow<Int?> = _customAccentColor.asStateFlow()
+
+    private val _customBackgroundUri = MutableStateFlow<String?>(null)
+    val customBackgroundUri: StateFlow<String?> = _customBackgroundUri.asStateFlow()
+
+    private val _backgroundScrimAlpha = MutableStateFlow(GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA)
+    val backgroundScrimAlpha: StateFlow<Float> = _backgroundScrimAlpha.asStateFlow()
 
     private val _recentAccentColors = MutableStateFlow<List<Int>>(emptyList())
     val recentAccentColors: StateFlow<List<Int>> = _recentAccentColors.asStateFlow()
@@ -402,6 +414,8 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     private var isHistoryCleared = false
     private var previewJob: Job? = null
     private var equalsJob: Job? = null
+    private var backgroundImageJob: Job? = null
+    private var scrimPersistJob: Job? = null
 
     init {
         // Load and observe saved language from DataStore
@@ -535,6 +549,24 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 val savedRecent = preferences.recentAccentColorsFlow.first()
                 if (_recentAccentColors.value.isEmpty() && savedRecent.isNotEmpty()) {
                     _recentAccentColors.value = savedRecent
+                }
+            }
+        }
+
+        // Load saved custom background image URI and scrim opacity from DataStore
+        viewModelScope.launch {
+            runCatching {
+                val savedBgUri = preferences.customBackgroundUriFlow.first()
+                if (!hasLocalBackgroundUriChange) {
+                    _customBackgroundUri.value = savedBgUri
+                }
+            }
+        }
+        viewModelScope.launch {
+            runCatching {
+                val savedScrim = preferences.backgroundScrimAlphaFlow.first()
+                if (!hasLocalBackgroundScrimChange) {
+                    _backgroundScrimAlpha.value = savedScrim
                 }
             }
         }
@@ -1115,6 +1147,94 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         _recentAccentColors.value = (listOf(colorArgb) + _recentAccentColors.value.filter { it != colorArgb }).take(5)
     }
 
+    fun setCustomBackgroundImage(uri: Uri) {
+        hasLocalBackgroundUriChange = true
+        val rawUriString = uri.toString()
+        if (rawUriString.isBlank()) return
+        _customBackgroundUri.value = rawUriString
+
+        backgroundImageJob?.cancel()
+        backgroundImageJob = viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                appContext.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            val persistedRef = copyBackgroundImageToInternalStorage(uri) ?: rawUriString
+            if (!isActive) return@launch
+            _customBackgroundUri.value = persistedRef
+            preferences.setCustomBackgroundUri(persistedRef)
+        }
+    }
+
+    fun clearCustomBackgroundImage() {
+        hasLocalBackgroundUriChange = true
+        _customBackgroundUri.value = null
+        backgroundImageJob?.cancel()
+        backgroundImageJob = viewModelScope.launch(Dispatchers.IO) {
+            deleteCustomBackgroundFiles()
+            preferences.setCustomBackgroundUri(null)
+        }
+    }
+
+    fun setBackgroundScrimAlpha(alpha: Float) {
+        val clamped = alpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
+        hasLocalBackgroundScrimChange = true
+        _backgroundScrimAlpha.value = clamped
+        scrimPersistJob?.cancel()
+        scrimPersistJob = viewModelScope.launch(Dispatchers.IO) {
+            preferences.setBackgroundScrimAlpha(clamped)
+        }
+    }
+
+    private fun copyBackgroundImageToInternalStorage(sourceUri: Uri): String? {
+        return runCatching {
+            val mimeType = appContext.contentResolver.getType(sourceUri).orEmpty()
+            val ext = when {
+                mimeType.contains("png", ignoreCase = true) -> "png"
+                mimeType.contains("webp", ignoreCase = true) -> "webp"
+                else -> "jpg"
+            }
+            val targetFile = File(appContext.filesDir, "${CUSTOM_BG_FILE_PREFIX}${System.currentTimeMillis()}.$ext")
+            val maxBytes = 25L * 1024L * 1024L
+            var copiedBytes = 0L
+            val opened = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
+                targetFile.outputStream().use { output ->
+                    val buffer = ByteArray(16 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        copiedBytes += read
+                        if (copiedBytes > maxBytes) {
+                            throw IllegalStateException("Background image exceeds 25 MB limit")
+                        }
+                        output.write(buffer, 0, read)
+                    }
+                }
+                true
+            } ?: false
+
+            if (!opened || copiedBytes <= 0L) {
+                runCatching { targetFile.delete() }
+                return null
+            }
+
+            deleteCustomBackgroundFiles(exceptFileName = targetFile.name)
+            Uri.fromFile(targetFile).toString()
+        }.getOrNull()
+    }
+
+    private fun deleteCustomBackgroundFiles(exceptFileName: String? = null) {
+        runCatching {
+            appContext.filesDir.listFiles()?.forEach { file ->
+                if (file.name.startsWith(CUSTOM_BG_FILE_PREFIX) && file.name != exceptFileName) {
+                    runCatching { file.delete() }
+                }
+            }
+        }
+    }
+
     fun ensureCurrencyRatesLoaded(forceRefresh: Boolean = false) {
         viewModelScope.launch {
             currencyRepository.loadRatesIfNeeded(forceRefresh = forceRefresh)
@@ -1168,12 +1288,18 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     fun resetApp() {
         previewJob?.cancel()
         equalsJob?.cancel()
+        backgroundImageJob?.cancel()
+        scrimPersistJob?.cancel()
         isHistoryCleared = true
         _history.value = emptyList()
         _isGraphLocked.value = false
         HapticUtil.currentIntensityLevel = 5
         hasLocalAccentChange = true
+        hasLocalBackgroundUriChange = true
+        hasLocalBackgroundScrimChange = true
         _customAccentColor.value = null
+        _customBackgroundUri.value = null
+        _backgroundScrimAlpha.value = GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA
         _recentAccentColors.value = emptyList()
         _accentHexInput.value = ""
         _isAccentHexInvalid.value = false
@@ -1190,7 +1316,8 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             )
         }
         _isScientificExpanded.value = false
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
+            deleteCustomBackgroundFiles()
             preferences.resetAll()
             WidgetSyncHelper.syncAppToWidget(
                 context = appContext,
@@ -1207,6 +1334,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     companion object {
+        private const val CUSTOM_BG_FILE_PREFIX = "custom_background_"
         private val GRAPH_COORD_FORMAT = ThreadLocal.withInitial {
             DecimalFormat("#,##0.####", DecimalFormatSymbols(Locale.GERMANY)).apply {
                 isGroupingUsed = false

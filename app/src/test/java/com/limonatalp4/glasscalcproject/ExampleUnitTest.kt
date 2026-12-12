@@ -1916,6 +1916,28 @@ class ExampleUnitTest {
         )
         assertTrue(validSinPoints.isNotEmpty())
     }
+
+    @Test
+    fun testVersion141AndBackgroundSearchMatching() {
+        assertEquals(24, BuildConfig.VERSION_CODE)
+        assertEquals("1.4.1", BuildConfig.VERSION_NAME)
+        assertTrue(
+            com.limonatalp4.glasscalcproject.ui.components.matchesSettingsSearch(
+                query = "Hintergrundbild",
+                "Hintergrundbild",
+                "Bild auswählen",
+                "hintergrund,hintergrundbild,wallpaper,schleier"
+            )
+        )
+        assertTrue(
+            com.limonatalp4.glasscalcproject.ui.components.matchesSettingsSearch(
+                query = "schleier",
+                "Hintergrundbild",
+                "Schleier-Deckkraft",
+                "hintergrund,wallpaper,schleier,scrim"
+            )
+        )
+    }
 }
 
 

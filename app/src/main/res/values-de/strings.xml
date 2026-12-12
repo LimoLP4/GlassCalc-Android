@@ -629,4 +629,16 @@
     <string name="info_frankfurter_desc">Live-Wechselkurse bereitgestellt durch die Frankfurter API</string>
     <string name="info_oss_frankfurter_license">Lizenz: Open Source (MIT) - Free to use (EZB-Referenzkurse)</string>
     <string name="currency_api_disclaimer">Hinweis: Wechselkurse werden über die externe Frankfurter API (frankfurter.app) geladen.</string>
+
+    <!-- v1.4.1: Custom Background Image & Scrim -->
+    <string name="bg_image_accordion_title">Hintergrundbild</string>
+    <string name="bg_image_desc">Wähle ein eigenes Bild aus deiner Galerie. Der Liquid-Glass-Blur bleibt darüber aktiv.</string>
+    <string name="bg_image_status_custom">Eigenes Hintergrundbild aktiv</string>
+    <string name="bg_image_status_default">Standard-Verlauf aktiv</string>
+    <string name="bg_image_btn_select">Bild auswählen</string>
+    <string name="bg_image_btn_default">Standard-Hintergrund</string>
+    <string name="bg_image_scrim_label">Schleier-Deckkraft</string>
+    <string name="bg_image_scrim_percent">%d%%</string>
+    <string name="bg_image_preview_desc">Vorschau des Hintergrundbilds</string>
+    <string name="settings_keywords_bg_image">hintergrund,hintergrundbild,bild,foto,wallpaper,background,image,photo,gallery,galerie,schleier,scrim,deckkraft</string>
 </resources>

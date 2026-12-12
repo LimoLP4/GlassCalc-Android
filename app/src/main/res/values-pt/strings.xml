@@ -629,4 +629,16 @@
     <string name="info_frankfurter_desc">Taxas de câmbio em tempo real fornecidas pela Frankfurter API</string>
     <string name="info_oss_frankfurter_license">Licença: Open Source (MIT) - Free to use (taxas BCE)</string>
     <string name="currency_api_disclaimer">Aviso: As taxas de câmbio são obtidas da API externa Frankfurter (frankfurter.app).</string>
+
+    <!-- v1.4.1: Custom Background Image & Scrim -->
+    <string name="bg_image_accordion_title">Imagem de fundo</string>
+    <string name="bg_image_desc">Escolha uma imagem personalizada da sua galeria. O desfoque Liquid-Glass continua ativo sobre ela.</string>
+    <string name="bg_image_status_custom">Fundo personalizado ativo</string>
+    <string name="bg_image_status_default">Gradiente padrão ativo</string>
+    <string name="bg_image_btn_select">Escolher imagem</string>
+    <string name="bg_image_btn_default">Fundo padrão</string>
+    <string name="bg_image_scrim_label">Opacidade do véu</string>
+    <string name="bg_image_scrim_percent">%d%%</string>
+    <string name="bg_image_preview_desc">Pré-visualização da imagem de fundo</string>
+    <string name="settings_keywords_bg_image">fundo,imagem,foto,galeria,papel de parede,background,wallpaper,image,scrim</string>
 </resources>

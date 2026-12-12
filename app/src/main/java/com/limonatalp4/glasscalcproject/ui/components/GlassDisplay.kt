@@ -10,6 +10,7 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -68,9 +69,13 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
@@ -158,6 +163,7 @@ fun GlassDisplay(
     onExpressionChange: (String, Int) -> Unit = { _, newCursor -> onCursorPositionChanged(newCursor) },
     onEvaluate: () -> Unit = {},
     isCompact: Boolean = false,
+    isPowerSaveMode: Boolean = false,
     glassState: LiquidGlassState? = null
 ) {
     val state by displayStateFlow.collectAsState()
@@ -173,6 +179,7 @@ fun GlassDisplay(
         onExpressionChange = onExpressionChange,
         onEvaluate = onEvaluate,
         isCompact = isCompact,
+        isPowerSaveMode = isPowerSaveMode,
         modifier = modifier,
         glassState = glassState
     )
@@ -195,6 +202,7 @@ fun GlassDisplay(
     onExpressionChange: (String, Int) -> Unit = { _, newCursor -> onCursorPositionChanged(newCursor) },
     onEvaluate: () -> Unit = {},
     isCompact: Boolean = false,
+    isPowerSaveMode: Boolean = false,
     glassState: LiquidGlassState? = null
 ) {
     val expression by expressionFlow.collectAsState()
@@ -213,6 +221,7 @@ fun GlassDisplay(
         onExpressionChange = onExpressionChange,
         onEvaluate = onEvaluate,
         isCompact = isCompact,
+        isPowerSaveMode = isPowerSaveMode,
         modifier = modifier,
         glassState = glassState
     )
@@ -231,6 +240,7 @@ fun GlassDisplay(
     onExpressionChange: (String, Int) -> Unit = { _, newCursor -> onCursorPositionChanged(newCursor) },
     onEvaluate: () -> Unit = {},
     isCompact: Boolean = false,
+    isPowerSaveMode: Boolean = false,
     glassState: LiquidGlassState? = null
 ) {
     GlassDisplayContent(
@@ -244,6 +254,7 @@ fun GlassDisplay(
         onExpressionChange = onExpressionChange,
         onEvaluate = onEvaluate,
         isCompact = isCompact,
+        isPowerSaveMode = isPowerSaveMode,
         modifier = modifier,
         glassState = glassState
     )
@@ -263,6 +274,7 @@ private fun GlassDisplayContent(
     onExpressionChange: (String, Int) -> Unit = { _, newCursor -> onCursorPositionChanged(newCursor) },
     onEvaluate: () -> Unit = {},
     isCompact: Boolean = false,
+    isPowerSaveMode: Boolean = false,
     glassState: LiquidGlassState? = null
 ) {
     val context = LocalContext.current
@@ -426,6 +438,16 @@ private fun GlassDisplayContent(
         borderStroke = displayBorder,
         customBgColor = displayBackgroundColor
     ) {
+        val isIdleForShimmer = (expression.isEmpty() || !isTextFieldFocused) && !isPowerSaveMode
+        DisplayIdleShimmerOverlay(
+            isIdle = isIdleForShimmer,
+            isDark = glassProps.isDark,
+            isTiefschwarz = glassProps.isTiefschwarz,
+            primaryColor = colorScheme.primary,
+            shape = displayShape,
+            modifier = Modifier.matchParentSize()
+        )
+
         DisplayFlashOverlay(
             isFlashed = isCopyFlashed,
             flashColor = flashColor,
@@ -508,6 +530,76 @@ private fun DisplayFlashOverlay(
                 alpha = flashAlphaState.value
             }
             .background(color = flashColor, shape = shape)
+    )
+}
+
+@Composable
+private fun DisplayIdleShimmerOverlay(
+    isIdle: Boolean,
+    isDark: Boolean,
+    isTiefschwarz: Boolean,
+    primaryColor: Color,
+    shape: Shape,
+    modifier: Modifier = Modifier
+) {
+    val visibilityAlpha by animateFloatAsState(
+        targetValue = if (isIdle) 1f else 0f,
+        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        label = "display_idle_shimmer_visibility"
+    )
+    if (visibilityAlpha <= 0.005f) return
+
+    val infiniteTransition = rememberInfiniteTransition(label = "display_idle_shimmer_transition")
+    val shimmerProgress by infiniteTransition.animateFloat(
+        initialValue = -0.5f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "display_idle_shimmer_progress"
+    )
+
+    val peakHighlightColor = remember(isDark, isTiefschwarz, primaryColor) {
+        val alpha = when {
+            isTiefschwarz -> 0.045f
+            isDark -> 0.065f
+            else -> 0.10f
+        }
+        primaryColor.copy(alpha = alpha)
+    }
+    val softHighlightColor = remember(isDark, isTiefschwarz) {
+        val alpha = when {
+            isTiefschwarz -> 0.025f
+            isDark -> 0.04f
+            else -> 0.07f
+        }
+        Color.White.copy(alpha = alpha)
+    }
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .graphicsLayer { alpha = visibilityAlpha }
+            .drawBehind {
+                val w = size.width
+                val h = size.height
+                if (w <= 0f || h <= 0f) return@drawBehind
+                val bandWidth = w * 0.45f
+                val startX = w * shimmerProgress - bandWidth * 0.5f
+                val brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        softHighlightColor,
+                        peakHighlightColor,
+                        softHighlightColor,
+                        Color.Transparent
+                    ),
+                    start = Offset(startX, 0f),
+                    end = Offset(startX + bandWidth, h)
+                )
+                drawRect(brush = brush)
+            }
     )
 }
 

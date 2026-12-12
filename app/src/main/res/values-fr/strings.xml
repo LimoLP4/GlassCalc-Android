@@ -629,4 +629,16 @@
     <string name="info_frankfurter_desc">Taux de change en direct fournis par Frankfurter API</string>
     <string name="info_oss_frankfurter_license">Licence : Open Source (MIT) - Free to use (taux BCE)</string>
     <string name="currency_api_disclaimer">Note : Les taux de change proviennent de l\'API externe Frankfurter (frankfurter.app).</string>
+
+    <!-- v1.4.1: Custom Background Image & Scrim -->
+    <string name="bg_image_accordion_title">Image d\'arrière-plan</string>
+    <string name="bg_image_desc">Choisissez une image dans votre galerie. Le flou Liquid-Glass reste actif par-dessus.</string>
+    <string name="bg_image_status_custom">Arrière-plan personnalisé actif</string>
+    <string name="bg_image_status_default">Dégradé par défaut actif</string>
+    <string name="bg_image_btn_select">Choisir une image</string>
+    <string name="bg_image_btn_default">Arrière-plan par défaut</string>
+    <string name="bg_image_scrim_label">Opacité du voile</string>
+    <string name="bg_image_scrim_percent">%d%%</string>
+    <string name="bg_image_preview_desc">Aperçu de l\'image d\'arrière-plan</string>
+    <string name="settings_keywords_bg_image">fond,arrière-plan,image,photo,galerie,wallpaper,background,scrim,opacité</string>
 </resources>
