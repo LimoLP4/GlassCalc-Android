@@ -95,7 +95,7 @@ class GlassCalcTileService : TileService() {
             }
         } else {
             runCatching {
-                @Suppress("DEPRECATION")
+                @Suppress("DEPRECATION", "StartActivityAndCollapseDeprecated")
                 startActivityAndCollapse(launchIntent)
             }.onFailure {
                 bringExistingTaskOrStartFallback(existingTask, launchIntent)
