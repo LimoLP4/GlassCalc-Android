@@ -256,7 +256,8 @@ fun SettingsDialog(
     onSimulateBackground: () -> Unit,
     onTestCrashProtection: () -> Unit,
     onResetApp: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onBackPressed: (() -> Unit)? = null
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -335,7 +336,13 @@ fun SettingsDialog(
 
     @Suppress("DEPRECATION")
     BasicAlertDialog(
-        onDismissRequest = dialogTransition.dismiss,
+        onDismissRequest = {
+            if (onBackPressed != null) {
+                dialogTransition.dismissWith(onBackPressed)
+            } else {
+                dialogTransition.dismiss()
+            }
+        },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false

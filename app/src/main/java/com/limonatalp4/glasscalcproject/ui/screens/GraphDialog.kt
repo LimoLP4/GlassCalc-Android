@@ -62,7 +62,8 @@ import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
 fun GraphDialog(
     viewModel: CalculatorViewModel,
     angleMode: AngleMode,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onBackPressed: (() -> Unit)? = null
 ) {
     val glassProps = LocalGlassProperties.current
     val isTiefschwarz = glassProps.isTiefschwarz
@@ -81,7 +82,13 @@ fun GraphDialog(
     val dialogTransition = rememberDialogTransitionController(onDismiss)
 
     BasicAlertDialog(
-        onDismissRequest = dialogTransition.dismiss,
+        onDismissRequest = {
+            if (onBackPressed != null) {
+                dialogTransition.dismissWith(onBackPressed)
+            } else {
+                dialogTransition.dismiss()
+            }
+        },
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.testTag("dialog_graph")
     ) {

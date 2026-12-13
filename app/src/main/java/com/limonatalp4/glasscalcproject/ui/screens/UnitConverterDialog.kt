@@ -166,7 +166,8 @@ fun UnitConverterDialog(
     onDismiss: () -> Unit,
     currencyRatesState: CurrencyRatesUiState = CurrencyRatesUiState(),
     onEnsureCurrencyRates: (Boolean) -> Unit = {},
-    initialCategory: UnitCategory? = null
+    initialCategory: UnitCategory? = null,
+    onBackPressed: (() -> Unit)? = null
 ) {
     val glassProps = LocalGlassProperties.current
     val colorScheme = MaterialTheme.colorScheme
@@ -293,7 +294,13 @@ fun UnitConverterDialog(
 
     @Suppress("DEPRECATION")
     BasicAlertDialog(
-        onDismissRequest = dialogTransition.dismiss,
+        onDismissRequest = {
+            if (onBackPressed != null) {
+                dialogTransition.dismissWith(onBackPressed)
+            } else {
+                dialogTransition.dismiss()
+            }
+        },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false

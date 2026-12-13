@@ -110,6 +110,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -205,6 +207,8 @@ fun CalculatorScreen(
     }
     val coroutineScope = rememberCoroutineScope()
     var isDrawerOpen by rememberSaveable { mutableStateOf(false) }
+    var lastActiveScreenTag by rememberSaveable { mutableStateOf("nav_item_calculator") }
+    var openedFromDrawer by rememberSaveable { mutableStateOf(false) }
     val menuVisibleState = remember { androidx.compose.animation.core.MutableTransitionState(isDrawerOpen) }
 
     val isScientificExpanded by viewModel.isScientificExpanded.collectAsState()
@@ -265,6 +269,15 @@ fun CalculatorScreen(
     var showConstantsDialog by rememberSaveable { mutableStateOf(false) }
     var isGraphOpen by rememberSaveable { mutableStateOf(false) }
     var formulaSearchQuery by rememberSaveable { mutableStateOf("") }
+
+    LaunchedEffect(isHistoryOpen, isUnitConverterOpen, isGraphOpen, isSettingsOpen) {
+        when {
+            isHistoryOpen -> lastActiveScreenTag = "nav_item_history"
+            isUnitConverterOpen -> lastActiveScreenTag = "nav_item_converter"
+            isGraphOpen -> lastActiveScreenTag = "nav_item_graph"
+            isSettingsOpen -> lastActiveScreenTag = "nav_item_settings"
+        }
+    }
 
     LaunchedEffect(pendingShortcutDestination) {
         val destination = pendingShortcutDestination ?: return@LaunchedEffect
@@ -381,7 +394,12 @@ fun CalculatorScreen(
                             focusManager.clearFocus()
                             keyboardController?.hide()
                             HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)
-                            isDrawerOpen = !isDrawerOpen
+                            val nextOpen = !isDrawerOpen
+                            isDrawerOpen = nextOpen
+                            if (!nextOpen) {
+                                openedFromDrawer = false
+                                lastActiveScreenTag = "nav_item_calculator"
+                            }
                         }
                         GlassSurface(
                             modifier = Modifier
@@ -446,6 +464,7 @@ fun CalculatorScreen(
                                     focusManager.clearFocus()
                                     keyboardController?.hide()
                                     HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)
+                                    openedFromDrawer = false
                                     isHistoryOpen = true
                                 },
                                 interactionSource = historyBtnInteraction,
@@ -501,6 +520,8 @@ fun CalculatorScreen(
                     focusManager.clearFocus()
                     keyboardController?.hide()
                     isDrawerOpen = false
+                    openedFromDrawer = false
+                    lastActiveScreenTag = "nav_item_calculator"
                 }
 
                 Box(
@@ -520,6 +541,8 @@ fun CalculatorScreen(
                                 focusManager.clearFocus()
                                 keyboardController?.hide()
                                 isDrawerOpen = false
+                                openedFromDrawer = false
+                                lastActiveScreenTag = "nav_item_calculator"
                             }
                     )
 
@@ -631,9 +654,10 @@ fun CalculatorScreen(
                             }
 
                             // Outer Segmented Control Container (große schwebende Pille inkl. Suchleiste)
-                            var selectedNavTag by remember { mutableStateOf("nav_item_calculator") }
+                            var selectedNavTag by remember { mutableStateOf(lastActiveScreenTag) }
                             LaunchedEffect(
                                 isDrawerOpen,
+                                lastActiveScreenTag,
                                 isHistoryOpen,
                                 isUnitConverterOpen,
                                 isGraphOpen,
@@ -644,6 +668,7 @@ fun CalculatorScreen(
                                     isUnitConverterOpen -> "nav_item_converter"
                                     isGraphOpen -> "nav_item_graph"
                                     isSettingsOpen -> "nav_item_settings"
+                                    isDrawerOpen -> lastActiveScreenTag
                                     else -> "nav_item_calculator"
                                 }
                             }
@@ -750,6 +775,35 @@ fun CalculatorScreen(
                                                 )
                                         )
 
+                                        val effectivePillBgColor = remember(
+                                            activePillBgColor,
+                                            isPureBlack,
+                                            drawerBgColor
+                                        ) {
+                                            activePillBgColor.compositeOver(
+                                                if (isPureBlack) Color.Black else drawerBgColor
+                                            )
+                                        }
+                                        val selectedPillContentColor = remember(
+                                            effectivePillBgColor,
+                                            drawerColorScheme.onPrimary
+                                        ) {
+                                            val lum = effectivePillBgColor.luminance()
+                                            if (lum > 0.5f) {
+                                                if (drawerColorScheme.onPrimary.luminance() < 0.35f) {
+                                                    drawerColorScheme.onPrimary
+                                                } else {
+                                                    Color.Black
+                                                }
+                                            } else {
+                                                calculateContrastContentColor(
+                                                    backgroundColor = effectivePillBgColor,
+                                                    lightColor = Color.White,
+                                                    darkColor = Color.Black
+                                                )
+                                            }
+                                        }
+
                                         Column(
                                             modifier = Modifier.fillMaxWidth(),
                                             verticalArrangement = Arrangement.spacedBy(itemSpacing)
@@ -759,7 +813,7 @@ fun CalculatorScreen(
                                                 val menuItemInteraction = remember { MutableInteractionSource() }
                                                 val iconTint by animateColorAsState(
                                                     targetValue = if (isSelected) {
-                                                        activeAccent
+                                                        selectedPillContentColor
                                                     } else {
                                                         onSurfaceColor.copy(alpha = 0.85f)
                                                     },
@@ -768,7 +822,7 @@ fun CalculatorScreen(
                                                 )
                                                 val labelColor by animateColorAsState(
                                                     targetValue = if (isSelected) {
-                                                        activeAccent
+                                                        selectedPillContentColor
                                                     } else {
                                                         onSurfaceColor
                                                     },
@@ -783,17 +837,17 @@ fun CalculatorScreen(
                                                         keyboardController?.hide()
                                                         HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)
                                                         selectedNavTag = tag
+                                                        lastActiveScreenTag = tag
+                                                        openedFromDrawer = tag != "nav_item_calculator"
                                                         isDrawerOpen = false
                                                         menuVisibleState.targetState = false
                                                         coroutineScope.launch {
                                                             snapshotFlow { menuVisibleState.isIdle && !menuVisibleState.currentState }
                                                                 .first { it }
-                                                            when (tag) {
-                                                                "nav_item_history" -> isHistoryOpen = true
-                                                                "nav_item_converter" -> isUnitConverterOpen = true
-                                                                "nav_item_graph" -> isGraphOpen = true
-                                                                "nav_item_settings" -> isSettingsOpen = true
-                                                            }
+                                                            isHistoryOpen = (tag == "nav_item_history")
+                                                            isUnitConverterOpen = (tag == "nav_item_converter")
+                                                            isGraphOpen = (tag == "nav_item_graph")
+                                                            isSettingsOpen = (tag == "nav_item_settings")
                                                         }
                                                     },
                                                     shape = innerPillShape,
@@ -866,7 +920,18 @@ fun CalculatorScreen(
                     focusManager.clearFocus()
                     keyboardController?.hide()
                     isHistoryOpen = false
-                }
+                    openedFromDrawer = false
+                    lastActiveScreenTag = "nav_item_calculator"
+                },
+                onBackPressed = if (openedFromDrawer) {
+                    {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        isHistoryOpen = false
+                        lastActiveScreenTag = "nav_item_history"
+                        isDrawerOpen = true
+                    }
+                } else null
             )
         }
 
@@ -934,7 +999,18 @@ fun CalculatorScreen(
                     focusManager.clearFocus()
                     keyboardController?.hide()
                     isSettingsOpen = false
+                    openedFromDrawer = false
+                    lastActiveScreenTag = "nav_item_calculator"
                 },
+                onBackPressed = if (openedFromDrawer) {
+                    {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        isSettingsOpen = false
+                        lastActiveScreenTag = "nav_item_settings"
+                        isDrawerOpen = true
+                    }
+                } else null,
                 autoResultEnabled = autoResultEnabled,
                 copyOnEqualsEnabled = copyOnEqualsEnabled
             )
@@ -954,7 +1030,19 @@ fun CalculatorScreen(
                     keyboardController?.hide()
                     unitConverterInitialCategory = null
                     isUnitConverterOpen = false
-                }
+                    openedFromDrawer = false
+                    lastActiveScreenTag = "nav_item_calculator"
+                },
+                onBackPressed = if (openedFromDrawer) {
+                    {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        unitConverterInitialCategory = null
+                        isUnitConverterOpen = false
+                        lastActiveScreenTag = "nav_item_converter"
+                        isDrawerOpen = true
+                    }
+                } else null
             )
         }
 
@@ -979,7 +1067,18 @@ fun CalculatorScreen(
                     focusManager.clearFocus()
                     keyboardController?.hide()
                     isGraphOpen = false
-                }
+                    openedFromDrawer = false
+                    lastActiveScreenTag = "nav_item_calculator"
+                },
+                onBackPressed = if (openedFromDrawer) {
+                    {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        isGraphOpen = false
+                        lastActiveScreenTag = "nav_item_graph"
+                        isDrawerOpen = true
+                    }
+                } else null
             )
         }
     }

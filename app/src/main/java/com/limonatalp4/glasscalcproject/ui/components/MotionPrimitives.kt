@@ -53,7 +53,11 @@ fun Modifier.pressScale(
 @Stable
 class DialogTransitionController(
     val visibleState: MutableTransitionState<Boolean>,
-    val dismiss: () -> Unit
+    val dismiss: () -> Unit,
+    val dismissWith: ((() -> Unit) -> Unit) = { callback ->
+        dismiss()
+        callback()
+    }
 )
 
 @Composable
@@ -69,22 +73,32 @@ fun rememberDialogTransitionController(
         visibleState.targetState = true
     }
 
-    val dismiss: () -> Unit = remember {
-        {
+    val dismissWith: (() -> Unit) -> Unit = remember {
+        { afterDismiss ->
             if (!isDismissing) {
                 isDismissing = true
                 visibleState.targetState = false
                 coroutineScope.launch {
                     snapshotFlow { visibleState.isIdle && !visibleState.currentState }
                         .first { it }
-                    currentOnDismiss()
+                    afterDismiss()
                 }
             }
         }
     }
 
-    return remember(visibleState, dismiss) {
-        DialogTransitionController(visibleState = visibleState, dismiss = dismiss)
+    val dismiss: () -> Unit = remember {
+        {
+            dismissWith { currentOnDismiss() }
+        }
+    }
+
+    return remember(visibleState, dismiss, dismissWith) {
+        DialogTransitionController(
+            visibleState = visibleState,
+            dismiss = dismiss,
+            dismissWith = dismissWith
+        )
     }
 }
 

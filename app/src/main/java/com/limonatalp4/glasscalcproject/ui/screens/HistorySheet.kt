@@ -96,7 +96,8 @@ fun HistorySheet(
     glassState: LiquidGlassState? = null,
     onSelect: (CalculationHistoryItem) -> Unit,
     onClear: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onBackPressed: (() -> Unit)? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val dateFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
@@ -144,7 +145,11 @@ fun HistorySheet(
     )
 
     BackHandler(enabled = transitionController.visibleState.targetState) {
-        transitionController.dismiss()
+        if (onBackPressed != null) {
+            transitionController.dismissWith(onBackPressed)
+        } else {
+            transitionController.dismiss()
+        }
     }
 
     Box(
