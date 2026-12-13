@@ -574,8 +574,11 @@ fun CalculatorScreen(
                                 .fillMaxWidth()
                                 .testTag("floating_nav_menu"),
                             shape = RoundedCornerShape(32.dp),
-                            borderStroke = drawerBorder,
-                            customBgColor = if (isPureBlack) Color.Black else drawerBgColor.copy(alpha = 0.9f),
+                            borderStroke = BorderStroke(
+                                width = 1.dp,
+                                color = if (glassProps.isDark) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.10f)
+                            ),
+                            customBgColor = if (isPureBlack) Color.Black.copy(alpha = 0.92f) else drawerBgColor.copy(alpha = 0.88f),
                             glassState = glassState
                         ) {
                         Column(
@@ -676,8 +679,9 @@ fun CalculatorScreen(
                                 ),
                                 label = "drawer_pill_height"
                             )
+                            val activeAccent = glassProps.customAccentColor ?: colorScheme.primary
                             val activePillBgColor by animateColorAsState(
-                                targetValue = MaterialTheme.colorScheme.primaryContainer,
+                                targetValue = activeAccent.copy(alpha = 0.85f),
                                 animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
                                 label = "drawer_active_pill_bg"
                             )
@@ -685,9 +689,12 @@ fun CalculatorScreen(
                             val outerPillShape = RoundedCornerShape(32.dp)
                             val innerPillShape = RoundedCornerShape(percent = 50)
                             val outerPillBg = colorScheme.surfaceVariant.copy(
-                                alpha = if (isPureBlack) 0.45f else 0.3f
+                                alpha = if (isPureBlack) 0.45f else 0.30f
                             )
-                            val outerPillBorder = glassProps.containerBorderStroke
+                            val outerPillBorder = BorderStroke(
+                                width = 1.dp,
+                                color = if (glassProps.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
+                            )
 
                             Box(
                                 modifier = Modifier
@@ -729,7 +736,7 @@ fun CalculatorScreen(
                                     Spacer(modifier = Modifier.height(itemSpacing * 2))
 
                                     Box(modifier = Modifier.fillMaxWidth()) {
-                                        // Gleitende aktive Pille (konzentrisch zum 32.dp-Container)
+                                        // Gleitende aktive Pille (konzentrisch zum 32.dp-Container mit feinem Glas-Rand)
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -737,6 +744,10 @@ fun CalculatorScreen(
                                                 .height(indicatorHeight)
                                                 .clip(innerPillShape)
                                                 .background(activePillBgColor)
+                                                .border(
+                                                    border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.45f)),
+                                                    shape = innerPillShape
+                                                )
                                         )
 
                                         Column(
@@ -746,24 +757,20 @@ fun CalculatorScreen(
                                             menuItems.forEachIndexed { index, (icon, labelRes, tag) ->
                                                 val isSelected = selectedNavTag == tag
                                                 val menuItemInteraction = remember { MutableInteractionSource() }
-                                                val selectedPillContentColor = calculateContrastContentColor(
-                                                    backgroundColor = activePillBgColor,
-                                                    preferredOnColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                                )
                                                 val iconTint by animateColorAsState(
                                                     targetValue = if (isSelected) {
-                                                        selectedPillContentColor
+                                                        activeAccent
                                                     } else {
-                                                        MaterialTheme.colorScheme.primary
+                                                        onSurfaceColor.copy(alpha = 0.85f)
                                                     },
                                                     animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
                                                     label = "nav_icon_tint_$tag"
                                                 )
                                                 val labelColor by animateColorAsState(
                                                     targetValue = if (isSelected) {
-                                                        selectedPillContentColor
+                                                        activeAccent
                                                     } else {
-                                                        MaterialTheme.colorScheme.primary
+                                                        onSurfaceColor
                                                     },
                                                     animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
                                                     label = "nav_label_color_$tag"
