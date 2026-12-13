@@ -2133,11 +2133,7 @@ private fun AccentColorHexInput(
             }
         }
 
-        AnimatedVisibility(
-            visible = isInvalid,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
-        ) {
+        if (isInvalid) {
             Text(
                 text = stringResource(id = R.string.accent_color_hex_invalid),
                 fontSize = 11.5.sp,
@@ -2186,7 +2182,8 @@ private fun SettingsAccordionCard(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
