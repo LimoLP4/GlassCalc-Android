@@ -67,6 +67,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -312,7 +315,7 @@ fun HistorySheet(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Delete,
-                                                contentDescription = stringResource(R.string.btn_history_clear_desc),
+                                                contentDescription = null,
                                                 tint = colorScheme.error,
                                                 modifier = Modifier.size(16.dp)
                                             )
@@ -410,14 +413,19 @@ fun HistorySheet(
                             ) {
                                 items(history, key = { it.id }) { item ->
                                     val itemInteraction = remember { MutableInteractionSource() }
+                                    val historyItemCd = stringResource(R.string.cd_history_item, item.expression, item.result)
                                     GlassSurface(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .pressScale(itemInteraction)
+                                            .semantics(mergeDescendants = true) {
+                                                contentDescription = historyItemCd
+                                            }
                                             .testTag("history_item_${item.id}"),
                                         shape = RoundedCornerShape(22.dp),
                                         borderStroke = itemCardBorder,
                                         customBgColor = itemCardBackground,
+                                        role = Role.Button,
                                         onClick = {
                                             triggerHaptic()
                                             onSelect(item)

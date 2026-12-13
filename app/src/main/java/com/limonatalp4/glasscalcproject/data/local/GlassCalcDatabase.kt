@@ -1,9 +1,15 @@
 package com.limonatalp4.glasscalcproject.data.local
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase as FrameworkSQLiteDatabase
+import android.os.Build
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
+import net.sqlcipher.database.SQLiteDatabase
+import net.sqlcipher.database.SupportFactory
+import java.io.File
 
 @Database(
     entities = [HistoryEntry::class],
@@ -15,25 +21,112 @@ abstract class GlassCalcDatabase : RoomDatabase() {
     abstract fun historyDao(): HistoryDao
 
     companion object {
-        private const val DATABASE_NAME = "glass_calc_database"
+        internal const val LEGACY_UNENCRYPTED_DATABASE_NAME = "glass_calc_database"
+        internal const val ENCRYPTED_DATABASE_NAME = "glass_calc_history_encrypted.db"
 
         @Volatile
         private var INSTANCE: GlassCalcDatabase? = null
 
         fun getInstance(context: Context): GlassCalcDatabase {
             return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    GlassCalcDatabase::class.java,
-                    DATABASE_NAME
-                ).build().also { INSTANCE = it }
+                INSTANCE ?: buildDatabase(context.applicationContext ?: context).also { INSTANCE = it }
             }
+        }
+
+        private fun buildDatabase(appContext: Context): GlassCalcDatabase {
+            if (isRobolectricEnvironment()) {
+                return createInMemory(appContext)
+            }
+
+            SQLiteDatabase.loadLibs(appContext)
+            val legacyEntries = readAndPurgeLegacyPlaintextDatabase(appContext)
+            val passphrase = DatabaseKeyManager.getOrCreateDatabasePassphrase(appContext)
+            val factory = SupportFactory(passphrase)
+
+            return Room.databaseBuilder(
+                appContext,
+                GlassCalcDatabase::class.java,
+                ENCRYPTED_DATABASE_NAME
+            )
+                .openHelperFactory(factory)
+                .addCallback(object : Callback() {
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        super.onOpen(db)
+                        if (legacyEntries.isNotEmpty()) {
+                            db.beginTransaction()
+                            try {
+                                legacyEntries.forEach { entry ->
+                                    db.execSQL(
+                                        "INSERT INTO history_entries (expression, result, timestamp) VALUES (?, ?, ?)",
+                                        arrayOf<Any>(entry.expression, entry.result, entry.timestamp)
+                                    )
+                                }
+                                db.setTransactionSuccessful()
+                            } finally {
+                                db.endTransaction()
+                            }
+                            legacyEntries.clear()
+                        }
+                    }
+                })
+                .build()
         }
 
         internal fun createInMemory(context: Context): GlassCalcDatabase =
             Room.inMemoryDatabaseBuilder(
-                context.applicationContext,
+                context.applicationContext ?: context,
                 GlassCalcDatabase::class.java
             ).allowMainThreadQueries().build()
+
+        internal fun readAndPurgeLegacyPlaintextDatabase(context: Context): MutableList<HistoryEntry> {
+            val legacyDbFile = context.getDatabasePath(LEGACY_UNENCRYPTED_DATABASE_NAME)
+            val extracted = mutableListOf<HistoryEntry>()
+            if (legacyDbFile.exists()) {
+                runCatching {
+                    FrameworkSQLiteDatabase.openDatabase(
+                        legacyDbFile.absolutePath,
+                        null,
+                        FrameworkSQLiteDatabase.OPEN_READONLY
+                    ).use { legacyDb ->
+                        legacyDb.rawQuery(
+                            "SELECT expression, result, timestamp FROM history_entries ORDER BY timestamp ASC, id ASC LIMIT ${HistoryDao.MAX_HISTORY_ENTRIES}",
+                            null
+                        ).use { cursor ->
+                            while (cursor.moveToNext()) {
+                                val expr = cursor.getString(0)?.trim().orEmpty()
+                                val res = cursor.getString(1)?.trim().orEmpty()
+                                val ts = cursor.getLong(2)
+                                if (expr.isNotEmpty() && res.isNotEmpty()) {
+                                    extracted.add(
+                                        HistoryEntry(
+                                            id = 0L,
+                                            expression = expr,
+                                            result = res,
+                                            timestamp = ts
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            purgeDatabaseFiles(context, LEGACY_UNENCRYPTED_DATABASE_NAME)
+            return extracted
+        }
+
+        internal fun purgeDatabaseFiles(context: Context, dbName: String) {
+            runCatching { context.deleteDatabase(dbName) }
+            val dbPath = context.getDatabasePath(dbName)
+            listOf("", "-wal", "-shm", "-journal").forEach { suffix ->
+                val f = File("${dbPath.absolutePath}$suffix")
+                if (f.exists()) {
+                    runCatching { f.delete() }
+                }
+            }
+        }
+
+        private fun isRobolectricEnvironment(): Boolean =
+            Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
     }
 }

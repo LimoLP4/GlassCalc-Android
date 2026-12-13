@@ -729,4 +729,30 @@
     <string name="widget_currency_loading">Cargando tasas…</string>
     <string name="widget_currency_del">Borrar</string>
     <string name="widget_currency_clear">Limpiar</string>
+
+    <string name="dev_perf_title">Perfil de rendimiento</string>
+    <string name="dev_perf_desc">Ajusta desenfoques y animaciones al hardware y nivel de API (Low-End fijo bajo API 31).</string>
+    <string name="dev_perf_tier_low">Gama baja (Ahorro)</string>
+    <string name="dev_perf_tier_mid">Gama media (Equilibrado)</string>
+    <string name="dev_perf_tier_high">Gama alta (Completo)</string>
+    <string name="dev_perf_detected_specs">Detectado: %1$s · RAM: %2$s · Núcleos: %3$d</string>
+    <string name="dev_perf_effective_label">Perfil activo: %s</string>
+    <string name="dev_perf_override_switch">Anular perfil manualmente</string>
+    <string name="dev_perf_manual_slider_label">Perfil objetivo: %s</string>
+    <string name="dev_perf_warning_api_forced_low">API &lt; 31 (inferior a Android 12) detectada o simulada: se fuerza el modo Low-End sin desenfoque ni animaciones.</string>
+    <string name="dev_perf_warning_above_hardware">Aviso: El perfil elegido supera al hardware detectado y puede causar tirones.</string>
+    <string name="settings_keywords_dev_performance">rendimiento perfil hardware ram cpu fps blur desenfoque</string>
+
+    <string name="cd_slider_background_scrim">Oscurecimiento de fondo: %d%%</string>
+    <string name="cd_slider_performance_profile">Perfil de rendimiento: %s</string>
+    <string name="cd_slider_haptic_intensity">Intensidad háptica: nivel %d de 3</string>
+    <string name="cd_converter_input_value">Valor de entrada en %s</string>
+    <string name="cd_graph_canvas">Gráfico de función para %1$s. X de %2$s a %3$s, Y de %4$s a %5$s.</string>
+    <string name="cd_history_item">Entrada del historial: %1$s igual a %2$s. Toca para insertar.</string>
+    <string name="cd_constant_item">Constante %1$s (%2$s), valor %3$s %4$s. Toca para insertar.</string>
+
+    <string name="security_integrity_title">Error en la verificación de firma</string>
+    <string name="security_integrity_message">La firma digital de este APK no coincide con la clave oficial. Las tasas de divisas y funciones sensibles en línea se han desactivado por seguridad.</string>
+    <string name="security_integrity_exit">Salir de la app</string>
+    <string name="security_integrity_continue_restricted">Continuar restringido</string>
 </resources>

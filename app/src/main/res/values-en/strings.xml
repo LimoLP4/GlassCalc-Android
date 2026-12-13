@@ -729,4 +729,30 @@
     <string name="widget_currency_loading">Loading rates…</string>
     <string name="widget_currency_del">Delete</string>
     <string name="widget_currency_clear">Clear</string>
+
+    <string name="dev_perf_title">Performance profile</string>
+    <string name="dev_perf_desc">Scales blur effects and animations to hardware and API level (locked to Low-End below API 31).</string>
+    <string name="dev_perf_tier_low">Low-End (Saver)</string>
+    <string name="dev_perf_tier_mid">Mid-Range (Balanced)</string>
+    <string name="dev_perf_tier_high">High-End (Full)</string>
+    <string name="dev_perf_detected_specs">Detected: %1$s · RAM: %2$s · Cores: %3$d</string>
+    <string name="dev_perf_effective_label">Active profile: %s</string>
+    <string name="dev_perf_override_switch">Override profile manually</string>
+    <string name="dev_perf_manual_slider_label">Target profile: %s</string>
+    <string name="dev_perf_warning_api_forced_low">API &lt; 31 (below Android 12) detected or simulated: Low-End fallback without blur or idle animations is enforced.</string>
+    <string name="dev_perf_warning_above_hardware">Note: The selected profile exceeds detected hardware capabilities and may cause frame drops.</string>
+    <string name="settings_keywords_dev_performance">performance profile low end mid range high ram cpu fps blur throttling hardware</string>
+
+    <string name="cd_slider_background_scrim">Background dimming: %d%%</string>
+    <string name="cd_slider_performance_profile">Performance profile: %s</string>
+    <string name="cd_slider_haptic_intensity">Haptic intensity: level %d of 3</string>
+    <string name="cd_converter_input_value">Input value in %s</string>
+    <string name="cd_graph_canvas">Function graph for %1$s. X from %2$s to %3$s, Y from %4$s to %5$s.</string>
+    <string name="cd_history_item">History entry: %1$s equals %2$s. Tap to insert.</string>
+    <string name="cd_constant_item">Constant %1$s (%2$s), value %3$s %4$s. Tap to insert.</string>
+
+    <string name="security_integrity_title">Signature check failed</string>
+    <string name="security_integrity_message">The digital signature of this APK does not match the official release key. Currency rates and sensitive online features have been disabled for security.</string>
+    <string name="security_integrity_exit">Exit app</string>
+    <string name="security_integrity_continue_restricted">Continue restricted</string>
 </resources>

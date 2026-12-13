@@ -729,4 +729,30 @@
     <string name="widget_currency_loading">Загрузка курсов…</string>
     <string name="widget_currency_del">Удалить</string>
     <string name="widget_currency_clear">Очистить</string>
+
+    <string name="dev_perf_title">Профиль производительности</string>
+    <string name="dev_perf_desc">Адаптирует размытие и анимации под железо и уровень API (ниже API 31 только Low-End).</string>
+    <string name="dev_perf_tier_low">Начальный (Эконом)</string>
+    <string name="dev_perf_tier_mid">Средний (Баланс)</string>
+    <string name="dev_perf_tier_high">Флагман (Максимум)</string>
+    <string name="dev_perf_detected_specs">Обнаружено: %1$s · ОЗУ: %2$s · Ядра: %3$d</string>
+    <string name="dev_perf_effective_label">Активный профиль: %s</string>
+    <string name="dev_perf_override_switch">Задать профиль вручную</string>
+    <string name="dev_perf_manual_slider_label">Целевой профиль: %s</string>
+    <string name="dev_perf_warning_api_forced_low">Обнаружен или симулирован API &lt; 31 (ниже Android 12): принудительно включён режим Low-End без размытия и фоновых анимаций.</string>
+    <string name="dev_perf_warning_above_hardware">Внимание: выбранный профиль выше возможностей устройства и может вызывать лаги.</string>
+    <string name="settings_keywords_dev_performance">производительность профиль озу ram cpu fps размытие</string>
+
+    <string name="cd_slider_background_scrim">Затемнение фона: %d%%</string>
+    <string name="cd_slider_performance_profile">Профиль производительности: %s</string>
+    <string name="cd_slider_haptic_intensity">Сила отклика: уровень %d из 3</string>
+    <string name="cd_converter_input_value">Поле ввода в %s</string>
+    <string name="cd_graph_canvas">График функции %1$s. X от %2$s до %3$s, Y от %4$s до %5$s.</string>
+    <string name="cd_history_item">Запись истории: %1$s равно %2$s. Нажмите для вставки.</string>
+    <string name="cd_constant_item">Константа %1$s (%2$s), значение %3$s %4$s. Нажмите для вставки.</string>
+
+    <string name="security_integrity_title">Ошибка проверки подписи</string>
+    <string name="security_integrity_message">Цифровая подпись этого APK не совпадает с официальным ключом. Курсы валют и чувствительные онлайн-функции отключены в целях безопасности.</string>
+    <string name="security_integrity_exit">Выйти</string>
+    <string name="security_integrity_continue_restricted">Продолжить с ограничениями</string>
 </resources>

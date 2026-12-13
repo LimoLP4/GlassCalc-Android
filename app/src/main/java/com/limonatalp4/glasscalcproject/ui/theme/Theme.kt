@@ -490,6 +490,7 @@ fun GlassCalcTheme(
     simulatedApiLevel: Int = Build.VERSION.SDK_INT,
     powerSaveModeOverride: Boolean? = null,
     customAccentColorArgb: Int? = null,
+    allowBlurOverride: Boolean? = null,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -597,8 +598,8 @@ fun GlassCalcTheme(
         else -> false
     }
 
-    // Native blur supported only on Android 12+ (API 31+)
-    val supportsBlur = effectiveApi >= 31
+    // Native blur supported only on Android 12+ (API 31+) and when PerformanceManager permits
+    val supportsBlur = (allowBlurOverride ?: true) && effectiveApi >= 31
 
     // Predictive back animations supported on Android 13+ (API 33+)
     val supportsPredictiveBack = effectiveApi >= 33

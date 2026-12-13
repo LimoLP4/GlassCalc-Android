@@ -729,4 +729,30 @@
     <string name="widget_currency_loading">正在加载汇率…</string>
     <string name="widget_currency_del">删除</string>
     <string name="widget_currency_clear">清除</string>
+
+    <string name="dev_perf_title">性能配置文件</string>
+    <string name="dev_perf_desc">根据硬件和 API 级别调整模糊效果与动画（低于 API 31 强制锁定为低端模式）。</string>
+    <string name="dev_perf_tier_low">低端（省电）</string>
+    <string name="dev_perf_tier_mid">中端（均衡）</string>
+    <string name="dev_perf_tier_high">高端（完整）</string>
+    <string name="dev_perf_detected_specs">检测到：%1$s · 内存：%2$s · 核心：%3$d</string>
+    <string name="dev_perf_effective_label">当前生效：%s</string>
+    <string name="dev_perf_override_switch">手动覆盖性能配置文件</string>
+    <string name="dev_perf_manual_slider_label">目标配置：%s</string>
+    <string name="dev_perf_warning_api_forced_low">检测到或模拟 API &lt; 31（低于 Android 12）：已强制启用无模糊与无待机动画的低端回退模式。</string>
+    <string name="dev_perf_warning_above_hardware">提示：所选配置高于检测到的硬件等级，可能会导致掉帧。</string>
+    <string name="settings_keywords_dev_performance">性能 配置 低端 中端 高端 内存 ram cpu fps 模糊 硬件</string>
+
+    <string name="cd_slider_background_scrim">背景暗化程度：%d%%</string>
+    <string name="cd_slider_performance_profile">性能配置文件：%s</string>
+    <string name="cd_slider_haptic_intensity">触感反馈强度：第 %d 级（共 3 级）</string>
+    <string name="cd_converter_input_value">%s 输入数值</string>
+    <string name="cd_graph_canvas">%1$s 的函数图像。X 轴范围 %2$s 至 %3$s，Y 轴范围 %4$s 至 %5$s。</string>
+    <string name="cd_history_item">历史记录：%1$s 等于 %2$s。点击填入。</string>
+    <string name="cd_constant_item">常数 %1$s（%2$s），数值 %3$s %4$s。点击插入。</string>
+
+    <string name="security_integrity_title">签名校验失败</string>
+    <string name="security_integrity_message">此 APK 的数字签名与官方发布密钥不匹配。为确保安全，汇率接口及敏感在线功能已被禁用。</string>
+    <string name="security_integrity_exit">退出应用</string>
+    <string name="security_integrity_continue_restricted">受限继续</string>
 </resources>

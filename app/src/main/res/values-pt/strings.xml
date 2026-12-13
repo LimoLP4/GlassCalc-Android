@@ -729,4 +729,30 @@
     <string name="widget_currency_loading">Carregando taxas…</string>
     <string name="widget_currency_del">Apagar</string>
     <string name="widget_currency_clear">Limpar</string>
+
+    <string name="dev_perf_title">Perfil de desempenho</string>
+    <string name="dev_perf_desc">Ajusta desfoque e animações ao hardware e nível de API (Low-End fixo abaixo da API 31).</string>
+    <string name="dev_perf_tier_low">Básico (Econômico)</string>
+    <string name="dev_perf_tier_mid">Intermediário (Equilibrado)</string>
+    <string name="dev_perf_tier_high">Avançado (Completo)</string>
+    <string name="dev_perf_detected_specs">Detectado: %1$s · RAM: %2$s · Núcleos: %3$d</string>
+    <string name="dev_perf_effective_label">Perfil ativo: %s</string>
+    <string name="dev_perf_override_switch">Substituir perfil manualmente</string>
+    <string name="dev_perf_manual_slider_label">Perfil alvo: %s</string>
+    <string name="dev_perf_warning_api_forced_low">API &lt; 31 (abaixo do Android 12) detectada ou simulada: modo Low-End sem desfoque e animações imposto.</string>
+    <string name="dev_perf_warning_above_hardware">Aviso: o perfil selecionado excede o hardware detectado e pode causar engasgos.</string>
+    <string name="settings_keywords_dev_performance">desempenho performance perfil hardware ram cpu fps blur</string>
+
+    <string name="cd_slider_background_scrim">Escurecimento do fundo: %d%%</string>
+    <string name="cd_slider_performance_profile">Perfil de desempenho: %s</string>
+    <string name="cd_slider_haptic_intensity">Intensidade tátil: nível %d de 3</string>
+    <string name="cd_converter_input_value">Valor de entrada em %s</string>
+    <string name="cd_graph_canvas">Gráfico da função %1$s. X de %2$s a %3$s, Y de %4$s a %5$s.</string>
+    <string name="cd_history_item">Item do histórico: %1$s igual a %2$s. Toque para inserir.</string>
+    <string name="cd_constant_item">Constante %1$s (%2$s), valor %3$s %4$s. Toque para inserir.</string>
+
+    <string name="security_integrity_title">Falha na verificação de assinatura</string>
+    <string name="security_integrity_message">A assinatura digital deste APK não corresponde à chave oficial. As cotações de moedas e recursos online sensíveis foram desativados por segurança.</string>
+    <string name="security_integrity_exit">Sair do app</string>
+    <string name="security_integrity_continue_restricted">Continuar restrito</string>
 </resources>

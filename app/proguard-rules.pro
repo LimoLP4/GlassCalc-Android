@@ -50,6 +50,12 @@
 -dontwarn okio.**
 
 # Note: Unused broad keep rules for Firebase, GMS, and Room were removed in v1.4.1.
+# ===================================================================
+# SQLCipher Encrypted Room Database
+# ===================================================================
+-keep class net.sqlcipher.** { *; }
+-keep class net.zetetic.** { *; }
+-dontwarn net.sqlcipher.**
 
 # ===================================================================
 # Jetpack Glance, AppWidget & WorkManager SessionWorker (R8 Full Mode)

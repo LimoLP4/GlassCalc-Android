@@ -122,6 +122,7 @@ fun GlassCalcAppRoot(
     val effectiveLanguage by viewModel.effectiveLanguage.collectAsState()
     val isLanguageLoaded by viewModel.isLanguageLoaded.collectAsState()
     val useSystemLiveWallpaper by viewModel.useSystemLiveWallpaper.collectAsState()
+    val performanceProfile by viewModel.performanceProfile.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -196,7 +197,8 @@ fun GlassCalcAppRoot(
         selectedTheme = currentTheme,
         simulatedApiLevel = effectiveApi,
         powerSaveModeOverride = isPowerSaveMode,
-        customAccentColorArgb = customAccentColor
+        customAccentColorArgb = customAccentColor,
+        allowBlurOverride = performanceProfile.supportsBlur
     ) {
         CalculatorScreen(
             viewModel = viewModel,

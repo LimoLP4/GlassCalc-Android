@@ -26,6 +26,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.palette.graphics.Palette
 import com.limonatalp4.glasscalcproject.BuildConfig
@@ -35,10 +36,16 @@ import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.model.CalculationHistoryItem
 import com.limonatalp4.glasscalcproject.data.model.DisplayFont
+import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.data.repository.CurrencyRatesUiState
 import com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository
 import com.limonatalp4.glasscalcproject.data.repository.HistoryRepository
+import com.limonatalp4.glasscalcproject.performance.HardwareDeviceSpecs
+import com.limonatalp4.glasscalcproject.performance.PerformanceManager
+import com.limonatalp4.glasscalcproject.performance.PerformanceProfileState
+import com.limonatalp4.glasscalcproject.security.ApkIntegrityChecker
+import com.limonatalp4.glasscalcproject.security.IntegrityCheckResult
 import com.limonatalp4.glasscalcproject.ui.util.AppIconManager
 import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
@@ -82,12 +89,37 @@ data class CalculatorDisplayState(
     val errorMessage: String? = null
 )
 
-class CalculatorViewModel(application: Application) : AndroidViewModel(application) {
+class CalculatorViewModel @JvmOverloads constructor(
+    application: Application,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle()
+) : AndroidViewModel(application) {
 
     private val appContext: Context = application.applicationContext ?: application
     private val preferences = GlassCalcPreferences(application)
+
+    private val _integrityCheckResult = MutableStateFlow(
+        IntegrityCheckResult(
+            isValid = true,
+            isTampered = false,
+            actualSha256 = null,
+            isDebugBuild = BuildConfig.DEBUG
+        )
+    )
+    val integrityCheckResult: StateFlow<IntegrityCheckResult> = _integrityCheckResult.asStateFlow()
+
+    private val _isIntegrityCompromised = MutableStateFlow(false)
+    val isIntegrityCompromised: StateFlow<Boolean> = _isIntegrityCompromised.asStateFlow()
+
+    fun dismissIntegrityWarning() {
+        _isIntegrityCompromised.value = false
+    }
+
     private val historyRepository = HistoryRepository(appContext, preferences)
-    private val currencyRepository = CurrencyRepository(appContext, preferences)
+    private val currencyRepository = CurrencyRepository(
+        context = appContext,
+        preferences = preferences,
+        isIntegrityAllowed = { !_integrityCheckResult.value.isTampered }
+    )
     private val evaluator = ExpressionEvaluator()
 
     private val _isPowerSaveMode = MutableStateFlow(readPowerSaveMode(appContext))
@@ -99,16 +131,30 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     private val displayStateLock = Any()
     private val inputRevision = AtomicLong(0L)
 
-    private val _displayState = MutableStateFlow(CalculatorDisplayState())
+    private val initialExpression: String = savedStateHandle.get<String>(STATE_KEY_EXPRESSION).orEmpty()
+    private val initialResult: String = savedStateHandle.get<String>(STATE_KEY_RESULT) ?: "0"
+    private val initialCursor: Int = (savedStateHandle.get<Int>(STATE_KEY_CURSOR) ?: initialExpression.length)
+        .coerceIn(0, initialExpression.length)
+    private val hasRestoredWarmStartState: Boolean =
+        savedStateHandle.contains(STATE_KEY_EXPRESSION) || savedStateHandle.contains(STATE_KEY_RESULT)
+
+    private val _displayState = MutableStateFlow(
+        CalculatorDisplayState(
+            expression = initialExpression,
+            cursorPosition = initialCursor,
+            result = initialResult,
+            errorMessage = null
+        )
+    )
     val displayState: StateFlow<CalculatorDisplayState> = _displayState.asStateFlow()
 
-    private val _expression = MutableStateFlow("")
+    private val _expression = MutableStateFlow(initialExpression)
     val expression: StateFlow<String> = _expression.asStateFlow()
 
-    private val _cursorPosition = MutableStateFlow(0)
+    private val _cursorPosition = MutableStateFlow(initialCursor)
     val cursorPosition: StateFlow<Int> = _cursorPosition.asStateFlow()
 
-    private val _result = MutableStateFlow("0")
+    private val _result = MutableStateFlow(initialResult)
     val result: StateFlow<String> = _result.asStateFlow()
 
     private val _errorMessage = MutableStateFlow<String?>(null)
@@ -140,6 +186,10 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         if (_errorMessage.value != next.errorMessage) {
             _errorMessage.value = next.errorMessage
         }
+        savedStateHandle[STATE_KEY_EXPRESSION] = next.expression
+        savedStateHandle[STATE_KEY_CURSOR] = next.cursorPosition
+        savedStateHandle[STATE_KEY_RESULT] = next.result
+        savedStateHandle[STATE_KEY_JUST_CALCULATED] = justCalculated
     }
 
     fun setCursorPosition(position: Int) {
@@ -163,14 +213,19 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         tryLivePreview(expr = snapshot.expression, targetRevision = rev)
     }
 
-    private val _isScientificExpanded = MutableStateFlow(false)
+    private val _isScientificExpanded = MutableStateFlow(
+        savedStateHandle.get<Boolean>(STATE_KEY_SCIENTIFIC_EXPANDED) ?: false
+    )
     val isScientificExpanded: StateFlow<Boolean> = _isScientificExpanded.asStateFlow()
 
-    private val _isGraphLocked = MutableStateFlow(false)
+    private val _isGraphLocked = MutableStateFlow(
+        savedStateHandle.get<Boolean>(STATE_KEY_GRAPH_LOCKED) ?: false
+    )
     val isGraphLocked: StateFlow<Boolean> = _isGraphLocked.asStateFlow()
 
     fun setGraphLocked(locked: Boolean) {
         _isGraphLocked.value = locked
+        savedStateHandle[STATE_KEY_GRAPH_LOCKED] = locked
     }
 
     fun importConvertedValue(value: String) {
@@ -284,6 +339,46 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
 
     val simulatedApiLevel: StateFlow<Int> = preferences.simulatedApiLevelFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, 30)
+
+    val hardwareSpecs: HardwareDeviceSpecs = PerformanceManager.readHardwareSpecs(appContext)
+    val detectedHardwareTier: PerformanceTier = PerformanceManager.detectHardwareTierFromSpecs(hardwareSpecs)
+
+    private var hasLocalPerformanceChange = false
+    private val _performanceOverrideEnabled = MutableStateFlow(false)
+    private val _performanceManualTier = MutableStateFlow(detectedHardwareTier)
+
+    val performanceProfile: StateFlow<PerformanceProfileState> = combine(
+        _performanceOverrideEnabled,
+        _performanceManualTier,
+        simulatedApiEnabled,
+        simulatedApiLevel
+    ) { overrideEnabled, manualTier, simEnabled, simLevel ->
+        val effectiveApi = if (simEnabled) simLevel else Build.VERSION.SDK_INT
+        PerformanceManager.resolveProfile(
+            hardwareTier = detectedHardwareTier,
+            isManualOverride = overrideEnabled,
+            manualTier = manualTier,
+            effectiveApiLevel = effectiveApi
+        )
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        PerformanceManager.resolveProfile(
+            hardwareTier = detectedHardwareTier,
+            isManualOverride = false,
+            manualTier = detectedHardwareTier,
+            effectiveApiLevel = Build.VERSION.SDK_INT
+        )
+    )
+
+    fun setPerformanceProfile(overrideEnabled: Boolean, manualTier: PerformanceTier) {
+        hasLocalPerformanceChange = true
+        _performanceOverrideEnabled.value = overrideEnabled
+        _performanceManualTier.value = manualTier
+        viewModelScope.launch {
+            preferences.setPerformanceProfile(overrideEnabled, manualTier)
+        }
+    }
 
     private val _systemLocaleRefreshTrigger = MutableStateFlow(0)
     private val _isLanguageLoaded = MutableStateFlow(false)
@@ -480,7 +575,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    private var justCalculated = false
+    private var justCalculated = savedStateHandle.get<Boolean>(STATE_KEY_JUST_CALCULATED) ?: false
     private var isHistoryCleared = false
     private var previewJob: Job? = null
     private var equalsJob: Job? = null
@@ -488,6 +583,15 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     private var scrimPersistJob: Job? = null
 
     init {
+        // Verify APK signing certificate integrity off the main thread
+        viewModelScope.launch(Dispatchers.IO) {
+            val integrity = ApkIntegrityChecker.verifyAppSignature(appContext)
+            _integrityCheckResult.value = integrity
+            if (integrity.isTampered) {
+                _isIntegrityCompromised.value = true
+            }
+        }
+
         // Load and observe saved language from DataStore
         viewModelScope.launch {
             preferences.languageFlow.collect { savedLang ->
@@ -501,11 +605,11 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             }
         }
 
-        // Load saved state once from DataStore crash-safe
+        // Load saved state once from DataStore crash-safe (skip if warm-start SavedStateHandle already restored it)
         viewModelScope.launch {
             runCatching {
                 val (savedExpr, savedRes) = preferences.savedStateFlow.first()
-                if (savedExpr.isNotEmpty()) {
+                if (savedExpr.isNotEmpty() && !hasRestoredWarmStartState) {
                     synchronized(displayStateLock) {
                         if (_displayState.value.expression.isEmpty() && inputRevision.get() == 0L) {
                             inputRevision.incrementAndGet()
@@ -684,6 +788,16 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
                 val savedCopyOnEquals = preferences.copyOnEqualsEnabledFlow.first()
                 if (!hasLocalCopyOnEqualsChange) {
                     _copyOnEqualsEnabled.value = savedCopyOnEquals
+                }
+            }
+        }
+        viewModelScope.launch {
+            runCatching {
+                val savedOverride = preferences.performanceOverrideEnabledFlow.first()
+                val savedTier = preferences.performanceManualTierFlow.first()
+                if (!hasLocalPerformanceChange) {
+                    _performanceOverrideEnabled.value = savedOverride
+                    _performanceManualTier.value = savedTier ?: detectedHardwareTier
                 }
             }
         }
@@ -1214,7 +1328,9 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun toggleScientificPanel() {
-        _isScientificExpanded.value = !_isScientificExpanded.value
+        val next = !_isScientificExpanded.value
+        _isScientificExpanded.value = next
+        savedStateHandle[STATE_KEY_SCIENTIFIC_EXPANDED] = next
     }
 
     fun toggleAngleMode() {
@@ -1508,15 +1624,13 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         hasLocalCustomFontChange = true
         hasLocalDisplayFontChange = true
         fontImportJob?.cancel()
+        _customFontPath.value = null
+        _customFontName.value = null
+        _customFontFamily.value = null
+        _displayFont.value = DisplayFont.SYSTEM_DEFAULT
         fontImportJob = viewModelScope.launch(Dispatchers.IO) {
             deleteCustomFontFiles()
-            _customFontPath.value = null
-            _customFontName.value = null
-            _customFontFamily.value = null
-            if (_displayFont.value == DisplayFont.CUSTOM) {
-                _displayFont.value = DisplayFont.SYSTEM_DEFAULT
-                preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
-            }
+            preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
             preferences.setCustomFont(null, null)
         }
     }
@@ -1682,6 +1796,7 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         hasLocalLiveWallpaperChange = true
         hasLocalDisplayFontChange = true
         hasLocalCopyOnEqualsChange = true
+        hasLocalPerformanceChange = true
         _customAccentColor.value = null
         _customBackgroundUri.value = null
         _useSystemLiveWallpaper.value = false
@@ -1693,6 +1808,8 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
         _customFontName.value = null
         _customFontFamily.value = null
         _copyOnEqualsEnabled.value = false
+        _performanceOverrideEnabled.value = false
+        _performanceManualTier.value = detectedHardwareTier
         _recentAccentColors.value = emptyList()
         _accentHexInput.value = ""
         _isAccentHexInvalid.value = false
@@ -1709,6 +1826,9 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
             )
         }
         _isScientificExpanded.value = false
+        _isGraphLocked.value = false
+        savedStateHandle[STATE_KEY_SCIENTIFIC_EXPANDED] = false
+        savedStateHandle[STATE_KEY_GRAPH_LOCKED] = false
         viewModelScope.launch(Dispatchers.IO) {
             deleteCustomBackgroundFiles()
             historyRepository.clearHistory()
@@ -1729,6 +1849,12 @@ class CalculatorViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     companion object {
+        private const val STATE_KEY_EXPRESSION = "calc_expression"
+        private const val STATE_KEY_CURSOR = "calc_cursor"
+        private const val STATE_KEY_RESULT = "calc_result"
+        private const val STATE_KEY_JUST_CALCULATED = "calc_just_calculated"
+        private const val STATE_KEY_SCIENTIFIC_EXPANDED = "calc_scientific_expanded"
+        private const val STATE_KEY_GRAPH_LOCKED = "calc_graph_locked"
         private const val CUSTOM_BG_FILE_PREFIX = "custom_background_"
         private val GRAPH_COORD_FORMAT = ThreadLocal.withInitial {
             DecimalFormat("#,##0.####", DecimalFormatSymbols(Locale.GERMANY)).apply {

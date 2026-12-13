@@ -31,6 +31,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -173,14 +176,26 @@ fun ConstantsDialog(
                     ) {
                         items(MATH_CONSTANTS, key = { it.symbol }) { constant ->
                             val cardInteraction = remember { MutableInteractionSource() }
+                            val constName = stringResource(constant.nameResId)
+                            val constCd = stringResource(
+                                R.string.cd_constant_item,
+                                constName,
+                                constant.symbol,
+                                constant.value,
+                                constant.unit
+                            ).trim()
                             GlassSurface(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .pressScale(cardInteraction)
+                                    .semantics(mergeDescendants = true) {
+                                        contentDescription = constCd
+                                    }
                                     .testTag("constant_${constant.symbol}"),
                                 shape = RoundedCornerShape(20.dp),
                                 customBgColor = if (isTiefschwarz) Color(0xFF141414).copy(alpha = 0.85f) else colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 borderStroke = glassProps.containerBorderStroke,
+                                role = Role.Button,
                                 onClick = {
                                     triggerHaptic()
                                     onSelectConstant(constant.value)

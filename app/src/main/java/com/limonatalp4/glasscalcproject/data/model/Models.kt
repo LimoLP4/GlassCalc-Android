@@ -159,3 +159,20 @@ enum class AccentColorOption(
     }
 }
 
+enum class PerformanceTier(
+    val level: Int,
+    val labelResId: Int
+) {
+    LOW_END(0, R.string.dev_perf_tier_low),
+    MID_RANGE(1, R.string.dev_perf_tier_mid),
+    HIGH_END(2, R.string.dev_perf_tier_high);
+
+    companion object {
+        fun fromLevel(level: Int): PerformanceTier = when (level.coerceIn(0, 2)) {
+            0 -> LOW_END
+            1 -> MID_RANGE
+            else -> HIGH_END
+        }
+    }
+}
+

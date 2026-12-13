@@ -34,6 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -347,6 +349,7 @@ fun UnitConverterSearchBar(
             modifier = Modifier.weight(1f),
             contentAlignment = Alignment.CenterStart
         ) {
+            val searchPlaceholderDesc = stringResource(R.string.converter_search_placeholder)
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
@@ -372,6 +375,7 @@ fun UnitConverterSearchBar(
                     .onFocusChanged { focusState ->
                         isSearchFocused = focusState.isFocused
                     }
+                    .semantics { contentDescription = searchPlaceholderDesc }
                     .testTag("converter_search_input"),
                 decorationBox = { innerTextField ->
                     Box(

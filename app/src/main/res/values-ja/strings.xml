@@ -729,4 +729,30 @@
     <string name="widget_currency_loading">レート取得中…</string>
     <string name="widget_currency_del">削除</string>
     <string name="widget_currency_clear">クリア</string>
+
+    <string name="dev_perf_title">パフォーマンスプロファイル</string>
+    <string name="dev_perf_desc">ハードウェアとAPIレベルに応じてブラーとアニメーションを調整します（API 31未満はLow-End固定）。</string>
+    <string name="dev_perf_tier_low">ローエンド（省電力）</string>
+    <string name="dev_perf_tier_mid">ミッドレンジ（バランス）</string>
+    <string name="dev_perf_tier_high">ハイエンド（フル）</string>
+    <string name="dev_perf_detected_specs">検出: %1$s · RAM: %2$s · コア: %3$d</string>
+    <string name="dev_perf_effective_label">有効なプロファイル: %s</string>
+    <string name="dev_perf_override_switch">プロファイルを手動で上書き</string>
+    <string name="dev_perf_manual_slider_label">目標プロファイル: %s</string>
+    <string name="dev_perf_warning_api_forced_low">API &lt; 31（Android 12未満）が検出またはシミュレートされているため、ブラーと待機アニメーションなしのLow-Endモードが強制されます。</string>
+    <string name="dev_perf_warning_above_hardware">注意: 選択したプロファイルは検出されたハードウェア性能を上回っており、カクつく可能性があります。</string>
+    <string name="settings_keywords_dev_performance">performance パフォーマンス プロファイル ram cpu fps blur ハードウェア</string>
+
+    <string name="cd_slider_background_scrim">背景の暗さ: %d%%</string>
+    <string name="cd_slider_performance_profile">パフォーマンスプロファイル: %s</string>
+    <string name="cd_slider_haptic_intensity">触覚フィードバック強度: レベル %d / 3</string>
+    <string name="cd_converter_input_value">%s の入力値</string>
+    <string name="cd_graph_canvas">%1$s の関数グラフ。X軸 %2$s 〜 %3$s、Y軸 %4$s 〜 %5$s。</string>
+    <string name="cd_history_item">履歴項目: %1$s = %2$s。タップして入力。</string>
+    <string name="cd_constant_item">定数 %1$s (%2$s)、値 %3$s %4$s。タップして入力。</string>
+
+    <string name="security_integrity_title">署名検証に失敗しました</string>
+    <string name="security_integrity_message">このAPKのデジタル署名が公式リリース鍵と一致しません。セキュリティのため為替レートなどのオンライン機能は無効化されました。</string>
+    <string name="security_integrity_exit">アプリを終了</string>
+    <string name="security_integrity_continue_restricted">制限付きで続行</string>
 </resources>

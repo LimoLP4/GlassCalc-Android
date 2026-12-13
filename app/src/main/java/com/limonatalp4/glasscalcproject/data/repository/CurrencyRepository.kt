@@ -39,7 +39,8 @@ data class CurrencyRatesUiState(
 class CurrencyRepository(
     context: Context,
     private val preferences: GlassCalcPreferences,
-    apiServiceOverride: FrankfurterApiService? = null
+    apiServiceOverride: FrankfurterApiService? = null,
+    private val isIntegrityAllowed: () -> Boolean = { true }
 ) {
     private val appContext = context.applicationContext ?: context
     private val refreshMutex = Mutex()
@@ -84,6 +85,19 @@ class CurrencyRepository(
     val ratesState: StateFlow<CurrencyRatesUiState> = _ratesState.asStateFlow()
 
     suspend fun loadRatesIfNeeded(forceRefresh: Boolean = false) {
+        if (!isIntegrityAllowed()) {
+            _ratesState.value = CurrencyRatesUiState(
+                rates = emptyMap(),
+                base = DEFAULT_BASE,
+                date = "",
+                fetchedAtMillis = 0L,
+                isLoading = false,
+                isFromCache = false,
+                isOfflineFallback = false,
+                hasError = true
+            )
+            return
+        }
         refreshMutex.withLock {
             val now = System.currentTimeMillis()
             val cached = runCatching { preferences.cachedCurrencyRatesFlow.first() }.getOrNull()

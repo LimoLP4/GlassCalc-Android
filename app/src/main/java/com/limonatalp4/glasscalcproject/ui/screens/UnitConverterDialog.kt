@@ -120,6 +120,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -212,11 +214,17 @@ fun UnitConverterDialog(
         filterUnitSuggestions(searchQuery, localizedUnitSuggestions)
     }
 
-    var selectedPair by remember {
+    var selectedPairKey by rememberSaveable {
         mutableStateOf(
-            initialCategory?.let { cat -> UnitConverter.CONVERSIONS.firstOrNull { it.category == cat } }
-                ?: UnitConverter.CONVERSIONS.first()
+            (initialCategory?.let { cat -> UnitConverter.CONVERSIONS.firstOrNull { it.category == cat } }
+                ?: UnitConverter.CONVERSIONS.first()).let { "${it.category.name}:${it.unitFrom}:${it.unitTo}" }
         )
+    }
+    val selectedPair = UnitConverter.CONVERSIONS.firstOrNull {
+        "${it.category.name}:${it.unitFrom}:${it.unitTo}" == selectedPairKey
+    } ?: UnitConverter.CONVERSIONS.first()
+    fun updateSelectedPair(pair: ConversionPair) {
+        selectedPairKey = "${pair.category.name}:${pair.unitFrom}:${pair.unitTo}"
     }
     val currentPair = if (selectedPair in conversionsInCategory) {
         selectedPair
@@ -231,7 +239,7 @@ fun UnitConverterDialog(
                 selectedCategoryIndex = targetIdx
             }
             UnitConverter.CONVERSIONS.firstOrNull { it.category == initialCategory }?.let { firstPair ->
-                selectedPair = firstPair
+                updateSelectedPair(firstPair)
             }
         }
     }
@@ -247,14 +255,14 @@ fun UnitConverterDialog(
         if (targetCatIndex >= 0) {
             selectedCategoryIndex = targetCatIndex
         }
-        selectedPair = suggestion.item.defaultPair
+        updateSelectedPair(suggestion.item.defaultPair)
         isForward = suggestion.item.symbol == suggestion.item.defaultPair.unitFrom
         searchQuery = ""
     }
 
     fun selectConversionPair(pair: ConversionPair) {
         triggerHaptic()
-        selectedPair = pair
+        updateSelectedPair(pair)
         val targetCatIndex = categories.indexOf(pair.category)
         if (targetCatIndex >= 0) {
             selectedCategoryIndex = targetCatIndex
@@ -583,7 +591,7 @@ fun UnitConverterDialog(
                         triggerHaptic()
                         searchQuery = ""
                         selectedCategoryIndex = index
-                        selectedPair = UnitConverter.CONVERSIONS.first { it.category == cat }
+                        updateSelectedPair(UnitConverter.CONVERSIONS.first { it.category == cat })
                     },
                     isTiefschwarz = isPureBlack,
                     glassProps = glassProps,
@@ -640,7 +648,7 @@ fun UnitConverterDialog(
                                         selected = isSelected,
                                         onClick = {
                                             triggerHaptic()
-                                            selectedPair = pair
+                                            updateSelectedPair(pair)
                                         },
                                         glassProps = glassProps,
                                         minHeight = GlassDialogDefaults.PillOptionMinHeight,
@@ -789,6 +797,7 @@ fun UnitConverterDialog(
                                 modifier = Modifier.weight(1f),
                                 contentAlignment = Alignment.CenterStart
                             ) {
+                                val inputValueCd = stringResource(R.string.cd_converter_input_value, fromUnit)
                                 BasicTextField(
                                     value = inputValue,
                                     onValueChange = { inputValue = it },
@@ -807,6 +816,7 @@ fun UnitConverterDialog(
                                         .onFocusChanged { focusState ->
                                             isInputFocused = focusState.isFocused
                                         }
+                                        .semantics { contentDescription = inputValueCd }
                                         .testTag("input_converter_value")
                                 )
                             }

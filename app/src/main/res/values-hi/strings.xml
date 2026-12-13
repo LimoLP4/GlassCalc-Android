@@ -729,4 +729,30 @@
     <string name="widget_currency_loading">दरें लोड हो रही हैं…</string>
     <string name="widget_currency_del">हटाएं</string>
     <string name="widget_currency_clear">साफ़ करें</string>
+
+    <string name="dev_perf_title">परफ़ॉर्मेंस प्रोफ़ाइल</string>
+    <string name="dev_perf_desc">हार्डवेयर और API स्तर के अनुसार ब्लर व एनीमेशन समायोजित करता है (API 31 से कम पर Low-End)।</string>
+    <string name="dev_perf_tier_low">लो-एंड (बचत)</string>
+    <string name="dev_perf_tier_mid">मिड-रेंज (संतुलित)</string>
+    <string name="dev_perf_tier_high">हाई-एंड (पूर्ण)</string>
+    <string name="dev_perf_detected_specs">पता चला: %1$s · RAM: %2$s · कोर: %3$d</string>
+    <string name="dev_perf_effective_label">सक्रिय प्रोफ़ाइल: %s</string>
+    <string name="dev_perf_override_switch">प्रोफ़ाइल मैन्युअल रूप से बदलें</string>
+    <string name="dev_perf_manual_slider_label">लक्ष्य प्रोफ़ाइल: %s</string>
+    <string name="dev_perf_warning_api_forced_low">API &lt; 31 (Android 12 से कम) मिला या सिमुलेटेड है: बिना ब्लर और आइडल एनीमेशन वाला Low-End मोड लागू है।</string>
+    <string name="dev_perf_warning_above_hardware">चेतावनी: चुना गया प्रोफ़ाइल हार्डवेयर क्षमता से अधिक है और फ्रेम ड्रॉप हो सकते हैं।</string>
+    <string name="settings_keywords_dev_performance">performance profile low mid high ram cpu fps blur hardware</string>
+
+    <string name="cd_slider_background_scrim">पृष्ठभूमि गहरापन: %d%%</string>
+    <string name="cd_slider_performance_profile">परफ़ॉर्मेंस प्रोफ़ाइल: %s</string>
+    <string name="cd_slider_haptic_intensity">हैप्टिक तीव्रता: स्तर %d / 3</string>
+    <string name="cd_converter_input_value">%s में इनपुट मान</string>
+    <string name="cd_graph_canvas">%1$s के लिए फ़ंक्शन ग्राफ़। X %2$s से %3$s, Y %4$s से %5$s तक।</string>
+    <string name="cd_history_item">इतिहास प्रविष्टि: %1$s बराबर %2$s। डालने के लिए टैप करें।</string>
+    <string name="cd_constant_item">स्थिरांक %1$s (%2$s), मान %3$s %4$s। डालने के लिए टैप करें।</string>
+
+    <string name="security_integrity_title">हस्ताक्षर सत्यापन विफल</string>
+    <string name="security_integrity_message">इस APK का डिजिटल हस्ताक्षर आधिकारिक रिलीज़ कुंजी से मेल नहीं खाता। सुरक्षा के लिए मुद्रा दरें और संवेदनशील ऑनलाइन सुविधाएँ अक्षम कर दी गई हैं।</string>
+    <string name="security_integrity_exit">ऐप बंद करें</string>
+    <string name="security_integrity_continue_restricted">सीमित मोड में जारी रखें</string>
 </resources>

@@ -15,6 +15,7 @@ import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.model.CalculationHistoryItem
 import com.limonatalp4.glasscalcproject.data.model.DisplayFont
+import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -55,6 +56,8 @@ class GlassCalcPreferences(private val context: Context) {
         val CUSTOM_FONT_NAME = stringPreferencesKey("custom_font_name")
         val COPY_ON_EQUALS_ENABLED = booleanPreferencesKey("copy_on_equals_enabled")
         val LEGACY_HISTORY_MIGRATED = booleanPreferencesKey("legacy_history_migrated")
+        val PERFORMANCE_OVERRIDE_ENABLED = booleanPreferencesKey("performance_override_enabled")
+        val PERFORMANCE_MANUAL_TIER = stringPreferencesKey("performance_manual_tier")
     }
 
     private val safeDataFlow: Flow<Preferences> = context.dataStore.data
@@ -195,6 +198,19 @@ class GlassCalcPreferences(private val context: Context) {
 
     val legacyHistoryMigratedFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
         prefs[PreferencesKeys.LEGACY_HISTORY_MIGRATED] ?: false
+    }
+
+    val performanceOverrideEnabledFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
+        prefs[PreferencesKeys.PERFORMANCE_OVERRIDE_ENABLED] ?: false
+    }
+
+    val performanceManualTierFlow: Flow<PerformanceTier?> = safeDataFlow.map { prefs ->
+        val raw = prefs[PreferencesKeys.PERFORMANCE_MANUAL_TIER] ?: return@map null
+        try {
+            PerformanceTier.valueOf(raw)
+        } catch (_: Exception) {
+            null
+        }
     }
 
     val widgetAppSettingsFlow: Flow<WidgetAppSettings> = safeDataFlow.map { prefs ->
@@ -493,6 +509,21 @@ class GlassCalcPreferences(private val context: Context) {
         }
     }
 
+    suspend fun setPerformanceProfile(overrideEnabled: Boolean, tier: PerformanceTier?) {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs[PreferencesKeys.PERFORMANCE_OVERRIDE_ENABLED] = overrideEnabled
+                if (tier == null) {
+                    prefs.remove(PreferencesKeys.PERFORMANCE_MANUAL_TIER)
+                } else {
+                    prefs[PreferencesKeys.PERFORMANCE_MANUAL_TIER] = tier.name
+                }
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
     suspend fun setDefaultUnits(lengthUnit: String, massUnit: String) {
         try {
             context.dataStore.edit { prefs ->
@@ -524,6 +555,8 @@ class GlassCalcPreferences(private val context: Context) {
                 prefs.remove(PreferencesKeys.CUSTOM_FONT_NAME)
                 prefs[PreferencesKeys.COPY_ON_EQUALS_ENABLED] = false
                 prefs[PreferencesKeys.LEGACY_HISTORY_MIGRATED] = true
+                prefs[PreferencesKeys.PERFORMANCE_OVERRIDE_ENABLED] = false
+                prefs.remove(PreferencesKeys.PERFORMANCE_MANUAL_TIER)
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e

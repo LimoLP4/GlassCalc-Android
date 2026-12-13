@@ -2,6 +2,7 @@
 
 package com.limonatalp4.glasscalcproject.ui.screens
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -54,6 +55,8 @@ import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,6 +65,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -69,6 +73,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -137,6 +142,7 @@ import androidx.compose.ui.res.stringResource
 import com.limonatalp4.glasscalcproject.BuildConfig
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
+import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import com.limonatalp4.glasscalcproject.domain.converter.UnitCategory
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
@@ -230,6 +236,9 @@ fun CalculatorScreen(
     val customFontName by viewModel.customFontName.collectAsState()
     val customFontFamily by viewModel.customFontFamily.collectAsState()
     val copyOnEqualsEnabled by viewModel.copyOnEqualsEnabled.collectAsState()
+    val performanceProfile by viewModel.performanceProfile.collectAsState()
+    val isIntegrityCompromised by viewModel.isIntegrityCompromised.collectAsState()
+    val isLowPerformanceMode = performanceProfile.effectiveTier == PerformanceTier.LOW_END
     val currentHapticEnabledState by rememberUpdatedState(hapticFeedbackEnabled)
     val currentHapticIntensityState by rememberUpdatedState(hapticIntensity)
     val copiedToastTemplate = stringResource(R.string.toast_copied, "__GLASSCALC_VAL__")
@@ -336,7 +345,9 @@ fun CalculatorScreen(
         }
     }
 
-    val glassState = rememberAdaptiveGlassState(forceFallback = !glassProps.supportsBlur)
+    val glassState = key(!glassProps.supportsBlur) {
+        rememberAdaptiveGlassState(forceFallback = !glassProps.supportsBlur)
+    }
 
     val rootDensity = LocalDensity.current
     val isRootImeVisible = WindowInsets.ime.getBottom(rootDensity) > 0
@@ -366,7 +377,8 @@ fun CalculatorScreen(
                 scrimAlpha = backgroundScrimAlpha,
                 isPowerSaveMode = isPowerSaveMode,
                 glassState = glassState,
-                modifier = Modifier.matchParentSize()
+                modifier = Modifier.matchParentSize(),
+                isLowPerformanceMode = isLowPerformanceMode
             )
             // Main Content
             Scaffold(
@@ -507,6 +519,7 @@ fun CalculatorScreen(
                         isLandscape = isLandscape,
                         isTabletOrMedium = isTabletOrMedium,
                         isPowerSaveMode = isPowerSaveMode,
+                        isLowPerformanceMode = isLowPerformanceMode,
                         displayFontFamily = displayFont.toFontFamily(customFontFamily),
                         glassState = glassState
                     )
@@ -1017,7 +1030,11 @@ fun CalculatorScreen(
                     }
                 } else null,
                 autoResultEnabled = autoResultEnabled,
-                copyOnEqualsEnabled = copyOnEqualsEnabled
+                copyOnEqualsEnabled = copyOnEqualsEnabled,
+                performanceProfile = performanceProfile,
+                hardwareTotalRamMb = viewModel.hardwareSpecs.totalRamMb,
+                hardwareCpuCores = viewModel.hardwareSpecs.cpuCores,
+                onSetPerformanceProfile = viewModel::setPerformanceProfile
             )
         }
 
@@ -1086,6 +1103,57 @@ fun CalculatorScreen(
                 } else null
             )
         }
+        if (isIntegrityCompromised) {
+            AlertDialog(
+                onDismissRequest = { viewModel.dismissIntegrityWarning() },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = colorScheme.error
+                    )
+                },
+                title = {
+                    Text(
+                        text = stringResource(R.string.security_integrity_title),
+                        color = colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Text(
+                        text = stringResource(R.string.security_integrity_message),
+                        color = colorScheme.primary
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            (context as? Activity)?.finishAffinity()
+                        },
+                        modifier = Modifier.testTag("btn_integrity_exit")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.security_integrity_exit),
+                            color = colorScheme.error,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { viewModel.dismissIntegrityWarning() },
+                        modifier = Modifier.testTag("btn_integrity_continue")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.security_integrity_continue_restricted),
+                            color = colorScheme.primary
+                        )
+                    }
+                },
+                modifier = Modifier.testTag("dialog_integrity_warning")
+            )
+        }
     }
 }
 
@@ -1098,6 +1166,7 @@ private fun CalculatorVerticalLayout(
     isLandscape: Boolean,
     isTabletOrMedium: Boolean,
     isPowerSaveMode: Boolean = false,
+    isLowPerformanceMode: Boolean = false,
     displayFontFamily: FontFamily = FontFamily.Default,
     glassState: io.github.nadeemiqbal.liquidglass.LiquidGlassState? = null
 ) {
@@ -1216,6 +1285,7 @@ private fun CalculatorVerticalLayout(
                             onEvaluate = actions.onEquals,
                             isCompact = true,
                             isPowerSaveMode = isPowerSaveMode,
+                            isLowPerformanceMode = isLowPerformanceMode,
                             displayFontFamily = displayFontFamily,
                             glassState = glassState
                         )
@@ -1260,6 +1330,7 @@ private fun CalculatorVerticalLayout(
                         onEvaluate = actions.onEquals,
                         isCompact = isCompactDisplay,
                         isPowerSaveMode = isPowerSaveMode,
+                        isLowPerformanceMode = isLowPerformanceMode,
                         displayFontFamily = displayFontFamily,
                         glassState = glassState
                     )

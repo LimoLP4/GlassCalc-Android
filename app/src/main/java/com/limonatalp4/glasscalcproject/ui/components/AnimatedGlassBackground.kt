@@ -48,7 +48,8 @@ fun GlassAppBackgroundLayer(
     scrimAlpha: Float,
     isPowerSaveMode: Boolean,
     glassState: LiquidGlassState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isLowPerformanceMode: Boolean = false
 ) {
     val glassProps = LocalGlassProperties.current
     val colorScheme = MaterialTheme.colorScheme
@@ -105,7 +106,7 @@ fun GlassAppBackgroundLayer(
                     .fillMaxSize()
                     .background(targetScrimColor)
             )
-        } else if (!isPowerSaveMode) {
+        } else if (!isPowerSaveMode && !isLowPerformanceMode) {
             AnimatedAccentGradientLayer(
                 primaryColor = colorScheme.primary,
                 tertiaryColor = colorScheme.tertiary,

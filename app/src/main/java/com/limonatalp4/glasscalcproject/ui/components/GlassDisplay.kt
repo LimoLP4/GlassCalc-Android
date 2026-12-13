@@ -166,6 +166,7 @@ fun GlassDisplay(
     onEvaluate: () -> Unit = {},
     isCompact: Boolean = false,
     isPowerSaveMode: Boolean = false,
+    isLowPerformanceMode: Boolean = false,
     displayFontFamily: FontFamily = FontFamily.Default,
     glassState: LiquidGlassState? = null
 ) {
@@ -183,6 +184,7 @@ fun GlassDisplay(
         onEvaluate = onEvaluate,
         isCompact = isCompact,
         isPowerSaveMode = isPowerSaveMode,
+        isLowPerformanceMode = isLowPerformanceMode,
         displayFontFamily = displayFontFamily,
         modifier = modifier,
         glassState = glassState
@@ -207,6 +209,7 @@ fun GlassDisplay(
     onEvaluate: () -> Unit = {},
     isCompact: Boolean = false,
     isPowerSaveMode: Boolean = false,
+    isLowPerformanceMode: Boolean = false,
     displayFontFamily: FontFamily = FontFamily.Default,
     glassState: LiquidGlassState? = null
 ) {
@@ -227,6 +230,7 @@ fun GlassDisplay(
         onEvaluate = onEvaluate,
         isCompact = isCompact,
         isPowerSaveMode = isPowerSaveMode,
+        isLowPerformanceMode = isLowPerformanceMode,
         displayFontFamily = displayFontFamily,
         modifier = modifier,
         glassState = glassState
@@ -247,6 +251,7 @@ fun GlassDisplay(
     onEvaluate: () -> Unit = {},
     isCompact: Boolean = false,
     isPowerSaveMode: Boolean = false,
+    isLowPerformanceMode: Boolean = false,
     displayFontFamily: FontFamily = FontFamily.Default,
     glassState: LiquidGlassState? = null
 ) {
@@ -262,6 +267,7 @@ fun GlassDisplay(
         onEvaluate = onEvaluate,
         isCompact = isCompact,
         isPowerSaveMode = isPowerSaveMode,
+        isLowPerformanceMode = isLowPerformanceMode,
         displayFontFamily = displayFontFamily,
         modifier = modifier,
         glassState = glassState
@@ -283,6 +289,7 @@ private fun GlassDisplayContent(
     onEvaluate: () -> Unit = {},
     isCompact: Boolean = false,
     isPowerSaveMode: Boolean = false,
+    isLowPerformanceMode: Boolean = false,
     displayFontFamily: FontFamily = FontFamily.Default,
     glassState: LiquidGlassState? = null
 ) {
@@ -447,7 +454,9 @@ private fun GlassDisplayContent(
         borderStroke = displayBorder,
         customBgColor = displayBackgroundColor
     ) {
-        val isIdleForShimmer = (expression.isEmpty() || !isTextFieldFocused) && !isPowerSaveMode
+        val isIdleForShimmer = (expression.isEmpty() || !isTextFieldFocused) &&
+            !isPowerSaveMode &&
+            !isLowPerformanceMode
         DisplayIdleShimmerOverlay(
             isIdle = isIdleForShimmer,
             isDark = glassProps.isDark,

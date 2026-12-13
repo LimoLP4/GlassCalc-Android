@@ -44,6 +44,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -227,6 +229,7 @@ fun DrawerFormulaSearch(
                 )
             }
             Spacer(modifier = Modifier.width(10.dp))
+            val searchPlaceholderDesc = stringResource(R.string.formula_search_placeholder)
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
@@ -240,6 +243,7 @@ fun DrawerFormulaSearch(
                     .onFocusChanged { focusState ->
                         isSearchFocused = focusState.isFocused
                     }
+                    .semantics { contentDescription = searchPlaceholderDesc }
                     .testTag("drawer_formula_search_input"),
                 decorationBox = { innerTextField ->
                     Box(

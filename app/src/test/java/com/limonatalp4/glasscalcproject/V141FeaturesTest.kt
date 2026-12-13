@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Looper
 import java.io.File
+import android.database.sqlite.SQLiteDatabase as FrameworkSQLiteDatabase
 import androidx.compose.ui.text.font.FontFamily
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -17,13 +18,22 @@ import androidx.glance.action.actionParametersOf
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import androidx.glance.appwidget.SizeMode
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
+import com.limonatalp4.glasscalcproject.data.local.DatabaseKeyManager
 import com.limonatalp4.glasscalcproject.data.local.GlassCalcDatabase
 import com.limonatalp4.glasscalcproject.data.model.CalculationHistoryItem
 import com.limonatalp4.glasscalcproject.data.model.DisplayFont
+import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.data.preferences.dataStore
+import com.limonatalp4.glasscalcproject.data.remote.FrankfurterApiService
+import com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponse
+import com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository
 import com.limonatalp4.glasscalcproject.data.repository.HistoryRepository
+import com.limonatalp4.glasscalcproject.performance.HardwareDeviceSpecs
+import com.limonatalp4.glasscalcproject.performance.PerformanceManager
+import com.limonatalp4.glasscalcproject.security.ApkIntegrityChecker
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
 import com.limonatalp4.glasscalcproject.widget.ConvertCurrencyAction
 import com.limonatalp4.glasscalcproject.widget.CurrencyKeyAction
@@ -33,10 +43,12 @@ import com.limonatalp4.glasscalcproject.widget.CurrencyWidgetReceiver
 import com.limonatalp4.glasscalcproject.widget.CycleCurrencyAction
 import com.limonatalp4.glasscalcproject.widget.SelectCurrencyFieldAction
 import com.limonatalp4.glasscalcproject.widget.SwapCurrencyAction
+import javax.crypto.KeyGenerator
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -50,7 +62,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [35])
 class V141FeaturesTest {
 
     @Before
@@ -349,5 +361,185 @@ class V141FeaturesTest {
             }
         }.remoteViews
         assertNotNull(remoteViews)
+    }
+
+    @Test
+    fun databaseKeyManagerAesGcmEncryptDecryptRoundTrip() {
+        val keyGenerator = KeyGenerator.getInstance("AES")
+        keyGenerator.init(256)
+        val secretKey = keyGenerator.generateKey()
+        val rawPassphrase = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+            .toByteArray(Charsets.UTF_8)
+
+        val wrapped1 = DatabaseKeyManager.encryptPassphrase(rawPassphrase, secretKey)
+        val wrapped2 = DatabaseKeyManager.encryptPassphrase(rawPassphrase, secretKey)
+        assertTrue(wrapped1.isNotBlank())
+        assertTrue("Randomized GCM IV must produce distinct ciphertexts", wrapped1 != wrapped2)
+
+        val decrypted1 = DatabaseKeyManager.decryptPassphrase(wrapped1, secretKey)
+        val decrypted2 = DatabaseKeyManager.decryptPassphrase(wrapped2, secretKey)
+        assertArrayEquals(rawPassphrase, decrypted1)
+        assertArrayEquals(rawPassphrase, decrypted2)
+    }
+
+    @Test
+    fun legacyPlaintextHistoryDatabaseMigratesAndIsPurged() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val legacyFile = context.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        legacyFile.parentFile?.mkdirs()
+        GlassCalcDatabase.purgeDatabaseFiles(context, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+
+        FrameworkSQLiteDatabase.openOrCreateDatabase(legacyFile, null).use { db ->
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS history_entries (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "expression TEXT NOT NULL, " +
+                    "result TEXT NOT NULL, " +
+                    "timestamp INTEGER NOT NULL)"
+            )
+            db.execSQL("INSERT INTO history_entries (expression, result, timestamp) VALUES ('3+4', '7', 1000)")
+            db.execSQL("INSERT INTO history_entries (expression, result, timestamp) VALUES ('8×5', '40', 2000)")
+        }
+        assertTrue(legacyFile.exists())
+
+        val extracted = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(context)
+        assertEquals(2, extracted.size)
+        assertEquals("3+4", extracted[0].expression)
+        assertEquals("7", extracted[0].result)
+        assertEquals("8×5", extracted[1].expression)
+        assertEquals("40", extracted[1].result)
+        assertFalse("Plaintext legacy DB must be deleted after migration", legacyFile.exists())
+    }
+
+    @Test
+    fun apkIntegrityCheckerVerifiesSha256AndBlocksTamperedCurrencyRequests() = runBlocking {
+        val certBytes = "mock-release-certificate-der-payload".toByteArray(Charsets.UTF_8)
+        val expectedSha256 = ApkIntegrityChecker.computeSha256Hex(certBytes)
+        val formattedWithColons = expectedSha256.chunked(2).joinToString(":").lowercase()
+
+        val validResult = ApkIntegrityChecker.verifyCertificates(
+            certificateBytesList = listOf(certBytes),
+            expectedReleaseSha256 = formattedWithColons,
+            allowDebugBypass = false
+        )
+        assertTrue(validResult.isValid)
+        assertFalse(validResult.isTampered)
+        assertEquals(expectedSha256, validResult.actualSha256)
+
+        val tamperedBytes = "tampered-certificate".toByteArray(Charsets.UTF_8)
+        val tamperedResult = ApkIntegrityChecker.verifyCertificates(
+            certificateBytesList = listOf(tamperedBytes),
+            expectedReleaseSha256 = expectedSha256,
+            allowDebugBypass = false
+        )
+        assertFalse(tamperedResult.isValid)
+        assertTrue(tamperedResult.isTampered)
+
+        val debugBypassResult = ApkIntegrityChecker.verifyCertificates(
+            certificateBytesList = listOf(tamperedBytes),
+            expectedReleaseSha256 = expectedSha256,
+            allowDebugBypass = true
+        )
+        assertTrue(debugBypassResult.isValid)
+        assertFalse(debugBypassResult.isTampered)
+        assertTrue(debugBypassResult.isDebugBuild)
+
+        // Verify CurrencyRepository blocks network calls when integrity check fails
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        var apiWasCalled = false
+        val fakeApi = object : FrankfurterApiService {
+            override suspend fun getLatestRates(base: String, symbols: String?): FrankfurterRatesResponse {
+                apiWasCalled = true
+                return FrankfurterRatesResponse(amount = 1.0, base = base, date = "2026-01-01", rates = emptyMap())
+            }
+        }
+        val repo = CurrencyRepository(
+            context = app,
+            preferences = prefs,
+            apiServiceOverride = fakeApi,
+            isIntegrityAllowed = { false }
+        )
+        repo.loadRatesIfNeeded(forceRefresh = true)
+        assertFalse("Currency API must not be invoked when APK integrity is compromised", apiWasCalled)
+        assertTrue(repo.ratesState.value.hasError)
+        assertTrue(repo.ratesState.value.rates.isEmpty())
+    }
+
+    @Test
+    fun performanceManagerDetectsHardwareAndEnforcesLowEndBelowApi31() {
+        val lowRamTier = PerformanceManager.detectHardwareTierFromSpecs(
+            HardwareDeviceSpecs(isLowRamDevice = true, totalRamMb = 8192L, cpuCores = 8, sdkInt = 35)
+        )
+        assertEquals(PerformanceTier.LOW_END, lowRamTier)
+
+        val oldSdkTier = PerformanceManager.detectHardwareTierFromSpecs(
+            HardwareDeviceSpecs(isLowRamDevice = false, totalRamMb = 8192L, cpuCores = 8, sdkInt = 28)
+        )
+        assertEquals(PerformanceTier.LOW_END, oldSdkTier)
+
+        val midTier = PerformanceManager.detectHardwareTierFromSpecs(
+            HardwareDeviceSpecs(isLowRamDevice = false, totalRamMb = 6144L, cpuCores = 6, sdkInt = 34)
+        )
+        assertEquals(PerformanceTier.MID_RANGE, midTier)
+
+        val highTier = PerformanceManager.detectHardwareTierFromSpecs(
+            HardwareDeviceSpecs(isLowRamDevice = false, totalRamMb = 8192L, cpuCores = 8, sdkInt = 35)
+        )
+        assertEquals(PerformanceTier.HIGH_END, highTier)
+
+        // API < 31 strictly clamps even manual HIGH_END override to LOW_END without blur/idle animations
+        val clampedProfile = PerformanceManager.resolveProfile(
+            hardwareTier = PerformanceTier.HIGH_END,
+            isManualOverride = true,
+            manualTier = PerformanceTier.HIGH_END,
+            effectiveApiLevel = 29
+        )
+        assertEquals(PerformanceTier.LOW_END, clampedProfile.effectiveTier)
+        assertTrue(clampedProfile.isForcedLowEndByApi)
+        assertTrue(clampedProfile.isManualAboveHardware)
+        assertFalse(clampedProfile.supportsBlur)
+        assertFalse(clampedProfile.allowIdleAnimations)
+
+        // API >= 31 allows HIGH_END blur and idle animations
+        val fullProfile = PerformanceManager.resolveProfile(
+            hardwareTier = PerformanceTier.MID_RANGE,
+            isManualOverride = true,
+            manualTier = PerformanceTier.HIGH_END,
+            effectiveApiLevel = 35
+        )
+        assertEquals(PerformanceTier.HIGH_END, fullProfile.effectiveTier)
+        assertFalse(fullProfile.isForcedLowEndByApi)
+        assertTrue(fullProfile.isManualAboveHardware)
+        assertTrue(fullProfile.supportsBlur)
+        assertTrue(fullProfile.allowIdleAnimations)
+    }
+
+    @Test
+    fun calculatorViewModelRestoresWarmStartStateSynchronouslyFromSavedStateHandle() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val handle = SavedStateHandle(
+            mapOf(
+                "calc_expression" to "12+30",
+                "calc_cursor" to 2,
+                "calc_result" to "42",
+                "calc_scientific_expanded" to true,
+                "calc_graph_locked" to true
+            )
+        )
+        val vm = CalculatorViewModel(app, handle)
+
+        assertEquals("12+30", vm.expression.value)
+        assertEquals(2, vm.cursorPosition.value)
+        assertEquals("42", vm.result.value)
+        assertTrue(vm.isScientificExpanded.value)
+        assertTrue(vm.isGraphLocked.value)
+
+        vm.toggleScientificPanel()
+        vm.setGraphLocked(false)
+        assertFalse(vm.isScientificExpanded.value)
+        assertFalse(vm.isGraphLocked.value)
+        assertEquals(false, handle.get<Boolean>("calc_scientific_expanded"))
+        assertEquals(false, handle.get<Boolean>("calc_graph_locked"))
     }
 }

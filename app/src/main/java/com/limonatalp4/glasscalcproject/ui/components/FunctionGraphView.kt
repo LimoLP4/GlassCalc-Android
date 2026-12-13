@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,6 +83,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.domain.evaluator.MxParserLock
 import com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator
@@ -1025,7 +1028,7 @@ fun FunctionGraphView(
         HapticUtil.performAppHaptic(localContext, view, hapticEnabled, hapticIntensity)
     }
 
-    var selectedPreset by remember { mutableStateOf(GraphPreset.SIN) }
+    var selectedPreset by rememberSaveable { mutableStateOf(GraphPreset.SIN) }
     var isGraphLocked by remember { mutableStateOf(isGestureLocked) }
 
     LaunchedEffect(isGestureLocked) {
@@ -1034,10 +1037,11 @@ fun FunctionGraphView(
 
     // Range bounds state - initialized based on default preset
     val initialBounds = remember { defaultBoundsForPreset(GraphPreset.SIN, angleMode, expression) }
-    var xMin by remember { mutableDoubleStateOf(initialBounds.xMin) }
-    var xMax by remember { mutableDoubleStateOf(initialBounds.xMax) }
-    var yMin by remember { mutableDoubleStateOf(initialBounds.yMin) }
-    var yMax by remember { mutableDoubleStateOf(initialBounds.yMax) }
+    var xMin by rememberSaveable { mutableDoubleStateOf(initialBounds.xMin) }
+    var xMax by rememberSaveable { mutableDoubleStateOf(initialBounds.xMax) }
+    var yMin by rememberSaveable { mutableDoubleStateOf(initialBounds.yMin) }
+    var yMax by rememberSaveable { mutableDoubleStateOf(initialBounds.yMax) }
+    var lastBoundsKey by rememberSaveable { mutableStateOf("${GraphPreset.SIN.name}:${angleMode.name}") }
 
     // Cached curve evaluation points
     var cachedPoints by remember { mutableStateOf<List<Pair<Double, Double>>>(emptyList()) }
@@ -1066,18 +1070,22 @@ fun FunctionGraphView(
         }
     }
 
-    // Auto-bounds and point reset on preset or angleMode change
+    // Auto-bounds and point reset on preset or angleMode change (skipping warm-start recreation when key matches)
     LaunchedEffect(selectedPreset, angleMode) {
-        tapEvalJob?.cancel()
-        curveEvalJob?.cancel()
-        val bounds = defaultBoundsForPreset(selectedPreset, angleMode, expression)
-        xMin = bounds.xMin
-        xMax = bounds.xMax
-        yMin = bounds.yMin
-        yMax = bounds.yMax
-        point1 = null
-        point2 = null
-        nextPointIndex = 1
+        val currentKey = "${selectedPreset.name}:${angleMode.name}"
+        if (lastBoundsKey != currentKey) {
+            lastBoundsKey = currentKey
+            tapEvalJob?.cancel()
+            curveEvalJob?.cancel()
+            val bounds = defaultBoundsForPreset(selectedPreset, angleMode, expression)
+            xMin = bounds.xMin
+            xMax = bounds.xMax
+            yMin = bounds.yMin
+            yMax = bounds.yMax
+            point1 = null
+            point2 = null
+            nextPointIndex = 1
+        }
     }
 
     // 4. CURVE DRAWING: Asynchronous sampling on Dispatchers.Default with explicit Job cancellation
@@ -1388,6 +1396,17 @@ fun FunctionGraphView(
                 Modifier
             }
 
+            val formulaDisplay = remember(selectedPreset, expression) {
+                resolveActiveFormula(selectedPreset, expression)
+            }
+            val graphCanvasCd = stringResource(
+                R.string.cd_graph_canvas,
+                formulaDisplay,
+                formatAxisLabel(xMin),
+                formatAxisLabel(xMax),
+                formatAxisLabel(yMin),
+                formatAxisLabel(yMax)
+            )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1400,6 +1419,7 @@ fun FunctionGraphView(
                         RoundedCornerShape(16.dp)
                     )
                     .then(gestureModifier)
+                    .semantics { contentDescription = graphCanvasCd }
                     .testTag("graph_canvas_container")
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {

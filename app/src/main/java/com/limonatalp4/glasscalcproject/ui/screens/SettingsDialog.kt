@@ -177,7 +177,10 @@ import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.model.DisplayFont
 import com.limonatalp4.glasscalcproject.data.model.Language
+import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
+import com.limonatalp4.glasscalcproject.performance.PerformanceManager
+import com.limonatalp4.glasscalcproject.performance.PerformanceProfileState
 import com.limonatalp4.glasscalcproject.BuildConfig
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.ui.components.DialogAnimatedContent
@@ -233,6 +236,14 @@ fun SettingsDialog(
     hapticIntensity: Int = 5,
     autoResultEnabled: Boolean,
     copyOnEqualsEnabled: Boolean = false,
+    performanceProfile: PerformanceProfileState = PerformanceManager.resolveProfile(
+        hardwareTier = PerformanceTier.MID_RANGE,
+        isManualOverride = false,
+        manualTier = PerformanceTier.MID_RANGE,
+        effectiveApiLevel = effectiveApiLevel
+    ),
+    hardwareTotalRamMb: Long = 0L,
+    hardwareCpuCores: Int = 4,
     lifecycleStatus: String,
     onSelectTheme: (AppTheme) -> Unit,
     onSelectAccentColor: (Int?, Int?) -> Unit = { _, _ -> },
@@ -249,6 +260,7 @@ fun SettingsDialog(
     onBackgroundScrimAlphaChange: (Float) -> Unit = {},
     onSelectAngleMode: (AngleMode) -> Unit,
     onSetSimulatedApi: (Boolean, Int) -> Unit,
+    onSetPerformanceProfile: (Boolean, PerformanceTier) -> Unit = { _, _ -> },
     onToggleHapticFeedback: (Boolean) -> Unit,
     onSetHapticIntensity: (Int) -> Unit = {},
     onToggleAutoResult: (Boolean) -> Unit,
@@ -643,6 +655,9 @@ fun SettingsDialog(
                                     hapticIntensity = hapticIntensity,
                                     autoResultEnabled = autoResultEnabled,
                                     copyOnEqualsEnabled = copyOnEqualsEnabled,
+                                    performanceProfile = performanceProfile,
+                                    hardwareTotalRamMb = hardwareTotalRamMb,
+                                    hardwareCpuCores = hardwareCpuCores,
                                     lifecycleStatus = lifecycleStatus,
                                     isTiefschwarz = isTiefschwarz,
                                     colorScheme = colorScheme,
@@ -655,6 +670,7 @@ fun SettingsDialog(
                                     onToggleBehaviorAccordion = { devBehaviorAccordionOpen = !devBehaviorAccordionOpen },
                                     onToggleStorageAccordion = { devStorageAccordionOpen = !devStorageAccordionOpen },
                                     onSetSimulatedApi = onSetSimulatedApi,
+                                    onSetPerformanceProfile = onSetPerformanceProfile,
                                     onToggleHapticFeedback = onToggleHapticFeedback,
                                     onSetHapticIntensity = onSetHapticIntensity,
                                     onToggleAutoResult = onToggleAutoResult,
@@ -1523,6 +1539,10 @@ private fun AppearanceSection(
 
                         Spacer(modifier = Modifier.height(2.dp))
 
+                        val scrimSliderCd = stringResource(
+                            R.string.cd_slider_background_scrim,
+                            (sliderScrim * 100f).roundToInt()
+                        )
                         Slider(
                             value = sliderScrim,
                             onValueChange = { newValue ->
@@ -1548,6 +1568,7 @@ private fun AppearanceSection(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .semantics { contentDescription = scrimSliderCd }
                                 .testTag("slider_background_scrim")
                         )
                     }
@@ -2441,7 +2462,7 @@ private enum class SettingsDevGroup {
 }
 
 private fun SettingsDevCard.group(): SettingsDevGroup = when (this) {
-    SettingsDevCard.SCREEN, SettingsDevCard.API -> SettingsDevGroup.SYSTEM_API
+    SettingsDevCard.SCREEN, SettingsDevCard.API, SettingsDevCard.PERFORMANCE -> SettingsDevGroup.SYSTEM_API
     SettingsDevCard.HAPTIC -> SettingsDevGroup.HAPTIC_FEEDBACK
     SettingsDevCard.AUTO_RESULT, SettingsDevCard.COPY_ON_EQUALS, SettingsDevCard.LIFECYCLE -> SettingsDevGroup.APP_BEHAVIOR
     SettingsDevCard.CLEAR_CACHE, SettingsDevCard.RESET_STORAGE -> SettingsDevGroup.STORAGE_CACHE
@@ -2461,6 +2482,9 @@ private fun DeveloperOptionsSection(
     hapticIntensity: Int,
     autoResultEnabled: Boolean,
     copyOnEqualsEnabled: Boolean = false,
+    performanceProfile: PerformanceProfileState,
+    hardwareTotalRamMb: Long,
+    hardwareCpuCores: Int,
     lifecycleStatus: String,
     isTiefschwarz: Boolean,
     colorScheme: androidx.compose.material3.ColorScheme,
@@ -2473,6 +2497,7 @@ private fun DeveloperOptionsSection(
     onToggleBehaviorAccordion: () -> Unit,
     onToggleStorageAccordion: () -> Unit,
     onSetSimulatedApi: (Boolean, Int) -> Unit,
+    onSetPerformanceProfile: (Boolean, PerformanceTier) -> Unit,
     onToggleHapticFeedback: (Boolean) -> Unit,
     onSetHapticIntensity: (Int) -> Unit,
     onToggleAutoResult: (Boolean) -> Unit,
@@ -2666,6 +2691,7 @@ private fun DeveloperOptionsSection(
                                                 color = MaterialTheme.colorScheme.primary
                                             )
                                             Spacer(modifier = Modifier.height(4.dp))
+                                            val apiSliderCd = stringResource(R.string.dev_api_level_slider, currentSliderApi.roundToInt())
                                             Slider(
                                                 value = currentSliderApi,
                                                 onValueChange = { newValue ->
@@ -2695,6 +2721,7 @@ private fun DeveloperOptionsSection(
                                                 ),
                                                 modifier = Modifier
                                                     .fillMaxWidth()
+                                                    .semantics { contentDescription = apiSliderCd }
                                                     .testTag("slider_simulated_api")
                                             )
                                         }
@@ -2760,6 +2787,172 @@ private fun DeveloperOptionsSection(
                                                 }
                                             }
                                         }
+                                    }
+                                }
+                            }
+                        }
+                        SettingsDevCard.PERFORMANCE -> {
+                            @Composable
+                            fun tierLabel(tier: PerformanceTier): String = when (tier) {
+                                PerformanceTier.LOW_END -> stringResource(R.string.dev_perf_tier_low)
+                                PerformanceTier.MID_RANGE -> stringResource(R.string.dev_perf_tier_mid)
+                                PerformanceTier.HIGH_END -> stringResource(R.string.dev_perf_tier_high)
+                            }
+                            var sliderPerfLevel by remember(performanceProfile.manualTier) {
+                                mutableFloatStateOf(performanceProfile.manualTier.level.toFloat())
+                            }
+                            SettingsGlassCard(
+                                glassProps = glassProps,
+                                shape = GlassDialogDefaults.NestedPanelShape
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = stringResource(R.string.dev_perf_title),
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = stringResource(R.string.dev_perf_desc),
+                                        fontSize = 12.sp,
+                                        color = colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    val ramDisplay = if (hardwareTotalRamMb > 0L) "${hardwareTotalRamMb} MB" else "N/A"
+                                    Text(
+                                        text = stringResource(
+                                            R.string.dev_perf_detected_specs,
+                                            tierLabel(performanceProfile.hardwareTier),
+                                            ramDisplay,
+                                            hardwareCpuCores
+                                        ),
+                                        fontSize = 11.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = stringResource(
+                                            R.string.dev_perf_effective_label,
+                                            tierLabel(performanceProfile.effectiveTier)
+                                        ),
+                                        fontSize = 13.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (performanceProfile.isForcedLowEndByApi) colorScheme.error else colorScheme.primary,
+                                        modifier = Modifier.testTag("text_effective_performance_tier")
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.dev_perf_override_switch),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = colorScheme.primary,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 12.dp)
+                                        )
+                                        Switch(
+                                            checked = performanceProfile.isManualOverride,
+                                            onCheckedChange = { checked ->
+                                                triggerHaptic()
+                                                onSetPerformanceProfile(checked, performanceProfile.manualTier)
+                                            },
+                                            colors = SwitchDefaults.colors(
+                                                checkedThumbColor = colorScheme.onPrimary,
+                                                checkedTrackColor = colorScheme.primary,
+                                                uncheckedThumbColor = colorScheme.outline,
+                                                uncheckedTrackColor = colorScheme.surfaceVariant
+                                            ),
+                                            modifier = Modifier.testTag("switch_performance_override")
+                                        )
+                                    }
+
+                                    if (performanceProfile.isManualOverride) {
+                                        val selectedTier = PerformanceTier.fromLevel(sliderPerfLevel.roundToInt())
+                                        val perfSliderPillShape = GlassDialogDefaults.NestedPanelShape
+                                        val perfSliderCd = stringResource(
+                                            R.string.cd_slider_performance_profile,
+                                            tierLabel(selectedTier)
+                                        )
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 10.dp)
+                                                .clip(perfSliderPillShape)
+                                                .background(GlassDialogDefaults.cardBackgroundColor())
+                                                .border(glassProps.containerBorderStroke, shape = perfSliderPillShape)
+                                                .padding(horizontal = 20.dp, vertical = 16.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(
+                                                    R.string.dev_perf_manual_slider_label,
+                                                    tierLabel(selectedTier)
+                                                ),
+                                                fontSize = 12.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colorScheme.primary
+                                            )
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Slider(
+                                                value = sliderPerfLevel,
+                                                onValueChange = { newValue ->
+                                                    val nextLevel = newValue.roundToInt().coerceIn(0, 2)
+                                                    val prevLevel = sliderPerfLevel.roundToInt().coerceIn(0, 2)
+                                                    sliderPerfLevel = nextLevel.toFloat()
+                                                    if (nextLevel != prevLevel) {
+                                                        triggerHaptic()
+                                                        onSetPerformanceProfile(true, PerformanceTier.fromLevel(nextLevel))
+                                                    }
+                                                },
+                                                onValueChangeFinished = {
+                                                    onSetPerformanceProfile(
+                                                        true,
+                                                        PerformanceTier.fromLevel(sliderPerfLevel.roundToInt().coerceIn(0, 2))
+                                                    )
+                                                },
+                                                valueRange = 0f..2f,
+                                                steps = 1,
+                                                colors = SliderDefaults.colors(
+                                                    thumbColor = colorScheme.primary,
+                                                    activeTrackColor = colorScheme.primary,
+                                                    inactiveTrackColor = colorScheme.onSurface.copy(alpha = 0.1f),
+                                                    activeTickColor = colorScheme.onPrimary.copy(alpha = 0.4f),
+                                                    inactiveTickColor = colorScheme.onSurface.copy(alpha = 0.15f)
+                                                ),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .semantics { contentDescription = perfSliderCd }
+                                                    .testTag("slider_performance_profile")
+                                            )
+                                        }
+                                    }
+
+                                    if (performanceProfile.isForcedLowEndByApi) {
+                                        Text(
+                                            text = stringResource(R.string.dev_perf_warning_api_forced_low),
+                                            fontSize = 12.sp,
+                                            color = colorScheme.error,
+                                            modifier = Modifier
+                                                .padding(top = 8.dp)
+                                                .testTag("text_perf_warning_api")
+                                        )
+                                    } else if (performanceProfile.isManualAboveHardware) {
+                                        Text(
+                                            text = stringResource(R.string.dev_perf_warning_above_hardware),
+                                            fontSize = 12.sp,
+                                            color = colorScheme.error,
+                                            modifier = Modifier
+                                                .padding(top = 8.dp)
+                                                .testTag("text_perf_warning_hardware")
+                                        )
                                     }
                                 }
                             }
@@ -2887,6 +3080,7 @@ private fun DeveloperOptionsSection(
 
                                         Spacer(modifier = Modifier.height(4.dp))
 
+                                        val hapticSliderCd = stringResource(R.string.cd_slider_haptic_intensity, currentLevel)
                                         Slider(
                                             value = sliderIntensity,
                                             onValueChange = { newValue ->
@@ -2918,6 +3112,7 @@ private fun DeveloperOptionsSection(
                                             ),
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                .semantics { contentDescription = hapticSliderCd }
                                                 .testTag("slider_haptic_intensity")
                                         )
                                     }
@@ -3287,7 +3482,7 @@ private fun InformationSection(
                     ) {
                         Icon(
                             imageVector = Icons.Default.OpenInBrowser,
-                            contentDescription = stringResource(R.string.info_github_repo),
+                            contentDescription = null,
                             tint = colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -3366,7 +3561,7 @@ private fun InformationSection(
                     ) {
                         Icon(
                             imageVector = Icons.Default.OpenInBrowser,
-                            contentDescription = stringResource(R.string.info_oss_frankfurter_title),
+                            contentDescription = null,
                             tint = colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -3434,7 +3629,7 @@ private fun InformationSection(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Description,
-                            contentDescription = stringResource(R.string.info_oss_licenses),
+                            contentDescription = null,
                             tint = colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )

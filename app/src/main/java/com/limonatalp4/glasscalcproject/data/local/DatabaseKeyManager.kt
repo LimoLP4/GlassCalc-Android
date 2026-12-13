@@ -1,0 +1,126 @@
+package com.limonatalp4.glasscalcproject.data.local
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import androidx.core.content.edit
+import java.security.KeyStore
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * Generates and protects the SQLCipher database passphrase using the hardware-backed
+ * Android Keystore (`AES/GCM/NoPadding`, 256-bit key).
+ *
+ * The raw passphrase never appears in source code or plaintext preferences: a 32-byte
+ * CSPRNG secret is generated once per installation, encrypted via the Android Keystore
+ * master key, and only decrypted in memory when opening the encrypted Room database.
+ */
+object DatabaseKeyManager {
+
+    internal const val KEYSTORE_PROVIDER = "AndroidKeyStore"
+    internal const val KEYSTORE_ALIAS = "glasscalc_room_db_key_v1"
+    private const val PREFS_NAME = "glasscalc_db_key_vault"
+    private const val KEY_WRAPPED_PASSPHRASE = "wrapped_db_passphrase_v1"
+    private const val TRANSFORMATION = "AES/GCM/NoPadding"
+    private const val GCM_IV_LENGTH_BYTES = 12
+    private const val GCM_TAG_LENGTH_BITS = 128
+    private const val PASSPHRASE_ENTROPY_BYTES = 32
+
+    private val secureRandom = SecureRandom()
+
+    @Synchronized
+    fun getOrCreateDatabasePassphrase(context: Context): ByteArray {
+        val appContext = context.applicationContext ?: context
+        val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val masterKey = getOrCreateKeystoreSecretKey()
+
+        val encodedPayload = prefs.getString(KEY_WRAPPED_PASSPHRASE, null)
+        if (!encodedPayload.isNullOrBlank()) {
+            val decrypted = runCatching {
+                decryptPassphrase(encodedPayload, masterKey)
+            }.getOrNull()
+            if (decrypted != null && decrypted.isNotEmpty()) {
+                return decrypted
+            }
+        }
+
+        // Generate a fresh 256-bit CSPRNG secret and convert to hex ASCII bytes
+        // (avoids null bytes in native SQLCipher C-string passphrase binding).
+        val entropy = ByteArray(PASSPHRASE_ENTROPY_BYTES)
+        secureRandom.nextBytes(entropy)
+        val hexPassphrase = entropy.toHexBytes()
+        entropy.fill(0)
+
+        val wrappedPayload = encryptPassphrase(hexPassphrase, masterKey)
+        prefs.edit(commit = true) {
+            putString(KEY_WRAPPED_PASSPHRASE, wrappedPayload)
+        }
+        return hexPassphrase
+    }
+
+    internal fun encryptPassphrase(plainBytes: ByteArray, secretKey: SecretKey): String {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey)
+        val iv = cipher.iv
+        require(iv.size == GCM_IV_LENGTH_BYTES) {
+            "Unexpected GCM IV length: ${iv.size}"
+        }
+        val cipherText = cipher.doFinal(plainBytes)
+        val combined = ByteArray(iv.size + cipherText.size)
+        System.arraycopy(iv, 0, combined, 0, iv.size)
+        System.arraycopy(cipherText, 0, combined, iv.size, cipherText.size)
+        return Base64.encodeToString(combined, Base64.NO_WRAP)
+    }
+
+    internal fun decryptPassphrase(encodedPayload: String, secretKey: SecretKey): ByteArray {
+        val combined = Base64.decode(encodedPayload, Base64.NO_WRAP)
+        require(combined.size > GCM_IV_LENGTH_BYTES) {
+            "Corrupted encrypted passphrase payload"
+        }
+        val iv = combined.copyOfRange(0, GCM_IV_LENGTH_BYTES)
+        val cipherText = combined.copyOfRange(GCM_IV_LENGTH_BYTES, combined.size)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        val gcmSpec = GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv)
+        cipher.init(Cipher.DECRYPT_MODE, secretKey, gcmSpec)
+        return cipher.doFinal(cipherText)
+    }
+
+    private fun getOrCreateKeystoreSecretKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply {
+            load(null)
+        }
+        val existingKey = (keyStore.getEntry(KEYSTORE_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+        if (existingKey != null) {
+            return existingKey
+        }
+
+        val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER)
+        val spec = KeyGenParameterSpec.Builder(
+            KEYSTORE_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .setRandomizedEncryptionRequired(true)
+            .build()
+        keyGenerator.init(spec)
+        return keyGenerator.generateKey()
+    }
+
+    private fun ByteArray.toHexBytes(): ByteArray {
+        val hexChars = "0123456789abcdef"
+        val out = ByteArray(size * 2)
+        for (i in indices) {
+            val v = this[i].toInt() and 0xFF
+            out[i * 2] = hexChars[v ushr 4].code.toByte()
+            out[i * 2 + 1] = hexChars[v and 0x0F].code.toByte()
+        }
+        return out
+    }
+}

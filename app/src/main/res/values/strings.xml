@@ -729,4 +729,30 @@
     <string name="widget_currency_loading">Lade Kurse…</string>
     <string name="widget_currency_del">Löschen</string>
     <string name="widget_currency_clear">Leeren</string>
+
+    <string name="dev_perf_title">Performance-Profil</string>
+    <string name="dev_perf_desc">Passt Blur-Effekte und Animationen an Hardware und API-Level an (unter API 31 fest Low-End).</string>
+    <string name="dev_perf_tier_low">Low-End (Sparsam)</string>
+    <string name="dev_perf_tier_mid">Mid-Range (Ausgewogen)</string>
+    <string name="dev_perf_tier_high">High-End (Voll)</string>
+    <string name="dev_perf_detected_specs">Erkannt: %1$s · RAM: %2$s · Kerne: %3$d</string>
+    <string name="dev_perf_effective_label">Aktives Profil: %s</string>
+    <string name="dev_perf_override_switch">Profil manuell überschreiben</string>
+    <string name="dev_perf_manual_slider_label">Ziel-Profil: %s</string>
+    <string name="dev_perf_warning_api_forced_low">API &lt; 31 (unter Android 12) erkannt oder simuliert: Low-End-Fallback ohne Blur und Idle-Animationen ist erzwungen.</string>
+    <string name="dev_perf_warning_above_hardware">Hinweis: Das gewählte Profil liegt über der erkannten Hardware-Klasse und kann zu Rucklern führen.</string>
+    <string name="settings_keywords_dev_performance">performance profil low end mid range high ram cpu fps blur drosselung hardware</string>
+
+    <string name="cd_slider_background_scrim">Hintergrund-Abdunklung: %d%%</string>
+    <string name="cd_slider_performance_profile">Performance-Profil: %s</string>
+    <string name="cd_slider_haptic_intensity">Haptik-Intensität: Stufe %d von 3</string>
+    <string name="cd_converter_input_value">Eingabewert in %s</string>
+    <string name="cd_graph_canvas">Funktionsgraph für %1$s. X von %2$s bis %3$s, Y von %4$s bis %5$s.</string>
+    <string name="cd_history_item">Verlaufseintrag: %1$s gleich %2$s. Tippen zum Übernehmen.</string>
+    <string name="cd_constant_item">Konstante %1$s (%2$s), Wert %3$s %4$s. Tippen zum Einfügen.</string>
+
+    <string name="security_integrity_title">Signatur-Prüfung fehlgeschlagen</string>
+    <string name="security_integrity_message">Die digitale Signatur dieser APK stimmt nicht mit dem offiziellen Release-Schlüssel überein. Währungskurse und sensible Online-Funktionen wurden aus Sicherheitsgründen deaktiviert.</string>
+    <string name="security_integrity_exit">App beenden</string>
+    <string name="security_integrity_continue_restricted">Eingeschränkt fortfahren</string>
 </resources>

@@ -729,4 +729,30 @@
     <string name="widget_currency_loading">Chargement…</string>
     <string name="widget_currency_del">Effacer</string>
     <string name="widget_currency_clear">Vider</string>
+
+    <string name="dev_perf_title">Profil de performance</string>
+    <string name="dev_perf_desc">Adapte le flou et les animations au matériel et au niveau d\'API (Low-End forcé sous API 31).</string>
+    <string name="dev_perf_tier_low">Entrée de gamme (Éco)</string>
+    <string name="dev_perf_tier_mid">Milieu de gamme (Équilibré)</string>
+    <string name="dev_perf_tier_high">Haut de gamme (Complet)</string>
+    <string name="dev_perf_detected_specs">Détecté : %1$s · RAM : %2$s · Cœurs : %3$d</string>
+    <string name="dev_perf_effective_label">Profil actif : %s</string>
+    <string name="dev_perf_override_switch">Remplacer le profil manuellement</string>
+    <string name="dev_perf_manual_slider_label">Profil cible : %s</string>
+    <string name="dev_perf_warning_api_forced_low">API &lt; 31 (sous Android 12) détectée ou simulée : mode Low-End sans flou ni animations imposé.</string>
+    <string name="dev_perf_warning_above_hardware">Attention : ce profil dépasse le matériel détecté et peut provoquer des ralentissements.</string>
+    <string name="settings_keywords_dev_performance">performance profil materiel ram cpu fps flou blur</string>
+
+    <string name="cd_slider_background_scrim">Assombrissement de l\'arrière-plan : %d%%</string>
+    <string name="cd_slider_performance_profile">Profil de performance : %s</string>
+    <string name="cd_slider_haptic_intensity">Intensité haptique : niveau %d sur 3</string>
+    <string name="cd_converter_input_value">Valeur d\'entrée en %s</string>
+    <string name="cd_graph_canvas">Graphe de fonction pour %1$s. X de %2$s à %3$s, Y de %4$s à %5$s.</string>
+    <string name="cd_history_item">Historique : %1$s égale %2$s. Appuyer pour insérer.</string>
+    <string name="cd_constant_item">Constante %1$s (%2$s), valeur %3$s %4$s. Appuyer pour insérer.</string>
+
+    <string name="security_integrity_title">Échec de la vérification de signature</string>
+    <string name="security_integrity_message">La signature numérique de cet APK ne correspond pas à la clé officielle. Les taux de change et fonctions sensibles en ligne ont été désactivés par sécurité.</string>
+    <string name="security_integrity_exit">Quitter l\'app</string>
+    <string name="security_integrity_continue_restricted">Continuer en mode restreint</string>
 </resources>

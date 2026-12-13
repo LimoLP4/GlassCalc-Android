@@ -1,0 +1,113 @@
+package com.limonatalp4.glasscalcproject.performance
+
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Build
+import androidx.compose.runtime.Immutable
+import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
+
+@Immutable
+data class HardwareDeviceSpecs(
+    val isLowRamDevice: Boolean,
+    val totalRamMb: Long,
+    val cpuCores: Int,
+    val sdkInt: Int
+)
+
+@Immutable
+data class PerformanceProfileState(
+    val hardwareTier: PerformanceTier,
+    val effectiveTier: PerformanceTier,
+    val isManualOverride: Boolean,
+    val manualTier: PerformanceTier,
+    val effectiveApiLevel: Int,
+    val isForcedLowEndByApi: Boolean,
+    val isManualAboveHardware: Boolean,
+    val supportsBlur: Boolean,
+    val allowIdleAnimations: Boolean
+)
+
+/**
+ * Analyzes device hardware characteristics (RAM, CPU core count, OS API level) and resolves the
+ * active [PerformanceProfileState], strictly coupled to the real or simulated API level.
+ *
+ * Whenever [effectiveApiLevel] < 31 (Android 12), the profile is forcibly clamped to
+ * [PerformanceTier.LOW_END] (disabling hardware RenderEffect blur and idle animations)
+ * regardless of any manual Developer Options override.
+ */
+object PerformanceManager {
+
+    const val MIN_BLUR_API_LEVEL = 31
+
+    fun readHardwareSpecs(context: Context): HardwareDeviceSpecs {
+        val appContext = context.applicationContext ?: context
+        val activityManager = runCatching {
+            appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        }.getOrNull()
+
+        val isLowRam = runCatching { activityManager?.isLowRamDevice == true }.getOrDefault(false)
+        val totalRamMb = runCatching {
+            val memInfo = ActivityManager.MemoryInfo()
+            activityManager?.getMemoryInfo(memInfo)
+            memInfo.totalMem / (1024L * 1024L)
+        }.getOrDefault(0L)
+        val cpuCores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+
+        return HardwareDeviceSpecs(
+            isLowRamDevice = isLowRam,
+            totalRamMb = totalRamMb,
+            cpuCores = cpuCores,
+            sdkInt = Build.VERSION.SDK_INT
+        )
+    }
+
+    fun detectHardwareTier(context: Context): PerformanceTier =
+        detectHardwareTierFromSpecs(readHardwareSpecs(context))
+
+    fun detectHardwareTierFromSpecs(specs: HardwareDeviceSpecs): PerformanceTier {
+        if (specs.isLowRamDevice || specs.sdkInt < Build.VERSION_CODES.Q) {
+            return PerformanceTier.LOW_END
+        }
+        if (specs.totalRamMb in 1L..3584L || specs.cpuCores <= 4) {
+            return PerformanceTier.LOW_END
+        }
+        if (specs.sdkInt >= Build.VERSION_CODES.S &&
+            (specs.totalRamMb >= 7168L || specs.totalRamMb == 0L && specs.cpuCores >= 8) &&
+            specs.cpuCores >= 8
+        ) {
+            return PerformanceTier.HIGH_END
+        }
+        return PerformanceTier.MID_RANGE
+    }
+
+    fun resolveProfile(
+        hardwareTier: PerformanceTier,
+        isManualOverride: Boolean,
+        manualTier: PerformanceTier,
+        effectiveApiLevel: Int
+    ): PerformanceProfileState {
+        val isForcedLowEndByApi = effectiveApiLevel < MIN_BLUR_API_LEVEL
+        val requestedTier = if (isManualOverride) manualTier else hardwareTier
+        val effectiveTier = if (isForcedLowEndByApi) {
+            PerformanceTier.LOW_END
+        } else {
+            requestedTier
+        }
+        val isManualAboveHardware = isManualOverride && (
+            manualTier.level > hardwareTier.level ||
+                (isForcedLowEndByApi && manualTier != PerformanceTier.LOW_END)
+            )
+
+        return PerformanceProfileState(
+            hardwareTier = hardwareTier,
+            effectiveTier = effectiveTier,
+            isManualOverride = isManualOverride,
+            manualTier = manualTier,
+            effectiveApiLevel = effectiveApiLevel,
+            isForcedLowEndByApi = isForcedLowEndByApi,
+            isManualAboveHardware = isManualAboveHardware,
+            supportsBlur = !isForcedLowEndByApi && effectiveTier != PerformanceTier.LOW_END,
+            allowIdleAnimations = effectiveTier != PerformanceTier.LOW_END
+        )
+    }
+}

@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -71,7 +73,7 @@ import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 
 enum class SettingsUnitCard { DEG, RAD }
 
-enum class SettingsDevCard { SCREEN, API, HAPTIC, AUTO_RESULT, COPY_ON_EQUALS, LIFECYCLE, CLEAR_CACHE, RESET_STORAGE }
+enum class SettingsDevCard { SCREEN, API, PERFORMANCE, HAPTIC, AUTO_RESULT, COPY_ON_EQUALS, LIFECYCLE, CLEAR_CACHE, RESET_STORAGE }
 
 enum class SettingsInfoCard { VERSION, GITHUB, FRANKFURTER_API, OSS, APACHE }
 
@@ -87,6 +89,7 @@ data class SettingsSearchVisibility(
     val showRadCard: Boolean,
     val showDevScreenCard: Boolean,
     val showDevApiCard: Boolean,
+    val showDevPerformanceCard: Boolean = true,
     val showDevHapticCard: Boolean,
     val showDevAutoResultCard: Boolean,
     val showDevCopyOnEqualsCard: Boolean = true,
@@ -118,6 +121,7 @@ data class SettingsSearchVisibility(
     val hasAnyDeveloperMatch: Boolean
         get() = showDevScreenCard ||
             showDevApiCard ||
+            showDevPerformanceCard ||
             showDevHapticCard ||
             showDevAutoResultCard ||
             showDevCopyOnEqualsCard ||
@@ -193,6 +197,7 @@ fun rememberSettingsSearchVisibility(
             showRadCard = true,
             showDevScreenCard = true,
             showDevApiCard = true,
+            showDevPerformanceCard = true,
             showDevHapticCard = true,
             showDevAutoResultCard = true,
             showDevCopyOnEqualsCard = true,
@@ -421,6 +426,19 @@ fun rememberSettingsSearchVisibility(
         ),
         keywordStrings = listOf(stringResource(R.string.settings_keywords_dev_api))
     )
+    val devPerformanceScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(stringResource(R.string.dev_perf_title)),
+        secondaryTexts = listOf(
+            stringResource(R.string.dev_perf_desc),
+            stringResource(R.string.dev_perf_tier_low),
+            stringResource(R.string.dev_perf_tier_mid),
+            stringResource(R.string.dev_perf_tier_high),
+            devAccordionSystemApi,
+            devTabTitle
+        ),
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_dev_performance))
+    )
     val devHapticScore = scoreSettingsEntry(
         tokens = tokens,
         primaryNames = listOf(stringResource(R.string.dev_haptic_title)),
@@ -482,12 +500,13 @@ fun rememberSettingsSearchVisibility(
     val scoredDevCards = listOfNotNull(
         devScreenScore?.let { Triple(SettingsDevCard.SCREEN, it, 0) },
         devApiScore?.let { Triple(SettingsDevCard.API, it, 1) },
-        devHapticScore?.let { Triple(SettingsDevCard.HAPTIC, it, 2) },
-        devAutoResultScore?.let { Triple(SettingsDevCard.AUTO_RESULT, it, 3) },
-        devCopyOnEqualsScore?.let { Triple(SettingsDevCard.COPY_ON_EQUALS, it, 4) },
-        devLifecycleScore?.let { Triple(SettingsDevCard.LIFECYCLE, it, 5) },
-        devClearCacheScore?.let { Triple(SettingsDevCard.CLEAR_CACHE, it, 6) },
-        devResetStorageScore?.let { Triple(SettingsDevCard.RESET_STORAGE, it, 7) }
+        devPerformanceScore?.let { Triple(SettingsDevCard.PERFORMANCE, it, 2) },
+        devHapticScore?.let { Triple(SettingsDevCard.HAPTIC, it, 3) },
+        devAutoResultScore?.let { Triple(SettingsDevCard.AUTO_RESULT, it, 4) },
+        devCopyOnEqualsScore?.let { Triple(SettingsDevCard.COPY_ON_EQUALS, it, 5) },
+        devLifecycleScore?.let { Triple(SettingsDevCard.LIFECYCLE, it, 6) },
+        devClearCacheScore?.let { Triple(SettingsDevCard.CLEAR_CACHE, it, 7) },
+        devResetStorageScore?.let { Triple(SettingsDevCard.RESET_STORAGE, it, 8) }
     ).sortedWith(compareBy<Triple<SettingsDevCard, Int, Int>> { it.second }.thenBy { it.third })
     val orderedDevCards = scoredDevCards.map { it.first }
     val bestDevScore = scoredDevCards.minOfOrNull { it.second }
@@ -600,6 +619,7 @@ fun rememberSettingsSearchVisibility(
         showRadCard = radScore != null,
         showDevScreenCard = devScreenScore != null,
         showDevApiCard = devApiScore != null,
+        showDevPerformanceCard = devPerformanceScore != null,
         showDevHapticCard = devHapticScore != null,
         showDevAutoResultCard = devAutoResultScore != null,
         showDevCopyOnEqualsCard = devCopyOnEqualsScore != null,
@@ -722,6 +742,7 @@ fun SettingsSearchBar(
             modifier = Modifier.weight(1f),
             contentAlignment = Alignment.CenterStart
         ) {
+            val searchInputDesc = stringResource(R.string.settings_search_placeholder)
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
@@ -741,6 +762,7 @@ fun SettingsSearchBar(
                     .onFocusChanged { focusState ->
                         isSearchFocused = focusState.isFocused
                     }
+                    .semantics { contentDescription = searchInputDesc }
                     .testTag("settings_search_input"),
                 decorationBox = { innerTextField ->
                     Box(

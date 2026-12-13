@@ -48,6 +48,8 @@ appcompat = "1.7.1"
 playServicesOssLicenses = "17.5.3"
 glance = "1.1.1"
 paletteKtx = "1.0.0"
+sqlcipher = "4.5.4"
+sqliteKtx = "2.5.0"
 
 
 [libraries]
@@ -111,6 +113,8 @@ androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version
 play-services-oss-licenses = { group = "com.google.android.gms", name = "play-services-oss-licenses", version.ref = "playServicesOssLicenses" }
 androidx-glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "glance" }
 androidx-glance-material3 = { group = "androidx.glance", name = "glance-material3", version.ref = "glance" }
+android-database-sqlcipher = { group = "net.zetetic", name = "android-database-sqlcipher", version.ref = "sqlcipher" }
+androidx-sqlite-ktx = { group = "androidx.sqlite", name = "sqlite-ktx", version.ref = "sqliteKtx" }
 
 
 [plugins]
