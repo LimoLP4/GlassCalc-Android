@@ -589,14 +589,19 @@ fun CalculatorScreen(
                         val onSurfaceColor = drawerColorScheme.onSurface
                         val view = LocalView.current
                         
-                        val drawerBorder = glassProps.containerBorderStroke
+                        val drawerShape = RoundedCornerShape(
+                            topStart = 48.dp,
+                            topEnd = 48.dp,
+                            bottomStart = 48.dp,
+                            bottomEnd = 48.dp
+                        )
 
                         GlassSurface(
                             modifier = Modifier
                                 .widthIn(max = 300.dp)
                                 .fillMaxWidth()
                                 .testTag("floating_nav_menu"),
-                            shape = RoundedCornerShape(32.dp),
+                            shape = drawerShape,
                             borderStroke = BorderStroke(
                                 width = 1.dp,
                                 color = if (glassProps.isDark) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.10f)
