@@ -200,8 +200,13 @@ fun GlassCalculatorButton(
         label = "flash_color"
     )
 
-    val unifiedBorderColor = remember(colorScheme.primary) {
-        colorScheme.primary.copy(alpha = 0.30f)
+    val unifiedBorderColor = remember(colorScheme.primary, glassProps.isDark, customAccentColor) {
+        val accent = customAccentColor ?: colorScheme.primary
+        if (glassProps.isDark) {
+            lerp(Color.White.copy(alpha = 0.15f), accent, 0.25f)
+        } else {
+            lerp(Color.Black.copy(alpha = 0.10f), accent, 0.20f)
+        }
     }
     val buttonBorderStroke = remember(isLongPressTriggered, colorScheme.error, unifiedBorderColor) {
         BorderStroke(
