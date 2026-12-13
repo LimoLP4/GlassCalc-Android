@@ -142,6 +142,7 @@ dependencies {
   implementation(libs.androidx.room.ktx)
   implementation(libs.android.database.sqlcipher)
   implementation(libs.androidx.sqlite.ktx)
+  implementation(libs.androidx.work.runtime.ktx)
   ksp(libs.androidx.room.compiler)
 
   testImplementation(libs.androidx.compose.ui.test.junit4)

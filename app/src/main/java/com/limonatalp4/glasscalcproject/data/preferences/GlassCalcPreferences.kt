@@ -58,6 +58,8 @@ class GlassCalcPreferences(private val context: Context) {
         val LEGACY_HISTORY_MIGRATED = booleanPreferencesKey("legacy_history_migrated")
         val PERFORMANCE_OVERRIDE_ENABLED = booleanPreferencesKey("performance_override_enabled")
         val PERFORMANCE_MANUAL_TIER = stringPreferencesKey("performance_manual_tier")
+        val CURRENCY_SYNC_ENABLED = booleanPreferencesKey("currency_sync_enabled")
+        val CURRENCY_SYNC_INTERVAL_HOURS = intPreferencesKey("currency_sync_interval_hours")
     }
 
     private val safeDataFlow: Flow<Preferences> = context.dataStore.data

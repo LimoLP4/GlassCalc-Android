@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<actions>
+    <capability android:name="actions.intent.CALCULATE">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.limonatalp4.glasscalcproject"
+            android:targetClass="com.limonatalp4.glasscalcproject.MainActivity">
+            <parameter
+                android:name="calculationExpression"
+                android:key="query" />
+        </intent>
+    </capability>
+</actions>

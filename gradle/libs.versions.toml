@@ -50,9 +50,11 @@ glance = "1.1.1"
 paletteKtx = "1.0.0"
 sqlcipher = "4.5.4"
 sqliteKtx = "2.5.0"
+workRuntimeKtx = "2.10.0"
 
 
 [libraries]
+androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workRuntimeKtx" }
 androidx-palette-ktx = { group = "androidx.palette", name = "palette-ktx", version.ref = "paletteKtx" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
