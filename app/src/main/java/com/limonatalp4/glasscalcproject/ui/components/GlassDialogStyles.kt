@@ -74,8 +74,7 @@ import kotlin.math.roundToInt
  * Kontraste und Innenabstände app-weit konsistent zu halten.
  */
 object GlassDialogDefaults {
-    val DialogShellShape: Shape = RoundedCornerShape(32.dp)
-    val SettingsDialogShellShape: Shape = RoundedCornerShape(44.dp)
+    val DialogShellShape: Shape = RoundedCornerShape(44.dp)
     val LargeCardShape: Shape = RoundedCornerShape(32.dp)
     val SettingsCardShape: Shape = RoundedCornerShape(36.dp)
     val NestedPanelShape: Shape = RoundedCornerShape(28.dp)

@@ -375,7 +375,7 @@ fun UnitConverterDialog(
                             },
                         shape = GlassDialogDefaults.DialogShellShape,
                         customBgColor = if (isPureBlack) Color.Black else dialogBgColor,
-                        borderStroke = glassProps.containerBorderStroke
+                        borderStroke = GlassDialogDefaults.dialogShellGlassBorder(glassProps)
                     ) {
                     Column(
                         modifier = Modifier
