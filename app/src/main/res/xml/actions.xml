@@ -1,13 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<actions>
+<actions xmlns:android="http://schemas.android.com/apk/res/android">
     <capability android:name="actions.intent.CALCULATE">
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.limonatalp4.glasscalcproject"
-            android:targetClass="com.limonatalp4.glasscalcproject.MainActivity">
+            android:targetClass="com.limonatalp4.glasscalcproject.MainActivityAssistant">
             <parameter
                 android:name="calculationExpression"
                 android:key="query" />
+        </intent>
+    </capability>
+
+    <capability android:name="actions.intent.GET_EXCHANGE_RATE">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.limonatalp4.glasscalcproject"
+            android:targetClass="com.limonatalp4.glasscalcproject.MainActivityAssistant">
+            <parameter
+                android:name="fromCurrency"
+                android:key="from_currency" />
+            <parameter
+                android:name="toCurrency"
+                android:key="to_currency" />
         </intent>
     </capability>
 </actions>

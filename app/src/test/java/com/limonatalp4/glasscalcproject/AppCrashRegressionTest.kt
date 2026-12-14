@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -585,18 +587,42 @@ class AppCrashRegressionTest {
 
         composeTestRule.onNodeWithTag("tab_settings_3").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 3000) {
+            composeTestRule.onAllNodesWithTag("card_legal_notices_accordion").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.waitForIdle()
+
+        // Version and GitHub cards remain outside the Legal Notices accordion (always visible)
+        composeTestRule.onNodeWithTag("card_app_version").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("card_github_repo").performScrollTo().assertIsDisplayed()
+
+        // Legal Notices accordion starts collapsed
+        composeTestRule.onNodeWithTag("card_legal_notices_accordion").performScrollTo().assertIsDisplayed()
+        assert(composeTestRule.onAllNodesWithTag("card_oss_licenses").fetchSemanticsNodes().isEmpty())
+        assert(composeTestRule.onAllNodesWithTag("card_apache_license").fetchSemanticsNodes().isEmpty())
+        assert(composeTestRule.onAllNodesWithTag("card_frankfurter_api").fetchSemanticsNodes().isEmpty())
+
+        // Expanding Legal Notices reveals OSS Licenses (with btn_oss_licenses), Apache License 2.0, and Frankfurter API
+        composeTestRule.onNodeWithTag("card_legal_notices_accordion").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5000) {
             composeTestRule.onAllNodesWithTag("card_oss_licenses").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeTestRule.onNodeWithTag("card_app_version").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("card_oss_licenses").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("oss_licenses_icon_pill", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-        assert(composeTestRule.onAllNodesWithTag("btn_oss_licenses").fetchSemanticsNodes().isEmpty())
+        composeTestRule.onNodeWithTag("btn_oss_licenses").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("card_apache_license").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("card_frankfurter_api").performScrollTo().assertIsDisplayed()
 
-        composeTestRule.onNodeWithTag("card_oss_licenses").performClick()
-        composeTestRule.waitForIdle()
+        // Recreate Activity -> Legal Notices accordion remains expanded via rememberSaveable
+        composeTestRule.activityRule.scenario.recreate()
+        composeTestRule.waitUntil(timeoutMillis = 5000) {
+            composeTestRule.onAllNodesWithTag("card_oss_licenses").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag("card_oss_licenses").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_oss_licenses").performScrollTo().assertIsDisplayed()
+
         composeTestRule.onNodeWithTag("btn_close_settings").performClick()
         composeTestRule.waitUntil(timeoutMillis = 3000) {
             composeTestRule.onAllNodesWithTag("dialog_settings").fetchSemanticsNodes().isEmpty()
@@ -830,8 +856,12 @@ class AppCrashRegressionTest {
         assert(composeTestRule.onAllNodesWithTag("card_qs_tile").fetchSemanticsNodes().isEmpty())
         assert(composeTestRule.onAllNodesWithTag("btn_add_qs_tile").fetchSemanticsNodes().isEmpty())
 
-        // Switch to Info tab -> Frankfurter API card is displayed and Quick Settings Tile is absent
+        // Switch to Info tab -> expand Legal Notices accordion -> Frankfurter API card is displayed and Quick Settings Tile is absent
         composeTestRule.onNodeWithTag("tab_settings_3").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 3000) {
+            composeTestRule.onAllNodesWithTag("card_legal_notices_accordion").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag("card_legal_notices_accordion").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 3000) {
             composeTestRule.onAllNodesWithTag("card_frankfurter_api").fetchSemanticsNodes().isNotEmpty()
         }
@@ -896,5 +926,70 @@ class AppCrashRegressionTest {
             node?.config?.getOrNull(SemanticsProperties.EditableText)?.text == "42" &&
                 node.config.getOrNull(SemanticsProperties.Focused) == true
         }
+    }
+
+    @Test
+    fun testDeveloperCurrencyUpdatesAccordionToggleSliderAndSaveableState() {
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("btn_hamburger_menu").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("nav_item_settings").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 3000) {
+            composeTestRule.onAllNodesWithTag("dialog_settings").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeTestRule.onNodeWithTag("tab_settings_2").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 3000) {
+            composeTestRule.onAllNodesWithTag("card_dev_currency_updates_accordion").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.waitForIdle()
+
+        // Accordion starts collapsed
+        assert(composeTestRule.onAllNodesWithTag("switch_currency_sync").fetchSemanticsNodes().isEmpty())
+
+        // Expand Currency Updates accordion
+        composeTestRule.onNodeWithTag("card_dev_currency_updates_accordion").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5000) {
+            composeTestRule.onAllNodesWithTag("switch_currency_sync").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Default: enabled (ON), interval = 24 hours, slider enabled
+        composeTestRule.onNodeWithTag("switch_currency_sync").performScrollTo().assertIsOn()
+        composeTestRule.onNodeWithTag("text_currency_sync_interval", useUnmergedTree = true)
+            .performScrollTo()
+            .assertTextContains("24", substring = true)
+        composeTestRule.onNodeWithTag("slider_currency_sync_interval").performScrollTo().assertIsEnabled()
+
+        // Turn switch OFF -> slider is disabled (grayed out), interval value remains visible
+        composeTestRule.onNodeWithTag("switch_currency_sync").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 3000) {
+            composeTestRule.onAllNodesWithTag("switch_currency_sync")
+                .fetchSemanticsNodes()
+                .firstOrNull()
+                ?.config
+                ?.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.Off
+        }
+        composeTestRule.onNodeWithTag("slider_currency_sync_interval").performScrollTo().assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("text_currency_sync_interval", useUnmergedTree = true)
+            .assertTextContains("24", substring = true)
+
+        // Recreate Activity -> accordion stays expanded and switch stays OFF via rememberSaveable + DataStore
+        composeTestRule.activityRule.scenario.recreate()
+        composeTestRule.waitUntil(timeoutMillis = 5000) {
+            composeTestRule.onAllNodesWithTag("switch_currency_sync").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithTag("switch_currency_sync").performScrollTo().assertIsOff()
+        composeTestRule.onNodeWithTag("slider_currency_sync_interval").performScrollTo().assertIsNotEnabled()
+
+        // Turn switch back ON -> slider enabled again
+        composeTestRule.onNodeWithTag("switch_currency_sync").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 3000) {
+            composeTestRule.onAllNodesWithTag("switch_currency_sync")
+                .fetchSemanticsNodes()
+                .firstOrNull()
+                ?.config
+                ?.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.On
+        }
+        composeTestRule.onNodeWithTag("slider_currency_sync_interval").performScrollTo().assertIsEnabled()
     }
 }

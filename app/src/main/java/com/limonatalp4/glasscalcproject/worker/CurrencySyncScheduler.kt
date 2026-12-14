@@ -9,10 +9,14 @@ import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
 object CurrencySyncScheduler {
-    private const val WORK_NAME = "currency_sync_periodic_work"
+    internal const val WORK_NAME = "currency_sync_periodic_work"
+    const val DEFAULT_INTERVAL_HOURS = 24
+    const val MIN_INTERVAL_HOURS = 1
+    const val MAX_INTERVAL_HOURS = 24
 
     fun schedule(context: Context, enabled: Boolean, intervalHours: Int) {
-        val workManager = WorkManager.getInstance(context)
+        val appContext = context.applicationContext ?: context
+        val workManager = runCatching { WorkManager.getInstance(appContext) }.getOrNull() ?: return
         if (!enabled) {
             workManager.cancelUniqueWork(WORK_NAME)
             return
@@ -22,7 +26,7 @@ object CurrencySyncScheduler {
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
 
-        val hours = intervalHours.coerceIn(1, 24).toLong()
+        val hours = intervalHours.coerceIn(MIN_INTERVAL_HOURS, MAX_INTERVAL_HOURS).toLong()
         val request = PeriodicWorkRequestBuilder<CurrencySyncWorker>(hours, TimeUnit.HOURS)
             .setConstraints(constraints)
             .build()

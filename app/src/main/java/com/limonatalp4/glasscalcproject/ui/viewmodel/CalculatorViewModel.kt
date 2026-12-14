@@ -46,6 +46,7 @@ import com.limonatalp4.glasscalcproject.performance.PerformanceManager
 import com.limonatalp4.glasscalcproject.performance.PerformanceProfileState
 import com.limonatalp4.glasscalcproject.security.ApkIntegrityChecker
 import com.limonatalp4.glasscalcproject.security.IntegrityCheckResult
+import com.limonatalp4.glasscalcproject.security.ValidatedAssistantAction
 import com.limonatalp4.glasscalcproject.ui.util.AppIconManager
 import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
@@ -58,6 +59,7 @@ import com.limonatalp4.glasscalcproject.lifecycle.AppLifecycleObserver
 import com.limonatalp4.glasscalcproject.widget.CurrencyWidget
 import com.limonatalp4.glasscalcproject.widget.GlassCalcWidget
 import com.limonatalp4.glasscalcproject.widget.WidgetSyncHelper
+import com.limonatalp4.glasscalcproject.worker.CurrencySyncScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -461,6 +463,10 @@ class CalculatorViewModel @JvmOverloads constructor(
     private var hasLocalCustomFontChange = false
     @Volatile
     private var hasLocalCopyOnEqualsChange = false
+    @Volatile
+    private var hasLocalCurrencySyncEnabledChange = false
+    @Volatile
+    private var hasLocalCurrencySyncIntervalChange = false
 
     private val _customAccentColor = MutableStateFlow<Int?>(null)
     val customAccentColor: StateFlow<Int?> = _customAccentColor.asStateFlow()
@@ -532,6 +538,12 @@ class CalculatorViewModel @JvmOverloads constructor(
     private val _copyOnEqualsEnabled = MutableStateFlow(false)
     val copyOnEqualsEnabled: StateFlow<Boolean> = _copyOnEqualsEnabled.asStateFlow()
 
+    private val _currencySyncEnabled = MutableStateFlow(true)
+    val currencySyncEnabled: StateFlow<Boolean> = _currencySyncEnabled.asStateFlow()
+
+    private val _currencySyncIntervalHours = MutableStateFlow(CurrencySyncScheduler.DEFAULT_INTERVAL_HOURS)
+    val currencySyncIntervalHours: StateFlow<Int> = _currencySyncIntervalHours.asStateFlow()
+
     private val _copyOnEqualsEvents = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val copyOnEqualsEvents: SharedFlow<String> = _copyOnEqualsEvents.asSharedFlow()
 
@@ -552,6 +564,29 @@ class CalculatorViewModel @JvmOverloads constructor(
         _copyOnEqualsEnabled.value = enabled
         viewModelScope.launch(Dispatchers.IO) {
             preferences.setCopyOnEqualsEnabled(enabled)
+        }
+    }
+
+    fun setCurrencySyncEnabled(enabled: Boolean) {
+        hasLocalCurrencySyncEnabledChange = true
+        _currencySyncEnabled.value = enabled
+        val interval = _currencySyncIntervalHours.value
+        CurrencySyncScheduler.schedule(appContext, enabled, interval)
+        viewModelScope.launch(Dispatchers.IO) {
+            preferences.setCurrencySyncEnabled(enabled)
+        }
+    }
+
+    fun setCurrencySyncIntervalHours(hours: Int) {
+        val clamped = hours.coerceIn(
+            CurrencySyncScheduler.MIN_INTERVAL_HOURS,
+            CurrencySyncScheduler.MAX_INTERVAL_HOURS
+        )
+        hasLocalCurrencySyncIntervalChange = true
+        _currencySyncIntervalHours.value = clamped
+        CurrencySyncScheduler.schedule(appContext, _currencySyncEnabled.value, clamped)
+        viewModelScope.launch(Dispatchers.IO) {
+            preferences.setCurrencySyncIntervalHours(clamped)
         }
     }
 
@@ -799,6 +834,23 @@ class CalculatorViewModel @JvmOverloads constructor(
                     _performanceOverrideEnabled.value = savedOverride
                     _performanceManualTier.value = savedTier ?: detectedHardwareTier
                 }
+            }
+        }
+        viewModelScope.launch {
+            runCatching {
+                val savedSyncEnabled = preferences.currencySyncEnabledFlow.first()
+                val savedSyncInterval = preferences.currencySyncIntervalHoursFlow.first()
+                if (!hasLocalCurrencySyncEnabledChange) {
+                    _currencySyncEnabled.value = savedSyncEnabled
+                }
+                if (!hasLocalCurrencySyncIntervalChange) {
+                    _currencySyncIntervalHours.value = savedSyncInterval
+                }
+                CurrencySyncScheduler.schedule(
+                    context = appContext,
+                    enabled = _currencySyncEnabled.value,
+                    intervalHours = _currencySyncIntervalHours.value
+                )
             }
         }
 
@@ -1405,6 +1457,28 @@ class CalculatorViewModel @JvmOverloads constructor(
         _pendingShortcutDestination.value = destination
     }
 
+    fun handleAssistantAction(action: ValidatedAssistantAction) {
+        when (action) {
+            is ValidatedAssistantAction.Calculate -> {
+                previewJob?.cancel()
+                equalsJob?.cancel()
+                updateDisplayState {
+                    justCalculated = false
+                    CalculatorDisplayState(
+                        expression = action.expression,
+                        cursorPosition = action.expression.length,
+                        result = "0",
+                        errorMessage = null
+                    )
+                }
+                onEquals()
+            }
+            ValidatedAssistantAction.OpenExchangeRate -> {
+                _pendingShortcutDestination.value = ShortcutDestination.CURRENCY_CONVERTER
+            }
+        }
+    }
+
     fun consumeShortcutDestination() {
         _pendingShortcutDestination.value = null
     }
@@ -1797,6 +1871,8 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalDisplayFontChange = true
         hasLocalCopyOnEqualsChange = true
         hasLocalPerformanceChange = true
+        hasLocalCurrencySyncEnabledChange = true
+        hasLocalCurrencySyncIntervalChange = true
         _customAccentColor.value = null
         _customBackgroundUri.value = null
         _useSystemLiveWallpaper.value = false
@@ -1810,6 +1886,13 @@ class CalculatorViewModel @JvmOverloads constructor(
         _copyOnEqualsEnabled.value = false
         _performanceOverrideEnabled.value = false
         _performanceManualTier.value = detectedHardwareTier
+        _currencySyncEnabled.value = true
+        _currencySyncIntervalHours.value = CurrencySyncScheduler.DEFAULT_INTERVAL_HOURS
+        CurrencySyncScheduler.schedule(
+            context = appContext,
+            enabled = true,
+            intervalHours = CurrencySyncScheduler.DEFAULT_INTERVAL_HOURS
+        )
         _recentAccentColors.value = emptyList()
         _accentHexInput.value = ""
         _isAccentHexInvalid.value = false

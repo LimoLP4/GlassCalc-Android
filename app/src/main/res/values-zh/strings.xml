@@ -755,4 +755,16 @@
     <string name="security_integrity_message">此 APK 的数字签名与官方发布密钥不匹配。为确保安全，汇率接口及敏感在线功能已被禁用。</string>
     <string name="security_integrity_exit">退出应用</string>
     <string name="security_integrity_continue_restricted">受限继续</string>
+
+    <string name="dev_accordion_currency_updates">汇率更新</string>
+    <string name="dev_currency_sync_title">自动实时更新</string>
+    <string name="dev_currency_sync_desc">在后台自动从 Frankfurter API 刷新最新汇率。</string>
+    <string name="dev_currency_sync_interval_label">更新间隔</string>
+    <string name="dev_currency_sync_interval_hour_singular">每 %1$d 小时</string>
+    <string name="dev_currency_sync_interval_hours">每 %1$d 小时</string>
+    <string name="cd_slider_currency_sync_interval">更新间隔：每 %d 小时</string>
+    <string name="settings_keywords_dev_currency_sync">汇率 更新 同步 后台 workmanager 间隔 外汇 frankfurter</string>
+
+    <string name="info_accordion_legal_notices">法律声明</string>
+    <string name="settings_keywords_info_legal">法律声明 许可 第三方 开源 apache frankfurter</string>
 </resources>

@@ -960,6 +960,8 @@ fun CalculatorScreen(
             val accentHexInput by viewModel.accentHexInput.collectAsState()
             val isAccentHexInvalid by viewModel.isAccentHexInvalid.collectAsState()
             val autoResultEnabled by viewModel.isAutoResultEnabled.collectAsState()
+            val currencySyncEnabled by viewModel.currencySyncEnabled.collectAsState()
+            val currencySyncIntervalHours by viewModel.currencySyncIntervalHours.collectAsState()
             val lifecycleStatus by viewModel.lifecycleStatus.collectAsState()
             val currentLanguage by viewModel.language.collectAsState()
             SettingsDialog(
@@ -1010,6 +1012,10 @@ fun CalculatorScreen(
                 onSetHapticIntensity = { intensity -> viewModel.setHapticIntensity(intensity) },
                 onToggleAutoResult = { enabled -> viewModel.setAutoResultEnabled(enabled) },
                 onToggleCopyOnEquals = viewModel::setCopyOnEqualsEnabled,
+                currencySyncEnabled = currencySyncEnabled,
+                currencySyncIntervalHours = currencySyncIntervalHours,
+                onToggleCurrencySync = viewModel::setCurrencySyncEnabled,
+                onSetCurrencySyncIntervalHours = viewModel::setCurrencySyncIntervalHours,
                 onSimulateBackground = { viewModel.simulateBackgroundSave() },
                 onTestCrashProtection = { viewModel.testCrashProtection() },
                 onResetApp = { viewModel.resetApp() },

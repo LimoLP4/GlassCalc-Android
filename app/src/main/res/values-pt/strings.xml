@@ -755,4 +755,16 @@
     <string name="security_integrity_message">A assinatura digital deste APK não corresponde à chave oficial. As cotações de moedas e recursos online sensíveis foram desativados por segurança.</string>
     <string name="security_integrity_exit">Sair do app</string>
     <string name="security_integrity_continue_restricted">Continuar restrito</string>
+
+    <string name="dev_accordion_currency_updates">Atualizações de moedas</string>
+    <string name="dev_currency_sync_title">Atualizações automáticas ao vivo</string>
+    <string name="dev_currency_sync_desc">Atualiza automaticamente as taxas de câmbio da API Frankfurter em segundo plano.</string>
+    <string name="dev_currency_sync_interval_label">Intervalo de atualização</string>
+    <string name="dev_currency_sync_interval_hour_singular">A cada %1$d hora</string>
+    <string name="dev_currency_sync_interval_hours">A cada %1$d horas</string>
+    <string name="cd_slider_currency_sync_interval">Intervalo de atualização: a cada %d horas</string>
+    <string name="settings_keywords_dev_currency_sync">moedas atualizações sincronização segundo plano workmanager intervalo câmbio frankfurter</string>
+
+    <string name="info_accordion_legal_notices">Avisos legais</string>
+    <string name="settings_keywords_info_legal">avisos legais licenças terceiros apache frankfurter</string>
 </resources>

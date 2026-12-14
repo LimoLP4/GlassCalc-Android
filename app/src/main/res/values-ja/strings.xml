@@ -755,4 +755,16 @@
     <string name="security_integrity_message">このAPKのデジタル署名が公式リリース鍵と一致しません。セキュリティのため為替レートなどのオンライン機能は無効化されました。</string>
     <string name="security_integrity_exit">アプリを終了</string>
     <string name="security_integrity_continue_restricted">制限付きで続行</string>
+
+    <string name="dev_accordion_currency_updates">通貨の更新</string>
+    <string name="dev_currency_sync_title">自動ライブ更新</string>
+    <string name="dev_currency_sync_desc">バックグラウンドでFrankfurter APIから為替レートを自動更新します。</string>
+    <string name="dev_currency_sync_interval_label">更新間隔</string>
+    <string name="dev_currency_sync_interval_hour_singular">%1$d時間ごと</string>
+    <string name="dev_currency_sync_interval_hours">%1$d時間ごと</string>
+    <string name="cd_slider_currency_sync_interval">更新間隔: %d時間ごと</string>
+    <string name="settings_keywords_dev_currency_sync">通貨 更新 同期 バックグラウンド workmanager 間隔 為替レート frankfurter</string>
+
+    <string name="info_accordion_legal_notices">法的通知</string>
+    <string name="settings_keywords_info_legal">法的通知 ライセンス サードパーティ apache frankfurter</string>
 </resources>

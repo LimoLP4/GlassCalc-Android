@@ -755,4 +755,16 @@
     <string name="security_integrity_message">APK qIl Qapbe\'. Huch API mevlIS.</string>
     <string name="security_integrity_exit">mej</string>
     <string name="security_integrity_continue_restricted">taH</string>
+
+    <string name="dev_accordion_currency_updates">Huch De\' chu\'moH</string>
+    <string name="dev_currency_sync_title">chu\'moHtaH</string>
+    <string name="dev_currency_sync_desc">Frankfurter API vo\' Huch De\' chu\'moHtaH.</string>
+    <string name="dev_currency_sync_interval_label">poH</string>
+    <string name="dev_currency_sync_interval_hour_singular">qaStaHvIS %1$d rep</string>
+    <string name="dev_currency_sync_interval_hours">qaStaHvIS %1$d rep</string>
+    <string name="cd_slider_currency_sync_interval">poH: qaStaHvIS %d rep</string>
+    <string name="settings_keywords_dev_currency_sync">Huch De chu sync workmanager frankfurter</string>
+
+    <string name="info_accordion_legal_notices">chut De\'</string>
+    <string name="settings_keywords_info_legal">chut De chaw apache frankfurter</string>
 </resources>

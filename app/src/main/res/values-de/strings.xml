@@ -755,4 +755,16 @@
     <string name="security_integrity_message">Die digitale Signatur dieser APK stimmt nicht mit dem offiziellen Release-Schlüssel überein. Währungskurse und sensible Online-Funktionen wurden aus Sicherheitsgründen deaktiviert.</string>
     <string name="security_integrity_exit">App beenden</string>
     <string name="security_integrity_continue_restricted">Eingeschränkt fortfahren</string>
+
+    <string name="dev_accordion_currency_updates">Währungs-Updates</string>
+    <string name="dev_currency_sync_title">Automatische Live-Updates</string>
+    <string name="dev_currency_sync_desc">Aktualisiert Wechselkurse von der Frankfurter API automatisch im Hintergrund.</string>
+    <string name="dev_currency_sync_interval_label">Aktualisierungsintervall</string>
+    <string name="dev_currency_sync_interval_hour_singular">Alle %1$d Stunde</string>
+    <string name="dev_currency_sync_interval_hours">Alle %1$d Stunden</string>
+    <string name="cd_slider_currency_sync_interval">Aktualisierungsintervall: alle %d Stunden</string>
+    <string name="settings_keywords_dev_currency_sync">währung updates sync hintergrund workmanager intervall wechselkurse frankfurter</string>
+
+    <string name="info_accordion_legal_notices">Rechtliche Hinweise</string>
+    <string name="settings_keywords_info_legal">rechtliche hinweise legal lizenzen drittanbieter apache frankfurter</string>
 </resources>

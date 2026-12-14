@@ -1,0 +1,276 @@
+package com.limonatalp4.glasscalcproject.security
+
+import android.content.Intent
+import android.net.Uri
+import java.util.Locale
+
+sealed class ValidatedAssistantAction {
+    data class Calculate(val expression: String) : ValidatedAssistantAction()
+    data object OpenExchangeRate : ValidatedAssistantAction()
+}
+
+object AssistantQueryValidator {
+
+    const val ACTION_ASSISTANT_CALCULATE = "actions.intent.CALCULATE"
+    const val ACTION_ASSISTANT_EXCHANGE_RATE = "actions.intent.GET_EXCHANGE_RATE"
+
+    const val EXTRA_QUERY = "query"
+    const val EXTRA_CALCULATION_EXPRESSION = "calculationExpression"
+    const val EXTRA_FROM_CURRENCY = "from_currency"
+    const val EXTRA_TO_CURRENCY = "to_currency"
+
+    private const val MAX_RAW_QUERY_LENGTH = 160
+    private const val MAX_SANITIZED_EXPRESSION_LENGTH = 80
+
+    private val FORBIDDEN_PATTERN = Regex(
+        """\b(sum|prod|int|der|for|iff|while|eval|exec|script|system|runtime)\b""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val DANGEROUS_CHARS = setOf(
+        '<', '>', ';', '{', '}', '[', ']', '"', '\'', '\\', '$', '@', '#', '&', '|', '?', ':'
+    )
+
+    private val ALLOWED_IDENTIFIERS = setOf(
+        "sin", "cos", "tan",
+        "asin", "acos", "atan",
+        "sinh", "cosh", "tanh",
+        "asinh", "acosh", "atanh",
+        "ln", "log", "log10", "log2", "exp",
+        "sqrt", "cbrt", "abs",
+        "floor", "ceil", "round",
+        "pi", "e"
+    )
+
+    private val ALLOWED_CHARS_REGEX = Regex(
+        """^[0-9a-zA-Z.,+\-−×*÷/^%!()π√\s]+$"""
+    )
+
+    private val IDENTIFIER_SCAN_REGEX = Regex("""([a-zA-Z_][a-zA-Z0-9_]*)""")
+    private val OPERATOR_COLLAPSE_REGEX = Regex("""([+\-*/^])\s*([+\-*/^])""")
+    private val MULTI_SPACE_REGEX = Regex("""\s+""")
+
+    fun parseAndValidateIntent(intent: Intent?): ValidatedAssistantAction? {
+        if (intent == null) return null
+
+        val action = intent.action?.trim().orEmpty()
+        val data: Uri? = intent.data
+        val host = data?.host?.lowercase(Locale.ROOT)
+        val scheme = data?.scheme?.lowercase(Locale.ROOT)
+
+        if (action == ACTION_ASSISTANT_EXCHANGE_RATE ||
+            (scheme == "glasscalc" && host == "exchange_rate")
+        ) {
+            return ValidatedAssistantAction.OpenExchangeRate
+        }
+
+        val hasCurrencyExtras = intent.hasExtra(EXTRA_FROM_CURRENCY) || intent.hasExtra(EXTRA_TO_CURRENCY)
+        val rawQuery = extractRawQuery(intent, data)
+
+        if (hasCurrencyExtras && rawQuery.isNullOrBlank()) {
+            return ValidatedAssistantAction.OpenExchangeRate
+        }
+
+        val isExplicitAssistantCalculate = action == ACTION_ASSISTANT_CALCULATE ||
+            (scheme == "glasscalc" && host == "calculate") ||
+            !rawQuery.isNullOrBlank()
+
+        if (!isExplicitAssistantCalculate || rawQuery.isNullOrBlank()) {
+            return null
+        }
+
+        val lowerRaw = rawQuery.lowercase(Locale.ROOT)
+        if (lowerRaw.contains("wechselkurs") || lowerRaw.contains("exchange rate") || lowerRaw.contains("währungsrechner")) {
+            return ValidatedAssistantAction.OpenExchangeRate
+        }
+
+        val sanitized = validateAndSanitizeExpression(rawQuery) ?: return null
+        return ValidatedAssistantAction.Calculate(sanitized)
+    }
+
+    fun clearAssistantIntentPayload(intent: Intent?) {
+        if (intent == null) return
+        if (intent.action == ACTION_ASSISTANT_CALCULATE ||
+            intent.action == ACTION_ASSISTANT_EXCHANGE_RATE ||
+            intent.data?.scheme.equals("glasscalc", ignoreCase = true)
+        ) {
+            intent.action = Intent.ACTION_MAIN
+            intent.data = null
+        }
+        intent.removeExtra(EXTRA_QUERY)
+        intent.removeExtra(EXTRA_CALCULATION_EXPRESSION)
+        intent.removeExtra("expression")
+        intent.removeExtra("q")
+        intent.removeExtra("text")
+        intent.removeExtra(EXTRA_FROM_CURRENCY)
+        intent.removeExtra(EXTRA_TO_CURRENCY)
+    }
+
+    fun validateAndSanitizeExpression(rawQuery: String?): String? {
+        if (rawQuery.isNullOrBlank()) return null
+        val trimmed = rawQuery.trim()
+        if (trimmed.length > MAX_RAW_QUERY_LENGTH) return null
+
+        // Reject control characters and injection delimiters immediately
+        for (ch in trimmed) {
+            if (ch.code < 0x20 || ch.code == 0x7F || ch in DANGEROUS_CHARS) {
+                return null
+            }
+        }
+
+        // Reject forbidden evaluator / scripting identifiers before any normalization
+        if (FORBIDDEN_PATTERN.containsMatchIn(trimmed)) {
+            return null
+        }
+
+        var expr = trimmed.lowercase(Locale.ROOT)
+            .replace("=", " ")
+            .replace("?", " ")
+            .trim()
+
+        // Strip common conversational Assistant wrapper prefixes/suffixes safely
+        val prefixes = listOf(
+            "frag glasscalc was ",
+            "frag glasscalc, was ",
+            "frag glasscalc wie viel ",
+            "frag glasscalc, wie viel ",
+            "frag glasscalc wieviel ",
+            "frag glasscalc ",
+            "ask glasscalc what is ",
+            "ask glasscalc ",
+            "was ist ",
+            "wie viel ist ",
+            "wieviel ist ",
+            "berechne ",
+            "rechne ",
+            "what is ",
+            "calculate ",
+            "compute "
+        )
+        var changed = true
+        while (changed) {
+            changed = false
+            for (prefix in prefixes) {
+                if (expr.startsWith(prefix)) {
+                    expr = expr.removePrefix(prefix).trim()
+                    changed = true
+                }
+            }
+        }
+        val suffixes = listOf(" ist", " equals", " bitte", " please")
+        for (suffix in suffixes) {
+            if (expr.endsWith(suffix)) {
+                expr = expr.removeSuffix(suffix).trim()
+            }
+        }
+
+        if (expr.isEmpty()) return null
+
+        // Normalize spoken math phrases to canonical operators
+        expr = expr
+            .replace(Regex("""\b(quadratwurzel aus|wurzel aus|square root of)\s+(\d+(?:[.,]\d+)?)""")) { match ->
+                "sqrt(${match.groupValues[2]})"
+            }
+            .replace(Regex("""\b(quadratwurzel|wurzel|square root)\b"""), "sqrt")
+            .replace(Regex("""\b(geteilt durch|divided by|durch|over)\b"""), "/")
+            .replace(Regex("""\b(multipliziert mit|multiplied by|mal|times)\b"""), "*")
+            .replace(Regex("""\b(plus|add|und)\b"""), "+")
+            .replace(Regex("""\b(weniger|minus|subtract)\b"""), "-")
+            .replace(Regex("""\b(to the power of|power|hoch)\b"""), "^")
+            .replace(Regex("""\b(prozent|percent)\b"""), "%")
+            .replace(Regex("""\b(klammer auf|open parenthesis)\b"""), "(")
+            .replace(Regex("""\b(klammer zu|close parenthesis)\b"""), ")")
+            .replace(Regex("""(\d)\s+komma\s+(\d)"""), "$1,$2")
+            .replace(Regex("""(\d)\s+point\s+(\d)"""), "$1.$2")
+            .replace("×", "*")
+            .replace("÷", "/")
+            .replace("−", "-")
+            .replace(MULTI_SPACE_REGEX, " ")
+            .trim()
+
+        // Remove spaces around operators for clean calculator display formatting (e.g. "15 * 4" -> "15*4")
+        val compact = expr.replace(" ", "")
+        if (compact.isEmpty() || compact.length > MAX_SANITIZED_EXPRESSION_LENGTH) {
+            return null
+        }
+
+        // Strict character whitelist
+        if (!ALLOWED_CHARS_REGEX.matches(compact)) {
+            return null
+        }
+
+        // Must contain at least one digit or mathematical constant
+        val hasNumericContent = compact.any { it.isDigit() || it == 'π' } ||
+            Regex("""\b(pi|e)\b""").containsMatchIn(compact)
+        if (!hasNumericContent) {
+            return null
+        }
+
+        // Validate every alphabetical identifier against ALLOWED_IDENTIFIERS
+        val identifiersValid = IDENTIFIER_SCAN_REGEX.findAll(compact).all { match ->
+            val ident = match.groupValues[1]
+            ident in ALLOWED_IDENTIFIERS
+        }
+        if (!identifiersValid) {
+            return null
+        }
+
+        // Check balanced parentheses
+        var parenDepth = 0
+        for (ch in compact) {
+            when (ch) {
+                '(' -> parenDepth++
+                ')' -> {
+                    parenDepth--
+                    if (parenDepth < 0) return null
+                }
+            }
+        }
+        if (parenDepth != 0) {
+            return null
+        }
+
+        // Reject malformed trailing/leading binary operators or stacked operators (except unary +/- after '(' or start)
+        if (compact.first() in setOf('*', '/', '^', '%', ')') ||
+            compact.last() in setOf('+', '-', '*', '/', '^', '(')
+        ) {
+            return null
+        }
+        if (OPERATOR_COLLAPSE_REGEX.containsMatchIn(compact)) {
+            // Allow unary minus after *, /, ^, +? Only allow clean e.g. 5*-2 -> actually disallow ambiguous double ops except unary minus/plus inside parens
+            val hasUnsafeDoubleOp = OPERATOR_COLLAPSE_REGEX.findAll(compact).any { match ->
+                val second = match.groupValues[2]
+                second != "-" && second != "+"
+            }
+            if (hasUnsafeDoubleOp) return null
+        }
+
+        // Convert to GlassCalc UI symbols (* -> ×, / -> ÷) while keeping valid math
+        val uiFormatted = compact
+            .replace('*', '×')
+            .replace('/', '÷')
+
+        return uiFormatted
+    }
+
+    private fun extractRawQuery(intent: Intent, data: Uri?): String? {
+        val extrasOrder = listOf(
+            EXTRA_QUERY,
+            EXTRA_CALCULATION_EXPRESSION,
+            "expression",
+            "q",
+            "text"
+        )
+        for (key in extrasOrder) {
+            val value = intent.getStringExtra(key)?.trim()
+            if (!value.isNullOrEmpty()) return value
+        }
+        if (data != null && data.scheme.equals("glasscalc", ignoreCase = true)) {
+            for (param in listOf("query", "calculationExpression", "expression", "q")) {
+                val value = data.getQueryParameter(param)?.trim()
+                if (!value.isNullOrEmpty()) return value
+            }
+        }
+        return null
+    }
+}

@@ -215,6 +215,15 @@ class GlassCalcPreferences(private val context: Context) {
         }
     }
 
+    val currencySyncEnabledFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
+        prefs[PreferencesKeys.CURRENCY_SYNC_ENABLED] ?: true
+    }
+
+    val currencySyncIntervalHoursFlow: Flow<Int> = safeDataFlow.map { prefs ->
+        (prefs[PreferencesKeys.CURRENCY_SYNC_INTERVAL_HOURS] ?: DEFAULT_CURRENCY_SYNC_INTERVAL_HOURS)
+            .coerceIn(MIN_CURRENCY_SYNC_INTERVAL_HOURS, MAX_CURRENCY_SYNC_INTERVAL_HOURS)
+    }
+
     val widgetAppSettingsFlow: Flow<WidgetAppSettings> = safeDataFlow.map { prefs ->
         val themeName = prefs[PreferencesKeys.APP_THEME]
         val savedTheme = if (themeName != null) {
@@ -537,6 +546,29 @@ class GlassCalcPreferences(private val context: Context) {
         }
     }
 
+    suspend fun setCurrencySyncEnabled(enabled: Boolean) {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs[PreferencesKeys.CURRENCY_SYNC_ENABLED] = enabled
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
+    suspend fun setCurrencySyncIntervalHours(hours: Int) {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs[PreferencesKeys.CURRENCY_SYNC_INTERVAL_HOURS] = hours.coerceIn(
+                    MIN_CURRENCY_SYNC_INTERVAL_HOURS,
+                    MAX_CURRENCY_SYNC_INTERVAL_HOURS
+                )
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
     suspend fun resetAll() {
         try {
             context.dataStore.edit { prefs ->
@@ -559,6 +591,8 @@ class GlassCalcPreferences(private val context: Context) {
                 prefs[PreferencesKeys.LEGACY_HISTORY_MIGRATED] = true
                 prefs[PreferencesKeys.PERFORMANCE_OVERRIDE_ENABLED] = false
                 prefs.remove(PreferencesKeys.PERFORMANCE_MANUAL_TIER)
+                prefs[PreferencesKeys.CURRENCY_SYNC_ENABLED] = true
+                prefs[PreferencesKeys.CURRENCY_SYNC_INTERVAL_HOURS] = DEFAULT_CURRENCY_SYNC_INTERVAL_HOURS
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -568,6 +602,9 @@ class GlassCalcPreferences(private val context: Context) {
     companion object {
         const val DEFAULT_BACKGROUND_SCRIM_ALPHA: Float = 0.35f
         const val MAX_BACKGROUND_SCRIM_ALPHA: Float = 0.85f
+        const val DEFAULT_CURRENCY_SYNC_INTERVAL_HOURS: Int = 24
+        const val MIN_CURRENCY_SYNC_INTERVAL_HOURS: Int = 1
+        const val MAX_CURRENCY_SYNC_INTERVAL_HOURS: Int = 24
     }
 
     private fun parseHistoryJson(jsonStr: String): List<CalculationHistoryItem> {

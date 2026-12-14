@@ -17,12 +17,34 @@
         tools:targetApi="33"
         android:supportsRtl="true"
         android:theme="@style/Theme.MyApplication">
+        <meta-data
+            android:name="com.google.android.actions"
+            android:resource="@xml/actions" />
+
         <activity
             android:name=".MainActivity"
             android:exported="false"
             android:launchMode="singleTask"
             android:theme="@style/Theme.MyApplication"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity-alias
+            android:name=".MainActivityAssistant"
+            android:enabled="true"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="glasscalc"
+                    android:host="calculate" />
+                <data
+                    android:scheme="glasscalc"
+                    android:host="exchange_rate" />
+            </intent-filter>
+        </activity-alias>
 
         <activity-alias
             android:name=".MainActivityClassic"

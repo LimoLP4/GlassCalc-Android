@@ -755,4 +755,16 @@
     <string name="security_integrity_message">Цифровая подпись этого APK не совпадает с официальным ключом. Курсы валют и чувствительные онлайн-функции отключены в целях безопасности.</string>
     <string name="security_integrity_exit">Выйти</string>
     <string name="security_integrity_continue_restricted">Продолжить с ограничениями</string>
+
+    <string name="dev_accordion_currency_updates">Обновление курсов</string>
+    <string name="dev_currency_sync_title">Автоматическое обновление</string>
+    <string name="dev_currency_sync_desc">Автоматически обновляет курсы валют через Frankfurter API в фоновом режиме.</string>
+    <string name="dev_currency_sync_interval_label">Интервал обновления</string>
+    <string name="dev_currency_sync_interval_hour_singular">Каждый %1$d ч.</string>
+    <string name="dev_currency_sync_interval_hours">Каждые %1$d ч.</string>
+    <string name="cd_slider_currency_sync_interval">Интервал обновления: каждые %d ч.</string>
+    <string name="settings_keywords_dev_currency_sync">валюта курсы обновление синхронизация фон workmanager интервал frankfurter</string>
+
+    <string name="info_accordion_legal_notices">Правовая информация</string>
+    <string name="settings_keywords_info_legal">правовая информация лицензии сторонние apache frankfurter</string>
 </resources>

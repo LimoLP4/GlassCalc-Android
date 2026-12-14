@@ -73,7 +73,7 @@ import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 
 enum class SettingsUnitCard { DEG, RAD }
 
-enum class SettingsDevCard { SCREEN, API, PERFORMANCE, HAPTIC, AUTO_RESULT, COPY_ON_EQUALS, LIFECYCLE, CLEAR_CACHE, RESET_STORAGE }
+enum class SettingsDevCard { SCREEN, API, PERFORMANCE, HAPTIC, CURRENCY_UPDATES, AUTO_RESULT, COPY_ON_EQUALS, LIFECYCLE, CLEAR_CACHE, RESET_STORAGE }
 
 enum class SettingsInfoCard { VERSION, GITHUB, FRANKFURTER_API, OSS, APACHE }
 
@@ -91,6 +91,7 @@ data class SettingsSearchVisibility(
     val showDevApiCard: Boolean,
     val showDevPerformanceCard: Boolean = true,
     val showDevHapticCard: Boolean,
+    val showDevCurrencyUpdatesCard: Boolean = true,
     val showDevAutoResultCard: Boolean,
     val showDevCopyOnEqualsCard: Boolean = true,
     val showDevLifecycleCard: Boolean,
@@ -123,6 +124,7 @@ data class SettingsSearchVisibility(
             showDevApiCard ||
             showDevPerformanceCard ||
             showDevHapticCard ||
+            showDevCurrencyUpdatesCard ||
             showDevAutoResultCard ||
             showDevCopyOnEqualsCard ||
             showDevLifecycleCard ||
@@ -199,6 +201,7 @@ fun rememberSettingsSearchVisibility(
             showDevApiCard = true,
             showDevPerformanceCard = true,
             showDevHapticCard = true,
+            showDevCurrencyUpdatesCard = true,
             showDevAutoResultCard = true,
             showDevCopyOnEqualsCard = true,
             showDevLifecycleCard = true,
@@ -451,6 +454,20 @@ fun rememberSettingsSearchVisibility(
         ),
         keywordStrings = listOf(stringResource(R.string.settings_keywords_dev_haptic))
     )
+    val devAccordionCurrencyUpdates = stringResource(R.string.dev_accordion_currency_updates)
+    val devCurrencyUpdatesScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(
+            devAccordionCurrencyUpdates,
+            stringResource(R.string.dev_currency_sync_title)
+        ),
+        secondaryTexts = listOf(
+            stringResource(R.string.dev_currency_sync_desc),
+            stringResource(R.string.dev_currency_sync_interval_label),
+            devTabTitle
+        ),
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_dev_currency_sync))
+    )
     val devAutoResultScore = scoreSettingsEntry(
         tokens = tokens,
         primaryNames = listOf(stringResource(R.string.dev_auto_result_title)),
@@ -502,16 +519,19 @@ fun rememberSettingsSearchVisibility(
         devApiScore?.let { Triple(SettingsDevCard.API, it, 1) },
         devPerformanceScore?.let { Triple(SettingsDevCard.PERFORMANCE, it, 2) },
         devHapticScore?.let { Triple(SettingsDevCard.HAPTIC, it, 3) },
-        devAutoResultScore?.let { Triple(SettingsDevCard.AUTO_RESULT, it, 4) },
-        devCopyOnEqualsScore?.let { Triple(SettingsDevCard.COPY_ON_EQUALS, it, 5) },
-        devLifecycleScore?.let { Triple(SettingsDevCard.LIFECYCLE, it, 6) },
-        devClearCacheScore?.let { Triple(SettingsDevCard.CLEAR_CACHE, it, 7) },
-        devResetStorageScore?.let { Triple(SettingsDevCard.RESET_STORAGE, it, 8) }
+        devCurrencyUpdatesScore?.let { Triple(SettingsDevCard.CURRENCY_UPDATES, it, 4) },
+        devAutoResultScore?.let { Triple(SettingsDevCard.AUTO_RESULT, it, 5) },
+        devCopyOnEqualsScore?.let { Triple(SettingsDevCard.COPY_ON_EQUALS, it, 6) },
+        devLifecycleScore?.let { Triple(SettingsDevCard.LIFECYCLE, it, 7) },
+        devClearCacheScore?.let { Triple(SettingsDevCard.CLEAR_CACHE, it, 8) },
+        devResetStorageScore?.let { Triple(SettingsDevCard.RESET_STORAGE, it, 9) }
     ).sortedWith(compareBy<Triple<SettingsDevCard, Int, Int>> { it.second }.thenBy { it.third })
     val orderedDevCards = scoredDevCards.map { it.first }
     val bestDevScore = scoredDevCards.minOfOrNull { it.second }
 
     val infoTabTitle = stringResource(R.string.title_info)
+    val legalAccordionTitle = stringResource(R.string.info_accordion_legal_notices)
+    val legalKeywords = stringResource(R.string.settings_keywords_info_legal)
     val infoVersionScore = scoreSettingsEntry(
         tokens = tokens,
         primaryNames = listOf("GlassCalc v${BuildConfig.VERSION_NAME}"),
@@ -535,10 +555,12 @@ fun rememberSettingsSearchVisibility(
             stringResource(R.string.info_frankfurter_desc),
             stringResource(R.string.info_oss_frankfurter_license),
             "https://api.frankfurter.dev/v1/",
+            legalAccordionTitle,
             infoTabTitle
         ),
         keywordStrings = listOf(
             stringResource(R.string.settings_keywords_info_license),
+            legalKeywords,
             "frankfurter,api,währung,currency,ecb,ezb,mit"
         )
     )
@@ -548,18 +570,20 @@ fun rememberSettingsSearchVisibility(
         secondaryTexts = listOf(
             stringResource(R.string.info_oss_licenses_desc),
             stringResource(R.string.info_btn_oss_licenses),
+            legalAccordionTitle,
             infoTabTitle
         ),
         keywordStrings = listOf(
             stringResource(R.string.settings_keywords_info_oss),
-            stringResource(R.string.settings_keywords_info_license)
+            stringResource(R.string.settings_keywords_info_license),
+            legalKeywords
         )
     )
     val infoApacheScore = scoreSettingsEntry(
         tokens = tokens,
         primaryNames = listOf("Apache License 2.0"),
-        secondaryTexts = listOf(infoTabTitle),
-        keywordStrings = listOf(stringResource(R.string.settings_keywords_info_license))
+        secondaryTexts = listOf(legalAccordionTitle, infoTabTitle),
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_info_license), legalKeywords)
     )
     val scoredInfoCards = listOfNotNull(
         infoVersionScore?.let { Triple(SettingsInfoCard.VERSION, it, 0) },
@@ -621,6 +645,7 @@ fun rememberSettingsSearchVisibility(
         showDevApiCard = devApiScore != null,
         showDevPerformanceCard = devPerformanceScore != null,
         showDevHapticCard = devHapticScore != null,
+        showDevCurrencyUpdatesCard = devCurrencyUpdatesScore != null,
         showDevAutoResultCard = devAutoResultScore != null,
         showDevCopyOnEqualsCard = devCopyOnEqualsScore != null,
         showDevLifecycleCard = devLifecycleScore != null,

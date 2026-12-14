@@ -755,4 +755,16 @@
     <string name="security_integrity_message">इस APK का डिजिटल हस्ताक्षर आधिकारिक रिलीज़ कुंजी से मेल नहीं खाता। सुरक्षा के लिए मुद्रा दरें और संवेदनशील ऑनलाइन सुविधाएँ अक्षम कर दी गई हैं।</string>
     <string name="security_integrity_exit">ऐप बंद करें</string>
     <string name="security_integrity_continue_restricted">सीमित मोड में जारी रखें</string>
+
+    <string name="dev_accordion_currency_updates">मुद्रा अपडेट</string>
+    <string name="dev_currency_sync_title">स्वचालित लाइव अपडेट</string>
+    <string name="dev_currency_sync_desc">पृष्ठभूमि में Frankfurter API से विनिमय दरों को स्वचालित रूप से अपडेट करता है।</string>
+    <string name="dev_currency_sync_interval_label">अपडेट अंतराल</string>
+    <string name="dev_currency_sync_interval_hour_singular">हर %1$d घंटे में</string>
+    <string name="dev_currency_sync_interval_hours">हर %1$d घंटे में</string>
+    <string name="cd_slider_currency_sync_interval">अपडेट अंतराल: हर %d घंटे में</string>
+    <string name="settings_keywords_dev_currency_sync">मुद्रा अपडेट सिंक बैकग्राउंड workmanager अंतराल विनिमय दर frankfurter</string>
+
+    <string name="info_accordion_legal_notices">कानूनी सूचनाएं</string>
+    <string name="settings_keywords_info_legal">कानूनी सूचनाएं लाइसेंस तृतीय पक्ष apache frankfurter</string>
 </resources>

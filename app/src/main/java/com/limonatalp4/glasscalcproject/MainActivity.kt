@@ -28,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.limonatalp4.glasscalcproject.security.AssistantQueryValidator
 import com.limonatalp4.glasscalcproject.ui.screens.CalculatorScreen
 import com.limonatalp4.glasscalcproject.ui.theme.GlassCalcTheme
 import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
@@ -45,6 +46,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         AppShortcutManager.updateDynamicShortcuts(this, calculatorViewModel.currentAppIcon.value)
         consumeWidgetIntent(intent)
+        consumeAssistantIntent(intent)
         calculatorViewModel.handleShortcutIntent(intent)
 
         // Set UI first so MainActivity is not blocked during launch
@@ -57,7 +59,16 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         consumeWidgetIntent(intent)
+        consumeAssistantIntent(intent)
         calculatorViewModel.handleShortcutIntent(intent)
+    }
+
+    private fun consumeAssistantIntent(incomingIntent: Intent?) {
+        if (incomingIntent == null) return
+        val action = AssistantQueryValidator.parseAndValidateIntent(incomingIntent) ?: return
+        AssistantQueryValidator.clearAssistantIntentPayload(incomingIntent)
+        setIntent(incomingIntent)
+        calculatorViewModel.handleAssistantAction(action)
     }
 
     private fun consumeWidgetIntent(incomingIntent: Intent?) {

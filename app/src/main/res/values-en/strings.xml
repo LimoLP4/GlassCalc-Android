@@ -755,4 +755,16 @@
     <string name="security_integrity_message">The digital signature of this APK does not match the official release key. Currency rates and sensitive online features have been disabled for security.</string>
     <string name="security_integrity_exit">Exit app</string>
     <string name="security_integrity_continue_restricted">Continue restricted</string>
+
+    <string name="dev_accordion_currency_updates">Currency Updates</string>
+    <string name="dev_currency_sync_title">Automatic Live Updates</string>
+    <string name="dev_currency_sync_desc">Automatically refreshes exchange rates from the Frankfurter API in the background.</string>
+    <string name="dev_currency_sync_interval_label">Update interval</string>
+    <string name="dev_currency_sync_interval_hour_singular">Every %1$d hour</string>
+    <string name="dev_currency_sync_interval_hours">Every %1$d hours</string>
+    <string name="cd_slider_currency_sync_interval">Update interval: every %d hours</string>
+    <string name="settings_keywords_dev_currency_sync">currency updates sync background workmanager interval exchange rates frankfurter</string>
+
+    <string name="info_accordion_legal_notices">Legal Notices</string>
+    <string name="settings_keywords_info_legal">legal notices third party licenses apache frankfurter</string>
 </resources>

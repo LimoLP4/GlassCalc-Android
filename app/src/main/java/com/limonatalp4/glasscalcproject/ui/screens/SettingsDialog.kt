@@ -236,6 +236,8 @@ fun SettingsDialog(
     hapticIntensity: Int = 5,
     autoResultEnabled: Boolean,
     copyOnEqualsEnabled: Boolean = false,
+    currencySyncEnabled: Boolean = true,
+    currencySyncIntervalHours: Int = 24,
     performanceProfile: PerformanceProfileState = PerformanceManager.resolveProfile(
         hardwareTier = PerformanceTier.MID_RANGE,
         isManualOverride = false,
@@ -265,6 +267,8 @@ fun SettingsDialog(
     onSetHapticIntensity: (Int) -> Unit = {},
     onToggleAutoResult: (Boolean) -> Unit,
     onToggleCopyOnEquals: (Boolean) -> Unit = {},
+    onToggleCurrencySync: (Boolean) -> Unit = {},
+    onSetCurrencySyncIntervalHours: (Int) -> Unit = {},
     onSimulateBackground: () -> Unit,
     onTestCrashProtection: () -> Unit,
     onResetApp: () -> Unit,
@@ -305,12 +309,14 @@ fun SettingsDialog(
     var selectedAppIconPreview by rememberSaveable(currentAppIcon) { mutableStateOf(currentAppIcon) }
 
     // Accordion expansion states for Info tab
+    var legalNoticesAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var apacheAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var mxparserAccordionOpen by rememberSaveable { mutableStateOf(false) }
 
     // Accordion expansion states for Developer tab
     var devSystemApiAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var devHapticAccordionOpen by rememberSaveable { mutableStateOf(false) }
+    var devCurrencyUpdatesAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var devBehaviorAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var devStorageAccordionOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -653,6 +659,8 @@ fun SettingsDialog(
                                     sliderSteps = sliderSteps,
                                     hapticFeedbackEnabled = hapticFeedbackEnabled,
                                     hapticIntensity = hapticIntensity,
+                                    currencySyncEnabled = currencySyncEnabled,
+                                    currencySyncIntervalHours = currencySyncIntervalHours,
                                     autoResultEnabled = autoResultEnabled,
                                     copyOnEqualsEnabled = copyOnEqualsEnabled,
                                     performanceProfile = performanceProfile,
@@ -663,16 +671,20 @@ fun SettingsDialog(
                                     colorScheme = colorScheme,
                                     systemApiAccordionOpen = isSearchActive || devSystemApiAccordionOpen,
                                     hapticAccordionOpen = isSearchActive || devHapticAccordionOpen,
+                                    currencyUpdatesAccordionOpen = isSearchActive || devCurrencyUpdatesAccordionOpen,
                                     behaviorAccordionOpen = isSearchActive || devBehaviorAccordionOpen,
                                     storageAccordionOpen = isSearchActive || devStorageAccordionOpen,
                                     onToggleSystemApiAccordion = { devSystemApiAccordionOpen = !devSystemApiAccordionOpen },
                                     onToggleHapticAccordion = { devHapticAccordionOpen = !devHapticAccordionOpen },
+                                    onToggleCurrencyUpdatesAccordion = { devCurrencyUpdatesAccordionOpen = !devCurrencyUpdatesAccordionOpen },
                                     onToggleBehaviorAccordion = { devBehaviorAccordionOpen = !devBehaviorAccordionOpen },
                                     onToggleStorageAccordion = { devStorageAccordionOpen = !devStorageAccordionOpen },
                                     onSetSimulatedApi = onSetSimulatedApi,
                                     onSetPerformanceProfile = onSetPerformanceProfile,
                                     onToggleHapticFeedback = onToggleHapticFeedback,
                                     onSetHapticIntensity = onSetHapticIntensity,
+                                    onToggleCurrencySync = onToggleCurrencySync,
+                                    onSetCurrencySyncIntervalHours = onSetCurrencySyncIntervalHours,
                                     onToggleAutoResult = onToggleAutoResult,
                                     onToggleCopyOnEquals = onToggleCopyOnEquals,
                                     onSimulateBackground = onSimulateBackground,
@@ -687,13 +699,16 @@ fun SettingsDialog(
                                     isTiefschwarz = isTiefschwarz,
                                     colorScheme = colorScheme,
                                     glassProps = glassProps,
+                                    legalNoticesAccordionOpen = isSearchActive || legalNoticesAccordionOpen,
                                     apacheAccordionOpen = apacheAccordionOpen,
                                     mxparserAccordionOpen = mxparserAccordionOpen,
+                                    onToggleLegalNotices = { legalNoticesAccordionOpen = !legalNoticesAccordionOpen },
                                     onToggleApache = { apacheAccordionOpen = !apacheAccordionOpen },
                                     onToggleMxparser = { mxparserAccordionOpen = !mxparserAccordionOpen },
                                     triggerHaptic = ::triggerHaptic,
                                     context = context,
-                                    searchVisibility = searchVisibility
+                                    searchVisibility = searchVisibility,
+                                    isSearchActive = isSearchActive
                                 )
                                 4 -> LanguageSection(
                                     currentLanguage = currentLanguage,
@@ -2454,6 +2469,7 @@ private fun UnitsSection(
 private enum class SettingsDevGroup {
     SYSTEM_API,
     HAPTIC_FEEDBACK,
+    CURRENCY_UPDATES,
     APP_BEHAVIOR,
     STORAGE_CACHE
 }
@@ -2461,6 +2477,7 @@ private enum class SettingsDevGroup {
 private fun SettingsDevCard.group(): SettingsDevGroup = when (this) {
     SettingsDevCard.SCREEN, SettingsDevCard.API, SettingsDevCard.PERFORMANCE -> SettingsDevGroup.SYSTEM_API
     SettingsDevCard.HAPTIC -> SettingsDevGroup.HAPTIC_FEEDBACK
+    SettingsDevCard.CURRENCY_UPDATES -> SettingsDevGroup.CURRENCY_UPDATES
     SettingsDevCard.AUTO_RESULT, SettingsDevCard.COPY_ON_EQUALS, SettingsDevCard.LIFECYCLE -> SettingsDevGroup.APP_BEHAVIOR
     SettingsDevCard.CLEAR_CACHE, SettingsDevCard.RESET_STORAGE -> SettingsDevGroup.STORAGE_CACHE
 }
@@ -2477,6 +2494,8 @@ private fun DeveloperOptionsSection(
     sliderSteps: Int,
     hapticFeedbackEnabled: Boolean,
     hapticIntensity: Int,
+    currencySyncEnabled: Boolean,
+    currencySyncIntervalHours: Int,
     autoResultEnabled: Boolean,
     copyOnEqualsEnabled: Boolean = false,
     performanceProfile: PerformanceProfileState,
@@ -2487,16 +2506,20 @@ private fun DeveloperOptionsSection(
     colorScheme: androidx.compose.material3.ColorScheme,
     systemApiAccordionOpen: Boolean,
     hapticAccordionOpen: Boolean,
+    currencyUpdatesAccordionOpen: Boolean,
     behaviorAccordionOpen: Boolean,
     storageAccordionOpen: Boolean,
     onToggleSystemApiAccordion: () -> Unit,
     onToggleHapticAccordion: () -> Unit,
+    onToggleCurrencyUpdatesAccordion: () -> Unit,
     onToggleBehaviorAccordion: () -> Unit,
     onToggleStorageAccordion: () -> Unit,
     onSetSimulatedApi: (Boolean, Int) -> Unit,
     onSetPerformanceProfile: (Boolean, PerformanceTier) -> Unit,
     onToggleHapticFeedback: (Boolean) -> Unit,
     onSetHapticIntensity: (Int) -> Unit,
+    onToggleCurrencySync: (Boolean) -> Unit,
+    onSetCurrencySyncIntervalHours: (Int) -> Unit,
     onToggleAutoResult: (Boolean) -> Unit,
     onToggleCopyOnEquals: (Boolean) -> Unit = {},
     onSimulateBackground: () -> Unit,
@@ -2523,6 +2546,9 @@ private fun DeveloperOptionsSection(
     var sliderIntensity by remember(hapticIntensity) {
         mutableFloatStateOf(hapticIntensity.toFloat().coerceIn(1f, 10f))
     }
+    var sliderCurrencySyncHours by remember(currencySyncIntervalHours) {
+        mutableFloatStateOf(currencySyncIntervalHours.toFloat().coerceIn(1f, 24f))
+    }
 
     val orderedDevCards = searchVisibility?.orderedDevCards ?: SettingsDevCard.entries
     if (orderedDevCards.isEmpty()) return
@@ -2539,36 +2565,42 @@ private fun DeveloperOptionsSection(
             val title = when (group) {
                 SettingsDevGroup.SYSTEM_API -> stringResource(R.string.dev_accordion_system_api)
                 SettingsDevGroup.HAPTIC_FEEDBACK -> stringResource(R.string.dev_accordion_haptic_feedback)
+                SettingsDevGroup.CURRENCY_UPDATES -> stringResource(R.string.dev_accordion_currency_updates)
                 SettingsDevGroup.APP_BEHAVIOR -> stringResource(R.string.dev_accordion_app_behavior)
                 SettingsDevGroup.STORAGE_CACHE -> stringResource(R.string.dev_accordion_storage_cache)
             }
             val expanded = when (group) {
                 SettingsDevGroup.SYSTEM_API -> systemApiAccordionOpen
                 SettingsDevGroup.HAPTIC_FEEDBACK -> hapticAccordionOpen
+                SettingsDevGroup.CURRENCY_UPDATES -> currencyUpdatesAccordionOpen
                 SettingsDevGroup.APP_BEHAVIOR -> behaviorAccordionOpen
                 SettingsDevGroup.STORAGE_CACHE -> storageAccordionOpen
             }
             val onToggle = when (group) {
                 SettingsDevGroup.SYSTEM_API -> onToggleSystemApiAccordion
                 SettingsDevGroup.HAPTIC_FEEDBACK -> onToggleHapticAccordion
+                SettingsDevGroup.CURRENCY_UPDATES -> onToggleCurrencyUpdatesAccordion
                 SettingsDevGroup.APP_BEHAVIOR -> onToggleBehaviorAccordion
                 SettingsDevGroup.STORAGE_CACHE -> onToggleStorageAccordion
             }
             val cardTestTag = when (group) {
                 SettingsDevGroup.SYSTEM_API -> "card_dev_system_api_accordion"
                 SettingsDevGroup.HAPTIC_FEEDBACK -> "card_dev_haptic_accordion"
+                SettingsDevGroup.CURRENCY_UPDATES -> "card_dev_currency_updates_accordion"
                 SettingsDevGroup.APP_BEHAVIOR -> "card_dev_behavior_accordion"
                 SettingsDevGroup.STORAGE_CACHE -> "card_dev_storage_accordion"
             }
             val toggleButtonTestTag = when (group) {
                 SettingsDevGroup.SYSTEM_API -> "btn_toggle_dev_system_api_accordion"
                 SettingsDevGroup.HAPTIC_FEEDBACK -> "btn_toggle_dev_haptic_accordion"
+                SettingsDevGroup.CURRENCY_UPDATES -> "btn_toggle_dev_currency_updates_accordion"
                 SettingsDevGroup.APP_BEHAVIOR -> "btn_toggle_dev_behavior_accordion"
                 SettingsDevGroup.STORAGE_CACHE -> "btn_toggle_dev_storage_accordion"
             }
             val chevronLabel = when (group) {
                 SettingsDevGroup.SYSTEM_API -> "dev_system_api_chevron_rotation"
                 SettingsDevGroup.HAPTIC_FEEDBACK -> "dev_haptic_chevron_rotation"
+                SettingsDevGroup.CURRENCY_UPDATES -> "dev_currency_updates_chevron_rotation"
                 SettingsDevGroup.APP_BEHAVIOR -> "dev_behavior_chevron_rotation"
                 SettingsDevGroup.STORAGE_CACHE -> "dev_storage_chevron_rotation"
             }
@@ -3132,6 +3164,151 @@ private fun DeveloperOptionsSection(
                                 }
                             }
                         }
+                        SettingsDevCard.CURRENCY_UPDATES -> {
+                            SettingsGlassCard(
+                                glassProps = glassProps,
+                                shape = GlassDialogDefaults.NestedPanelShape
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 12.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.dev_currency_sync_title),
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colorScheme.primary
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.dev_currency_sync_desc),
+                                                fontSize = 12.sp,
+                                                color = colorScheme.primary
+                                            )
+                                        }
+                                        Switch(
+                                            checked = currencySyncEnabled,
+                                            onCheckedChange = { enabled ->
+                                                HapticUtil.performAppHaptic(
+                                                    context = context,
+                                                    view = view,
+                                                    enabled = hapticFeedbackEnabled,
+                                                    intensityLevel = hapticIntensity
+                                                )
+                                                onToggleCurrencySync(enabled)
+                                            },
+                                            colors = SwitchDefaults.colors(
+                                                checkedThumbColor = colorScheme.onPrimary,
+                                                checkedTrackColor = colorScheme.primary,
+                                                uncheckedThumbColor = colorScheme.outline,
+                                                uncheckedTrackColor = colorScheme.surfaceVariant
+                                            ),
+                                            modifier = Modifier.testTag("switch_currency_sync")
+                                        )
+                                    }
+
+                                    // Currency Sync Interval Slider Pill (1..24 hours, styled identically to Haptic Intensity)
+                                    val currentSyncHours = sliderCurrencySyncHours.roundToInt().coerceIn(1, 24)
+                                    val syncSliderPillShape = RoundedCornerShape(28.dp)
+                                    val syncSliderPillBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                                    val syncSliderPillBorder = glassProps.containerBorderStroke
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 12.dp)
+                                            .clip(syncSliderPillShape)
+                                            .background(syncSliderPillBg)
+                                            .border(syncSliderPillBorder, shape = syncSliderPillShape)
+                                            .padding(horizontal = 20.dp, vertical = 16.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            val syncSliderLabelColor = if (currencySyncEnabled) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                                            }
+                                            Text(
+                                                text = stringResource(R.string.dev_currency_sync_interval_label),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = syncSliderLabelColor
+                                            )
+                                            val intervalText = if (currentSyncHours == 1) {
+                                                stringResource(R.string.dev_currency_sync_interval_hour_singular, currentSyncHours)
+                                            } else {
+                                                stringResource(R.string.dev_currency_sync_interval_hours, currentSyncHours)
+                                            }
+                                            Text(
+                                                text = intervalText,
+                                                fontSize = 12.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = FontWeight.Bold,
+                                                color = syncSliderLabelColor,
+                                                modifier = Modifier.testTag("text_currency_sync_interval")
+                                            )
+                                        }
+
+                                        Spacer(modifier = Modifier.height(4.dp))
+
+                                        val syncSliderCd = stringResource(
+                                            R.string.cd_slider_currency_sync_interval,
+                                            currentSyncHours
+                                        )
+                                        Slider(
+                                            value = sliderCurrencySyncHours,
+                                            onValueChange = { newValue ->
+                                                val newHours = newValue.roundToInt().coerceIn(1, 24)
+                                                val previousHours = sliderCurrencySyncHours.roundToInt().coerceIn(1, 24)
+                                                sliderCurrencySyncHours = newHours.toFloat()
+                                                if (newHours != previousHours) {
+                                                    onSetCurrencySyncIntervalHours(newHours)
+                                                    HapticUtil.performAppHaptic(
+                                                        context = context,
+                                                        view = view,
+                                                        enabled = hapticFeedbackEnabled,
+                                                        intensityLevel = hapticIntensity
+                                                    )
+                                                }
+                                            },
+                                            onValueChangeFinished = {
+                                                onSetCurrencySyncIntervalHours(
+                                                    sliderCurrencySyncHours.roundToInt().coerceIn(1, 24)
+                                                )
+                                            },
+                                            valueRange = 1f..24f,
+                                            steps = 22,
+                                            enabled = currencySyncEnabled,
+                                            colors = SliderDefaults.colors(
+                                                thumbColor = MaterialTheme.colorScheme.primary,
+                                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+                                                activeTickColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.4f),
+                                                inactiveTickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f),
+                                                disabledThumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                                                disabledActiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f),
+                                                disabledInactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                                                disabledActiveTickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                                                disabledInactiveTickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .semantics { contentDescription = syncSliderCd }
+                                                .testTag("slider_currency_sync_interval")
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         SettingsDevCard.AUTO_RESULT -> {
                             // Card 4: Auto Result Switch (Pill-Option)
                             SettingsGlassCard(
@@ -3368,353 +3545,415 @@ private fun InformationSection(
     isTiefschwarz: Boolean,
     colorScheme: androidx.compose.material3.ColorScheme,
     glassProps: com.limonatalp4.glasscalcproject.ui.theme.GlassThemeProperties,
+    legalNoticesAccordionOpen: Boolean,
     apacheAccordionOpen: Boolean,
     mxparserAccordionOpen: Boolean,
+    onToggleLegalNotices: () -> Unit,
     onToggleApache: () -> Unit,
     onToggleMxparser: () -> Unit,
     triggerHaptic: () -> Unit,
     context: android.content.Context,
-    searchVisibility: SettingsSearchVisibility? = null
+    searchVisibility: SettingsSearchVisibility? = null,
+    isSearchActive: Boolean = false
 ) {
     val orderedInfoCards = searchVisibility?.orderedInfoCards ?: SettingsInfoCard.entries
+    val topLevelCards = orderedInfoCards.filter {
+        it == SettingsInfoCard.VERSION || it == SettingsInfoCard.GITHUB
+    }
+    val defaultLegalOrder = listOf(
+        SettingsInfoCard.OSS,
+        SettingsInfoCard.APACHE,
+        SettingsInfoCard.FRANKFURTER_API
+    )
+    val legalCards = if (isSearchActive) {
+        orderedInfoCards.filter { it !in topLevelCards }
+    } else {
+        defaultLegalOrder.filter { it in orderedInfoCards }
+    }
+
+    val innerCardBg = if (isTiefschwarz) {
+        Color(0xFF101010)
+    } else {
+        colorScheme.surfaceVariant.copy(alpha = 0.52f)
+    }
+    val innerCardBorder = BorderStroke(
+        width = 1.dp,
+        color = colorScheme.outline.copy(alpha = if (isTiefschwarz) 0.26f else 0.30f)
+    )
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        orderedInfoCards.forEach { infoCard ->
+        topLevelCards.forEach { infoCard ->
             when (infoCard) {
                 SettingsInfoCard.VERSION -> {
-        // App Version Card (Pill-Design)
-        SettingsGlassCard(
-            glassProps = glassProps,
-            shape = RoundedCornerShape(percent = 50),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-            modifier = Modifier
-                .defaultMinSize(minHeight = 56.dp)
-                .testTag("card_app_version")
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = "GlassCalc v${BuildConfig.VERSION_NAME}",
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.primary,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = stringResource(R.string.app_version_subtitle),
-                    fontSize = 12.sp,
-                    color = colorScheme.primary,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = stringResource(R.string.copyright_notice),
-                    fontSize = 11.sp,
-                    color = colorScheme.primary,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-                }
-                SettingsInfoCard.GITHUB -> {
-        // GitHub Repository Card (Pill-Design)
-        val githubCardInteraction = remember { MutableInteractionSource() }
-
-        SettingsGlassCard(
-            glassProps = glassProps,
-            shape = RoundedCornerShape(percent = 50),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 14.dp),
-            onClick = {
-                triggerHaptic()
-                try {
-                    val intent = Intent(Intent.ACTION_VIEW, "https://github.com/LimoLP4/GlassCalc-Android/releases/".toUri())
-                    context.startActivity(intent)
-                } catch (_: Exception) {
-                    Toast.makeText(context, context.getString(R.string.info_github_repo), Toast.LENGTH_SHORT).show()
-                }
-            },
-            role = Role.Button,
-            interactionSource = githubCardInteraction,
-            modifier = Modifier
-                .defaultMinSize(minHeight = 56.dp)
-                .pressScale(githubCardInteraction)
-                .testTag("card_github_repo")
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 12.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.info_github_repo),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.primary
-                    )
-                    Text(
-                        text = "LimoLP4/GlassCalc-Android",
-                        fontSize = 12.sp,
-                        color = colorScheme.primary
-                    )
-                }
-                GlassSurface(
-                    shape = CircleShape,
-                    customBgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    borderStroke = glassProps.containerBorderStroke,
-                    modifier = Modifier.testTag("github_repo_icon_pill")
-                ) {
-                    Box(
-                        modifier = Modifier.padding(10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.OpenInBrowser,
-                            contentDescription = null,
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-        }
-                }
-                SettingsInfoCard.FRANKFURTER_API -> {
-        // Frankfurter API Card (Pill-Design matching GitHub Repository)
-        val frankfurterCardInteraction = remember { MutableInteractionSource() }
-
-        SettingsGlassCard(
-            glassProps = glassProps,
-            shape = RoundedCornerShape(percent = 50),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 14.dp),
-            onClick = {
-                triggerHaptic()
-                try {
-                    val intent = Intent(Intent.ACTION_VIEW, "https://api.frankfurter.dev/v1/".toUri())
-                    context.startActivity(intent)
-                } catch (_: Exception) {
-                    Toast.makeText(
-                        context,
-                        context.getString(R.string.info_oss_frankfurter_title),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            },
-            role = Role.Button,
-            interactionSource = frankfurterCardInteraction,
-            modifier = Modifier
-                .defaultMinSize(minHeight = 56.dp)
-                .pressScale(frankfurterCardInteraction)
-                .testTag("card_frankfurter_api")
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.info_oss_frankfurter_title),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.primary
-                    )
-                    Text(
-                        text = stringResource(R.string.info_frankfurter_desc),
-                        fontSize = 12.sp,
-                        lineHeight = 15.sp,
-                        color = colorScheme.primary
-                    )
-                    Text(
-                        text = stringResource(R.string.info_oss_frankfurter_license),
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        color = colorScheme.primary
-                    )
-                }
-                GlassSurface(
-                    shape = CircleShape,
-                    customBgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    borderStroke = glassProps.containerBorderStroke,
-                    modifier = Modifier.testTag("frankfurter_api_icon_pill")
-                ) {
-                    Box(
-                        modifier = Modifier.padding(10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.OpenInBrowser,
-                            contentDescription = null,
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-        }
-                }
-                SettingsInfoCard.OSS -> {
-        // Third-Party OSS Licenses Card (Compact Pill-Design)
-        val ossCardInteraction = remember { MutableInteractionSource() }
-
-        SettingsGlassCard(
-            glassProps = glassProps,
-            shape = RoundedCornerShape(percent = 50),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 14.dp),
-            onClick = {
-                triggerHaptic()
-                try {
-                    @Suppress("DEPRECATION")
-                    val intent = Intent(context, com.google.android.gms.oss.licenses.OssLicensesMenuActivity::class.java)
-                    context.startActivity(intent)
-                } catch (_: Exception) {
-                    Toast.makeText(context, context.getString(R.string.error_calculation), Toast.LENGTH_SHORT).show()
-                }
-            },
-            role = Role.Button,
-            interactionSource = ossCardInteraction,
-            modifier = Modifier
-                .defaultMinSize(minHeight = 56.dp)
-                .pressScale(ossCardInteraction)
-                .testTag("card_oss_licenses")
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 12.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.info_oss_licenses),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.primary
-                    )
-                    Text(
-                        text = stringResource(R.string.info_oss_licenses_desc),
-                        fontSize = 12.sp,
-                        color = colorScheme.primary
-                    )
-                }
-                GlassSurface(
-                    shape = CircleShape,
-                    customBgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    borderStroke = glassProps.containerBorderStroke,
-                    modifier = Modifier.testTag("oss_licenses_icon_pill")
-                ) {
-                    Box(
-                        modifier = Modifier.padding(10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Description,
-                            contentDescription = null,
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-        }
-                }
-                SettingsInfoCard.APACHE -> {
-        // Accordion 1: Apache
-        val apacheChevronRotation by animateFloatAsState(
-            targetValue = if (apacheAccordionOpen) 180f else 0f,
-            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-            label = "apache_chevron_rotation"
-        )
-        val apacheCardInteraction = remember { MutableInteractionSource() }
-        val apachePillInteraction = remember { MutableInteractionSource() }
-
-        SettingsGlassCard(
-            glassProps = glassProps,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-            onClick = {
-                triggerHaptic()
-                onToggleApache()
-            },
-            role = Role.Button,
-            interactionSource = apacheCardInteraction,
-            modifier = Modifier.testTag("card_apache_license")
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Apache License 2.0",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+                    // App Version Card (Pill-Design)
+                    SettingsGlassCard(
+                        glassProps = glassProps,
+                        shape = RoundedCornerShape(percent = 50),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 16.dp),
                         modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 12.dp)
-                    )
-                    GlassSurface(
-                        shape = CircleShape,
-                        customBgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        borderStroke = glassProps.containerBorderStroke,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .pressScale(apachePillInteraction)
+                            .defaultMinSize(minHeight = 56.dp)
+                            .testTag("card_app_version")
                     ) {
-                        IconButton(
-                            onClick = {
-                                triggerHaptic()
-                                onToggleApache()
-                            },
-                            interactionSource = apachePillInteraction,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .testTag("btn_toggle_apache_license")
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.ExpandMore,
-                                contentDescription = "Apache License 2.0",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .graphicsLayer { rotationZ = apacheChevronRotation }
+                            Text(
+                                text = "GlassCalc v${BuildConfig.VERSION_NAME}",
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colorScheme.primary,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = stringResource(R.string.app_version_subtitle),
+                                fontSize = 12.sp,
+                                color = colorScheme.primary,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = stringResource(R.string.copyright_notice),
+                                fontSize = 11.sp,
+                                color = colorScheme.primary,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
                 }
-                AnimatedVisibility(
-                    visible = apacheAccordionOpen,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    Text(
-                        text = "Copyright 2026 limonatalp4\n\nLicensed under the Apache License, Version 2.0 (the \"License\"); you may not use this file except in compliance with the License. You may obtain a copy of the License at\n\n    http://www.apache.org/licenses/LICENSE-2.0\n\nUnless required by applicable law or agreed to in writing, software distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.",
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = colorScheme.primary,
-                        modifier = Modifier.padding(top = 10.dp)
-                    )
+                SettingsInfoCard.GITHUB -> {
+                    // GitHub Repository Card (Pill-Design)
+                    val githubCardInteraction = remember { MutableInteractionSource() }
+
+                    SettingsGlassCard(
+                        glassProps = glassProps,
+                        shape = RoundedCornerShape(percent = 50),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+                        onClick = {
+                            triggerHaptic()
+                            try {
+                                val intent = Intent(Intent.ACTION_VIEW, "https://github.com/LimoLP4/GlassCalc-Android/releases/".toUri())
+                                context.startActivity(intent)
+                            } catch (_: Exception) {
+                                Toast.makeText(context, context.getString(R.string.info_github_repo), Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        role = Role.Button,
+                        interactionSource = githubCardInteraction,
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 56.dp)
+                            .pressScale(githubCardInteraction)
+                            .testTag("card_github_repo")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.info_github_repo),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.primary
+                                )
+                                Text(
+                                    text = "LimoLP4/GlassCalc-Android",
+                                    fontSize = 12.sp,
+                                    color = colorScheme.primary
+                                )
+                            }
+                            GlassSurface(
+                                shape = CircleShape,
+                                customBgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                borderStroke = glassProps.containerBorderStroke,
+                                modifier = Modifier.testTag("github_repo_icon_pill")
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.OpenInBrowser,
+                                        contentDescription = stringResource(R.string.info_github_repo),
+                                        tint = colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
+                else -> Unit
             }
         }
+
+        if (legalCards.isNotEmpty()) {
+            SettingsAccordionCard(
+                title = stringResource(R.string.info_accordion_legal_notices),
+                expanded = legalNoticesAccordionOpen,
+                onToggle = onToggleLegalNotices,
+                isTiefschwarz = isTiefschwarz,
+                colorScheme = colorScheme,
+                glassProps = glassProps,
+                triggerHaptic = triggerHaptic,
+                cardTestTag = "card_legal_notices_accordion",
+                toggleButtonTestTag = "btn_toggle_legal_notices_accordion",
+                chevronLabel = "legal_notices_chevron_rotation"
+            ) {
+                legalCards.forEach { legalCard ->
+                    when (legalCard) {
+                        SettingsInfoCard.OSS -> {
+                            // a) Third-Party OSS Licenses card with "Open-Source-Lizenzen anzeigen" button
+                            val openOssLicenses: () -> Unit = {
+                                triggerHaptic()
+                                try {
+                                    @Suppress("DEPRECATION")
+                                    val intent = Intent(context, com.google.android.gms.oss.licenses.OssLicensesMenuActivity::class.java)
+                                    context.startActivity(intent)
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, context.getString(R.string.error_calculation), Toast.LENGTH_SHORT).show()
+                                }
+                            }
+
+                            SettingsGlassCard(
+                                glassProps = glassProps,
+                                shape = GlassDialogDefaults.NestedPanelShape,
+                                backgroundColor = innerCardBg,
+                                borderStroke = innerCardBorder,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                                modifier = Modifier.testTag("card_oss_licenses")
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 12.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.info_oss_licenses),
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colorScheme.primary
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = stringResource(R.string.info_oss_licenses_desc),
+                                                fontSize = 12.sp,
+                                                lineHeight = 15.sp,
+                                                color = colorScheme.primary
+                                            )
+                                        }
+                                        GlassSurface(
+                                            shape = CircleShape,
+                                            customBgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                            borderStroke = glassProps.containerBorderStroke,
+                                            modifier = Modifier.testTag("oss_licenses_icon_pill")
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.padding(10.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Description,
+                                                    contentDescription = stringResource(R.string.info_oss_licenses),
+                                                    tint = colorScheme.primary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    GlassPrimaryActionPillButton(
+                                        text = stringResource(R.string.info_btn_oss_licenses),
+                                        icon = Icons.Default.Description,
+                                        onClick = openOssLicenses,
+                                        testTag = "btn_oss_licenses"
+                                    )
+                                }
+                            }
+                        }
+                        SettingsInfoCard.APACHE -> {
+                            // b) Apache License 2.0 (expandable license text)
+                            val apacheChevronRotation by animateFloatAsState(
+                                targetValue = if (apacheAccordionOpen) 180f else 0f,
+                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                                label = "apache_chevron_rotation"
+                            )
+                            val apacheCardInteraction = remember { MutableInteractionSource() }
+                            val apachePillInteraction = remember { MutableInteractionSource() }
+
+                            SettingsGlassCard(
+                                glassProps = glassProps,
+                                shape = GlassDialogDefaults.NestedPanelShape,
+                                backgroundColor = innerCardBg,
+                                borderStroke = innerCardBorder,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                                onClick = {
+                                    triggerHaptic()
+                                    onToggleApache()
+                                },
+                                role = Role.Button,
+                                interactionSource = apacheCardInteraction,
+                                modifier = Modifier.testTag("card_apache_license")
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Apache License 2.0",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 12.dp)
+                                        )
+                                        GlassSurface(
+                                            shape = CircleShape,
+                                            customBgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                            borderStroke = glassProps.containerBorderStroke,
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .pressScale(apachePillInteraction)
+                                        ) {
+                                            IconButton(
+                                                onClick = {
+                                                    triggerHaptic()
+                                                    onToggleApache()
+                                                },
+                                                interactionSource = apachePillInteraction,
+                                                modifier = Modifier
+                                                    .size(36.dp)
+                                                    .testTag("btn_toggle_apache_license")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.ExpandMore,
+                                                    contentDescription = "Apache License 2.0",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier
+                                                        .size(18.dp)
+                                                        .graphicsLayer { rotationZ = apacheChevronRotation }
+                                                )
+                                            }
+                                        }
+                                    }
+                                    AnimatedVisibility(
+                                        visible = apacheAccordionOpen,
+                                        enter = expandVertically() + fadeIn(),
+                                        exit = shrinkVertically() + fadeOut()
+                                    ) {
+                                        Text(
+                                            text = "Copyright 2026 limonatalp4\n\nLicensed under the Apache License, Version 2.0 (the \"License\"); you may not use this file except in compliance with the License. You may obtain a copy of the License at\n\n    http://www.apache.org/licenses/LICENSE-2.0\n\nUnless required by applicable law or agreed to in writing, software distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.",
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = colorScheme.primary,
+                                            modifier = Modifier.padding(top = 10.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        SettingsInfoCard.FRANKFURTER_API -> {
+                            // c) Frankfurter API card with link
+                            val frankfurterCardInteraction = remember { MutableInteractionSource() }
+
+                            SettingsGlassCard(
+                                glassProps = glassProps,
+                                shape = GlassDialogDefaults.NestedPanelShape,
+                                backgroundColor = innerCardBg,
+                                borderStroke = innerCardBorder,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                                onClick = {
+                                    triggerHaptic()
+                                    try {
+                                        val intent = Intent(Intent.ACTION_VIEW, "https://api.frankfurter.dev/v1/".toUri())
+                                        context.startActivity(intent)
+                                    } catch (_: Exception) {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.info_oss_frankfurter_title),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                                role = Role.Button,
+                                interactionSource = frankfurterCardInteraction,
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 56.dp)
+                                    .pressScale(frankfurterCardInteraction)
+                                    .testTag("card_frankfurter_api")
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.info_oss_frankfurter_title),
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colorScheme.primary
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.info_frankfurter_desc),
+                                            fontSize = 12.sp,
+                                            lineHeight = 15.sp,
+                                            color = colorScheme.primary
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.info_oss_frankfurter_license),
+                                            fontSize = 11.sp,
+                                            lineHeight = 14.sp,
+                                            color = colorScheme.primary
+                                        )
+                                    }
+                                    GlassSurface(
+                                        shape = CircleShape,
+                                        customBgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        borderStroke = glassProps.containerBorderStroke,
+                                        modifier = Modifier.testTag("frankfurter_api_icon_pill")
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.OpenInBrowser,
+                                                contentDescription = stringResource(R.string.info_oss_frankfurter_title),
+                                                tint = colorScheme.primary,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        else -> Unit
+                    }
                 }
             }
         }
@@ -3880,6 +4119,8 @@ private fun SettingsGlassCard(
     modifier: Modifier = Modifier,
     shape: androidx.compose.ui.graphics.Shape = GlassDialogDefaults.SettingsCardShape,
     contentPadding: androidx.compose.foundation.layout.PaddingValues = GlassDialogDefaults.SettingsCardContentPadding,
+    backgroundColor: Color = GlassDialogDefaults.cardBackgroundColor(),
+    borderStroke: BorderStroke = glassProps.containerBorderStroke,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     role: Role? = null,
@@ -3891,6 +4132,8 @@ private fun SettingsGlassCard(
         modifier = modifier,
         shape = shape,
         contentPadding = contentPadding,
+        backgroundColor = backgroundColor,
+        borderStroke = borderStroke,
         onClick = onClick,
         enabled = enabled,
         role = role,
