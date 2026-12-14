@@ -75,12 +75,27 @@ import kotlin.math.roundToInt
  */
 object GlassDialogDefaults {
     val DialogShellShape: Shape = RoundedCornerShape(32.dp)
+    val SettingsDialogShellShape: Shape = RoundedCornerShape(44.dp)
     val LargeCardShape: Shape = RoundedCornerShape(32.dp)
     val SettingsCardShape: Shape = RoundedCornerShape(36.dp)
     val NestedPanelShape: Shape = RoundedCornerShape(28.dp)
     val SearchEmptyStateShape: Shape = RoundedCornerShape(24.dp)
     val PillShape: Shape = CircleShape
     val PrimaryActionButtonShape: Shape = RoundedCornerShape(50)
+
+    @Composable
+    fun dialogShellGlassBorder(
+        glassProps: GlassThemeProperties = LocalGlassProperties.current
+    ): BorderStroke = remember(glassProps.isDark, glassProps.isTiefschwarz) {
+        BorderStroke(
+            width = 1.dp,
+            color = if (glassProps.isDark || glassProps.isTiefschwarz) {
+                Color.White.copy(alpha = 0.15f)
+            } else {
+                Color.Black.copy(alpha = 0.10f)
+            }
+        )
+    }
 
     val SearchBarHeight: Dp = 48.dp
     val PillOptionMinHeight: Dp = 56.dp

@@ -431,9 +431,9 @@ fun SettingsDialog(
                                     }
                                 }
                             },
-                        shape = GlassDialogDefaults.DialogShellShape,
+                        shape = GlassDialogDefaults.SettingsDialogShellShape,
                         customBgColor = if (isTiefschwarz) Color.Black else colorScheme.surfaceContainerHigh,
-                        borderStroke = glassProps.containerBorderStroke
+                        borderStroke = GlassDialogDefaults.dialogShellGlassBorder(glassProps)
                     ) {
                     Column(
                         modifier = Modifier
