@@ -745,7 +745,7 @@
 
     <string name="cd_slider_background_scrim">背景の暗さ: %d%%</string>
     <string name="cd_slider_performance_profile">パフォーマンスプロファイル: %s</string>
-    <string name="cd_slider_haptic_intensity">触覚フィードバック強度: レベル %d / 3</string>
+    <string name="cd_slider_haptic_intensity">触覚フィードバック強度: レベル %d / 10</string>
     <string name="cd_converter_input_value">%s の入力値</string>
     <string name="cd_graph_canvas">%1$s の関数グラフ。X軸 %2$s 〜 %3$s、Y軸 %4$s 〜 %5$s。</string>
     <string name="cd_history_item">履歴項目: %1$s = %2$s。タップして入力。</string>

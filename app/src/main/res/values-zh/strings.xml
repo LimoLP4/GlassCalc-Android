@@ -745,7 +745,7 @@
 
     <string name="cd_slider_background_scrim">背景暗化程度：%d%%</string>
     <string name="cd_slider_performance_profile">性能配置文件：%s</string>
-    <string name="cd_slider_haptic_intensity">触感反馈强度：第 %d 级（共 3 级）</string>
+    <string name="cd_slider_haptic_intensity">触感反馈强度：第 %d 级（共 10 级）</string>
     <string name="cd_converter_input_value">%s 输入数值</string>
     <string name="cd_graph_canvas">%1$s 的函数图像。X 轴范围 %2$s 至 %3$s，Y 轴范围 %4$s 至 %5$s。</string>
     <string name="cd_history_item">历史记录：%1$s 等于 %2$s。点击填入。</string>

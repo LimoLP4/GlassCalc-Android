@@ -745,7 +745,7 @@
 
     <string name="cd_slider_background_scrim">पृष्ठभूमि गहरापन: %d%%</string>
     <string name="cd_slider_performance_profile">परफ़ॉर्मेंस प्रोफ़ाइल: %s</string>
-    <string name="cd_slider_haptic_intensity">हैप्टिक तीव्रता: स्तर %d / 3</string>
+    <string name="cd_slider_haptic_intensity">हैप्टिक तीव्रता: स्तर %d / 10</string>
     <string name="cd_converter_input_value">%s में इनपुट मान</string>
     <string name="cd_graph_canvas">%1$s के लिए फ़ंक्शन ग्राफ़। X %2$s से %3$s, Y %4$s से %5$s तक।</string>
     <string name="cd_history_item">इतिहास प्रविष्टि: %1$s बराबर %2$s। डालने के लिए टैप करें।</string>

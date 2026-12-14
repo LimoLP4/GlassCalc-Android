@@ -745,7 +745,7 @@
 
     <string name="cd_slider_background_scrim">Assombrissement de l\'arrière-plan : %d%%</string>
     <string name="cd_slider_performance_profile">Profil de performance : %s</string>
-    <string name="cd_slider_haptic_intensity">Intensité haptique : niveau %d sur 3</string>
+    <string name="cd_slider_haptic_intensity">Intensité haptique : niveau %d sur 10</string>
     <string name="cd_converter_input_value">Valeur d\'entrée en %s</string>
     <string name="cd_graph_canvas">Graphe de fonction pour %1$s. X de %2$s à %3$s, Y de %4$s à %5$s.</string>
     <string name="cd_history_item">Historique : %1$s égale %2$s. Appuyer pour insérer.</string>

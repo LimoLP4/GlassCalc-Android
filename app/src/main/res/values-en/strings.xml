@@ -745,7 +745,7 @@
 
     <string name="cd_slider_background_scrim">Background dimming: %d%%</string>
     <string name="cd_slider_performance_profile">Performance profile: %s</string>
-    <string name="cd_slider_haptic_intensity">Haptic intensity: level %d of 3</string>
+    <string name="cd_slider_haptic_intensity">Haptic intensity: level %d of 10</string>
     <string name="cd_converter_input_value">Input value in %s</string>
     <string name="cd_graph_canvas">Function graph for %1$s. X from %2$s to %3$s, Y from %4$s to %5$s.</string>
     <string name="cd_history_item">History entry: %1$s equals %2$s. Tap to insert.</string>
