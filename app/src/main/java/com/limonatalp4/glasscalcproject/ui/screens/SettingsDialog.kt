@@ -3782,7 +3782,7 @@ private fun InformationSection(
                                     }
                                     GlassPrimaryActionPillButton(
                                         text = stringResource(R.string.info_btn_oss_licenses),
-                                        icon = Icons.Default.Description,
+                                        icon = null,
                                         onClick = openOssLicenses,
                                         testTag = "btn_oss_licenses"
                                     )
