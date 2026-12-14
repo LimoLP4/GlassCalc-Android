@@ -3729,7 +3729,9 @@ private fun InformationSection(
                                 backgroundColor = innerCardBg,
                                 borderStroke = innerCardBorder,
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                                modifier = Modifier.testTag("card_oss_licenses")
+                                modifier = Modifier
+                                    .semantics(mergeDescendants = true) {}
+                                    .testTag("card_oss_licenses")
                             ) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
