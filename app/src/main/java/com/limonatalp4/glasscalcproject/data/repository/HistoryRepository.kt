@@ -6,33 +6,54 @@ import com.limonatalp4.glasscalcproject.data.local.HistoryDao
 import com.limonatalp4.glasscalcproject.data.local.HistoryEntry
 import com.limonatalp4.glasscalcproject.data.model.CalculationHistoryItem
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
-class HistoryRepository(
-    private val historyDao: HistoryDao,
+class HistoryRepository private constructor(
+    private val daoProvider: suspend () -> HistoryDao,
     private val preferences: GlassCalcPreferences? = null
 ) {
+    constructor(
+        historyDao: HistoryDao,
+        preferences: GlassCalcPreferences? = null
+    ) : this(
+        daoProvider = { historyDao },
+        preferences = preferences
+    )
+
     constructor(
         context: Context,
         preferences: GlassCalcPreferences = GlassCalcPreferences(context.applicationContext)
     ) : this(
-        historyDao = GlassCalcDatabase.getInstance(context.applicationContext).historyDao(),
+        daoProvider = {
+            val appCtx = context.applicationContext ?: context
+            withContext(Dispatchers.IO) {
+                GlassCalcDatabase.getInstance(appCtx).historyDao()
+            }
+        },
         preferences = preferences
     )
 
     private val migrationMutex = Mutex()
 
-    val historyFlow: Flow<List<CalculationHistoryItem>> =
-        historyDao.observeRecent(HistoryDao.MAX_HISTORY_ENTRIES).map { entries ->
-            entries.map { it.toCalculationHistoryItem() }
-        }
+    val historyFlow: Flow<List<CalculationHistoryItem>> = flow {
+        val dao = daoProvider()
+        emitAll(
+            dao.observeRecent(HistoryDao.MAX_HISTORY_ENTRIES).map { entries ->
+                entries.map { it.toCalculationHistoryItem() }
+            }
+        )
+    }
 
     suspend fun getRecentSnapshot(): List<CalculationHistoryItem> =
-        historyDao.getRecentSnapshot(HistoryDao.MAX_HISTORY_ENTRIES)
+        daoProvider().getRecentSnapshot(HistoryDao.MAX_HISTORY_ENTRIES)
             .map { it.toCalculationHistoryItem() }
 
     suspend fun addEntry(
@@ -41,7 +62,7 @@ class HistoryRepository(
         timestamp: Long = System.currentTimeMillis()
     ): Boolean {
         migrateLegacyHistoryIfNeeded()
-        return historyDao.insertDeduplicatedAndTrim(
+        return daoProvider().insertDeduplicatedAndTrim(
             HistoryEntry(
                 id = 0L,
                 expression = expression.trim(),
@@ -53,11 +74,11 @@ class HistoryRepository(
     }
 
     suspend fun deleteEntry(id: Long) {
-        historyDao.deleteById(id)
+        daoProvider().deleteById(id)
     }
 
     suspend fun clearHistory() {
-        historyDao.clearAll()
+        daoProvider().clearAll()
         preferences?.markLegacyHistoryMigrated()
     }
 
@@ -80,7 +101,7 @@ class HistoryRepository(
                             timestamp = item.timestamp
                         )
                     }
-                historyDao.insertMigratedEntries(
+                daoProvider().insertMigratedEntries(
                     entriesOldestFirst = entriesOldestFirst,
                     limit = HistoryDao.MAX_HISTORY_ENTRIES
                 )

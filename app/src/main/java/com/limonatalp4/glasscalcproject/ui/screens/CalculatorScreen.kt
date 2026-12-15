@@ -206,15 +206,24 @@ fun CalculatorScreen(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val currentAppIcon by viewModel.currentAppIcon.collectAsState()
-    val appIconBitmap = remember(context, currentAppIcon) {
-        runCatching {
-            val drawable = ContextCompat.getDrawable(context, currentAppIcon.iconResId)
-                ?: context.packageManager.getApplicationIcon(context.packageName)
-            drawable.toBitmap(128, 128).asImageBitmap()
-        }.getOrNull()
-    }
     val coroutineScope = rememberCoroutineScope()
     var isDrawerOpen by rememberSaveable { mutableStateOf(false) }
+    val appIconBitmap by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+        initialValue = null,
+        key1 = context,
+        key2 = currentAppIcon,
+        key3 = isDrawerOpen
+    ) {
+        if (isDrawerOpen && value == null) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching {
+                    val drawable = ContextCompat.getDrawable(context, currentAppIcon.iconResId)
+                        ?: context.packageManager.getApplicationIcon(context.packageName)
+                    drawable.toBitmap(128, 128).asImageBitmap()
+                }.getOrNull()
+            }
+        }
+    }
     var lastActiveScreenTag by rememberSaveable { mutableStateOf("nav_item_calculator") }
     var openedFromDrawer by rememberSaveable { mutableStateOf(false) }
     val menuVisibleState = remember { androidx.compose.animation.core.MutableTransitionState(isDrawerOpen) }
@@ -644,14 +653,18 @@ fun CalculatorScreen(
                                     .fillMaxWidth()
                                     .padding(8.dp)
                             ) {
-                                if (appIconBitmap != null) {
-                                    Image(
-                                        bitmap = appIconBitmap,
-                                        contentDescription = stringResource(R.string.app_name),
-                                        modifier = Modifier
-                                            .size(64.dp)
-                                            .clip(CircleShape)
-                                    )
+                                Box(
+                                    modifier = Modifier
+                                        .size(64.dp)
+                                        .clip(CircleShape)
+                                ) {
+                                    appIconBitmap?.let { bitmap ->
+                                        Image(
+                                            bitmap = bitmap,
+                                            contentDescription = stringResource(R.string.app_name),
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(

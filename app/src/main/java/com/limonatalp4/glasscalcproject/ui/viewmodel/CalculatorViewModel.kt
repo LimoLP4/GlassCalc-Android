@@ -571,8 +571,8 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalCurrencySyncEnabledChange = true
         _currencySyncEnabled.value = enabled
         val interval = _currencySyncIntervalHours.value
-        CurrencySyncScheduler.schedule(appContext, enabled, interval)
         viewModelScope.launch(Dispatchers.IO) {
+            CurrencySyncScheduler.schedule(appContext, enabled, interval)
             preferences.setCurrencySyncEnabled(enabled)
         }
     }
@@ -584,8 +584,9 @@ class CalculatorViewModel @JvmOverloads constructor(
         )
         hasLocalCurrencySyncIntervalChange = true
         _currencySyncIntervalHours.value = clamped
-        CurrencySyncScheduler.schedule(appContext, _currencySyncEnabled.value, clamped)
+        val enabled = _currencySyncEnabled.value
         viewModelScope.launch(Dispatchers.IO) {
+            CurrencySyncScheduler.schedule(appContext, enabled, clamped)
             preferences.setCurrencySyncIntervalHours(clamped)
         }
     }
@@ -846,11 +847,13 @@ class CalculatorViewModel @JvmOverloads constructor(
                 if (!hasLocalCurrencySyncIntervalChange) {
                     _currencySyncIntervalHours.value = savedSyncInterval
                 }
-                CurrencySyncScheduler.schedule(
-                    context = appContext,
-                    enabled = _currencySyncEnabled.value,
-                    intervalHours = _currencySyncIntervalHours.value
-                )
+                withContext(Dispatchers.IO) {
+                    CurrencySyncScheduler.schedule(
+                        context = appContext,
+                        enabled = _currencySyncEnabled.value,
+                        intervalHours = _currencySyncIntervalHours.value
+                    )
+                }
             }
         }
 

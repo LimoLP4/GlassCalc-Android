@@ -20,14 +20,19 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.limonatalp4.glasscalcproject.security.AssistantQueryValidator
 import com.limonatalp4.glasscalcproject.ui.screens.CalculatorScreen
 import com.limonatalp4.glasscalcproject.ui.theme.GlassCalcTheme
@@ -44,7 +49,6 @@ class MainActivity : AppCompatActivity() {
 
         // Edge-to-edge support
         enableEdgeToEdge()
-        AppShortcutManager.updateDynamicShortcuts(this, calculatorViewModel.currentAppIcon.value)
         consumeWidgetIntent(intent)
         consumeAssistantIntent(intent)
         calculatorViewModel.handleShortcutIntent(intent)
@@ -52,6 +56,14 @@ class MainActivity : AppCompatActivity() {
         // Set UI first so MainActivity is not blocked during launch
         setContent {
             GlassCalcAppRoot(viewModel = calculatorViewModel)
+        }
+
+        // Update dynamic launcher shortcuts off the Main Thread after initial UI setup
+        lifecycleScope.launch(Dispatchers.IO) {
+            AppShortcutManager.updateDynamicShortcuts(
+                this@MainActivity,
+                calculatorViewModel.currentAppIcon.value
+            )
         }
     }
 
@@ -185,17 +197,20 @@ fun GlassCalcAppRoot(
 
     val effectiveApi = if (simulatedApiEnabled) simulatedApiLevel else Build.VERSION.SDK_INT
     val isLiveWallpaperActive = useSystemLiveWallpaper && effectiveApi >= Build.VERSION_CODES.S
+    var wasLiveWallpaperApplied by remember { mutableStateOf(false) }
 
     LaunchedEffect(activity, isLiveWallpaperActive) {
         val targetActivity = activity ?: return@LaunchedEffect
         val targetWindow = targetActivity.window ?: return@LaunchedEffect
         if (isLiveWallpaperActive) {
+            wasLiveWallpaperApplied = true
             targetWindow.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
             targetWindow.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 runCatching { targetActivity.setTranslucent(true) }
             }
-        } else {
+        } else if (wasLiveWallpaperApplied) {
+            wasLiveWallpaperApplied = false
             targetWindow.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
             targetWindow.setBackgroundDrawable(initialWindowBackground)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
