@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -601,17 +602,20 @@ class AppCrashRegressionTest {
         assert(composeTestRule.onAllNodesWithTag("card_apache_license").fetchSemanticsNodes().isEmpty())
         assert(composeTestRule.onAllNodesWithTag("card_frankfurter_api").fetchSemanticsNodes().isEmpty())
 
-        // Expanding Legal Notices reveals OSS Licenses (with btn_oss_licenses), Apache License 2.0, and Frankfurter API
+        // Expanding Legal Notices reveals clickable OSS Licenses card (without btn_oss_licenses), Apache License 2.0, and Frankfurter API
         composeTestRule.onNodeWithTag("card_legal_notices_accordion").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 5000) {
             composeTestRule.onAllNodesWithTag("card_oss_licenses").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeTestRule.onNodeWithTag("card_oss_licenses").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("card_oss_licenses")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertHasClickAction()
         composeTestRule.onNodeWithTag("oss_licenses_icon_pill", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
-        composeTestRule.onNodeWithTag("btn_oss_licenses").performScrollTo().assertIsDisplayed()
+        assert(composeTestRule.onAllNodesWithTag("btn_oss_licenses").fetchSemanticsNodes().isEmpty())
         composeTestRule.onNodeWithTag("card_apache_license").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("card_frankfurter_api").performScrollTo().assertIsDisplayed()
 
@@ -620,8 +624,11 @@ class AppCrashRegressionTest {
         composeTestRule.waitUntil(timeoutMillis = 5000) {
             composeTestRule.onAllNodesWithTag("card_oss_licenses").fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.onNodeWithTag("card_oss_licenses").performScrollTo().assertIsDisplayed()
-        composeTestRule.onNodeWithTag("btn_oss_licenses").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("card_oss_licenses")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertHasClickAction()
+        assert(composeTestRule.onAllNodesWithTag("btn_oss_licenses").fetchSemanticsNodes().isEmpty())
 
         composeTestRule.onNodeWithTag("btn_close_settings").performClick()
         composeTestRule.waitUntil(timeoutMillis = 3000) {

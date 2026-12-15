@@ -3711,7 +3711,7 @@ private fun InformationSection(
                 legalCards.forEach { legalCard ->
                     when (legalCard) {
                         SettingsInfoCard.OSS -> {
-                            // a) Third-Party OSS Licenses card with "Open-Source-Lizenzen anzeigen" button
+                            // a) Third-Party OSS Licenses card (clickable card opens OSS licenses)
                             val openOssLicenses: () -> Unit = {
                                 triggerHaptic()
                                 try {
@@ -3722,6 +3722,7 @@ private fun InformationSection(
                                     Toast.makeText(context, context.getString(R.string.error_calculation), Toast.LENGTH_SHORT).show()
                                 }
                             }
+                            val ossCardInteraction = remember { MutableInteractionSource() }
 
                             SettingsGlassCard(
                                 glassProps = glassProps,
@@ -3729,63 +3730,56 @@ private fun InformationSection(
                                 backgroundColor = innerCardBg,
                                 borderStroke = innerCardBorder,
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                                onClick = openOssLicenses,
+                                role = Role.Button,
+                                interactionSource = ossCardInteraction,
                                 modifier = Modifier
-                                    .semantics(mergeDescendants = true) {}
+                                    .defaultMinSize(minHeight = 56.dp)
+                                    .pressScale(ossCardInteraction)
                                     .testTag("card_oss_licenses")
                             ) {
-                                Column(
+                                Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .padding(end = 12.dp)
+                                        Text(
+                                            text = stringResource(R.string.info_oss_licenses),
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colorScheme.primary
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.info_oss_licenses_desc),
+                                            fontSize = 12.sp,
+                                            lineHeight = 15.sp,
+                                            color = colorScheme.primary
+                                        )
+                                    }
+                                    GlassSurface(
+                                        shape = CircleShape,
+                                        customBgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        borderStroke = glassProps.containerBorderStroke,
+                                        modifier = Modifier.testTag("oss_licenses_icon_pill")
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(10.dp),
+                                            contentAlignment = Alignment.Center
                                         ) {
-                                            Text(
-                                                text = stringResource(R.string.info_oss_licenses),
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = colorScheme.primary
+                                            Icon(
+                                                imageVector = Icons.Default.Description,
+                                                contentDescription = stringResource(R.string.info_oss_licenses),
+                                                tint = colorScheme.primary,
+                                                modifier = Modifier.size(20.dp)
                                             )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = stringResource(R.string.info_oss_licenses_desc),
-                                                fontSize = 12.sp,
-                                                lineHeight = 15.sp,
-                                                color = colorScheme.primary
-                                            )
-                                        }
-                                        GlassSurface(
-                                            shape = CircleShape,
-                                            customBgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                            borderStroke = glassProps.containerBorderStroke,
-                                            modifier = Modifier.testTag("oss_licenses_icon_pill")
-                                        ) {
-                                            Box(
-                                                modifier = Modifier.padding(10.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Description,
-                                                    contentDescription = stringResource(R.string.info_oss_licenses),
-                                                    tint = colorScheme.primary,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
                                         }
                                     }
-                                    GlassPrimaryActionPillButton(
-                                        text = stringResource(R.string.info_btn_oss_licenses),
-                                        icon = null,
-                                        onClick = openOssLicenses,
-                                        testTag = "btn_oss_licenses"
-                                    )
                                 }
                             }
                         }
