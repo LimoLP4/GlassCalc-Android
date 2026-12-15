@@ -1473,7 +1473,8 @@ private fun AppearanceSection(
                                         triggerHaptic()
                                         onDismissSuggestedAccentColor()
                                     },
-                                    shape = RoundedCornerShape(percent = 50),
+                                    shape = GlassDialogDefaults.UnifiedPillShape,
+                                    border = glassProps.containerBorderStroke,
                                     modifier = Modifier
                                         .weight(1f)
                                         .defaultMinSize(minHeight = 48.dp)
@@ -1492,7 +1493,7 @@ private fun AppearanceSection(
                                         triggerHaptic()
                                         onApplySuggestedAccentColor()
                                     },
-                                    shape = RoundedCornerShape(percent = 50),
+                                    shape = GlassDialogDefaults.UnifiedPillShape,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = colorScheme.primary,
                                         contentColor = colorScheme.onPrimary
@@ -1520,7 +1521,7 @@ private fun AppearanceSection(
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut()
                 ) {
-                    val sliderPillShape = RoundedCornerShape(24.dp)
+                    val sliderPillShape = GlassDialogDefaults.UnifiedPillShape
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2105,15 +2106,12 @@ private fun AccentColorHexInput(
 
             if (hexFieldValue.text.isNotEmpty()) {
                 val clearInteraction = remember { MutableInteractionSource() }
-                val clearPillShape = RoundedCornerShape(50)
-                val clearPillBorder = BorderStroke(
-                    width = 1.dp,
-                    color = if (isInvalid) {
-                        colorScheme.error.copy(alpha = 0.45f)
-                    } else {
-                        colorScheme.outline.copy(alpha = 0.3f)
-                    }
-                )
+                val clearPillShape = GlassDialogDefaults.UnifiedPillShape
+                val clearPillBorder = if (isInvalid) {
+                    BorderStroke(width = 1.dp, color = colorScheme.error.copy(alpha = 0.45f))
+                } else {
+                    glassProps.containerBorderStroke
+                }
                 IconButton(
                     onClick = {
                         triggerHaptic()
@@ -2791,8 +2789,12 @@ private fun DeveloperOptionsSection(
 
                                             Box(
                                                 modifier = Modifier
-                                                    .clip(RoundedCornerShape(percent = 50))
+                                                    .clip(GlassDialogDefaults.UnifiedPillShape)
                                                     .background(pillBg)
+                                                    .border(
+                                                        border = glassProps.containerBorderStroke,
+                                                        shape = GlassDialogDefaults.UnifiedPillShape
+                                                    )
                                                     .padding(horizontal = 12.dp, vertical = 6.dp)
                                             ) {
                                                 Row(
@@ -3070,7 +3072,7 @@ private fun DeveloperOptionsSection(
 
                                     // Haptic Intensity Slider Pill (10 levels: 1..10, default 5)
                                     val currentLevel = sliderIntensity.roundToInt().coerceIn(1, 10)
-                                    val sliderPillShape = RoundedCornerShape(28.dp)
+                                    val sliderPillShape = GlassDialogDefaults.UnifiedPillShape
                                     val sliderPillBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
                                     val sliderPillBorder = glassProps.containerBorderStroke
                                     Column(
@@ -3216,7 +3218,7 @@ private fun DeveloperOptionsSection(
 
                                     // Currency Sync Interval Slider Pill (1..24 hours, styled identically to Haptic Intensity)
                                     val currentSyncHours = sliderCurrencySyncHours.roundToInt().coerceIn(1, 24)
-                                    val syncSliderPillShape = RoundedCornerShape(28.dp)
+                                    val syncSliderPillShape = GlassDialogDefaults.UnifiedPillShape
                                     val syncSliderPillBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
                                     val syncSliderPillBorder = glassProps.containerBorderStroke
                                     Column(
@@ -3441,7 +3443,8 @@ private fun DeveloperOptionsSection(
                                                 triggerHaptic()
                                                 onSimulateBackground()
                                             },
-                                            shape = RoundedCornerShape(percent = 50),
+                                            shape = GlassDialogDefaults.UnifiedPillShape,
+                                            border = glassProps.containerBorderStroke,
                                             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                                 horizontal = 10.dp,
                                                 vertical = 8.dp
@@ -3465,7 +3468,7 @@ private fun DeveloperOptionsSection(
                                                     triggerHaptic()
                                                     onTestCrashProtection()
                                                 },
-                                                shape = RoundedCornerShape(percent = 50),
+                                                shape = GlassDialogDefaults.UnifiedPillShape,
                                                 colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
                                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                                     horizontal = 10.dp,
@@ -3524,7 +3527,7 @@ private fun DeveloperOptionsSection(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .testTag("btn_clear_cache"),
-                                        shape = RoundedCornerShape(50),
+                                        shape = GlassDialogDefaults.UnifiedPillShape,
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = colorScheme.primaryContainer,
                                             contentColor = colorScheme.primary
@@ -3558,7 +3561,7 @@ private fun DeveloperOptionsSection(
                                             triggerHaptic()
                                             onResetAppRequest()
                                         },
-                                        shape = RoundedCornerShape(percent = 50),
+                                        shape = GlassDialogDefaults.UnifiedPillShape,
                                         colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -3613,10 +3616,7 @@ private fun InformationSection(
     } else {
         colorScheme.surfaceVariant.copy(alpha = 0.52f)
     }
-    val innerCardBorder = BorderStroke(
-        width = 1.dp,
-        color = colorScheme.outline.copy(alpha = if (isTiefschwarz) 0.26f else 0.30f)
-    )
+    val innerCardBorder = glassProps.containerBorderStroke
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -3628,7 +3628,7 @@ private fun InformationSection(
                     // App Version Card (Pill-Design)
                     SettingsGlassCard(
                         glassProps = glassProps,
-                        shape = RoundedCornerShape(percent = 50),
+                        shape = GlassDialogDefaults.UnifiedPillShape,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 16.dp),
                         modifier = Modifier
                             .defaultMinSize(minHeight = 56.dp)
@@ -3667,7 +3667,7 @@ private fun InformationSection(
 
                     SettingsGlassCard(
                         glassProps = glassProps,
-                        shape = RoundedCornerShape(percent = 50),
+                        shape = GlassDialogDefaults.UnifiedPillShape,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 14.dp),
                         onClick = {
                             triggerHaptic()

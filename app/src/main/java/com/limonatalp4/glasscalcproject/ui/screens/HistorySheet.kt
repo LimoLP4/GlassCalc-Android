@@ -43,7 +43,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -80,6 +79,7 @@ import androidx.compose.ui.zIndex
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.model.CalculationHistoryItem
+import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
 import com.limonatalp4.glasscalcproject.ui.components.pressScale
 import com.limonatalp4.glasscalcproject.ui.components.rememberDialogTransitionController
@@ -116,7 +116,7 @@ fun HistorySheet(
 
     val glassProps = LocalGlassProperties.current
     val isPureBlack = glassProps.isTiefschwarz
-    val pillShape = RoundedCornerShape(32.dp)
+    val pillShape = GlassDialogDefaults.UnifiedPillShape
     val pillBackgroundColor = if (isPureBlack) {
         Color.Black.copy(alpha = 0.95f)
     } else {
@@ -262,7 +262,7 @@ fun HistorySheet(
                                 modifier = Modifier
                                     .weight(1f, fill = false)
                                     .padding(end = 8.dp),
-                                shape = RoundedCornerShape(50),
+                                shape = GlassDialogDefaults.UnifiedPillShape,
                                 customBgColor = titleBadgeBackground,
                                 borderStroke = pillBorder
                             ) {
@@ -303,7 +303,7 @@ fun HistorySheet(
                                         colors = ButtonDefaults.outlinedButtonColors(
                                             contentColor = colorScheme.error
                                         ),
-                                        shape = RoundedCornerShape(50.dp),
+                                        shape = GlassDialogDefaults.UnifiedPillShape,
                                         border = BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.5f)),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                         modifier = Modifier
@@ -333,7 +333,7 @@ fun HistorySheet(
                                 // Liquid-Glass Pill Close Button ("X")
                                 val closeBtnInteraction = remember { MutableInteractionSource() }
                                 GlassSurface(
-                                    shape = RoundedCornerShape(50),
+                                    shape = GlassDialogDefaults.UnifiedPillShape,
                                     customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                     borderStroke = pillBorder,
                                     modifier = Modifier.pressScale(closeBtnInteraction)
@@ -423,7 +423,7 @@ fun HistorySheet(
                                                 contentDescription = historyItemCd
                                             }
                                             .testTag("history_item_${item.id}"),
-                                        shape = RoundedCornerShape(22.dp),
+                                        shape = GlassDialogDefaults.UnifiedPillShape,
                                         borderStroke = itemCardBorder,
                                         customBgColor = itemCardBackground,
                                         role = Role.Button,

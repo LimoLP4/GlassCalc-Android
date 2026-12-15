@@ -1,6 +1,5 @@
 package com.limonatalp4.glasscalcproject.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -1222,8 +1220,8 @@ fun FunctionGraphView(
             .fillMaxWidth()
             .testTag("function_graph_view"),
         glassState = glassState,
-        shape = RoundedCornerShape(24.dp),
-        borderWidth = 1.2.dp
+        shape = GlassDialogDefaults.UnifiedPillShape,
+        borderStroke = glassProps.containerBorderStroke
     ) {
         Column(
             modifier = Modifier
@@ -1268,7 +1266,7 @@ fun FunctionGraphView(
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                 )
                             },
-                            shape = CircleShape,
+                            shape = GlassDialogDefaults.UnifiedPillShape,
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = colorScheme.primaryContainer,
                                 selectedLabelColor = colorScheme.primary,
@@ -1278,7 +1276,7 @@ fun FunctionGraphView(
                                 enabled = true,
                                 selected = isSelected,
                                 selectedBorderColor = colorScheme.primary,
-                                borderColor = gridColor
+                                borderColor = glassProps.buttonBorderColor
                             ),
                             modifier = Modifier.height(32.dp)
                         )
@@ -1412,11 +1410,11 @@ fun FunctionGraphView(
                     .fillMaxWidth()
                     .height(resolvedCanvasHeight)
                     .heightIn(max = if (isCompactVertical) 190.dp else 230.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(GlassDialogDefaults.UnifiedPillShape)
                     .background(if (isTiefschwarz) Color.Black else colorScheme.surfaceContainerLow)
                     .border(
                         glassProps.containerBorderStroke,
-                        RoundedCornerShape(16.dp)
+                        GlassDialogDefaults.UnifiedPillShape
                     )
                     .then(gestureModifier)
                     .semantics { contentDescription = graphCanvasCd }
@@ -1794,9 +1792,13 @@ fun FunctionGraphView(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(8.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(GlassDialogDefaults.UnifiedPillShape)
                             .background(colorScheme.surface.copy(alpha = 0.50f))
-                            .padding(horizontal = 6.dp, vertical = 3.dp)
+                            .border(
+                                glassProps.containerBorderStroke,
+                                GlassDialogDefaults.UnifiedPillShape
+                            )
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1840,10 +1842,10 @@ fun FunctionGraphView(
 
                 val controlTint = if (isGraphLocked) graphColor.copy(alpha = 0.30f) else graphColor
                 GlassSurface(
-                    shape = RoundedCornerShape(50),
+                    shape = GlassDialogDefaults.UnifiedPillShape,
                     glassState = glassState,
                     customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                    borderStroke = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.3f)),
+                    borderStroke = glassProps.containerBorderStroke,
                     modifier = Modifier.testTag("graph_controls_pill")
                 ) {
                     Row(
@@ -1995,7 +1997,7 @@ fun FunctionGraphView(
                         .fillMaxWidth()
                         .testTag("graph_trace_hud"),
                     glassState = glassState,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = GlassDialogDefaults.UnifiedPillShape,
                     customBgColor = if (isTiefschwarz) Color(0xFF141414).copy(alpha = 0.85f) else colorScheme.surfaceVariant.copy(alpha = 0.5f),
                     borderStroke = glassProps.containerBorderStroke
                 ) {
@@ -2019,7 +2021,7 @@ fun FunctionGraphView(
 
                             val clearPointsInteraction = remember { MutableInteractionSource() }
                             GlassSurface(
-                                shape = RoundedCornerShape(50),
+                                shape = GlassDialogDefaults.UnifiedPillShape,
                                 customBgColor = if (isTiefschwarz) Color(0xFF1C1C1E).copy(alpha = 0.85f) else colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 borderStroke = glassProps.containerBorderStroke,
                                 glassState = glassState,

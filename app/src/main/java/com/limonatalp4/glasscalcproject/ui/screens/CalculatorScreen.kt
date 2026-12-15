@@ -45,7 +45,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Calculate
@@ -151,6 +150,7 @@ import com.limonatalp4.glasscalcproject.ui.components.ButtonType
 import com.limonatalp4.glasscalcproject.ui.components.DrawerFormulaSearch
 import com.limonatalp4.glasscalcproject.ui.components.GlassAppBackgroundLayer
 import com.limonatalp4.glasscalcproject.ui.components.GlassCalculatorButton
+import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
 import com.limonatalp4.glasscalcproject.ui.components.GlassDisplay
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
 import com.limonatalp4.glasscalcproject.ui.components.pressScale
@@ -433,7 +433,7 @@ fun CalculatorScreen(
                             modifier = Modifier
                                 .pressScale(menuBtnInteraction)
                                 .testTag("header_pill"),
-                            shape = RoundedCornerShape(50),
+                            shape = GlassDialogDefaults.UnifiedPillShape,
                             customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             borderStroke = glassProps.containerBorderStroke,
                             shadowElevation = 10.dp,
@@ -482,7 +482,7 @@ fun CalculatorScreen(
                             modifier = Modifier
                                 .pressScale(historyBtnInteraction)
                                 .testTag("history_pill"),
-                            shape = RoundedCornerShape(50),
+                            shape = GlassDialogDefaults.UnifiedPillShape,
                             customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             borderStroke = glassProps.containerBorderStroke,
                             shadowElevation = 10.dp,
@@ -620,12 +620,7 @@ fun CalculatorScreen(
                         val onSurfaceColor = drawerColorScheme.onSurface
                         val view = LocalView.current
                         
-                        val drawerShape = RoundedCornerShape(
-                            topStart = 48.dp,
-                            topEnd = 48.dp,
-                            bottomStart = 48.dp,
-                            bottomEnd = 48.dp
-                        )
+                        val drawerShape = GlassDialogDefaults.DialogShellShape
 
                         GlassSurface(
                             modifier = Modifier
@@ -633,10 +628,7 @@ fun CalculatorScreen(
                                 .fillMaxWidth()
                                 .testTag("floating_nav_menu"),
                             shape = drawerShape,
-                            borderStroke = BorderStroke(
-                                width = 1.dp,
-                                color = if (glassProps.isDark) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.10f)
-                            ),
+                            borderStroke = GlassDialogDefaults.dialogShellGlassBorder(glassProps),
                             customBgColor = if (isPureBlack) Color.Black.copy(alpha = 0.92f) else drawerBgColor.copy(alpha = 0.88f),
                             shadowElevation = 18.dp,
                             glassState = glassState
@@ -752,15 +744,12 @@ fun CalculatorScreen(
                                 label = "drawer_active_pill_bg"
                             )
 
-                            val outerPillShape = RoundedCornerShape(32.dp)
-                            val innerPillShape = RoundedCornerShape(percent = 50)
+                            val outerPillShape = GlassDialogDefaults.UnifiedPillShape
+                            val innerPillShape = GlassDialogDefaults.UnifiedPillShape
                             val outerPillBg = colorScheme.surfaceVariant.copy(
                                 alpha = if (isPureBlack) 0.45f else 0.30f
                             )
-                            val outerPillBorder = BorderStroke(
-                                width = 1.dp,
-                                color = if (glassProps.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
-                            )
+                            val outerPillBorder = glassProps.containerBorderStroke
 
                             Box(
                                 modifier = Modifier

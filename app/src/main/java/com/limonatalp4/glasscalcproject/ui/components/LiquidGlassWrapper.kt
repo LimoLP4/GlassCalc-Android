@@ -9,7 +9,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -108,7 +107,7 @@ fun Modifier.safeLiquidGlass(
 fun GlassSurface(
     modifier: Modifier = Modifier,
     glassState: LiquidGlassState? = null,
-    shape: Shape = RoundedCornerShape(24.dp),
+    shape: Shape = GlassDialogDefaults.UnifiedPillShape,
     borderWidth: Dp = 1.dp,
     customBorderColor: Color? = null,
     borderStroke: BorderStroke? = null,

@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -74,13 +73,16 @@ import kotlin.math.roundToInt
  * Kontraste und Innenabstände app-weit konsistent zu halten.
  */
 object GlassDialogDefaults {
+    val UnifiedCardCornerRadius: Dp = 32.dp
+    val UnifiedPillShape: Shape = RoundedCornerShape(UnifiedCardCornerRadius)
+
     val DialogShellShape: Shape = RoundedCornerShape(44.dp)
-    val LargeCardShape: Shape = RoundedCornerShape(32.dp)
-    val SettingsCardShape: Shape = RoundedCornerShape(36.dp)
-    val NestedPanelShape: Shape = RoundedCornerShape(28.dp)
-    val SearchEmptyStateShape: Shape = RoundedCornerShape(24.dp)
-    val PillShape: Shape = CircleShape
-    val PrimaryActionButtonShape: Shape = RoundedCornerShape(50)
+    val LargeCardShape: Shape = UnifiedPillShape
+    val SettingsCardShape: Shape = UnifiedPillShape
+    val NestedPanelShape: Shape = UnifiedPillShape
+    val SearchEmptyStateShape: Shape = UnifiedPillShape
+    val PillShape: Shape = UnifiedPillShape
+    val PrimaryActionButtonShape: Shape = UnifiedPillShape
 
     @Composable
     fun dialogShellGlassBorder(

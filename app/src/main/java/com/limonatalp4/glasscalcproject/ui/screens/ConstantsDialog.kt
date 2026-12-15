@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Functions
@@ -40,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.ui.components.DialogAnimatedContent
+import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
 import com.limonatalp4.glasscalcproject.ui.components.pressScale
 import com.limonatalp4.glasscalcproject.ui.components.rememberDialogTransitionController
@@ -98,9 +98,9 @@ fun ConstantsDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(8.dp),
-                shape = RoundedCornerShape(28.dp),
+                shape = GlassDialogDefaults.DialogShellShape,
                 customBgColor = if (isTiefschwarz) Color.Black else colorScheme.surfaceContainerHigh,
-                borderStroke = glassProps.containerBorderStroke,
+                borderStroke = GlassDialogDefaults.dialogShellGlassBorder(glassProps),
                 shadowElevation = 20.dp
             ) {
                 Column(
@@ -134,7 +134,7 @@ fun ConstantsDialog(
 
                         val closeBtnInteraction = remember { MutableInteractionSource() }
                         GlassSurface(
-                            shape = RoundedCornerShape(50),
+                            shape = GlassDialogDefaults.UnifiedPillShape,
                             customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             borderStroke = glassProps.containerBorderStroke,
                             modifier = Modifier.pressScale(closeBtnInteraction)
@@ -193,7 +193,7 @@ fun ConstantsDialog(
                                         contentDescription = constCd
                                     }
                                     .testTag("constant_${constant.symbol}"),
-                                shape = RoundedCornerShape(20.dp),
+                                shape = GlassDialogDefaults.UnifiedPillShape,
                                 customBgColor = if (isTiefschwarz) Color(0xFF141414).copy(alpha = 0.85f) else colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 borderStroke = glassProps.containerBorderStroke,
                                 role = Role.Button,
@@ -218,7 +218,7 @@ fun ConstantsDialog(
                                 ) {
                                     // Symbol Pill Badge
                                     GlassSurface(
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = GlassDialogDefaults.UnifiedPillShape,
                                         borderWidth = 1.dp,
                                         customBgColor = colorScheme.primaryContainer,
                                         customBorderColor = colorScheme.primary

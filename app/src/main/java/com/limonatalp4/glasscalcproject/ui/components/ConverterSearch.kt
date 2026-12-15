@@ -1,9 +1,9 @@
 package com.limonatalp4.glasscalcproject.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -295,7 +294,7 @@ fun UnitConverterSearchBar(
         }
     }
 
-    val iconPillShape = RoundedCornerShape(50)
+    val iconPillShape = GlassDialogDefaults.UnifiedPillShape
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -328,10 +327,7 @@ fun UnitConverterSearchBar(
                 .clip(iconPillShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                 .border(
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    ),
+                    border = searchBarBorder,
                     shape = iconPillShape
                 )
                 .padding(8.dp),
@@ -416,10 +412,7 @@ fun UnitConverterSearchBar(
                         .clip(iconPillShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                         .border(
-                            border = BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                            ),
+                            border = searchBarBorder,
                             shape = iconPillShape
                         )
                         .padding(8.dp),
@@ -497,7 +490,7 @@ fun UnitSuggestionsDropdown(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(GlassDialogDefaults.UnifiedPillShape)
                                 .clickable {
                                     onSelectSuggestion(suggestion)
                                 }

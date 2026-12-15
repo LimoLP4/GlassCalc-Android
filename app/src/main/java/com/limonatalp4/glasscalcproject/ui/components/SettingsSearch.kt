@@ -1,6 +1,5 @@
 package com.limonatalp4.glasscalcproject.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
@@ -713,7 +711,7 @@ fun SettingsSearchBar(
         }
     }
 
-    val iconPillShape = RoundedCornerShape(50)
+    val iconPillShape = GlassDialogDefaults.UnifiedPillShape
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -746,10 +744,7 @@ fun SettingsSearchBar(
                 .clip(iconPillShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                 .border(
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    ),
+                    border = searchBarBorder,
                     shape = iconPillShape
                 )
                 .padding(8.dp),
@@ -828,10 +823,7 @@ fun SettingsSearchBar(
                         .clip(iconPillShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                         .border(
-                            border = BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                            ),
+                            border = searchBarBorder,
                             shape = iconPillShape
                         )
                         .padding(8.dp),

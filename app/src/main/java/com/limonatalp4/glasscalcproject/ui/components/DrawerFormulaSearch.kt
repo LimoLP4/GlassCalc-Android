@@ -5,7 +5,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,8 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
@@ -77,6 +74,7 @@ import kotlinx.coroutines.delay
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.domain.formulas.FormulaCatalog
 import com.limonatalp4.glasscalcproject.domain.formulas.MathFormula
+import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticFeedbackEnabled
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticIntensity
@@ -98,8 +96,9 @@ fun DrawerFormulaSearch(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val searchBarShape = RoundedCornerShape(percent = 50)
-    val suggestionPillShape = CircleShape
+    val glassBorder = LocalGlassProperties.current.containerBorderStroke
+    val searchBarShape = GlassDialogDefaults.UnifiedPillShape
+    val suggestionPillShape = GlassDialogDefaults.UnifiedPillShape
 
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -178,7 +177,7 @@ fun DrawerFormulaSearch(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        val iconPillShape = RoundedCornerShape(50)
+        val iconPillShape = GlassDialogDefaults.UnifiedPillShape
         // Liquid-Glass-Suchleiste nahtlos integriert in die Menü-Pille (neutraler Glas-Look)
         Row(
             modifier = Modifier
@@ -188,7 +187,7 @@ fun DrawerFormulaSearch(
                 .clip(searchBarShape)
                 .background(colorScheme.surfaceVariant.copy(alpha = 0.3f))
                 .border(
-                    border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.3f)),
+                    border = glassBorder,
                     shape = searchBarShape
                 )
                 .clickable(
@@ -215,7 +214,7 @@ fun DrawerFormulaSearch(
                     .clip(iconPillShape)
                     .background(colorScheme.surfaceVariant.copy(alpha = 0.5f))
                     .border(
-                        border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.3f)),
+                        border = glassBorder,
                         shape = iconPillShape
                     )
                     .padding(8.dp),
@@ -279,7 +278,7 @@ fun DrawerFormulaSearch(
                             .clip(iconPillShape)
                             .background(colorScheme.surfaceVariant.copy(alpha = 0.5f))
                             .border(
-                                border = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.3f)),
+                                border = glassBorder,
                                 shape = iconPillShape
                             )
                             .padding(8.dp),
@@ -303,7 +302,7 @@ fun DrawerFormulaSearch(
             exit = shrinkVertically() + fadeOut()
         ) {
             val suggestionBgColor = colorScheme.surfaceVariant.copy(alpha = 0.3f)
-            val suggestionBorder = BorderStroke(1.dp, colorScheme.outline.copy(alpha = 0.3f))
+            val suggestionBorder = glassBorder
 
             LazyColumn(
                 modifier = Modifier

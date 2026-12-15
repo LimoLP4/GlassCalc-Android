@@ -395,7 +395,7 @@ private fun GlassDisplayContent(
 
     // Stabile, gecachte Layout- und Stilwerte ohne Layout-Thrashing durch animateContentSize
     val displayShape = remember(isCompact) {
-        RoundedCornerShape(if (isCompact) 20.dp else 28.dp)
+        if (isCompact) RoundedCornerShape(24.dp) else GlassDialogDefaults.UnifiedPillShape
     }
     val horizontalPadding = if (isCompact) 14.dp else 20.dp
     val verticalPadding = if (isCompact) 8.dp else 16.dp
@@ -644,7 +644,7 @@ private fun DisplayStatusBar(
 ) {
     val glassProps = LocalGlassProperties.current
     val colorScheme = MaterialTheme.colorScheme
-    val pillShape = remember { RoundedCornerShape(50) }
+    val pillShape = GlassDialogDefaults.UnifiedPillShape
     val badgeFontSize = if (isCompact) 10.sp else 11.sp
     val errorFontSize = if (isCompact) 11.sp else 12.sp
 
