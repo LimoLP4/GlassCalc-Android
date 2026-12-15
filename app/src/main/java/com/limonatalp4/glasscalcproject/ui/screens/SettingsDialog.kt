@@ -3311,15 +3311,16 @@ private fun DeveloperOptionsSection(
                             }
                         }
                         SettingsDevCard.AUTO_RESULT -> {
-                            // Card 4: Auto Result Switch (Pill-Option)
+                            // Card 4: Auto Result Switch
                             SettingsGlassCard(
                                 glassProps = glassProps,
-                                shape = RoundedCornerShape(percent = 50),
+                                shape = GlassDialogDefaults.NestedPanelShape,
+                                backgroundColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                    horizontal = 24.dp,
-                                    vertical = 14.dp
+                                    horizontal = 20.dp,
+                                    vertical = 16.dp
                                 ),
-                                modifier = Modifier.defaultMinSize(minHeight = 56.dp)
+                                modifier = Modifier.defaultMinSize(minHeight = 82.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -3331,12 +3332,17 @@ private fun DeveloperOptionsSection(
                                             text = stringResource(R.string.dev_auto_result_title),
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = colorScheme.primary
+                                            color = colorScheme.primary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = stringResource(R.string.dev_auto_result_desc),
                                             fontSize = 12.sp,
-                                            color = colorScheme.primary
+                                            lineHeight = 16.sp,
+                                            color = colorScheme.primary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     Switch(
@@ -3353,12 +3359,13 @@ private fun DeveloperOptionsSection(
                         SettingsDevCard.COPY_ON_EQUALS -> {
                             SettingsGlassCard(
                                 glassProps = glassProps,
-                                shape = RoundedCornerShape(percent = 50),
+                                shape = GlassDialogDefaults.NestedPanelShape,
+                                backgroundColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                                    horizontal = 24.dp,
-                                    vertical = 14.dp
+                                    horizontal = 20.dp,
+                                    vertical = 16.dp
                                 ),
-                                modifier = Modifier.defaultMinSize(minHeight = 56.dp)
+                                modifier = Modifier.defaultMinSize(minHeight = 82.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -3370,12 +3377,17 @@ private fun DeveloperOptionsSection(
                                             text = stringResource(R.string.dev_copy_on_equals_title),
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = colorScheme.primary
+                                            color = colorScheme.primary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = stringResource(R.string.dev_copy_on_equals_desc),
                                             fontSize = 12.sp,
-                                            color = colorScheme.primary
+                                            lineHeight = 16.sp,
+                                            color = colorScheme.primary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     Switch(
@@ -3393,20 +3405,30 @@ private fun DeveloperOptionsSection(
                             // Card 5: Lifecycle & State
                             SettingsGlassCard(
                                 glassProps = glassProps,
-                                shape = GlassDialogDefaults.NestedPanelShape
+                                shape = GlassDialogDefaults.NestedPanelShape,
+                                backgroundColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    horizontal = 20.dp,
+                                    vertical = 16.dp
+                                )
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     Text(
                                         text = stringResource(R.string.dev_lifecycle_title),
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = colorScheme.primary
+                                        color = colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = "Status: $lifecycleStatus",
                                         fontSize = 13.sp,
+                                        lineHeight = 16.sp,
                                         fontFamily = FontFamily.Monospace,
-                                        color = colorScheme.primary
+                                        color = colorScheme.primary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Row(
                                         modifier = Modifier
@@ -3420,14 +3442,21 @@ private fun DeveloperOptionsSection(
                                                 onSimulateBackground()
                                             },
                                             shape = RoundedCornerShape(percent = 50),
+                                            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                                horizontal = 10.dp,
+                                                vertical = 8.dp
+                                            ),
                                             modifier = Modifier
                                                 .weight(1f)
+                                                .defaultMinSize(minHeight = 48.dp)
                                                 .testTag("btn_simulate_background")
                                         ) {
                                             Text(
                                                 text = stringResource(R.string.dev_btn_background),
                                                 fontSize = 11.sp,
-                                                maxLines = 1
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                         if (BuildConfig.DEBUG) {
@@ -3438,14 +3467,21 @@ private fun DeveloperOptionsSection(
                                                 },
                                                 shape = RoundedCornerShape(percent = 50),
                                                 colors = ButtonDefaults.buttonColors(containerColor = colorScheme.error),
+                                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                                    horizontal = 10.dp,
+                                                    vertical = 8.dp
+                                                ),
                                                 modifier = Modifier
                                                     .weight(1f)
+                                                    .defaultMinSize(minHeight = 48.dp)
                                                     .testTag("btn_test_crash_protection")
                                             ) {
                                                 Text(
                                                     text = stringResource(R.string.dev_btn_crash_test),
                                                     fontSize = 11.sp,
-                                                    maxLines = 1
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                         }
