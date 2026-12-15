@@ -282,7 +282,7 @@
     <string name="theme_material_you">Material You (Couleurs dynamiques)</string>
     <string name="theme_automatic">Automatique (Système)</string>
     <string name="theme_white_mode">White Mode (Clair)</string>
-    <string name="theme_standard_dark">Dark Mode (Standard)</string>
+    <string name="theme_standard_dark">Mode sombre (Standard)</string>
     <string name="theme_dark_mode">AMOLED</string>
     <string name="theme_amoled_desc">Noir pur pour une économie de batterie maximale sur les écrans OLED.</string>
     <string name="theme_material_you_unsupported">Incompatible avec cette version d\'Android (API 31+ requise, active : API %d)</string>

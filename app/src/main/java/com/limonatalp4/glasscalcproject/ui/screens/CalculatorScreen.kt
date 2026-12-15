@@ -450,7 +450,7 @@ fun CalculatorScreen(
                                 }
 
                                 Text(
-                                    text = "GlassCalc",
+                                    text = stringResource(R.string.app_name),
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
                                     fontSize = 16.sp,
@@ -637,7 +637,7 @@ fun CalculatorScreen(
                                 if (appIconBitmap != null) {
                                     Image(
                                         bitmap = appIconBitmap,
-                                        contentDescription = "App-Icon",
+                                        contentDescription = stringResource(R.string.app_name),
                                         modifier = Modifier
                                             .size(64.dp)
                                             .clip(CircleShape)
@@ -645,7 +645,7 @@ fun CalculatorScreen(
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "GlassCalc",
+                                    text = stringResource(R.string.app_name),
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
