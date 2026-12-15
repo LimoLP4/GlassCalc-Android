@@ -449,7 +449,7 @@ class V141FeaturesTest {
         val prefs = GlassCalcPreferences(app)
         var apiWasCalled = false
         val fakeApi = object : FrankfurterApiService {
-            override suspend fun getLatestRates(base: String, symbols: String?): FrankfurterRatesResponse {
+            override suspend fun getLatestRates(base: String, quotes: String?): FrankfurterRatesResponse {
                 apiWasCalled = true
                 return FrankfurterRatesResponse(amount = 1.0, base = base, date = "2026-01-01", rates = emptyMap())
             }

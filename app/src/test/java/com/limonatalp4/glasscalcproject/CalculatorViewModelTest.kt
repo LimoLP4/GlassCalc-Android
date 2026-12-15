@@ -441,7 +441,7 @@ class CalculatorViewModelTest {
 
         val onlineApi = object : FrankfurterApiService {
             var callCount = 0
-            override suspend fun getLatestRates(base: String, symbols: String?): FrankfurterRatesResponse {
+            override suspend fun getLatestRates(base: String, quotes: String?): FrankfurterRatesResponse {
                 callCount++
                 return FrankfurterRatesResponse(
                     amount = 1.0,
@@ -478,7 +478,7 @@ class CalculatorViewModelTest {
 
         // Offline force-refresh falls back cleanly to persisted DataStore cache
         val failingApi = object : FrankfurterApiService {
-            override suspend fun getLatestRates(base: String, symbols: String?): FrankfurterRatesResponse {
+            override suspend fun getLatestRates(base: String, quotes: String?): FrankfurterRatesResponse {
                 throw IOException("Network unavailable")
             }
         }
