@@ -76,6 +76,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -1831,13 +1832,16 @@ fun FunctionGraphView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = String.format(Locale.US, "X: [%.1f .. %.1f]  Y: [%.1f .. %.1f]", xMin, xMax, yMin, yMax),
-                    fontSize = 10.sp,
+                    text = String.format(Locale.US, "X: %.1f..%.1f | Y: %.1f..%.1f", xMin, xMax, yMin, yMax),
+                    fontSize = 9.sp,
                     fontFamily = FontFamily.Monospace,
                     color = labelColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
-                        .padding(end = 8.dp)
+                        .padding(end = 6.dp)
                 )
 
                 val controlTint = if (isGraphLocked) graphColor.copy(alpha = 0.30f) else graphColor
