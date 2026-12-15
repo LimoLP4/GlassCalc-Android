@@ -397,7 +397,7 @@ fun GlassAutoCenterPillTabBar(
                             .clip(GlassDialogDefaults.PillShape)
                             .clickable(
                                 interactionSource = tabInteractionSource,
-                                indication = ripple(bounded = true),
+                                indication = rememberGlassRippleIndication(),
                                 role = Role.Tab,
                                 onClick = { currentOnSelectIndex(index) }
                             )

@@ -24,7 +24,13 @@ data class PerformanceProfileState(
     val isForcedLowEndByApi: Boolean,
     val isManualAboveHardware: Boolean,
     val supportsBlur: Boolean,
-    val allowIdleAnimations: Boolean
+    val allowIdleAnimations: Boolean,
+    val allowParallax: Boolean = effectiveTier != PerformanceTier.LOW_END && !isForcedLowEndByApi,
+    val allowColoredShadows: Boolean = effectiveTier != PerformanceTier.LOW_END && !isForcedLowEndByApi,
+    val allowSpecularHighlights: Boolean = effectiveTier == PerformanceTier.HIGH_END && !isForcedLowEndByApi,
+    val allowAccentRippleGlow: Boolean = effectiveTier != PerformanceTier.LOW_END && !isForcedLowEndByApi,
+    val allowButtonBounce: Boolean = effectiveTier != PerformanceTier.LOW_END && !isForcedLowEndByApi,
+    val allowOdometerResult: Boolean = effectiveTier != PerformanceTier.LOW_END && !isForcedLowEndByApi
 )
 
 /**
@@ -32,7 +38,8 @@ data class PerformanceProfileState(
  * active [PerformanceProfileState], strictly coupled to the real or simulated API level.
  *
  * Whenever [effectiveApiLevel] < 31 (Android 12), the profile is forcibly clamped to
- * [PerformanceTier.LOW_END] (disabling hardware RenderEffect blur and idle animations)
+ * [PerformanceTier.LOW_END] (disabling hardware RenderEffect blur, idle animations, parallax,
+ * colored shadows, specular highlights, accent glow ripples, button bounce, and odometer rolling)
  * regardless of any manual Developer Options override.
  */
 object PerformanceManager {
@@ -97,6 +104,8 @@ object PerformanceManager {
             manualTier.level > hardwareTier.level ||
                 (isForcedLowEndByApi && manualTier != PerformanceTier.LOW_END)
             )
+        val isMidOrHigh = !isForcedLowEndByApi && effectiveTier != PerformanceTier.LOW_END
+        val isHighEnd = !isForcedLowEndByApi && effectiveTier == PerformanceTier.HIGH_END
 
         return PerformanceProfileState(
             hardwareTier = hardwareTier,
@@ -106,8 +115,14 @@ object PerformanceManager {
             effectiveApiLevel = effectiveApiLevel,
             isForcedLowEndByApi = isForcedLowEndByApi,
             isManualAboveHardware = isManualAboveHardware,
-            supportsBlur = !isForcedLowEndByApi && effectiveTier != PerformanceTier.LOW_END,
-            allowIdleAnimations = effectiveTier != PerformanceTier.LOW_END
+            supportsBlur = isMidOrHigh,
+            allowIdleAnimations = isMidOrHigh,
+            allowParallax = isMidOrHigh,
+            allowColoredShadows = isMidOrHigh,
+            allowSpecularHighlights = isHighEnd,
+            allowAccentRippleGlow = isMidOrHigh,
+            allowButtonBounce = isMidOrHigh,
+            allowOdometerResult = isMidOrHigh
         )
     }
 }

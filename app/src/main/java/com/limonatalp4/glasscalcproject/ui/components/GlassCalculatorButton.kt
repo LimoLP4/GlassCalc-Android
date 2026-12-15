@@ -1,8 +1,11 @@
 package com.limonatalp4.glasscalcproject.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -20,11 +23,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -50,7 +54,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
+import com.limonatalp4.glasscalcproject.ui.theme.LocalPerformanceProfile
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
+import com.limonatalp4.glasscalcproject.ui.util.LocalDeviceTiltProvider
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticFeedbackEnabled
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticIntensity
 import io.github.nadeemiqbal.liquidglass.LiquidGlassState
@@ -146,6 +152,8 @@ fun GlassCalculatorButton(
 ) {
     val context = LocalContext.current
     val glassProps = LocalGlassProperties.current
+    val perfProfile = LocalPerformanceProfile.current
+    val tiltProvider = LocalDeviceTiltProvider.current
     val view = LocalView.current
     var isLongPressTriggered by remember { mutableStateOf(false) }
 
@@ -155,14 +163,46 @@ fun GlassCalculatorButton(
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed || isLongPressTriggered) 0.95f else 1.0f,
-        animationSpec = tween(durationMillis = 80, easing = FastOutSlowInEasing),
-        label = "button_scale"
-    )
+    val pressedStateActive = isPressed || isLongPressTriggered
+
+    // Button-Bounce: Spring rebound (0.95f -> 1.0f) on MID_RANGE / HIGH_END; disabled on LOW_END
+    val scaleState = if (perfProfile.allowButtonBounce) {
+        animateFloatAsState(
+            targetValue = if (pressedStateActive) 0.95f else 1.0f,
+            animationSpec = if (pressedStateActive) {
+                tween(durationMillis = 65, easing = FastOutSlowInEasing)
+            } else {
+                spring(
+                    dampingRatio = 0.45f,
+                    stiffness = Spring.StiffnessMedium
+                )
+            },
+            label = "button_scale_bounce"
+        )
+    } else {
+        null
+    }
+
+    // Specular Highlight press sweep (strictly HIGH_END only)
+    val specularPressSweep = remember { Animatable(0f) }
+    LaunchedEffect(perfProfile.allowSpecularHighlights, pressedStateActive) {
+        if (!perfProfile.allowSpecularHighlights) {
+            if (specularPressSweep.value != 0f) {
+                specularPressSweep.snapTo(0f)
+            }
+        } else if (pressedStateActive) {
+            specularPressSweep.snapTo(0f)
+            specularPressSweep.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing)
+            )
+            specularPressSweep.snapTo(0f)
+        }
+    }
 
     val colorScheme = MaterialTheme.colorScheme
     val customAccentColor = glassProps.customAccentColor
+    val activeAccentColor = glassProps.effectiveAccentColor
     val onErrorColor = colorScheme.onError
 
     val visualColors = remember(
@@ -193,6 +233,9 @@ fun GlassCalculatorButton(
         )
     }
     val effectiveTextColor = if (isLongPressTriggered) onErrorColor else visualColors.contentColor
+    val isAccentFilledButton = type == ButtonType.EQUALS ||
+        type == ButtonType.OPERATOR ||
+        type == ButtonType.ACTION_CLEAR
 
     val flashColor by animateColorAsState(
         targetValue = if (isLongPressTriggered) colorScheme.error.copy(alpha = 0.85f) else Color.Transparent,
@@ -225,6 +268,14 @@ fun GlassCalculatorButton(
                 Color.Transparent
             )
         )
+    }
+    val buttonRippleIndication = rememberGlassRippleIndication(
+        accentColor = activeAccentColor,
+        isFilledAccent = isAccentFilledButton,
+        allowAccentGlow = perfProfile.allowAccentRippleGlow
+    )
+    val specularGleamTint = remember(activeAccentColor) {
+        lerp(Color.White, activeAccentColor, 0.16f)
     }
 
     val currentOnClick by rememberUpdatedState(onClick)
@@ -370,15 +421,73 @@ fun GlassCalculatorButton(
             .testTag(testTag),
         contentAlignment = Alignment.Center
     ) {
-        // Sichtbarer runder Liquid-Glass-Button mit geclipptem Ripple
+        val bounceScaleModifier = if (scaleState != null) {
+            Modifier.graphicsLayer {
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
+            }
+        } else {
+            Modifier
+        }
+
+        val specularModifier = if (perfProfile.allowSpecularHighlights) {
+            val isDark = glassProps.isDark
+            Modifier.drawBehind {
+                val w = size.width
+                val h = size.height
+                if (w <= 0f || h <= 0f) return@drawBehind
+
+                // 1) Tilt-driven specular sheen (subtle white/accent reflection moving with phone tilt)
+                val tilt = tiltProvider()
+                val tiltCenter = Offset(
+                    x = w * (0.35f + tilt.x * 0.38f),
+                    y = h * (0.28f + tilt.y * 0.38f)
+                )
+                val tiltStrength = if (isDark) 0.14f else 0.24f
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = tiltStrength),
+                            specularGleamTint.copy(alpha = tiltStrength * 0.45f),
+                            Color.Transparent
+                        ),
+                        center = tiltCenter,
+                        radius = w * 0.85f
+                    )
+                )
+
+                // 2) Press-triggered diagonal specular glide across the button
+                val sweep = specularPressSweep.value
+                if (sweep in 0.01f..0.99f) {
+                    val bandWidth = w * 0.55f
+                    val startX = (w + bandWidth * 2f) * sweep - bandWidth * 1.5f
+                    val peakAlpha = (1f - kotlin.math.abs(sweep * 2f - 1f)) * if (isDark) 0.28f else 0.38f
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                specularGleamTint.copy(alpha = peakAlpha * 0.5f),
+                                Color.White.copy(alpha = peakAlpha),
+                                specularGleamTint.copy(alpha = peakAlpha * 0.5f),
+                                Color.Transparent
+                            ),
+                            start = Offset(startX, 0f),
+                            end = Offset(startX + bandWidth, h)
+                        )
+                    )
+                }
+            }
+        } else {
+            Modifier
+        }
+
+        // Sichtbarer runder Liquid-Glass-Button mit geclipptem Akzent-Glow-Ripple & Specular-Highlight
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(visualPadding)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
+                .then(bounceScaleModifier)
                 .clip(CircleShape)
                 .safeLiquidGlass(
                     state = glassState,
@@ -393,8 +502,9 @@ fun GlassCalculatorButton(
                         Modifier
                     }
                 )
+                .then(specularModifier)
                 .border(border = buttonBorderStroke, shape = CircleShape)
-                .indication(interactionSource, ripple(bounded = true, color = effectiveTextColor)),
+                .indication(interactionSource, buttonRippleIndication),
             contentAlignment = Alignment.Center
         ) {
         Box(

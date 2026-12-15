@@ -135,7 +135,8 @@ fun GraphDialog(
                             },
                         shape = GlassDialogDefaults.DialogShellShape,
                         customBgColor = if (isTiefschwarz) Color.Black else colorScheme.surfaceContainerHigh,
-                        borderStroke = GlassDialogDefaults.dialogShellGlassBorder(glassProps)
+                        borderStroke = GlassDialogDefaults.dialogShellGlassBorder(glassProps),
+                        shadowElevation = 20.dp
                     ) {
                         Column(
                             modifier = Modifier

@@ -234,7 +234,8 @@ fun HistorySheet(
                     glassState = glassState,
                     shape = pillShape,
                     customBgColor = pillBackgroundColor,
-                    borderStroke = pillBorder
+                    borderStroke = pillBorder,
+                    shadowElevation = 20.dp
                 ) {
                     Column(
                         modifier = Modifier

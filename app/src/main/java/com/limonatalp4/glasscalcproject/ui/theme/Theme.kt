@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +40,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
+import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
+import com.limonatalp4.glasscalcproject.performance.PerformanceManager
+import com.limonatalp4.glasscalcproject.performance.PerformanceProfileState
+import com.limonatalp4.glasscalcproject.ui.components.rememberGlassRippleIndication
 
 internal const val UNIFIED_GLASS_BORDER_ALPHA = 0.25f
 
@@ -55,8 +60,18 @@ data class GlassThemeProperties(
     val supportsBlur: Boolean,
     val supportsPredictiveBack: Boolean,
     val effectiveApiLevel: Int,
-    val customAccentColor: Color? = null
+    val customAccentColor: Color? = null,
+    val effectiveAccentColor: Color = customAccentColor ?: DarkPrimaryBlue
 )
+
+val LocalPerformanceProfile = staticCompositionLocalOf {
+    PerformanceManager.resolveProfile(
+        hardwareTier = PerformanceTier.MID_RANGE,
+        isManualOverride = false,
+        manualTier = PerformanceTier.MID_RANGE,
+        effectiveApiLevel = Build.VERSION.SDK_INT
+    )
+}
 
 val LocalGlassProperties = staticCompositionLocalOf {
     val defaultBorderColor = Color.White.copy(alpha = UNIFIED_GLASS_BORDER_ALPHA)
@@ -71,7 +86,9 @@ val LocalGlassProperties = staticCompositionLocalOf {
         isMaterialYou = false,
         supportsBlur = true,
         supportsPredictiveBack = true,
-        effectiveApiLevel = Build.VERSION.SDK_INT
+        effectiveApiLevel = Build.VERSION.SDK_INT,
+        customAccentColor = null,
+        effectiveAccentColor = DarkPrimaryBlue
     )
 }
 
@@ -491,6 +508,7 @@ fun GlassCalcTheme(
     powerSaveModeOverride: Boolean? = null,
     customAccentColorArgb: Int? = null,
     allowBlurOverride: Boolean? = null,
+    performanceProfile: PerformanceProfileState? = null,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -598,8 +616,25 @@ fun GlassCalcTheme(
         else -> false
     }
 
+    val resolvedPerformanceProfile = remember(performanceProfile, effectiveApi, allowBlurOverride) {
+        performanceProfile ?: run {
+            val fallbackTier = when {
+                effectiveApi < PerformanceManager.MIN_BLUR_API_LEVEL -> PerformanceTier.LOW_END
+                allowBlurOverride == false -> PerformanceTier.LOW_END
+                else -> PerformanceTier.MID_RANGE
+            }
+            PerformanceManager.resolveProfile(
+                hardwareTier = fallbackTier,
+                isManualOverride = allowBlurOverride == false,
+                manualTier = if (allowBlurOverride == false) PerformanceTier.LOW_END else fallbackTier,
+                effectiveApiLevel = effectiveApi
+            )
+        }
+    }
+
     // Native blur supported only on Android 12+ (API 31+) and when PerformanceManager permits
-    val supportsBlur = (allowBlurOverride ?: true) && effectiveApi >= 31
+    val supportsBlur = (allowBlurOverride ?: resolvedPerformanceProfile.supportsBlur) &&
+        effectiveApi >= PerformanceManager.MIN_BLUR_API_LEVEL
 
     // Predictive back animations supported on Android 13+ (API 33+)
     val supportsPredictiveBack = effectiveApi >= 33
@@ -703,6 +738,7 @@ fun GlassCalcTheme(
     } else {
         null
     }
+    val effectiveAccentColor = resolvedCustomAccentColor ?: colorScheme.primary
 
     val glassProps = remember(
         backgroundBrush,
@@ -716,7 +752,8 @@ fun GlassCalcTheme(
         supportsBlur,
         supportsPredictiveBack,
         effectiveApi,
-        resolvedCustomAccentColor
+        resolvedCustomAccentColor,
+        effectiveAccentColor
     ) {
         GlassThemeProperties(
             backgroundBrush = backgroundBrush,
@@ -730,15 +767,27 @@ fun GlassCalcTheme(
             supportsBlur = supportsBlur,
             supportsPredictiveBack = supportsPredictiveBack,
             effectiveApiLevel = effectiveApi,
-            customAccentColor = resolvedCustomAccentColor
+            customAccentColor = resolvedCustomAccentColor,
+            effectiveAccentColor = effectiveAccentColor
         )
     }
 
-    CompositionLocalProvider(LocalGlassProperties provides glassProps) {
+    CompositionLocalProvider(
+        LocalGlassProperties provides glassProps,
+        LocalPerformanceProfile provides resolvedPerformanceProfile
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = Typography,
-            content = content
-        )
+            typography = Typography
+        ) {
+            val defaultRippleIndication = rememberGlassRippleIndication(
+                accentColor = effectiveAccentColor,
+                isFilledAccent = false,
+                allowAccentGlow = resolvedPerformanceProfile.allowAccentRippleGlow
+            )
+            CompositionLocalProvider(LocalIndication provides defaultRippleIndication) {
+                content()
+            }
+        }
     }
 }

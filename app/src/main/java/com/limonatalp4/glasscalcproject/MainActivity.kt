@@ -209,7 +209,8 @@ fun GlassCalcAppRoot(
         simulatedApiLevel = effectiveApi,
         powerSaveModeOverride = isPowerSaveMode,
         customAccentColorArgb = customAccentColor,
-        allowBlurOverride = performanceProfile.supportsBlur
+        allowBlurOverride = performanceProfile.supportsBlur,
+        performanceProfile = performanceProfile
     ) {
         CalculatorScreen(
             viewModel = viewModel,

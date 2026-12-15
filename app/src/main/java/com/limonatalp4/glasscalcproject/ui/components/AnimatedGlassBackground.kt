@@ -18,15 +18,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
+import com.limonatalp4.glasscalcproject.ui.theme.LocalPerformanceProfile
+import com.limonatalp4.glasscalcproject.ui.util.LocalDeviceTiltProvider
 import io.github.nadeemiqbal.liquidglass.LiquidGlassQuality
 import io.github.nadeemiqbal.liquidglass.LiquidGlassState
 import io.github.nadeemiqbal.liquidglass.liquidGlassSource
@@ -39,7 +46,9 @@ import kotlin.math.max
  * - When a custom background image URI is configured and loads cleanly, renders it cropped full-bleed
  *   with an automatic theme-adaptive readability scrim.
  * - Otherwise renders a smooth, slowly flowing accent gradient via [rememberInfiniteTransition],
- *   pausing only when device Power Save Mode is active.
+ *   pausing only when device Power Save Mode or LOW_END performance profile is active.
+ * - On HIGH_END and MID_RANGE (with API >= 31), applies a subtle gyroscope tilt parallax shift
+ *   to the background visual layer without clipping edges.
  */
 @Composable
 fun GlassAppBackgroundLayer(
@@ -52,12 +61,41 @@ fun GlassAppBackgroundLayer(
     isLowPerformanceMode: Boolean = false
 ) {
     val glassProps = LocalGlassProperties.current
+    val perfProfile = LocalPerformanceProfile.current
+    val tiltProvider = LocalDeviceTiltProvider.current
+    val density = LocalDensity.current
     val colorScheme = MaterialTheme.colorScheme
     val context = LocalContext.current
 
     var imageLoadFailed by remember(customBackgroundUri) { mutableStateOf(false) }
     val showLiveWallpaper = useSystemLiveWallpaper
     val showCustomImage = !showLiveWallpaper && !customBackgroundUri.isNullOrBlank() && !imageLoadFailed
+
+    val isParallaxEnabled = perfProfile.allowParallax && !isLowPerformanceMode && !showLiveWallpaper
+    val maxParallaxPx = remember(perfProfile.effectiveTier, density, isParallaxEnabled) {
+        if (!isParallaxEnabled) {
+            0f
+        } else {
+            val shiftDp = when (perfProfile.effectiveTier) {
+                PerformanceTier.HIGH_END -> 12.dp
+                PerformanceTier.MID_RANGE -> 7.dp
+                PerformanceTier.LOW_END -> 0.dp
+            }
+            with(density) { shiftDp.toPx() }
+        }
+    }
+
+    val parallaxModifier = if (isParallaxEnabled && maxParallaxPx > 0f) {
+        Modifier.graphicsLayer {
+            val tilt = tiltProvider()
+            scaleX = 1.05f
+            scaleY = 1.05f
+            translationX = tilt.x * maxParallaxPx
+            translationY = tilt.y * maxParallaxPx
+        }
+    } else {
+        Modifier
+    }
 
     val sourceModifier = if (glassState.quality != LiquidGlassQuality.Fallback) {
         Modifier.liquidGlassSource(glassState)
@@ -68,7 +106,9 @@ fun GlassAppBackgroundLayer(
     val rootBackgroundModifier = if (showLiveWallpaper) {
         modifier.background(Color.Transparent)
     } else {
-        modifier.background(glassProps.backgroundBrush)
+        modifier
+            .clipToBounds()
+            .background(glassProps.backgroundBrush)
     }
 
     Box(
@@ -87,7 +127,9 @@ fun GlassAppBackgroundLayer(
                 contentScale = ContentScale.Crop,
                 onError = { imageLoadFailed = true },
                 onSuccess = { imageLoadFailed = false },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(parallaxModifier)
             )
         }
 
@@ -106,14 +148,24 @@ fun GlassAppBackgroundLayer(
                     .fillMaxSize()
                     .background(targetScrimColor)
             )
-        } else if (!isPowerSaveMode && !isLowPerformanceMode) {
+        } else if (!isPowerSaveMode && !isLowPerformanceMode && perfProfile.allowIdleAnimations) {
             AnimatedAccentGradientLayer(
                 primaryColor = colorScheme.primary,
                 tertiaryColor = colorScheme.tertiary,
                 containerColor = colorScheme.primaryContainer,
                 isDark = glassProps.isDark,
                 isTiefschwarz = glassProps.isTiefschwarz,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(parallaxModifier)
+            )
+        } else if (isParallaxEnabled && maxParallaxPx > 0f) {
+            // Even in static-gradient Power Save fallback, preserve subtle tilt depth if profile allows parallax
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(parallaxModifier)
+                    .background(glassProps.backgroundBrush)
             )
         }
     }

@@ -113,6 +113,7 @@ fun GlassSurface(
     customBorderColor: Color? = null,
     borderStroke: BorderStroke? = null,
     customBgColor: Color? = null,
+    shadowElevation: Dp = 0.dp,
     onClick: (() -> Unit)? = null,
     selected: Boolean? = null,
     enabled: Boolean = true,
@@ -137,6 +138,17 @@ fun GlassSurface(
     val isPureBlackSurface = glassProps.isTiefschwarz && effectiveBgColor == Color.Black
     val applyBlur = isBlurActive && !isPureBlackSurface
 
+    val elevationModifier = if (shadowElevation > 0.dp) {
+        Modifier.glassAccentShadow(
+            shape = shape,
+            elevation = shadowElevation,
+            accentColor = glassProps.effectiveAccentColor,
+            isDark = glassProps.isDark
+        )
+    } else {
+        Modifier
+    }
+
     if (onClick != null) {
         val resolvedInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
         val surfaceModifier = modifier
@@ -147,6 +159,7 @@ fun GlassSurface(
                     Modifier
                 }
             )
+            .then(elevationModifier)
             .clip(shape)
             .then(
                 if (applyBlur) {
@@ -198,6 +211,7 @@ fun GlassSurface(
     } else {
         Box(
             modifier = modifier
+                .then(elevationModifier)
                 .clip(shape)
                 .safeLiquidGlass(
                     state = state,

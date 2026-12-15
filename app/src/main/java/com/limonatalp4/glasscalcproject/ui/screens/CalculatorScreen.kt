@@ -158,9 +158,11 @@ import com.limonatalp4.glasscalcproject.ui.components.rememberAdaptiveGlassState
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 import com.limonatalp4.glasscalcproject.ui.theme.calculateContrastContentColor
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
+import com.limonatalp4.glasscalcproject.ui.util.LocalDeviceTiltProvider
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticFeedbackEnabled
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticIntensity
 import com.limonatalp4.glasscalcproject.ui.util.ShortcutDestination
+import com.limonatalp4.glasscalcproject.ui.util.rememberGyroscopeTiltProvider
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorDisplayState
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
 
@@ -352,10 +354,15 @@ fun CalculatorScreen(
     val rootDensity = LocalDensity.current
     val isRootImeVisible = WindowInsets.ime.getBottom(rootDensity) > 0
     val currentRootImeVisible by rememberUpdatedState(isRootImeVisible)
+    val tiltProvider = rememberGyroscopeTiltProvider(
+        enabled = performanceProfile.allowParallax || performanceProfile.allowSpecularHighlights,
+        highPrecision = performanceProfile.allowSpecularHighlights
+    )
 
     CompositionLocalProvider(
         LocalHapticFeedbackEnabled provides hapticFeedbackEnabled,
-        LocalHapticIntensity provides hapticIntensity
+        LocalHapticIntensity provides hapticIntensity,
+        LocalDeviceTiltProvider provides tiltProvider
     ) {
         Box(
             modifier = modifier
@@ -420,6 +427,7 @@ fun CalculatorScreen(
                             shape = RoundedCornerShape(50),
                             customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             borderStroke = glassProps.containerBorderStroke,
+                            shadowElevation = 10.dp,
                             glassState = glassState,
                             onClick = toggleDrawer,
                             role = Role.Button,
@@ -468,6 +476,7 @@ fun CalculatorScreen(
                             shape = RoundedCornerShape(50),
                             customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             borderStroke = glassProps.containerBorderStroke,
+                            shadowElevation = 10.dp,
                             glassState = glassState
                         ) {
                             val view = LocalView.current
@@ -620,6 +629,7 @@ fun CalculatorScreen(
                                 color = if (glassProps.isDark) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.10f)
                             ),
                             customBgColor = if (isPureBlack) Color.Black.copy(alpha = 0.92f) else drawerBgColor.copy(alpha = 0.88f),
+                            shadowElevation = 18.dp,
                             glassState = glassState
                         ) {
                         Column(
@@ -1625,6 +1635,7 @@ private fun CalculatorModeBar(
                 .testTag("btn_toggle_angle_mode"),
             shape = CircleShape,
             borderStroke = angleButtonBorder,
+            shadowElevation = 6.dp,
             onClick = onAngleClick,
             role = Role.Button,
             interactionSource = angleBtnInteraction
@@ -1667,6 +1678,7 @@ private fun CalculatorModeBar(
                 .testTag("btn_toggle_scientific"),
             shape = CircleShape,
             borderStroke = scientificButtonBorder,
+            shadowElevation = 6.dp,
             onClick = onSciClick,
             role = Role.Button,
             interactionSource = sciBtnInteraction

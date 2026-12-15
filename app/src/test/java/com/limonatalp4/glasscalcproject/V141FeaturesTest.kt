@@ -488,7 +488,7 @@ class V141FeaturesTest {
         )
         assertEquals(PerformanceTier.HIGH_END, highTier)
 
-        // API < 31 strictly clamps even manual HIGH_END override to LOW_END without blur/idle animations
+        // API < 31 strictly clamps even manual HIGH_END override to LOW_END and disables all depth/micro-animations
         val clampedProfile = PerformanceManager.resolveProfile(
             hardwareTier = PerformanceTier.HIGH_END,
             isManualOverride = true,
@@ -500,8 +500,49 @@ class V141FeaturesTest {
         assertTrue(clampedProfile.isManualAboveHardware)
         assertFalse(clampedProfile.supportsBlur)
         assertFalse(clampedProfile.allowIdleAnimations)
+        assertFalse(clampedProfile.allowParallax)
+        assertFalse(clampedProfile.allowColoredShadows)
+        assertFalse(clampedProfile.allowSpecularHighlights)
+        assertFalse(clampedProfile.allowAccentRippleGlow)
+        assertFalse(clampedProfile.allowButtonBounce)
+        assertFalse(clampedProfile.allowOdometerResult)
 
-        // API >= 31 allows HIGH_END blur and idle animations
+        // API >= 31 on MID_RANGE enables parallax, shadows, glow, bounce, and odometer, while disabling HIGH_END-only specular highlights
+        val midProfile = PerformanceManager.resolveProfile(
+            hardwareTier = PerformanceTier.MID_RANGE,
+            isManualOverride = false,
+            manualTier = PerformanceTier.MID_RANGE,
+            effectiveApiLevel = 35
+        )
+        assertEquals(PerformanceTier.MID_RANGE, midProfile.effectiveTier)
+        assertFalse(midProfile.isForcedLowEndByApi)
+        assertTrue(midProfile.supportsBlur)
+        assertTrue(midProfile.allowIdleAnimations)
+        assertTrue(midProfile.allowParallax)
+        assertTrue(midProfile.allowColoredShadows)
+        assertFalse(midProfile.allowSpecularHighlights)
+        assertTrue(midProfile.allowAccentRippleGlow)
+        assertTrue(midProfile.allowButtonBounce)
+        assertTrue(midProfile.allowOdometerResult)
+
+        // API >= 31 on LOW_END disables all heavy depth and micro-animation effects
+        val lowProfile = PerformanceManager.resolveProfile(
+            hardwareTier = PerformanceTier.HIGH_END,
+            isManualOverride = true,
+            manualTier = PerformanceTier.LOW_END,
+            effectiveApiLevel = 35
+        )
+        assertEquals(PerformanceTier.LOW_END, lowProfile.effectiveTier)
+        assertFalse(lowProfile.supportsBlur)
+        assertFalse(lowProfile.allowIdleAnimations)
+        assertFalse(lowProfile.allowParallax)
+        assertFalse(lowProfile.allowColoredShadows)
+        assertFalse(lowProfile.allowSpecularHighlights)
+        assertFalse(lowProfile.allowAccentRippleGlow)
+        assertFalse(lowProfile.allowButtonBounce)
+        assertFalse(lowProfile.allowOdometerResult)
+
+        // API >= 31 allows HIGH_END blur, idle animations, and all depth & micro-animation effects including specular highlights
         val fullProfile = PerformanceManager.resolveProfile(
             hardwareTier = PerformanceTier.MID_RANGE,
             isManualOverride = true,
@@ -513,6 +554,12 @@ class V141FeaturesTest {
         assertTrue(fullProfile.isManualAboveHardware)
         assertTrue(fullProfile.supportsBlur)
         assertTrue(fullProfile.allowIdleAnimations)
+        assertTrue(fullProfile.allowParallax)
+        assertTrue(fullProfile.allowColoredShadows)
+        assertTrue(fullProfile.allowSpecularHighlights)
+        assertTrue(fullProfile.allowAccentRippleGlow)
+        assertTrue(fullProfile.allowButtonBounce)
+        assertTrue(fullProfile.allowOdometerResult)
     }
 
     @Test

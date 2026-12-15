@@ -100,7 +100,8 @@ fun ConstantsDialog(
                     .padding(8.dp),
                 shape = RoundedCornerShape(28.dp),
                 customBgColor = if (isTiefschwarz) Color.Black else colorScheme.surfaceContainerHigh,
-                borderStroke = glassProps.containerBorderStroke
+                borderStroke = glassProps.containerBorderStroke,
+                shadowElevation = 20.dp
             ) {
                 Column(
                     modifier = Modifier

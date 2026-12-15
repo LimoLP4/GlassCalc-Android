@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -58,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +72,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -90,8 +93,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
@@ -101,6 +106,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -111,6 +117,7 @@ import kotlin.math.roundToInt
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
+import com.limonatalp4.glasscalcproject.ui.theme.LocalPerformanceProfile
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticFeedbackEnabled
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticIntensity
@@ -525,7 +532,9 @@ private fun GlassDisplayContent(
                 result = result,
                 isCompact = isCompact,
                 resultColor = resultColor,
-                displayFontFamily = displayFontFamily
+                displayFontFamily = displayFontFamily,
+                isPowerSaveMode = isPowerSaveMode,
+                isLowPerformanceMode = isLowPerformanceMode
             )
         }
     }
@@ -1039,56 +1048,222 @@ private fun DisplayResultText(
     result: String,
     isCompact: Boolean,
     resultColor: Color = MaterialTheme.colorScheme.primary,
-    displayFontFamily: FontFamily = FontFamily.Default
+    displayFontFamily: FontFamily = FontFamily.Default,
+    isPowerSaveMode: Boolean = false,
+    isLowPerformanceMode: Boolean = false
 ) {
+    val perfProfile = LocalPerformanceProfile.current
+    val allowOdometer = perfProfile.allowOdometerResult && !isLowPerformanceMode && !isPowerSaveMode
+
     val resultTopPadding = if (isCompact) 2.dp else 4.dp
     val resultMinHeight = if (isCompact) 32.dp else 50.dp
     val resultFontSize = remember(isCompact) { if (isCompact) 26.sp else 42.sp }
-    val resultTextStyle = remember(resultFontSize, resultColor, displayFontFamily) {
+    val resultTextStyle = remember(resultFontSize, resultColor, displayFontFamily, allowOdometer) {
         TextStyle(
             fontSize = resultFontSize,
             fontWeight = FontWeight.Bold,
             color = resultColor,
             fontFamily = displayFontFamily,
+            fontFeatureSettings = if (allowOdometer) "tnum" else null,
             textAlign = TextAlign.End,
             platformStyle = PlatformTextStyle(includeFontPadding = false)
         )
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = resultTopPadding)
             .heightIn(min = resultMinHeight),
         contentAlignment = Alignment.CenterEnd
     ) {
+        val textMeasurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val maxWidthPx = with(density) { maxWidth.toPx() }
+        val fitsSingleLine = remember(result, resultTextStyle, maxWidthPx, allowOdometer) {
+            if (!allowOdometer || result.isEmpty() || result.length > 18 || maxWidthPx <= 0f) {
+                false
+            } else {
+                val measured = textMeasurer.measure(
+                    text = AnnotatedString(result),
+                    style = resultTextStyle,
+                    maxLines = 1
+                )
+                measured.size.width <= maxWidthPx
+            }
+        }
+
+        if (allowOdometer && fitsSingleLine) {
+            val resultCd = stringResource(R.string.cd_display_result, result)
+            val digitSampleMetrics = remember(resultTextStyle) {
+                textMeasurer.measure(AnnotatedString("0"), style = resultTextStyle, maxLines = 1)
+            }
+            val slotHeightPx = digitSampleMetrics.size.height.coerceAtLeast(1)
+            val slotHeightDp = with(density) { slotHeightPx.toDp() }
+
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                // Semantics & layout-preserving hidden Text node for TalkBack and testTag("display_result_text")
+                Text(
+                    text = result,
+                    style = resultTextStyle.copy(color = Color.Transparent),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = resultCd }
+                        .testTag("display_result_text")
+                )
+
+                // Visual Odometer digit-rolling row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clearAndSetSemantics { },
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    result.forEachIndexed { index, ch ->
+                        val slotFromRight = result.length - 1 - index
+                        key(slotFromRight) {
+                            OdometerCharacterSlot(
+                                targetChar = ch,
+                                style = resultTextStyle,
+                                slotHeightPx = slotHeightPx,
+                                slotHeightDp = slotHeightDp
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            // LOW_END / API < 31 / overflow: Gentle crossfade only (no digit rolling)
+            AnimatedContent(
+                targetState = result,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing))
+                        .togetherWith(
+                            fadeOut(animationSpec = tween(durationMillis = 100, easing = FastOutLinearInEasing))
+                        )
+                        .using(SizeTransform(clip = false) { _, _ -> snap() })
+                },
+                label = "result_text_anim",
+                modifier = Modifier.fillMaxWidth()
+            ) { targetResult ->
+                val resultCd = stringResource(R.string.cd_display_result, targetResult)
+                Text(
+                    text = targetResult,
+                    color = resultColor,
+                    style = resultTextStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = resultCd }
+                        .testTag("display_result_text")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OdometerCharacterSlot(
+    targetChar: Char,
+    style: TextStyle,
+    slotHeightPx: Int,
+    slotHeightDp: Dp
+) {
+    var settledChar by remember { mutableStateOf(targetChar) }
+    var drumChars by remember { mutableStateOf<List<Char>>(emptyList()) }
+    var rollForward by remember { mutableStateOf(true) }
+    val rollProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(targetChar) {
+        val prev = settledChar
+        if (prev == targetChar) {
+            drumChars = emptyList()
+            return@LaunchedEffect
+        }
+        if (prev.isDigit() && targetChar.isDigit()) {
+            val oldDigit = prev - '0'
+            val newDigit = targetChar - '0'
+            val forwardSteps = (newDigit - oldDigit + 10) % 10
+            val backwardSteps = (oldDigit - newDigit + 10) % 10
+            val forward = forwardSteps <= backwardSteps
+            rollForward = forward
+
+            val stepsCount = if (forward) forwardSteps else backwardSteps
+            val sequence = buildList(stepsCount + 1) {
+                for (i in 0..stepsCount) {
+                    val d = if (forward) (oldDigit + i) % 10 else (oldDigit - i + 10) % 10
+                    add(('0'.code + d).toChar())
+                }
+            }
+            drumChars = if (forward) sequence else sequence.reversed()
+            rollProgress.snapTo(if (forward) 0f else stepsCount.toFloat())
+            rollProgress.animateTo(
+                targetValue = if (forward) stepsCount.toFloat() else 0f,
+                animationSpec = tween(
+                    durationMillis = (130 + stepsCount * 28).coerceAtMost(280),
+                    easing = FastOutSlowInEasing
+                )
+            )
+            settledChar = targetChar
+            drumChars = emptyList()
+        } else {
+            settledChar = targetChar
+            drumChars = emptyList()
+        }
+    }
+
+    val activeDrum = drumChars
+    if (activeDrum.size > 1) {
+        Box(
+            modifier = Modifier
+                .height(slotHeightDp)
+                .clipToBounds(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.graphicsLayer {
+                    translationY = -rollProgress.value * slotHeightPx.toFloat()
+                }
+            ) {
+                activeDrum.forEach { drumChar ->
+                    Text(
+                        text = drumChar.toString(),
+                        style = style,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+    } else {
         AnimatedContent(
-            targetState = result,
+            targetState = targetChar,
             transitionSpec = {
-                (fadeIn(animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)) +
-                    slideInVertically(animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)) { height -> height / 5 } +
-                    scaleIn(initialScale = 0.98f, animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)))
+                (fadeIn(tween(durationMillis = 130, easing = FastOutSlowInEasing)) +
+                    slideInVertically(tween(durationMillis = 130, easing = FastOutSlowInEasing)) { it / 2 })
                     .togetherWith(
-                        fadeOut(animationSpec = tween(durationMillis = 100, easing = FastOutLinearInEasing)) +
-                            slideOutVertically(animationSpec = tween(durationMillis = 100, easing = FastOutLinearInEasing)) { height -> -height / 5 }
+                        fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)) +
+                            slideOutVertically(tween(durationMillis = 90, easing = FastOutLinearInEasing)) { -it / 2 }
                     )
                     .using(SizeTransform(clip = false) { _, _ -> snap() })
             },
-            label = "result_text_anim",
-            modifier = Modifier.fillMaxWidth()
-        ) { targetResult ->
-            val resultCd = stringResource(R.string.cd_display_result, targetResult)
+            label = "odometer_non_digit_slot"
+        ) { ch ->
             Text(
-                text = targetResult,
-                color = resultColor,
-                style = resultTextStyle,
+                text = ch.toString(),
+                style = style,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { contentDescription = resultCd }
-                    .testTag("display_result_text")
+                softWrap = false
             )
         }
     }
 }
+
