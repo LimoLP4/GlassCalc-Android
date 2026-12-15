@@ -48,6 +48,7 @@ import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.ui.components.DialogAnimatedContent
 import com.limonatalp4.glasscalcproject.ui.components.FunctionGraphView
+import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
 import com.limonatalp4.glasscalcproject.ui.components.pressScale
 import com.limonatalp4.glasscalcproject.ui.components.rememberDialogTransitionController
@@ -132,9 +133,9 @@ fun GraphDialog(
                                     }
                                 }
                             },
-                        shape = RoundedCornerShape(28.dp),
+                        shape = GlassDialogDefaults.DialogShellShape,
                         customBgColor = if (isTiefschwarz) Color.Black else colorScheme.surfaceContainerHigh,
-                        borderStroke = glassProps.containerBorderStroke
+                        borderStroke = GlassDialogDefaults.dialogShellGlassBorder(glassProps)
                     ) {
                         Column(
                             modifier = Modifier
