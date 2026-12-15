@@ -886,7 +886,7 @@ class GlassCalcWidgetTest {
     @Test
     fun frankfurterApiServiceUsesUpdatedBaseUrl() {
         assertEquals(
-            "https://api.frankfurter.dev/v1/",
+            "https://api.frankfurter.dev/",
             com.limonatalp4.glasscalcproject.data.remote.FrankfurterApiService.BASE_URL
         )
     }

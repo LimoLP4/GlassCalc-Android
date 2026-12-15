@@ -552,7 +552,7 @@ fun rememberSettingsSearchVisibility(
         secondaryTexts = listOf(
             stringResource(R.string.info_frankfurter_desc),
             stringResource(R.string.info_oss_frankfurter_license),
-            "https://api.frankfurter.dev/v1/",
+            "https://frankfurter.dev/",
             legalAccordionTitle,
             infoTabTitle
         ),

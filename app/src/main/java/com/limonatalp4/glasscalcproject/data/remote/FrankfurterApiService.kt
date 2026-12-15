@@ -1,10 +1,29 @@
 package com.limonatalp4.glasscalcproject.data.remote
 
+import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.JsonClass
+import com.squareup.moshi.JsonReader
+import com.squareup.moshi.JsonWriter
 import retrofit2.http.GET
 import retrofit2.http.Query
 
 @JsonClass(generateAdapter = true)
+data class FrankfurterRateItem(
+    val date: String = "",
+    val base: String = "EUR",
+    val quote: String = "",
+    val rate: Double = 1.0
+)
+
+@JsonClass(generateAdapter = true)
+data class FrankfurterCurrencyItem(
+    val iso_code: String = "",
+    val name: String = "",
+    val symbol: String? = null,
+    val type: String? = null
+)
+
+@JsonClass(generateAdapter = false)
 data class FrankfurterRatesResponse(
     val amount: Double = 1.0,
     val base: String = "EUR",
@@ -12,14 +31,166 @@ data class FrankfurterRatesResponse(
     val rates: Map<String, Double> = emptyMap()
 )
 
+class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() {
+
+    private fun JsonReader.nextSafeDouble(): Double? {
+        return when (peek()) {
+            JsonReader.Token.NUMBER -> nextDouble()
+            JsonReader.Token.STRING -> nextString().toDoubleOrNull()
+            else -> {
+                skipValue()
+                null
+            }
+        }
+    }
+
+    override fun fromJson(reader: JsonReader): FrankfurterRatesResponse {
+        return when (reader.peek()) {
+            JsonReader.Token.BEGIN_ARRAY -> {
+                reader.beginArray()
+                var baseCurrency = "EUR"
+                var latestDate = ""
+                val ratesMap = LinkedHashMap<String, Double>()
+                while (reader.hasNext()) {
+                    if (reader.peek() == JsonReader.Token.BEGIN_OBJECT) {
+                        reader.beginObject()
+                        var itemBase = ""
+                        var itemQuote = ""
+                        var itemRate: Double? = null
+                        var itemDate = ""
+                        while (reader.hasNext()) {
+                            when (reader.nextName()) {
+                                "base" -> itemBase = reader.nextString()
+                                "quote" -> itemQuote = reader.nextString()
+                                "rate" -> itemRate = reader.nextSafeDouble()
+                                "date" -> itemDate = reader.nextString()
+                                else -> reader.skipValue()
+                            }
+                        }
+                        reader.endObject()
+                        if (itemBase.isNotBlank()) baseCurrency = itemBase
+                        if (itemDate.isNotBlank()) latestDate = itemDate
+                        if (itemQuote.isNotBlank() && itemRate != null && itemRate.isFinite() && itemRate > 0.0) {
+                            ratesMap[itemQuote.uppercase()] = itemRate
+                        }
+                    } else {
+                        reader.skipValue()
+                    }
+                }
+                reader.endArray()
+                FrankfurterRatesResponse(
+                    amount = 1.0,
+                    base = baseCurrency,
+                    date = latestDate,
+                    rates = ratesMap
+                )
+            }
+            JsonReader.Token.BEGIN_OBJECT -> {
+                reader.beginObject()
+                var amount = 1.0
+                var baseCurrency = "EUR"
+                var latestDate = ""
+                var singleQuote = ""
+                var singleRate: Double? = null
+                val ratesMap = LinkedHashMap<String, Double>()
+                while (reader.hasNext()) {
+                    when (reader.nextName()) {
+                        "amount" -> amount = reader.nextSafeDouble() ?: 1.0
+                        "base" -> baseCurrency = reader.nextString()
+                        "date" -> latestDate = reader.nextString()
+                        "quote" -> singleQuote = reader.nextString()
+                        "rate" -> singleRate = reader.nextSafeDouble()
+                        "rates", "quotes" -> {
+                            when (reader.peek()) {
+                                JsonReader.Token.BEGIN_OBJECT -> {
+                                    reader.beginObject()
+                                    while (reader.hasNext()) {
+                                        val q = reader.nextName()
+                                        val r = reader.nextSafeDouble()
+                                        if (r != null && r.isFinite() && r > 0.0) {
+                                            ratesMap[q.uppercase()] = r
+                                        }
+                                    }
+                                    reader.endObject()
+                                }
+                                JsonReader.Token.BEGIN_ARRAY -> {
+                                    reader.beginArray()
+                                    while (reader.hasNext()) {
+                                        if (reader.peek() == JsonReader.Token.BEGIN_OBJECT) {
+                                            reader.beginObject()
+                                            var nestedQuote = ""
+                                            var nestedRate: Double? = null
+                                            while (reader.hasNext()) {
+                                                when (reader.nextName()) {
+                                                    "quote" -> nestedQuote = reader.nextString()
+                                                    "rate" -> nestedRate = reader.nextSafeDouble()
+                                                    else -> reader.skipValue()
+                                                }
+                                            }
+                                            reader.endObject()
+                                            if (nestedQuote.isNotBlank() && nestedRate != null && nestedRate.isFinite() && nestedRate > 0.0) {
+                                                ratesMap[nestedQuote.uppercase()] = nestedRate
+                                            }
+                                        } else {
+                                            reader.skipValue()
+                                        }
+                                    }
+                                    reader.endArray()
+                                }
+                                else -> reader.skipValue()
+                            }
+                        }
+                        else -> reader.skipValue()
+                    }
+                }
+                reader.endObject()
+                if (singleQuote.isNotBlank() && singleRate != null && singleRate.isFinite() && singleRate > 0.0) {
+                    ratesMap[singleQuote.uppercase()] = singleRate
+                }
+                FrankfurterRatesResponse(
+                    amount = amount,
+                    base = baseCurrency,
+                    date = latestDate,
+                    rates = ratesMap
+                )
+            }
+            else -> {
+                reader.skipValue()
+                FrankfurterRatesResponse()
+            }
+        }
+    }
+
+    override fun toJson(writer: JsonWriter, value: FrankfurterRatesResponse?) {
+        if (value == null) {
+            writer.nullValue()
+            return
+        }
+        writer.beginObject()
+        writer.name("amount").value(value.amount)
+        writer.name("base").value(value.base)
+        writer.name("date").value(value.date)
+        writer.name("rates")
+        writer.beginObject()
+        for ((k, v) in value.rates) {
+            writer.name(k).value(v)
+        }
+        writer.endObject()
+        writer.endObject()
+    }
+}
+
 interface FrankfurterApiService {
-    @GET("latest")
+    @GET("v2/rates")
     suspend fun getLatestRates(
-        @Query("from") base: String = "EUR",
-        @Query("to") symbols: String? = null
+        @Query("base") base: String = "EUR",
+        @Query("quotes") quotes: String? = null
     ): FrankfurterRatesResponse
 
+    @GET("v2/currencies")
+    suspend fun getCurrencies(): List<FrankfurterCurrencyItem> = emptyList()
+
     companion object {
-        const val BASE_URL = "https://api.frankfurter.dev/v1/"
+        const val BASE_URL = "https://api.frankfurter.dev/"
     }
 }

@@ -3917,7 +3917,7 @@ private fun InformationSection(
                                 onClick = {
                                     triggerHaptic()
                                     try {
-                                        val intent = Intent(Intent.ACTION_VIEW, "https://api.frankfurter.dev/v1/".toUri())
+                                        val intent = Intent(Intent.ACTION_VIEW, "https://frankfurter.dev/".toUri())
                                         context.startActivity(intent)
                                     } catch (_: Exception) {
                                         Toast.makeText(

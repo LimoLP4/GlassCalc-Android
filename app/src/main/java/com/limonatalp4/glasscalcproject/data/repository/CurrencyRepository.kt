@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.runtime.Immutable
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.data.remote.FrankfurterApiService
+import com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponse
+import com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponseAdapter
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.CancellationException
@@ -64,11 +66,12 @@ class CurrencyRepository(
     private val apiService: FrankfurterApiService by lazy {
         apiServiceOverride ?: run {
             val moshi = Moshi.Builder()
+                .add(FrankfurterRatesResponse::class.java, FrankfurterRatesResponseAdapter())
                 .apply {
                     try {
                         addLast(KotlinJsonAdapterFactory())
                     } catch (_: Throwable) {
-                        // KSP codegen generates FrankfurterRatesResponseJsonAdapter
+                        // KSP codegen fallback
                     }
                 }
                 .build()

@@ -1938,6 +1938,50 @@ class ExampleUnitTest {
             )
         )
     }
+
+    @Test
+    fun testFrankfurterV2RatesJsonParsing() {
+        val moshi = com.squareup.moshi.Moshi.Builder()
+            .add(
+                com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponse::class.java,
+                com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponseAdapter()
+            )
+            .build()
+        val adapter = moshi.adapter(com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponse::class.java)
+
+        // 1. Frankfurter API v2 array payload
+        val v2Json = """
+            [
+              {"date":"2026-12-15","base":"EUR","quote":"USD","rate":1.0759},
+              {"date":"2026-12-15","base":"EUR","quote":"GBP","rate":0.83469}
+            ]
+        """.trimIndent()
+        val parsedV2 = adapter.fromJson(v2Json)
+        org.junit.Assert.assertNotNull(parsedV2)
+        assertEquals("EUR", parsedV2?.base)
+        assertEquals("2026-12-15", parsedV2?.date)
+        assertEquals(2, parsedV2?.rates?.size)
+        assertEquals(1.0759, parsedV2?.rates?.get("USD") ?: 0.0, 1e-4)
+        assertEquals(0.83469, parsedV2?.rates?.get("GBP") ?: 0.0, 1e-5)
+
+        // 2. Backward compatibility: v1/mock object payload
+        val v1Json = """
+            {
+              "amount": 1.0,
+              "base": "EUR",
+              "date": "2026-12-15",
+              "rates": {
+                "USD": 1.10,
+                "JPY": 160.5
+              }
+            }
+        """.trimIndent()
+        val parsedV1 = adapter.fromJson(v1Json)
+        org.junit.Assert.assertNotNull(parsedV1)
+        assertEquals("EUR", parsedV1?.base)
+        assertEquals(1.10, parsedV1?.rates?.get("USD") ?: 0.0, 1e-4)
+        assertEquals(160.5, parsedV1?.rates?.get("JPY") ?: 0.0, 1e-4)
+    }
 }
 
 
