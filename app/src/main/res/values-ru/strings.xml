@@ -729,6 +729,14 @@
     <string name="widget_currency_loading">Загрузка курсов…</string>
     <string name="widget_currency_del">Удалить</string>
     <string name="widget_currency_clear">Очистить</string>
+    <string name="widget_currency_config_title">Настройка виджета валют</string>
+    <string name="widget_currency_config_subtitle">Выберите базовую и целевую валюту для главного экрана.</string>
+    <string name="widget_currency_config_base">Базовая валюта</string>
+    <string name="widget_currency_config_target">Целевая валюта</string>
+    <string name="widget_currency_config_preview">Предпросмотр</string>
+    <string name="widget_currency_config_save">Сохранить</string>
+    <string name="widget_currency_config_cancel">Отмена</string>
+    <string name="widget_currency_config_hint">Совет: нажатие на значок валюты в виджете также переключает валюты напрямую.</string>
 
     <string name="dev_perf_title">Профиль производительности</string>
     <string name="dev_perf_desc">Адаптирует размытие и анимации под железо и уровень API (ниже API 31 только Low-End).</string>

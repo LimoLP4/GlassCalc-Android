@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -25,6 +26,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -51,6 +53,8 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
@@ -67,6 +71,7 @@ import com.limonatalp4.glasscalcproject.data.preferences.WidgetAppSettings
 import com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository
 import com.limonatalp4.glasscalcproject.performance.PerformanceManager
 import com.limonatalp4.glasscalcproject.performance.PerformanceProfileState
+import com.limonatalp4.glasscalcproject.security.ApkIntegrityChecker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -150,41 +155,43 @@ class CurrencyWidget : GlanceAppWidget() {
                 if (unitRate != null) {
                     "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(unitRate)} $targetCurrency"
                 } else {
-                    localizedContext.getString(R.string.widget_currency_name)
+                    resolveWidgetString(localizedContext, R.string.widget_currency_name)
                 }
             }
 
-            if (themeStyle.colorProviders != null) {
-                GlanceTheme(colors = themeStyle.colorProviders) {
-                    CurrencyWidgetRoot(
-                        context = localizedContext,
-                        sourceCurrency = sourceCurrency,
-                        targetCurrency = targetCurrency,
-                        sourceAmount = sourceAmount,
-                        targetAmount = targetAmount,
-                        activeField = activeField,
-                        rateInfo = rateInfo,
-                        isOffline = isOffline,
-                        isError = isError,
-                        themeStyle = themeStyle,
-                        performanceProfile = performanceProfile
-                    )
-                }
-            } else {
-                GlanceTheme {
-                    CurrencyWidgetRoot(
-                        context = localizedContext,
-                        sourceCurrency = sourceCurrency,
-                        targetCurrency = targetCurrency,
-                        sourceAmount = sourceAmount,
-                        targetAmount = targetAmount,
-                        activeField = activeField,
-                        rateInfo = rateInfo,
-                        isOffline = isOffline,
-                        isError = isError,
-                        themeStyle = themeStyle,
-                        performanceProfile = performanceProfile
-                    )
+            CompositionLocalProvider(LocalContext provides localizedContext) {
+                if (themeStyle.colorProviders != null) {
+                    GlanceTheme(colors = themeStyle.colorProviders) {
+                        CurrencyWidgetRoot(
+                            context = localizedContext,
+                            sourceCurrency = sourceCurrency,
+                            targetCurrency = targetCurrency,
+                            sourceAmount = sourceAmount,
+                            targetAmount = targetAmount,
+                            activeField = activeField,
+                            rateInfo = rateInfo,
+                            isOffline = isOffline,
+                            isError = isError,
+                            themeStyle = themeStyle,
+                            performanceProfile = performanceProfile
+                        )
+                    }
+                } else {
+                    GlanceTheme {
+                        CurrencyWidgetRoot(
+                            context = localizedContext,
+                            sourceCurrency = sourceCurrency,
+                            targetCurrency = targetCurrency,
+                            sourceAmount = sourceAmount,
+                            targetAmount = targetAmount,
+                            activeField = activeField,
+                            rateInfo = rateInfo,
+                            isOffline = isOffline,
+                            isError = isError,
+                            themeStyle = themeStyle,
+                            performanceProfile = performanceProfile
+                        )
+                    }
                 }
             }
         }
@@ -316,6 +323,7 @@ internal object CurrencyWidgetPerformancePolicy {
     const val HIGH_END_CACHE_FRESH_MS = 30L * 60L * 1000L
 
     private val lastPassiveUpdateMillis = AtomicLong(0L)
+    private val lastQuickCalcPassiveUpdateMillis = AtomicLong(0L)
 
     fun resolveProfile(context: Context, settings: WidgetAppSettings): PerformanceProfileState {
         val hardwareTier = PerformanceManager.detectHardwareTier(context)
@@ -366,26 +374,40 @@ internal object CurrencyWidgetPerformancePolicy {
         profile: PerformanceProfileState,
         nowMs: Long = System.currentTimeMillis(),
         force: Boolean = false
+    ): Boolean = shouldSkipWithCounter(lastPassiveUpdateMillis, profile, nowMs, force)
+
+    fun shouldSkipQuickCalcPassiveUpdate(
+        profile: PerformanceProfileState,
+        nowMs: Long = System.currentTimeMillis(),
+        force: Boolean = false
+    ): Boolean = shouldSkipWithCounter(lastQuickCalcPassiveUpdateMillis, profile, nowMs, force)
+
+    private fun shouldSkipWithCounter(
+        counter: AtomicLong,
+        profile: PerformanceProfileState,
+        nowMs: Long,
+        force: Boolean
     ): Boolean {
         if (force) {
-            lastPassiveUpdateMillis.set(nowMs)
+            counter.set(nowMs)
             return false
         }
         val cooldownMs = minPassiveUpdateCooldownMs(profile)
         if (cooldownMs <= 0L) {
-            lastPassiveUpdateMillis.set(nowMs)
+            counter.set(nowMs)
             return false
         }
-        val previous = lastPassiveUpdateMillis.get()
+        val previous = counter.get()
         if (previous > 0L && (nowMs - previous) in 0L until cooldownMs) {
             return true
         }
-        lastPassiveUpdateMillis.set(nowMs)
+        counter.set(nowMs)
         return false
     }
 
     internal fun resetCooldownForTest() {
         lastPassiveUpdateMillis.set(0L)
+        lastQuickCalcPassiveUpdateMillis.set(0L)
     }
 }
 
@@ -669,7 +691,7 @@ internal fun CurrencyWidgetRoot(
             ) {
                 Image(
                     provider = ImageProvider(R.drawable.ic_widget_open_app),
-                    contentDescription = context.getString(R.string.widget_open_app_desc),
+                    contentDescription = resolveWidgetString(context, R.string.widget_open_app_desc),
                     colorFilter = ColorFilter.tint(colors.primary),
                     modifier = GlanceModifier.size(spec.openIconSize)
                 )
@@ -690,6 +712,7 @@ internal fun CurrencyWidgetRoot(
             Spacer(modifier = GlanceModifier.height(spec.headerGap))
 
             CurrencyFieldRow(
+                context = context,
                 fieldIndex = CurrencyWidget.FIELD_SOURCE,
                 currencyCode = sourceCurrency,
                 amount = sourceAmount,
@@ -701,6 +724,7 @@ internal fun CurrencyWidgetRoot(
             Spacer(modifier = GlanceModifier.height(spec.cardGap))
 
             CurrencyFieldRow(
+                context = context,
                 fieldIndex = CurrencyWidget.FIELD_TARGET,
                 currencyCode = targetCurrency,
                 amount = targetAmount,
@@ -722,6 +746,7 @@ internal fun CurrencyWidgetRoot(
 
 @Composable
 private fun CurrencyFieldRow(
+    context: Context,
     fieldIndex: Int,
     currencyCode: String,
     amount: String,
@@ -737,6 +762,13 @@ private fun CurrencyFieldRow(
     }
     val badgeTextColor = if (isActive) colors.onPrimary else colors.primary
     val amountTextColor = if (isActive) colors.primary else colors.onSurface
+    val currencyFullName = resolveWidgetString(context, currencyLabelResId(currencyCode))
+    val cycleDescription = resolveWidgetString(
+        context,
+        R.string.widget_currency_cycle_currency,
+        "$currencyCode ($currencyFullName)"
+    )
+    val tapSelectDescription = resolveWidgetString(context, R.string.widget_currency_tap_select)
 
     Row(
         modifier = GlanceModifier
@@ -756,6 +788,7 @@ private fun CurrencyFieldRow(
                     imageProvider = ImageProvider(R.drawable.widget_currency_badge_bg),
                     colorFilter = ColorFilter.tint(badgeBg)
                 )
+                .semantics { contentDescription = cycleDescription }
                 .clickable(
                     actionRunCallback<CycleCurrencyAction>(
                         actionParametersOf(CurrencyWidget.PARAM_FIELD to fieldIndex)
@@ -781,6 +814,7 @@ private fun CurrencyFieldRow(
             modifier = GlanceModifier
                 .width(spec.amountTextWidth)
                 .height(spec.cardHeight)
+                .semantics { contentDescription = tapSelectDescription }
                 .clickable(
                     actionRunCallback<SelectCurrencyFieldAction>(
                         actionParametersOf(CurrencyWidget.PARAM_FIELD to fieldIndex)
@@ -802,37 +836,48 @@ private fun CurrencyFieldRow(
     }
 }
 
+private data class CurrencyKeypadKeySpec(
+    val label: String,
+    val token: String,
+    val kind: CurrencyKeyKind,
+    val contentDescription: String? = null
+)
+
 @Composable
 private fun CurrencyKeypadGrid(
     context: Context,
     spec: ScaledCurrencyWidgetSpec,
     themeStyle: WidgetThemeStyle
 ) {
-    val convertLabel = context.getString(R.string.widget_currency_convert)
-    val rows: List<List<Triple<String, String, CurrencyKeyKind>>> = listOf(
+    val convertLabel = resolveWidgetString(context, R.string.widget_currency_convert)
+    val delDescription = resolveWidgetString(context, R.string.widget_currency_del)
+    val clearDescription = resolveWidgetString(context, R.string.widget_currency_clear)
+    val swapDescription = resolveWidgetString(context, R.string.widget_currency_swap)
+
+    val rows: List<List<CurrencyKeypadKeySpec>> = listOf(
         listOf(
-            Triple("7", "7", CurrencyKeyKind.DIGIT),
-            Triple("8", "8", CurrencyKeyKind.DIGIT),
-            Triple("9", "9", CurrencyKeyKind.DIGIT),
-            Triple("DEL", "DEL", CurrencyKeyKind.ACTION)
+            CurrencyKeypadKeySpec("7", "7", CurrencyKeyKind.DIGIT),
+            CurrencyKeypadKeySpec("8", "8", CurrencyKeyKind.DIGIT),
+            CurrencyKeypadKeySpec("9", "9", CurrencyKeyKind.DIGIT),
+            CurrencyKeypadKeySpec("DEL", "DEL", CurrencyKeyKind.ACTION, delDescription)
         ),
         listOf(
-            Triple("4", "4", CurrencyKeyKind.DIGIT),
-            Triple("5", "5", CurrencyKeyKind.DIGIT),
-            Triple("6", "6", CurrencyKeyKind.DIGIT),
-            Triple("C", "C", CurrencyKeyKind.ACTION)
+            CurrencyKeypadKeySpec("4", "4", CurrencyKeyKind.DIGIT),
+            CurrencyKeypadKeySpec("5", "5", CurrencyKeyKind.DIGIT),
+            CurrencyKeypadKeySpec("6", "6", CurrencyKeyKind.DIGIT),
+            CurrencyKeypadKeySpec("C", "C", CurrencyKeyKind.ACTION, clearDescription)
         ),
         listOf(
-            Triple("1", "1", CurrencyKeyKind.DIGIT),
-            Triple("2", "2", CurrencyKeyKind.DIGIT),
-            Triple("3", "3", CurrencyKeyKind.DIGIT),
-            Triple("⇄", "SWAP", CurrencyKeyKind.ACTION)
+            CurrencyKeypadKeySpec("1", "1", CurrencyKeyKind.DIGIT),
+            CurrencyKeypadKeySpec("2", "2", CurrencyKeyKind.DIGIT),
+            CurrencyKeypadKeySpec("3", "3", CurrencyKeyKind.DIGIT),
+            CurrencyKeypadKeySpec("⇄", "SWAP", CurrencyKeyKind.ACTION, swapDescription)
         ),
         listOf(
-            Triple("0", "0", CurrencyKeyKind.DIGIT),
-            Triple(",", ",", CurrencyKeyKind.DIGIT),
-            Triple("00", "00", CurrencyKeyKind.DIGIT),
-            Triple(convertLabel, "CONVERT", CurrencyKeyKind.CONVERT_ACTION)
+            CurrencyKeypadKeySpec("0", "0", CurrencyKeyKind.DIGIT),
+            CurrencyKeypadKeySpec(",", ",", CurrencyKeyKind.DIGIT),
+            CurrencyKeypadKeySpec("00", "00", CurrencyKeyKind.DIGIT),
+            CurrencyKeypadKeySpec(convertLabel, "CONVERT", CurrencyKeyKind.CONVERT_ACTION, convertLabel)
         )
     )
 
@@ -853,14 +898,15 @@ private fun CurrencyKeypadGrid(
                     .height(spec.buttonSize),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                rowItems.forEachIndexed { colIndex, (label, token, kind) ->
+                rowItems.forEachIndexed { colIndex, keySpec ->
                     if (colIndex > 0) {
                         Spacer(modifier = GlanceModifier.width(spec.buttonGap))
                     }
                     CurrencyKeypadButton(
-                        label = label,
-                        token = token,
-                        kind = kind,
+                        label = keySpec.label,
+                        token = keySpec.token,
+                        kind = keySpec.kind,
+                        contentDescriptionText = keySpec.contentDescription,
                         spec = spec,
                         themeStyle = themeStyle
                     )
@@ -875,6 +921,7 @@ private fun CurrencyKeypadButton(
     label: String,
     token: String,
     kind: CurrencyKeyKind,
+    contentDescriptionText: String?,
     spec: ScaledCurrencyWidgetSpec,
     themeStyle: WidgetThemeStyle
 ) {
@@ -900,21 +947,30 @@ private fun CurrencyKeypadButton(
         )
     }
 
+    val baseModifier = GlanceModifier
+        .size(spec.buttonSize)
+        .cornerRadius(spec.buttonCornerRadius)
+        .background(
+            imageProvider = ImageProvider(R.drawable.widget_button_bg),
+            colorFilter = ColorFilter.tint(bgColor)
+        )
+        .let { mod ->
+            if (!contentDescriptionText.isNullOrBlank()) {
+                mod.semantics { contentDescription = contentDescriptionText }
+            } else {
+                mod
+            }
+        }
+        .clickable(action)
+
     Box(
-        modifier = GlanceModifier
-            .size(spec.buttonSize)
-            .cornerRadius(spec.buttonCornerRadius)
-            .background(
-                imageProvider = ImageProvider(R.drawable.widget_button_bg),
-                colorFilter = ColorFilter.tint(bgColor)
-            )
-            .clickable(action),
+        modifier = baseModifier,
         contentAlignment = Alignment.Center
     ) {
         if (kind == CurrencyKeyKind.CONVERT_ACTION) {
             Image(
                 provider = ImageProvider(R.drawable.ic_widget_currency_convert),
-                contentDescription = label,
+                contentDescription = contentDescriptionText ?: label,
                 colorFilter = ColorFilter.tint(textColor),
                 modifier = GlanceModifier.size(spec.convertIconSize)
             )
@@ -1152,7 +1208,7 @@ class ConvertCurrencyAction : ActionCallback {
             prefs.toMutablePreferences().apply {
                 if (hadError || cachedRates == null || cacheAgeMs >= cacheFreshWindowMs) {
                     this[CurrencyWidget.KEY_RATE_INFO] =
-                        localizedContext.getString(R.string.widget_currency_loading)
+                        resolveWidgetString(localizedContext, R.string.widget_currency_loading)
                 }
                 this[CurrencyWidget.KEY_IS_ERROR] = false
             }
@@ -1175,7 +1231,12 @@ class ConvertCurrencyAction : ActionCallback {
             hasRates = true
         } else {
             CurrencyWidget().update(appContext, glanceId)
-            val repository = CurrencyRepository(appContext, preferences)
+            val integrity = ApkIntegrityChecker.verifyAppSignature(appContext)
+            val repository = CurrencyRepository(
+                context = appContext,
+                preferences = preferences,
+                isIntegrityAllowed = { !integrity.isTampered }
+            )
             repository.loadRatesIfNeeded(forceRefresh = forceRefresh)
             val state = repository.ratesState.value
             resolvedRates = state.rates
@@ -1212,18 +1273,19 @@ class ConvertCurrencyAction : ActionCallback {
                     this[CurrencyWidget.KEY_IS_OFFLINE] = isOfflineFallback
                     this[CurrencyWidget.KEY_IS_ERROR] = false
                     this[CurrencyWidget.KEY_RATE_INFO] = when {
-                        isOfflineFallback -> localizedContext.getString(
+                        isOfflineFallback -> resolveWidgetString(
+                            localizedContext,
                             R.string.widget_currency_offline,
-                            rateDate.ifBlank { "Cache" }
+                            rateDate.ifBlank { "—" }
                         )
                         rate != null -> "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(rate)} $targetCurrency"
-                        else -> localizedContext.getString(R.string.widget_currency_name)
+                        else -> resolveWidgetString(localizedContext, R.string.widget_currency_name)
                     }
                 } else {
                     this[CurrencyWidget.KEY_IS_OFFLINE] = false
                     this[CurrencyWidget.KEY_IS_ERROR] = true
                     this[CurrencyWidget.KEY_RATE_INFO] =
-                        localizedContext.getString(R.string.widget_currency_error)
+                        resolveWidgetString(localizedContext, R.string.widget_currency_error)
                 }
             }
         }

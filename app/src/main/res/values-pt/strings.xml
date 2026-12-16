@@ -729,6 +729,14 @@
     <string name="widget_currency_loading">Carregando taxas…</string>
     <string name="widget_currency_del">Apagar</string>
     <string name="widget_currency_clear">Limpar</string>
+    <string name="widget_currency_config_title">Configurar widget de moedas</string>
+    <string name="widget_currency_config_subtitle">Escolha a moeda base e a moeda de destino para a tela inicial.</string>
+    <string name="widget_currency_config_base">Moeda base</string>
+    <string name="widget_currency_config_target">Moeda de destino</string>
+    <string name="widget_currency_config_preview">Prévia</string>
+    <string name="widget_currency_config_save">Salvar</string>
+    <string name="widget_currency_config_cancel">Cancelar</string>
+    <string name="widget_currency_config_hint">Dica: No widget, tocar na pílula da moeda também alterna as moedas diretamente.</string>
 
     <string name="dev_perf_title">Perfil de desempenho</string>
     <string name="dev_perf_desc">Ajusta desfoque e animações ao hardware e nível de API (Low-End fixo abaixo da API 31).</string>

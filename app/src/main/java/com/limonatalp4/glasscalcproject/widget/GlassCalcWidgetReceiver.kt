@@ -90,7 +90,10 @@ class GlassCalcWidgetReceiver : GlanceAppWidgetReceiver() {
             val pendingResult: BroadcastReceiver.PendingResult? = runCatching { goAsync() }.getOrNull()
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                 try {
-                    GlassCalcWidget.updateAllWidgets(context.applicationContext ?: context)
+                    GlassCalcWidget.updateAllWidgets(
+                        context = context.applicationContext ?: context,
+                        force = action != PowerManager.ACTION_POWER_SAVE_MODE_CHANGED
+                    )
                 } finally {
                     pendingResult?.let { runCatching { it.finish() } }
                 }

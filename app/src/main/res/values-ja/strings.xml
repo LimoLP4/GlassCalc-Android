@@ -729,6 +729,14 @@
     <string name="widget_currency_loading">レート取得中…</string>
     <string name="widget_currency_del">削除</string>
     <string name="widget_currency_clear">クリア</string>
+    <string name="widget_currency_config_title">通貨ウィジェットの設定</string>
+    <string name="widget_currency_config_subtitle">ホーム画面に表示する基準通貨と変換先通貨を選択します。</string>
+    <string name="widget_currency_config_base">基準通貨</string>
+    <string name="widget_currency_config_target">変換先通貨</string>
+    <string name="widget_currency_config_preview">プレビュー</string>
+    <string name="widget_currency_config_save">保存</string>
+    <string name="widget_currency_config_cancel">キャンセル</string>
+    <string name="widget_currency_config_hint">ヒント：ウィジェットの通貨バッジをタップしても直接通貨を切り替えられます。</string>
 
     <string name="dev_perf_title">パフォーマンスプロファイル</string>
     <string name="dev_perf_desc">ハードウェアとAPIレベルに応じてブラーとアニメーションを調整します（API 31未満はLow-End固定）。</string>

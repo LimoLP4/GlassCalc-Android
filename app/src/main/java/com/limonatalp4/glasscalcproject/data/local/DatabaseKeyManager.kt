@@ -49,6 +49,10 @@ object DatabaseKeyManager {
             }
         }
 
+        // If no decryptable passphrase exists, purge any orphaned encrypted DB file
+        // before generating a fresh CSPRNG passphrase to avoid SQLCipher open errors.
+        GlassCalcDatabase.purgeDatabaseFiles(appContext, GlassCalcDatabase.ENCRYPTED_DATABASE_NAME)
+
         // Generate a fresh 256-bit CSPRNG secret and convert to hex ASCII bytes
         // (avoids null bytes in native SQLCipher C-string passphrase binding).
         val entropy = ByteArray(PASSPHRASE_ENTROPY_BYTES)

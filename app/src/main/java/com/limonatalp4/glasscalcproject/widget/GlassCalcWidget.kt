@@ -9,7 +9,9 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.RemoteViews
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,6 +30,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
@@ -69,10 +72,13 @@ import com.limonatalp4.glasscalcproject.MainActivity
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
+import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.data.preferences.WidgetAppSettings
 import com.limonatalp4.glasscalcproject.domain.evaluator.EvaluationResult
 import com.limonatalp4.glasscalcproject.domain.evaluator.ExpressionEvaluator
+import com.limonatalp4.glasscalcproject.performance.PerformanceManager
+import com.limonatalp4.glasscalcproject.performance.PerformanceProfileState
 import com.limonatalp4.glasscalcproject.ui.theme.resolveEffectiveTheme
 import com.limonatalp4.glasscalcproject.ui.theme.resolveGlassColorScheme
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
@@ -132,26 +138,33 @@ class GlassCalcWidget : GlanceAppWidget() {
             val themeStyle = remember(appContext, appSettings) {
                 resolveWidgetThemeStyle(appContext, appSettings)
             }
+            val performanceProfile = remember(appContext, appSettings) {
+                CurrencyWidgetPerformancePolicy.resolveProfile(appContext, appSettings)
+            }
 
-            if (themeStyle.colorProviders != null) {
-                GlanceTheme(colors = themeStyle.colorProviders) {
-                    GlassCalcWidgetRoot(
-                        context = localizedContext,
-                        expression = expression,
-                        result = result,
-                        hasError = hasError,
-                        themeStyle = themeStyle
-                    )
-                }
-            } else {
-                GlanceTheme {
-                    GlassCalcWidgetRoot(
-                        context = localizedContext,
-                        expression = expression,
-                        result = result,
-                        hasError = hasError,
-                        themeStyle = themeStyle
-                    )
+            CompositionLocalProvider(LocalContext provides localizedContext) {
+                if (themeStyle.colorProviders != null) {
+                    GlanceTheme(colors = themeStyle.colorProviders) {
+                        GlassCalcWidgetRoot(
+                            context = localizedContext,
+                            expression = expression,
+                            result = result,
+                            hasError = hasError,
+                            themeStyle = themeStyle,
+                            performanceProfile = performanceProfile
+                        )
+                    }
+                } else {
+                    GlanceTheme {
+                        GlassCalcWidgetRoot(
+                            context = localizedContext,
+                            expression = expression,
+                            result = result,
+                            hasError = hasError,
+                            themeStyle = themeStyle,
+                            performanceProfile = performanceProfile
+                        )
+                    }
                 }
             }
         }
@@ -268,9 +281,14 @@ class GlassCalcWidget : GlanceAppWidget() {
             }
         }
 
-        suspend fun updateAllWidgets(context: Context) {
+        suspend fun updateAllWidgets(context: Context, force: Boolean = true) {
             val appContext = context.applicationContext ?: context
             runCatching {
+                val settings = resolveWidgetActionSettings(appContext)
+                val profile = CurrencyWidgetPerformancePolicy.resolveProfile(appContext, settings)
+                if (CurrencyWidgetPerformancePolicy.shouldSkipQuickCalcPassiveUpdate(profile, force = force)) {
+                    return@runCatching
+                }
                 val validIds = getValidGlanceIds(appContext)
                 if (validIds.isEmpty()) return@runCatching
                 val widget = GlassCalcWidget()
@@ -282,13 +300,27 @@ class GlassCalcWidget : GlanceAppWidget() {
             }
         }
 
-        fun requestUpdateAll(context: Context) {
+        fun requestUpdateAll(context: Context, force: Boolean = true) {
             val appContext = context.applicationContext ?: context
             widgetUpdateScope.launch {
-                updateAllWidgets(appContext)
+                updateAllWidgets(appContext, force = force)
             }
         }
     }
+}
+
+internal fun resolveGlassContainerBackgroundResId(
+    themeStyle: WidgetThemeStyle,
+    performanceProfile: PerformanceProfileState
+): Int {
+    if (CurrencyWidgetPerformancePolicy.shouldSimplifyGlass(performanceProfile)) {
+        return when (themeStyle.resolvedTheme) {
+            AppTheme.WHITE_MODE -> R.drawable.widget_currency_glass_bg_low_end_light
+            AppTheme.DARK_MODE -> R.drawable.widget_glass_bg_amoled
+            else -> R.drawable.widget_currency_glass_bg_low_end_dark
+        }
+    }
+    return themeStyle.glassBackgroundResId
 }
 
 internal enum class WidgetButtonKind {
@@ -541,6 +573,24 @@ internal fun createLocalizedWidgetContext(context: Context, languageTag: String)
     return runCatching { context.createConfigurationContext(config) }.getOrDefault(context)
 }
 
+internal fun resolveWidgetString(
+    context: Context,
+    @StringRes resId: Int,
+    vararg formatArgs: Any
+): String {
+    val resolved = runCatching {
+        if (formatArgs.isEmpty()) context.getString(resId) else context.getString(resId, *formatArgs)
+    }.getOrNull()
+    if (!resolved.isNullOrBlank()) {
+        return resolved
+    }
+    val appContext = context.applicationContext ?: context
+    val englishContext = createLocalizedWidgetContext(appContext, CalculatorViewModel.FALLBACK_LANGUAGE_TAG)
+    return runCatching {
+        if (formatArgs.isEmpty()) englishContext.getString(resId) else englishContext.getString(resId, *formatArgs)
+    }.getOrDefault("")
+}
+
 internal fun readPowerSaveMode(context: Context): Boolean {
     val powerManager = runCatching {
         context.getSystemService(Context.POWER_SERVICE) as? PowerManager
@@ -585,8 +635,8 @@ internal object WidgetBaseGeometry {
     const val PADDING_V_RATIO = 10f / BASE_HEIGHT
     const val BUTTON_SIZE_TO_WIDTH_RATIO = 39.5f / BASE_WIDTH
     const val BUTTON_GAP_TO_WIDTH_RATIO = 6f / BASE_WIDTH
-    const val DISPLAY_HEIGHT_TO_HEIGHT_RATIO = 50f / BASE_HEIGHT
-    const val SECTION_GAP_TO_HEIGHT_RATIO = 6f / BASE_HEIGHT
+    const val DISPLAY_HEIGHT_TO_HEIGHT_RATIO = 53f / BASE_HEIGHT
+    const val SECTION_GAP_TO_HEIGHT_RATIO = 5f / BASE_HEIGHT
 
     val FULL_KEYPAD_ROWS: List<List<Pair<String, WidgetButtonKind>>> = listOf(
         listOf("AC" to WidgetButtonKind.ACTION_CLEAR, "DEL" to WidgetButtonKind.ACTION_CLEAR, "%" to WidgetButtonKind.OPERATOR, "÷" to WidgetButtonKind.OPERATOR),
@@ -653,10 +703,17 @@ internal fun GlassCalcWidgetRoot(
     expression: String,
     result: String,
     hasError: Boolean = false,
-    themeStyle: WidgetThemeStyle
+    themeStyle: WidgetThemeStyle,
+    performanceProfile: PerformanceProfileState = PerformanceManager.resolveProfile(
+        hardwareTier = PerformanceTier.HIGH_END,
+        isManualOverride = false,
+        manualTier = PerformanceTier.HIGH_END,
+        effectiveApiLevel = Build.VERSION.SDK_INT
+    )
 ) {
     val spec = resolveScaledWidgetSpec(LocalSize.current)
     val colors = GlanceTheme.colors
+    val containerBgResId = resolveGlassContainerBackgroundResId(themeStyle, performanceProfile)
     val openAppIntent = GlassCalcWidget.createOpenAppIntent(
         context = context,
         expression = expression,
@@ -687,7 +744,7 @@ internal fun GlassCalcWidgetRoot(
                 .height(spec.containerHeight)
                 .appWidgetBackground()
                 .cornerRadius(spec.containerCornerRadius)
-                .background(ImageProvider(themeStyle.glassBackgroundResId))
+                .background(ImageProvider(containerBgResId))
                 .padding(horizontal = spec.paddingHorizontal, vertical = spec.paddingVertical),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -744,7 +801,7 @@ private fun WidgetGlassDisplay(
         ) {
             Image(
                 provider = ImageProvider(R.drawable.ic_widget_open_app),
-                contentDescription = context.getString(R.string.widget_open_app_desc),
+                contentDescription = resolveWidgetString(context, R.string.widget_open_app_desc),
                 colorFilter = ColorFilter.tint(colors.primary),
                 modifier = GlanceModifier.size(spec.openIconSize)
             )
@@ -768,6 +825,7 @@ private fun WidgetGlassDisplay(
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.End
             ),
+            modifier = GlanceModifier.fillMaxWidth(),
             maxLines = 1
         )
     }

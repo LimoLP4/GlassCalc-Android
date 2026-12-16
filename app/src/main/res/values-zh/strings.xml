@@ -729,6 +729,14 @@
     <string name="widget_currency_loading">正在加载汇率…</string>
     <string name="widget_currency_del">删除</string>
     <string name="widget_currency_clear">清除</string>
+    <string name="widget_currency_config_title">配置汇率微件</string>
+    <string name="widget_currency_config_subtitle">为主屏幕选择基准货币和目标货币。</string>
+    <string name="widget_currency_config_base">基准货币</string>
+    <string name="widget_currency_config_target">目标货币</string>
+    <string name="widget_currency_config_preview">预览</string>
+    <string name="widget_currency_config_save">保存</string>
+    <string name="widget_currency_config_cancel">取消</string>
+    <string name="widget_currency_config_hint">提示：在微件上点击货币标签也可直接轮换切换货币。</string>
 
     <string name="dev_perf_title">性能配置文件</string>
     <string name="dev_perf_desc">根据硬件和 API 级别调整模糊效果与动画（低于 API 31 强制锁定为低端模式）。</string>

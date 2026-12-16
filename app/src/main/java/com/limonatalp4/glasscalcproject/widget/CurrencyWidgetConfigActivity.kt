@@ -9,6 +9,7 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,13 +57,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.os.LocaleListCompat
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
@@ -72,9 +73,11 @@ import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.data.preferences.WidgetAppSettings
 import com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository
+import com.limonatalp4.glasscalcproject.security.ApkIntegrityChecker
 import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
 import com.limonatalp4.glasscalcproject.ui.theme.GlassCalcTheme
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
+import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -110,12 +113,44 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
 
         val appContext = applicationContext ?: this
         val preferences = GlassCalcPreferences(appContext)
-        val repository = CurrencyRepository(appContext, preferences)
+        val repository = CurrencyRepository(
+            context = appContext,
+            preferences = preferences,
+            isIntegrityAllowed = { !ApkIntegrityChecker.verifyAppSignature(appContext).isTampered }
+        )
 
         setContent {
-            val appSettings by preferences.widgetAppSettingsFlow.collectAsState(
-                initial = WidgetAppSettings()
+            val loadedAppSettings by preferences.widgetAppSettingsFlow.collectAsState(
+                initial = null
             )
+            val appSettings = loadedAppSettings ?: WidgetAppSettings()
+
+            LaunchedEffect(loadedAppSettings?.languageTag) {
+                val loaded = loadedAppSettings ?: return@LaunchedEffect
+                val selected = loaded.languageTag
+                val isSystemSelected = selected.isBlank() || selected.equals("SYSTEM", ignoreCase = true)
+                val effectiveTag = CalculatorViewModel.resolveEffectiveLanguageTag(selected)
+                runCatching {
+                    val currentLocales = AppCompatDelegate.getApplicationLocales()
+                    if (isSystemSelected && CalculatorViewModel.isSystemLocaleSupported()) {
+                        if (!currentLocales.isEmpty) {
+                            AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
+                        }
+                    } else {
+                        val currentPrimaryTag = if (currentLocales.isEmpty) "" else currentLocales.toLanguageTags()
+                            .split(',')
+                            .firstOrNull()
+                            ?.trim()
+                            ?.lowercase(java.util.Locale.ROOT)
+                            ?.substringBefore('-')
+                            .orEmpty()
+                        if (currentPrimaryTag != effectiveTag) {
+                            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(effectiveTag))
+                        }
+                    }
+                }
+            }
+
             val cachedRates by preferences.cachedCurrencyRatesFlow.collectAsState(
                 initial = null
             )
@@ -259,7 +294,7 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                         }
                     } else {
                         this[CurrencyWidget.KEY_RATE_INFO] =
-                            localizedContext.getString(R.string.widget_currency_name)
+                            resolveWidgetString(localizedContext, R.string.widget_currency_name)
                     }
                 }
             }
@@ -300,16 +335,9 @@ internal fun CurrencyWidgetConfigScreen(
     onCancel: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    val context = LocalContext.current
     val glassProps = LocalGlassProperties.current
     val pillShape = GlassDialogDefaults.UnifiedPillShape
     val borderStroke = GlassDialogDefaults.dialogShellGlassBorder(glassProps)
-
-    val currencyOptions = remember(context) {
-        CurrencyWidgetHelper.SUPPORTED_CURRENCIES.map { code ->
-            code to context.getString(currencyLabelResId(code))
-        }
-    }
 
     val previewRate = remember(sourceCurrency, targetCurrency, rates) {
         if (rates.isNotEmpty()) {
@@ -445,7 +473,7 @@ internal fun CurrencyWidgetConfigScreen(
                 CurrencySelectionSection(
                     title = stringResource(R.string.widget_currency_config_base),
                     selectedCode = sourceCurrency,
-                    options = currencyOptions,
+                    currencyCodes = CurrencyWidgetHelper.SUPPORTED_CURRENCIES,
                     pillShape = pillShape,
                     borderStroke = borderStroke,
                     tagPrefix = "currency_config_source",
@@ -456,7 +484,7 @@ internal fun CurrencyWidgetConfigScreen(
                 CurrencySelectionSection(
                     title = stringResource(R.string.widget_currency_config_target),
                     selectedCode = targetCurrency,
-                    options = currencyOptions,
+                    currencyCodes = CurrencyWidgetHelper.SUPPORTED_CURRENCIES,
                     pillShape = pillShape,
                     borderStroke = borderStroke,
                     tagPrefix = "currency_config_target",
@@ -540,7 +568,7 @@ internal fun CurrencyWidgetConfigScreen(
 private fun CurrencySelectionSection(
     title: String,
     selectedCode: String,
-    options: List<Pair<String, String>>,
+    currencyCodes: List<String>,
     pillShape: androidx.compose.ui.graphics.Shape,
     borderStroke: BorderStroke,
     tagPrefix: String,
@@ -559,7 +587,8 @@ private fun CurrencySelectionSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            options.forEach { (code, name) ->
+            currencyCodes.forEach { code ->
+                val name = stringResource(currencyLabelResId(code))
                 val isSelected = code == selectedCode
                 val bgColor = if (isSelected) {
                     MaterialTheme.colorScheme.primary

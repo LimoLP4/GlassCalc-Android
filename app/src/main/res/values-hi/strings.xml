@@ -729,6 +729,14 @@
     <string name="widget_currency_loading">दरें लोड हो रही हैं…</string>
     <string name="widget_currency_del">हटाएं</string>
     <string name="widget_currency_clear">साफ़ करें</string>
+    <string name="widget_currency_config_title">मुद्रा विजेट सेटअप</string>
+    <string name="widget_currency_config_subtitle">अपनी होम स्क्रीन के लिए आधार और लक्ष्य मुद्रा चुनें।</string>
+    <string name="widget_currency_config_base">आधार मुद्रा</string>
+    <string name="widget_currency_config_target">लक्ष्य मुद्रा</string>
+    <string name="widget_currency_config_preview">पूर्वावलोकन</string>
+    <string name="widget_currency_config_save">सहेजें</string>
+    <string name="widget_currency_config_cancel">रद्द करें</string>
+    <string name="widget_currency_config_hint">सुझाव: विजेट पर मुद्रा पिल को टैप करके भी आप सीधे मुद्राएँ बदल सकते हैं।</string>
 
     <string name="dev_perf_title">परफ़ॉर्मेंस प्रोफ़ाइल</string>
     <string name="dev_perf_desc">हार्डवेयर और API स्तर के अनुसार ब्लर व एनीमेशन समायोजित करता है (API 31 से कम पर Low-End)।</string>

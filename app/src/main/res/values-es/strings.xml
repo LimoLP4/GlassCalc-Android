@@ -729,6 +729,14 @@
     <string name="widget_currency_loading">Cargando tasas…</string>
     <string name="widget_currency_del">Borrar</string>
     <string name="widget_currency_clear">Limpiar</string>
+    <string name="widget_currency_config_title">Configurar widget de divisas</string>
+    <string name="widget_currency_config_subtitle">Elige la divisa base y la de destino para tu pantalla de inicio.</string>
+    <string name="widget_currency_config_base">Divisa base</string>
+    <string name="widget_currency_config_target">Divisa de destino</string>
+    <string name="widget_currency_config_preview">Vista previa</string>
+    <string name="widget_currency_config_save">Guardar</string>
+    <string name="widget_currency_config_cancel">Cancelar</string>
+    <string name="widget_currency_config_hint">Consejo: En el widget, tocar la cápsula de divisa también cambia directamente de divisa.</string>
 
     <string name="dev_perf_title">Perfil de rendimiento</string>
     <string name="dev_perf_desc">Ajusta desenfoques y animaciones al hardware y nivel de API (Low-End fijo bajo API 31).</string>

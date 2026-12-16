@@ -729,6 +729,14 @@
     <string name="widget_currency_loading">laDtaH…</string>
     <string name="widget_currency_del">teq</string>
     <string name="widget_currency_clear">Say\'</string>
+    <string name="widget_currency_config_title">Huch widget SeH</string>
+    <string name="widget_currency_config_subtitle">wa\'DIch Huch cha\'DIch Huch je yIwIv.</string>
+    <string name="widget_currency_config_base">wa\'DIch Huch</string>
+    <string name="widget_currency_config_target">cha\'DIch Huch</string>
+    <string name="widget_currency_config_preview">legh</string>
+    <string name="widget_currency_config_save">qon</string>
+    <string name="widget_currency_config_cancel">qIl</string>
+    <string name="widget_currency_config_hint">ngoq: widgetDaq Huch yI\'uy, Huch choHlaH.</string>
 
     <string name="dev_perf_title">HoS SeH</string>
     <string name="dev_perf_desc">janwI\' HoS API je lugh (API &lt; 31: Low-End neH).</string>

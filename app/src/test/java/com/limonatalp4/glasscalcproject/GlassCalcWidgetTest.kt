@@ -73,6 +73,8 @@ class GlassCalcWidgetTest {
         )
 
         var initialLayoutResId = 0
+        var previewImageResId = 0
+        var previewLayoutResId = 0
         var minWidth = ""
         var minHeight = ""
         var targetCellWidth = 0
@@ -87,6 +89,16 @@ class GlassCalcWidgetTest {
                         "initialLayout",
                         0
                     )
+                    previewImageResId = parser.getAttributeResourceValue(
+                        "http://schemas.android.com/apk/res/android",
+                        "previewImage",
+                        0
+                    )
+                    previewLayoutResId = parser.getAttributeResourceValue(
+                        "http://schemas.android.com/apk/res/android",
+                        "previewLayout",
+                        0
+                    )
                     minWidth = parser.getAttributeValue("http://schemas.android.com/apk/res/android", "minWidth").orEmpty()
                     minHeight = parser.getAttributeValue("http://schemas.android.com/apk/res/android", "minHeight").orEmpty()
                     targetCellWidth = parser.getAttributeIntValue("http://schemas.android.com/apk/res/android", "targetCellWidth", 0)
@@ -98,6 +110,8 @@ class GlassCalcWidgetTest {
             }
         }
         assertEquals(R.layout.widget_glass_initial_layout, initialLayoutResId)
+        assertEquals(R.drawable.widget_glass_preview, previewImageResId)
+        assertEquals(R.layout.widget_glass_preview_layout, previewLayoutResId)
         assertEquals("160.0dip", minWidth)
         assertEquals("220.0dip", minHeight)
         assertEquals(3, targetCellWidth)
@@ -106,6 +120,26 @@ class GlassCalcWidgetTest {
             android.appwidget.AppWidgetProviderInfo.RESIZE_BOTH,
             resizeMode
         )
+
+        val previewView = android.view.LayoutInflater.from(context)
+            .inflate(R.layout.widget_glass_preview_layout, null)
+        assertNotNull(previewView)
+        val collectedTexts = mutableListOf<String>()
+        fun collectPreviewTexts(v: android.view.View) {
+            if (v is android.widget.TextView) {
+                collectedTexts.add(v.text.toString())
+            } else if (v is android.view.ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    collectPreviewTexts(v.getChildAt(i))
+                }
+            }
+        }
+        collectPreviewTexts(previewView)
+        assertTrue(collectedTexts.contains("96"))
+        assertTrue(collectedTexts.contains("AC"))
+        assertTrue(collectedTexts.contains("DEL"))
+        assertTrue(collectedTexts.contains("="))
+        assertTrue(collectedTexts.contains("0"))
     }
 
     @Test
@@ -1121,6 +1155,28 @@ class GlassCalcWidgetTest {
 
         assertEquals("0", com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.applyKeypadToken("0", "00"))
         assertEquals("100", com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.applyKeypadToken("1", "00"))
+
+        assertEquals(
+            R.drawable.widget_currency_glass_bg_low_end_dark,
+            com.limonatalp4.glasscalcproject.widget.resolveGlassContainerBackgroundResId(darkTheme, lowEndProfile)
+        )
+        assertEquals(
+            R.drawable.widget_glass_bg_dark,
+            com.limonatalp4.glasscalcproject.widget.resolveGlassContainerBackgroundResId(darkTheme, highEndProfile)
+        )
+        com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy.resetCooldownForTest()
+        assertFalse(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy
+                .shouldSkipQuickCalcPassiveUpdate(lowEndProfile, nowMs = 2_000_000L, force = false)
+        )
+        assertTrue(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy
+                .shouldSkipQuickCalcPassiveUpdate(lowEndProfile, nowMs = 2_010_000L, force = false)
+        )
+        assertFalse(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy
+                .shouldSkipQuickCalcPassiveUpdate(lowEndProfile, nowMs = 2_010_000L, force = true)
+        )
     }
 
     @Test
@@ -1186,5 +1242,114 @@ class GlassCalcWidgetTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertFalse(validActivity.isFinishing)
         assertEquals(android.app.Activity.RESULT_CANCELED, Shadows.shadowOf(validActivity).resultCode)
+    }
+
+    @OptIn(androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi::class)
+    @Test
+    fun currencyWidgetAndConfigActivitySupportAllTenLocalesWithEnglishFallback() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val supportedLocales = listOf("de", "en", "es", "fr", "hi", "ja", "pt", "ru", "tlh", "zh")
+        assertEquals(CalculatorViewModel.SUPPORTED_LANGUAGE_TAGS, supportedLocales.toSet())
+
+        val deContext = com.limonatalp4.glasscalcproject.widget.createLocalizedWidgetContext(context, "de")
+        val enContext = com.limonatalp4.glasscalcproject.widget.createLocalizedWidgetContext(context, "en")
+        val deConfigTitle = deContext.getString(R.string.widget_currency_config_title)
+        val deConvert = deContext.getString(R.string.widget_currency_convert)
+        val enConfigTitle = enContext.getString(R.string.widget_currency_config_title)
+        val enConvert = enContext.getString(R.string.widget_currency_convert)
+
+        val requiredPlainStrings = listOf(
+            R.string.widget_open_app_desc,
+            R.string.widget_currency_name,
+            R.string.widget_currency_desc,
+            R.string.widget_currency_convert,
+            R.string.widget_currency_swap,
+            R.string.widget_currency_tap_select,
+            R.string.widget_currency_error,
+            R.string.widget_currency_loading,
+            R.string.widget_currency_del,
+            R.string.widget_currency_clear,
+            R.string.widget_currency_config_title,
+            R.string.widget_currency_config_subtitle,
+            R.string.widget_currency_config_base,
+            R.string.widget_currency_config_target,
+            R.string.widget_currency_config_preview,
+            R.string.widget_currency_config_save,
+            R.string.widget_currency_config_cancel,
+            R.string.widget_currency_config_hint
+        )
+
+        val themeStyle = resolveWidgetThemeStyle(
+            context = context,
+            settings = WidgetAppSettings(savedTheme = AppTheme.STANDARD_DARK),
+            powerSaveOverride = false,
+            systemDarkOverride = true
+        )
+
+        supportedLocales.forEach { tag ->
+            val localizedContext = com.limonatalp4.glasscalcproject.widget.createLocalizedWidgetContext(context, tag)
+            requiredPlainStrings.forEach { resId ->
+                val value = com.limonatalp4.glasscalcproject.widget.resolveWidgetString(localizedContext, resId)
+                assertTrue("String $resId must be non-blank for locale $tag", value.isNotBlank())
+            }
+
+            val cycleText = com.limonatalp4.glasscalcproject.widget.resolveWidgetString(
+                localizedContext,
+                R.string.widget_currency_cycle_currency,
+                "EUR"
+            )
+            assertTrue("Cycle text must include EUR for locale $tag", cycleText.contains("EUR"))
+
+            val offlineText = com.limonatalp4.glasscalcproject.widget.resolveWidgetString(
+                localizedContext,
+                R.string.widget_currency_offline,
+                "2026-12-16"
+            )
+            assertTrue("Offline text must include date for locale $tag", offlineText.contains("2026-12-16"))
+
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.SUPPORTED_CURRENCIES.forEach { code ->
+                val labelRes = com.limonatalp4.glasscalcproject.widget.currencyLabelResId(code)
+                val currencyName = com.limonatalp4.glasscalcproject.widget.resolveWidgetString(localizedContext, labelRes)
+                assertTrue("Currency $code name must be non-blank for locale $tag", currencyName.isNotBlank())
+            }
+
+            if (tag != "de") {
+                assertFalse(
+                    "Locale $tag must not fall back to German config title",
+                    localizedContext.getString(R.string.widget_currency_config_title) == deConfigTitle
+                )
+                assertFalse(
+                    "Locale $tag must not fall back to German convert label",
+                    localizedContext.getString(R.string.widget_currency_convert) == deConvert
+                )
+            }
+
+            // Verify Glance composition succeeds for every single locale
+            val remoteViews = androidx.glance.appwidget.GlanceRemoteViews().compose(
+                context = localizedContext,
+                size = com.limonatalp4.glasscalcproject.widget.CurrencyWidget.SIZE_212X330
+            ) {
+                androidx.glance.GlanceTheme(colors = themeStyle.colorProviders!!) {
+                    com.limonatalp4.glasscalcproject.widget.CurrencyWidgetRoot(
+                        context = localizedContext,
+                        sourceCurrency = "EUR",
+                        targetCurrency = "USD",
+                        sourceAmount = "100",
+                        targetAmount = "107,59",
+                        activeField = com.limonatalp4.glasscalcproject.widget.CurrencyWidget.FIELD_SOURCE,
+                        rateInfo = "1 EUR = 1,0759 USD",
+                        isOffline = false,
+                        isError = false,
+                        themeStyle = themeStyle
+                    )
+                }
+            }.remoteViews
+            assertNotNull("RemoteViews must compose cleanly for locale $tag", remoteViews.apply(localizedContext, android.widget.FrameLayout(localizedContext)))
+        }
+
+        // Unsupported locale falls back to English (never German)
+        val unsupportedContext = com.limonatalp4.glasscalcproject.widget.createLocalizedWidgetContext(context, "it")
+        assertEquals(enConfigTitle, unsupportedContext.getString(R.string.widget_currency_config_title))
+        assertEquals(enConvert, unsupportedContext.getString(R.string.widget_currency_convert))
     }
 }

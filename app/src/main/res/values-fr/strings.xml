@@ -729,6 +729,14 @@
     <string name="widget_currency_loading">Chargement…</string>
     <string name="widget_currency_del">Effacer</string>
     <string name="widget_currency_clear">Vider</string>
+    <string name="widget_currency_config_title">Configurer le widget de devises</string>
+    <string name="widget_currency_config_subtitle">Choisissez la devise de base et la devise cible pour votre écran d\'accueil.</string>
+    <string name="widget_currency_config_base">Devise de base</string>
+    <string name="widget_currency_config_target">Devise cible</string>
+    <string name="widget_currency_config_preview">Aperçu</string>
+    <string name="widget_currency_config_save">Enregistrer</string>
+    <string name="widget_currency_config_cancel">Annuler</string>
+    <string name="widget_currency_config_hint">Astuce : Sur le widget, appuyer sur la pastille de devise permet aussi de faire défiler les devises.</string>
 
     <string name="dev_perf_title">Profil de performance</string>
     <string name="dev_perf_desc">Adapte le flou et les animations au matériel et au niveau d\'API (Low-End forcé sous API 31).</string>
