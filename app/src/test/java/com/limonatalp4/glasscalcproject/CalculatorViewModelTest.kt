@@ -163,21 +163,29 @@ class CalculatorViewModelTest {
             }
         }
 
-        vm.setAppIcon(AppIconOption.BLUE)
-        waitUntil { vm.currentAppIcon.value == AppIconOption.BLUE }
-        vm.onAppStop()
-        waitUntil {
-            vm.currentAppIcon.value == AppIconOption.BLUE &&
-                pm.getComponentEnabledSetting(
-                    ComponentName(app, AppIconOption.BLUE.aliasClassName)
-                ) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        listOf(
+            AppIconOption.BLUE,
+            AppIconOption.ORANGE,
+            AppIconOption.CYAN,
+            AppIconOption.GOLD,
+            AppIconOption.PINK
+        ).forEach { targetOption ->
+            vm.setAppIcon(targetOption)
+            waitUntil { vm.currentAppIcon.value == targetOption }
+            vm.onAppStop()
+            waitUntil {
+                vm.currentAppIcon.value == targetOption &&
+                    pm.getComponentEnabledSetting(
+                        ComponentName(app, targetOption.aliasClassName)
+                    ) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            }
+            AppIconOption.entries.filter { it != targetOption }.forEach { otherOption ->
+                assertEquals(
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    pm.getComponentEnabledSetting(ComponentName(app, otherOption.aliasClassName))
+                )
+            }
         }
-        assertEquals(
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            pm.getComponentEnabledSetting(
-                ComponentName(app, AppIconOption.MATERIAL_YOU.aliasClassName)
-            )
-        )
 
         vm.resetApp()
         waitUntil { vm.currentAppIcon.value == AppIconOption.CLASSIC }

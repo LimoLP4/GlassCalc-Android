@@ -295,6 +295,10 @@
     <string name="app_icon_purple">アメジストパープル</string>
     <string name="app_icon_green">エメラルドグリーン</string>
     <string name="app_icon_red">ルビーレッド</string>
+    <string name="app_icon_orange">サンセットオレンジ</string>
+    <string name="app_icon_cyan">アクアシアン</string>
+    <string name="app_icon_gold">インペリアルゴールド</string>
+    <string name="app_icon_pink">ローズピンク</string>
     <string name="theme_accordion_title">テーマを選択</string>
     <string name="app_icon_accordion_title">アプリアイコンを選択</string>
     <string name="accent_color_accordion_title">アクセントカラー設定</string>
@@ -445,6 +449,10 @@
     <string name="settings_keywords_app_icon_purple">紫,パープル,バイオレット,アメジスト</string>
     <string name="settings_keywords_app_icon_green">緑,グリーン,エメラルド,ミント</string>
     <string name="settings_keywords_app_icon_red">赤,レッド,ルビー,クリムゾン</string>
+    <string name="settings_keywords_app_icon_orange">オレンジ,アンバー,サンセット,orange</string>
+    <string name="settings_keywords_app_icon_cyan">シアン,アクア,ターコイズ,水色,cyan</string>
+    <string name="settings_keywords_app_icon_gold">ゴールド,金,イエロー,gold</string>
+    <string name="settings_keywords_app_icon_pink">ピンク,ローズ,マゼンタ,pink</string>
     <string name="settings_keywords_units">単位,角度,三角関数,度数法,弧度法,変換</string>
     <string name="settings_keywords_angle_deg">deg,度,度数,度数法,360</string>
     <string name="settings_keywords_angle_rad">rad,ラジアン,弧度,弧度法,pi,2pi</string>

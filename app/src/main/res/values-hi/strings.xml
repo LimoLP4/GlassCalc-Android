@@ -295,6 +295,10 @@
     <string name="app_icon_purple">बैंगनी</string>
     <string name="app_icon_green">पन्ना हरा</string>
     <string name="app_icon_red">माणिक लाल</string>
+    <string name="app_icon_orange">सूर्यास्त नारंगी</string>
+    <string name="app_icon_cyan">एक्वा सियान</string>
+    <string name="app_icon_gold">शाही सुनहरा</string>
+    <string name="app_icon_pink">गुलाबी क्वार्ट्ज़</string>
     <string name="theme_accordion_title">थीम चुनें</string>
     <string name="app_icon_accordion_title">ऐप आइकन चुनें</string>
     <string name="accent_color_accordion_title">कस्टम एक्सेंट रंग</string>
@@ -445,6 +449,10 @@
     <string name="settings_keywords_app_icon_purple">बैंगनी,जामुनी,purple</string>
     <string name="settings_keywords_app_icon_green">हरा,पन्ना,green</string>
     <string name="settings_keywords_app_icon_red">लाल,माणिक,red</string>
+    <string name="settings_keywords_app_icon_orange">नारंगी,केसरिया,orange</string>
+    <string name="settings_keywords_app_icon_cyan">सियान,फ़िरोज़ी,cyan</string>
+    <string name="settings_keywords_app_icon_gold">सुनहरा,सोना,पीला,gold</string>
+    <string name="settings_keywords_app_icon_pink">गुलाबी,मैजेंटा,pink</string>
     <string name="settings_keywords_units">इकाइयाँ,कोण,त्रिकोणमिति,रूपांतरण</string>
     <string name="settings_keywords_angle_deg">deg,डिग्री,अंश,360</string>
     <string name="settings_keywords_angle_rad">rad,रेडियन,pi,2pi</string>

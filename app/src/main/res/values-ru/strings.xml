@@ -295,6 +295,10 @@
     <string name="app_icon_purple">Аметистовый фиолетовый</string>
     <string name="app_icon_green">Изумрудный зелёный</string>
     <string name="app_icon_red">Рубиновый красный</string>
+    <string name="app_icon_orange">Янтарный оранжевый</string>
+    <string name="app_icon_cyan">Аквамариновый циан</string>
+    <string name="app_icon_gold">Имперское золото</string>
+    <string name="app_icon_pink">Розовый кварц</string>
     <string name="theme_accordion_title">Выберите тему</string>
     <string name="app_icon_accordion_title">Выберите значок приложения</string>
     <string name="accent_color_accordion_title">Настройка цвета акцента</string>
@@ -445,6 +449,10 @@
     <string name="settings_keywords_app_icon_purple">фиолетовый,лиловый,аметист,purple</string>
     <string name="settings_keywords_app_icon_green">зелёный,изумруд,мята,green</string>
     <string name="settings_keywords_app_icon_red">красный,рубин,алый,red</string>
+    <string name="settings_keywords_app_icon_orange">оранжевый,янтарный,коралл,orange</string>
+    <string name="settings_keywords_app_icon_cyan">бирюзовый,циан,аквамарин,cyan</string>
+    <string name="settings_keywords_app_icon_gold">золотой,золото,жёлтый,gold</string>
+    <string name="settings_keywords_app_icon_pink">розовый,маджента,кварц,pink</string>
     <string name="settings_keywords_units">единицы,угол,углы,тригонометрия,конвертация</string>
     <string name="settings_keywords_angle_deg">deg,градус,градусы,360</string>
     <string name="settings_keywords_angle_rad">rad,радиан,радианы,pi,2pi</string>

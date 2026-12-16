@@ -295,6 +295,10 @@
     <string name="app_icon_purple">Amethyst Purple</string>
     <string name="app_icon_green">Emerald Green</string>
     <string name="app_icon_red">Ruby Red</string>
+    <string name="app_icon_orange">Sunset Orange</string>
+    <string name="app_icon_cyan">Aqua Cyan</string>
+    <string name="app_icon_gold">Imperial Gold</string>
+    <string name="app_icon_pink">Rose Pink</string>
     <string name="theme_accordion_title">Select Theme</string>
     <string name="app_icon_accordion_title">Select App Icon</string>
     <string name="accent_color_accordion_title">Custom Accent Color</string>
@@ -445,6 +449,10 @@
     <string name="settings_keywords_app_icon_purple">purple,violet,amethyst,lavender</string>
     <string name="settings_keywords_app_icon_green">green,emerald,mint</string>
     <string name="settings_keywords_app_icon_red">red,ruby,crimson,rose</string>
+    <string name="settings_keywords_app_icon_orange">orange,sunset,amber,coral</string>
+    <string name="settings_keywords_app_icon_cyan">cyan,aqua,teal,turquoise</string>
+    <string name="settings_keywords_app_icon_gold">gold,imperial,yellow,amber</string>
+    <string name="settings_keywords_app_icon_pink">pink,rose,magenta,blossom</string>
     <string name="settings_keywords_units">units,angle,angles,trigonometry,conversion</string>
     <string name="settings_keywords_angle_deg">deg,degree,degrees,360</string>
     <string name="settings_keywords_angle_rad">rad,radian,radians,pi,2pi</string>

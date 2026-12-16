@@ -295,6 +295,10 @@
     <string name="app_icon_purple">Doq \'ej SuD (Purple)</string>
     <string name="app_icon_green">SuD (Green)</string>
     <string name="app_icon_red">Doq (Red)</string>
+    <string name="app_icon_orange">Doq \'ej SuD (Orange)</string>
+    <string name="app_icon_cyan">SuD \'ej wov (Cyan)</string>
+    <string name="app_icon_gold">qol\'om (Gold)</string>
+    <string name="app_icon_pink">DoqHom (Pink)</string>
     <string name="theme_accordion_title">jIH wIv</string>
     <string name="app_icon_accordion_title">De\'wI\' per wIv</string>
     <string name="accent_color_accordion_title">nguv pIm wIv</string>
@@ -445,6 +449,10 @@
     <string name="settings_keywords_app_icon_purple">purple,amethyst</string>
     <string name="settings_keywords_app_icon_green">sud,green</string>
     <string name="settings_keywords_app_icon_red">doq,red</string>
+    <string name="settings_keywords_app_icon_orange">orange,amber</string>
+    <string name="settings_keywords_app_icon_cyan">cyan,aqua,sud</string>
+    <string name="settings_keywords_app_icon_gold">gold,qolom</string>
+    <string name="settings_keywords_app_icon_pink">pink,rose,doqhom</string>
     <string name="settings_keywords_units">juvmeh,tajwi\',gho,patmey,units</string>
     <string name="settings_keywords_angle_deg">deg,grad,degree,360</string>
     <string name="settings_keywords_angle_rad">rad,radian,pi,2pi</string>

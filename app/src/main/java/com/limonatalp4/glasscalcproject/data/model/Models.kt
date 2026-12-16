@@ -106,6 +106,34 @@ enum class AppIconOption(
         iconResId = R.mipmap.ic_launcher_red,
         foregroundResId = R.drawable.ic_launcher_foreground_red,
         backgroundResId = R.drawable.ic_launcher_background_red
+    ),
+    ORANGE(
+        aliasClassName = "com.limonatalp4.glasscalcproject.MainActivityOrange",
+        labelResId = R.string.app_icon_orange,
+        iconResId = R.mipmap.ic_launcher_orange,
+        foregroundResId = R.drawable.ic_launcher_foreground_orange,
+        backgroundResId = R.drawable.ic_launcher_background_orange
+    ),
+    CYAN(
+        aliasClassName = "com.limonatalp4.glasscalcproject.MainActivityCyan",
+        labelResId = R.string.app_icon_cyan,
+        iconResId = R.mipmap.ic_launcher_cyan,
+        foregroundResId = R.drawable.ic_launcher_foreground_cyan,
+        backgroundResId = R.drawable.ic_launcher_background_cyan
+    ),
+    GOLD(
+        aliasClassName = "com.limonatalp4.glasscalcproject.MainActivityGold",
+        labelResId = R.string.app_icon_gold,
+        iconResId = R.mipmap.ic_launcher_gold,
+        foregroundResId = R.drawable.ic_launcher_foreground_gold,
+        backgroundResId = R.drawable.ic_launcher_background_gold
+    ),
+    PINK(
+        aliasClassName = "com.limonatalp4.glasscalcproject.MainActivityPink",
+        labelResId = R.string.app_icon_pink,
+        iconResId = R.mipmap.ic_launcher_pink,
+        foregroundResId = R.drawable.ic_launcher_foreground_pink,
+        backgroundResId = R.drawable.ic_launcher_background_pink
     )
 }
 

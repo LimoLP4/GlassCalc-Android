@@ -268,6 +268,10 @@ fun rememberSettingsSearchVisibility(
     val appIconKwPurple = stringResource(R.string.settings_keywords_app_icon_purple)
     val appIconKwGreen = stringResource(R.string.settings_keywords_app_icon_green)
     val appIconKwRed = stringResource(R.string.settings_keywords_app_icon_red)
+    val appIconKwOrange = stringResource(R.string.settings_keywords_app_icon_orange)
+    val appIconKwCyan = stringResource(R.string.settings_keywords_app_icon_cyan)
+    val appIconKwGold = stringResource(R.string.settings_keywords_app_icon_gold)
+    val appIconKwPink = stringResource(R.string.settings_keywords_app_icon_pink)
 
     val scoredAppIcons = AppIconOption.entries.mapIndexedNotNull { index, iconOption ->
         val label = stringResource(iconOption.labelResId)
@@ -284,6 +288,10 @@ fun rememberSettingsSearchVisibility(
             AppIconOption.PURPLE -> appIconKwPurple
             AppIconOption.GREEN -> appIconKwGreen
             AppIconOption.RED -> appIconKwRed
+            AppIconOption.ORANGE -> appIconKwOrange
+            AppIconOption.CYAN -> appIconKwCyan
+            AppIconOption.GOLD -> appIconKwGold
+            AppIconOption.PINK -> appIconKwPink
         }
         val score = scoreSettingsEntry(
             tokens = tokens,

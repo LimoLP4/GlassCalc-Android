@@ -295,6 +295,10 @@
     <string name="app_icon_purple">Roxo Ametista</string>
     <string name="app_icon_green">Verde Esmeralda</string>
     <string name="app_icon_red">Vermelho Rubi</string>
+    <string name="app_icon_orange">Laranja Âmbar</string>
+    <string name="app_icon_cyan">Ciano Água-Marinha</string>
+    <string name="app_icon_gold">Ouro Imperial</string>
+    <string name="app_icon_pink">Rosa Quartzo</string>
     <string name="theme_accordion_title">Selecionar tema</string>
     <string name="app_icon_accordion_title">Selecionar ícone do app</string>
     <string name="accent_color_accordion_title">Cor de destaque personalizada</string>
@@ -445,6 +449,10 @@
     <string name="settings_keywords_app_icon_purple">roxo,violeta,ametista,lilás</string>
     <string name="settings_keywords_app_icon_green">verde,esmeralda,menta</string>
     <string name="settings_keywords_app_icon_red">vermelho,rubi,carmesim</string>
+    <string name="settings_keywords_app_icon_orange">laranja,âmbar,coral,orange</string>
+    <string name="settings_keywords_app_icon_cyan">ciano,turquesa,água-marinha,cyan</string>
+    <string name="settings_keywords_app_icon_gold">ouro,dourado,amarelo,gold</string>
+    <string name="settings_keywords_app_icon_pink">rosa,magenta,quartzo,pink</string>
     <string name="settings_keywords_units">unidades,ângulo,ângulos,trigonometria,conversão</string>
     <string name="settings_keywords_angle_deg">deg,grau,graus,360</string>
     <string name="settings_keywords_angle_rad">rad,radiano,radianos,pi,2pi</string>

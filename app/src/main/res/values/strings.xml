@@ -295,6 +295,10 @@
     <string name="app_icon_purple">Amethyst-Lila</string>
     <string name="app_icon_green">Smaragdgrün</string>
     <string name="app_icon_red">Rubinrot</string>
+    <string name="app_icon_orange">Bernstein-Orange</string>
+    <string name="app_icon_cyan">Aquamarin-Türkis</string>
+    <string name="app_icon_gold">Sonnengold</string>
+    <string name="app_icon_pink">Rosenquarz-Pink</string>
     <string name="theme_accordion_title">Theme auswählen</string>
     <string name="app_icon_accordion_title">App-Icon auswählen</string>
     <string name="accent_color_accordion_title">Akzentfarbe anpassen</string>
@@ -445,6 +449,10 @@
     <string name="settings_keywords_app_icon_purple">lila,violett,amethyst,purple,lavender</string>
     <string name="settings_keywords_app_icon_green">grün,smaragd,smaragdgrün,green,mint</string>
     <string name="settings_keywords_app_icon_red">rot,rubin,rubinrot,red,crimson</string>
+    <string name="settings_keywords_app_icon_orange">orange,bernstein,amber,sunset,koralle</string>
+    <string name="settings_keywords_app_icon_cyan">türkis,cyan,aquamarin,aqua,teal</string>
+    <string name="settings_keywords_app_icon_gold">gold,sonnengold,gelb,amber,yellow</string>
+    <string name="settings_keywords_app_icon_pink">pink,rosa,rosenquarz,magenta,rose</string>
     <string name="settings_keywords_units">einheiten,winkel,winkelmodus,trigonometrie,umrechnung</string>
     <string name="settings_keywords_angle_deg">grad,deg,degree,degrees,360,altgrad</string>
     <string name="settings_keywords_angle_rad">bogenmaß,rad,radian,radians,pi,2pi</string>

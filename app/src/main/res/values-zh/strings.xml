@@ -295,6 +295,10 @@
     <string name="app_icon_purple">紫水晶</string>
     <string name="app_icon_green">祖母绿</string>
     <string name="app_icon_red">红宝石</string>
+    <string name="app_icon_orange">琥珀橙</string>
+    <string name="app_icon_cyan">海蓝青</string>
+    <string name="app_icon_gold">帝王金</string>
+    <string name="app_icon_pink">蔷薇粉</string>
     <string name="theme_accordion_title">选择主题</string>
     <string name="app_icon_accordion_title">选择应用图标</string>
     <string name="accent_color_accordion_title">自定义强调色</string>
@@ -445,6 +449,10 @@
     <string name="settings_keywords_app_icon_purple">紫色,紫水晶,紫罗兰,purple</string>
     <string name="settings_keywords_app_icon_green">绿色,祖母绿,薄荷绿,green</string>
     <string name="settings_keywords_app_icon_red">红色,红宝石,深红,red</string>
+    <string name="settings_keywords_app_icon_orange">橙色,琥珀橙,橘色,orange</string>
+    <string name="settings_keywords_app_icon_cyan">青色,海蓝,水蓝,cyan</string>
+    <string name="settings_keywords_app_icon_gold">金色,帝王金,黄色,gold</string>
+    <string name="settings_keywords_app_icon_pink">粉色,蔷薇粉,玫瑰粉,pink</string>
     <string name="settings_keywords_units">单位,角度,三角函数,角度制,弧度制,转换</string>
     <string name="settings_keywords_angle_deg">deg,度,角度,角度制,360</string>
     <string name="settings_keywords_angle_rad">rad,弧度,弧度制,pi,2pi</string>

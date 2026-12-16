@@ -295,6 +295,10 @@
     <string name="app_icon_purple">Violet améthyste</string>
     <string name="app_icon_green">Vert émeraude</string>
     <string name="app_icon_red">Rouge rubis</string>
+    <string name="app_icon_orange">Orange ambre</string>
+    <string name="app_icon_cyan">Cyan aigue-marine</string>
+    <string name="app_icon_gold">Or impérial</string>
+    <string name="app_icon_pink">Rose quartz</string>
     <string name="theme_accordion_title">Choisir le thème</string>
     <string name="app_icon_accordion_title">Choisir l\'icône de l\'app</string>
     <string name="accent_color_accordion_title">Couleur d\'accentuation</string>
@@ -445,6 +449,10 @@
     <string name="settings_keywords_app_icon_purple">violet,améthyste,pourpre</string>
     <string name="settings_keywords_app_icon_green">vert,émeraude,menthe</string>
     <string name="settings_keywords_app_icon_red">rouge,rubis,carmin</string>
+    <string name="settings_keywords_app_icon_orange">orange,ambre,corail</string>
+    <string name="settings_keywords_app_icon_cyan">cyan,turquoise,aigue-marine</string>
+    <string name="settings_keywords_app_icon_gold">or,doré,jaune,gold</string>
+    <string name="settings_keywords_app_icon_pink">rose,magenta,quartz,pink</string>
     <string name="settings_keywords_units">unités,angle,angles,trigonométrie,conversion</string>
     <string name="settings_keywords_angle_deg">deg,degré,degrés,360</string>
     <string name="settings_keywords_angle_rad">rad,radian,radians,pi,2pi</string>
