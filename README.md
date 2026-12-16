@@ -16,7 +16,7 @@ Here is a comprehensive overview of all features included in GlassCalc, categori
 *   **Scientific Mode (SCI):** Toggleable scientific keypad including trigonometry, inverse functions, logarithms, roots, powers, and physical constants.
 *   **Interactive Graphing:** Plot mathematical functions dynamically with a responsive coordinate system.
 
-### 🔄 Intermediate Updates (v1.2.0 - v1.4.0)
+### 🔄 Intermediate Updates (v1.2.0 - v1.4.1)
 *   **Developer Options (v1.2.0):** Built-in debug menu for testing API levels, layout sizes, and cache management.
 *   **Unit Conversion (v1.2.0):** Seamlessly convert between Metric and US/Imperial units.
 *   **Information & Licensing Hub (v1.2.0):** View the GitHub repository, app license, and third-party licenses.
@@ -51,7 +51,8 @@ Here is a comprehensive overview of all features included in GlassCalc, categori
 *   **Custom Accent Colors & Consistency (v1.3.7):** Introduced custom accent color selection via color palette and Hex code (exclusive to non-Material You themes). Fixed hardcoded text colors in number buttons and headers. Improved input performance (no more dropped keys during fast typing) and restored the cursor. Refined accordion layouts in the Info tab and updated all interactive icons (X, keyboard, copy, etc.) to respect the dynamic accent color.
 *   **Currency Converter, Widgets & Adaptive Layout (v1.3.8):** Added a live Currency Converter (Frankfurter API v2) with offline caching. Integrated a Quick Settings Tile (in Developer Options) to launch the app from the status bar. Introduced intelligent accent color contrast (auto-adjusts text color based on color luminance for readability). Overhauled the landscape/tablet layout (vertically centered display, side-by-side SCI keypad, and keyboard overlay instead of resizing). Fixed remaining hardcoded white text and border inconsistencies across the app.
 *   **Inverted UI, Widgets & Final Polish (v1.3.9):** Introduced a new inverted button color scheme for function/operator keys (full accent background, contrasting text). Fixed and fully implemented the Jetpack Glance home screen widgets. Moved the Quick Settings Tile option to the Design tab. Unified all primary action buttons (Import, Use in Calculator, Add Tile). Removed the last hardcoded white texts and localized all button labels in all 10 languages.
-*   **Security Hardening & Widget Fixes (v1.4.0) (Latest):** Closed critical vulnerabilities from a security audit (Graph DoS protection, operator hardening, exported MainActivity fix, safe signing check). Completely rewrote the Glance widget for proportional scaling. Upgraded to Gradle 9.9.3 and ensured the display result respects the custom accent color.
+*   **Security Hardening & Widget Fixes (v1.4.0):** Closed critical vulnerabilities from a security audit (Graph DoS protection, operator hardening, exported MainActivity fix, safe signing check). Completely rewrote the Glance widget for proportional scaling. Upgraded to Gradle 9.9.3 and ensured the display result respects the custom accent color.
+*   **Personalization & Performance (v1.4.1) (Latest):** Added automatic Performance Profiles (LOW/MID/HIGH) interacting with the simulated API level, custom font import (TTF/OTF), SQLCipher-encrypted Room history database, APK integrity check, warm-start optimization, currency widget with configurable live updates, Google Assistant voice support, Copy-on-Equals developer option, TalkBack optimization, parallax/micro-animations, "Legal Notices" accordion, additional app icon color variants, and final security audit fixes (MD5→SHA-256, ProGuard cleanup, Frankfurter API v2).
 
 ## 🌍 Localization / Sprache
 
