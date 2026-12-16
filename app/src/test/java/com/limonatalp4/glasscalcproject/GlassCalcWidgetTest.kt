@@ -890,4 +890,236 @@ class GlassCalcWidgetTest {
             com.limonatalp4.glasscalcproject.data.remote.FrankfurterApiService.BASE_URL
         )
     }
+
+    @Test
+    fun currencyWidgetProviderInfoConfiguresPreviewLayoutAndPreviewImage() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val pm = context.packageManager
+        val component = ComponentName(context, com.limonatalp4.glasscalcproject.widget.CurrencyWidgetReceiver::class.java)
+        val receiverInfo = pm.getReceiverInfo(
+            component,
+            android.content.pm.PackageManager.GET_META_DATA
+        )
+        val providerResId = receiverInfo.metaData?.getInt(AppWidgetManager.META_DATA_APPWIDGET_PROVIDER) ?: 0
+        assertEquals(R.xml.currency_widget_info, providerResId)
+
+        var initialLayoutResId = 0
+        var previewImageResId = 0
+        var previewLayoutResId = 0
+        context.resources.getXml(providerResId).use { parser ->
+            var eventType = parser.eventType
+            while (eventType != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+                if (eventType == org.xmlpull.v1.XmlPullParser.START_TAG && parser.name == "appwidget-provider") {
+                    initialLayoutResId = parser.getAttributeResourceValue(
+                        "http://schemas.android.com/apk/res/android",
+                        "initialLayout",
+                        0
+                    )
+                    previewImageResId = parser.getAttributeResourceValue(
+                        "http://schemas.android.com/apk/res/android",
+                        "previewImage",
+                        0
+                    )
+                    previewLayoutResId = parser.getAttributeResourceValue(
+                        "http://schemas.android.com/apk/res/android",
+                        "previewLayout",
+                        0
+                    )
+                    break
+                }
+                eventType = parser.next()
+            }
+        }
+        assertEquals(R.layout.widget_currency_initial_layout, initialLayoutResId)
+        assertEquals(R.drawable.widget_currency_preview, previewImageResId)
+        assertEquals(R.layout.widget_currency_preview_layout, previewLayoutResId)
+
+        val previewView = android.view.LayoutInflater.from(context)
+            .inflate(R.layout.widget_currency_preview_layout, null)
+        assertNotNull(previewView)
+        val collectedTexts = mutableListOf<String>()
+        fun collectTexts(v: android.view.View) {
+            if (v is android.widget.TextView) {
+                collectedTexts.add(v.text.toString())
+            } else if (v is android.view.ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    collectTexts(v.getChildAt(i))
+                }
+            }
+        }
+        collectTexts(previewView)
+        assertTrue(collectedTexts.any { it.contains("EUR") })
+        assertTrue(collectedTexts.any { it.contains("USD") })
+        assertTrue(collectedTexts.contains("DEL"))
+        assertTrue(collectedTexts.contains("C"))
+        assertTrue(collectedTexts.contains("00"))
+    }
+
+    @OptIn(androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi::class)
+    @Test
+    fun currencyWidgetScales4x4CircularButtonsWithLiquidGlassContainerAcrossAllSizes() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val themeStyle = resolveWidgetThemeStyle(
+            context = context,
+            settings = WidgetAppSettings(savedTheme = AppTheme.STANDARD_DARK),
+            powerSaveOverride = false,
+            systemDarkOverride = true
+        )
+        val highEndProfile = com.limonatalp4.glasscalcproject.performance.PerformanceManager.resolveProfile(
+            hardwareTier = com.limonatalp4.glasscalcproject.data.model.PerformanceTier.HIGH_END,
+            isManualOverride = true,
+            manualTier = com.limonatalp4.glasscalcproject.data.model.PerformanceTier.HIGH_END,
+            effectiveApiLevel = 35
+        )
+
+        com.limonatalp4.glasscalcproject.widget.CurrencyWidget.RESPONSIVE_TARGET_SIZES.forEach { dpSize ->
+            val spec = com.limonatalp4.glasscalcproject.widget.resolveScaledCurrencyWidgetSpec(dpSize)
+            assertEquals(spec.buttonSize.value / 2f, spec.buttonCornerRadius.value, 0.01f)
+
+            val remoteViews = androidx.glance.appwidget.GlanceRemoteViews().compose(
+                context = context,
+                size = dpSize
+            ) {
+                androidx.glance.GlanceTheme(colors = themeStyle.colorProviders!!) {
+                    com.limonatalp4.glasscalcproject.widget.CurrencyWidgetRoot(
+                        context = context,
+                        sourceCurrency = "EUR",
+                        targetCurrency = "USD",
+                        sourceAmount = "100",
+                        targetAmount = "107,59",
+                        activeField = com.limonatalp4.glasscalcproject.widget.CurrencyWidget.FIELD_SOURCE,
+                        rateInfo = "1 EUR = 1,0759 USD",
+                        isOffline = false,
+                        isError = false,
+                        themeStyle = themeStyle,
+                        performanceProfile = highEndProfile
+                    )
+                }
+            }.remoteViews
+
+            val density = context.resources.displayMetrics.density
+            val widthPx = (dpSize.width.value * density).toInt()
+            val heightPx = (dpSize.height.value * density).toInt()
+            val expectedButtonSizePx = kotlin.math.round(spec.buttonSize.value * density).toInt()
+
+            val host = android.widget.FrameLayout(context)
+            val view = remoteViews.apply(context, host)
+            view.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(widthPx, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(heightPx, android.view.View.MeasureSpec.EXACTLY)
+            )
+            view.layout(0, 0, widthPx, heightPx)
+
+            // Collect 4 keypad rows (each row has 4 keys + 3 spacers = 7 children)
+            val keypadRows = mutableListOf<List<android.view.View>>()
+            fun collectKeypadRows(v: android.view.View) {
+                if (v is android.widget.LinearLayout &&
+                    v.orientation == android.widget.LinearLayout.HORIZONTAL &&
+                    v.childCount == 7
+                ) {
+                    val keyViews = (0 until v.childCount)
+                        .map { v.getChildAt(it) }
+                        .filterIndexed { index, _ -> index % 2 == 0 }
+                    keypadRows.add(keyViews)
+                }
+                if (v is android.view.ViewGroup) {
+                    for (i in 0 until v.childCount) {
+                        collectKeypadRows(v.getChildAt(i))
+                    }
+                }
+            }
+            collectKeypadRows(view)
+
+            assertEquals("Expected 4x4 grid (4 rows) for $dpSize", 4, keypadRows.size)
+            keypadRows.forEachIndexed { rowIndex, rowKeys ->
+                assertEquals(4, rowKeys.size)
+                rowKeys.forEachIndexed { colIndex, keyView ->
+                    assertTrue(
+                        "Row $rowIndex col $colIndex width (${keyView.width}) must match $expectedButtonSizePx for $dpSize",
+                        kotlin.math.abs(keyView.width - expectedButtonSizePx) <= 1
+                    )
+                    assertEquals(
+                        "Circular button at ($rowIndex,$colIndex) must be 1:1 square for $dpSize",
+                        keyView.width,
+                        keyView.height
+                    )
+                }
+            }
+
+            val bottomLabels = keypadRows.last().take(3).map { findFirstTextView(it)?.text?.toString() }
+            assertEquals(listOf("0", ",", "00"), bottomLabels)
+        }
+    }
+
+    @Test
+    fun currencyWidgetRespectsPerformanceProfilesForThrottlingAndSurfaceComplexity() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val darkTheme = resolveWidgetThemeStyle(
+            context = context,
+            settings = WidgetAppSettings(savedTheme = AppTheme.STANDARD_DARK),
+            powerSaveOverride = false,
+            systemDarkOverride = true
+        )
+        val lowEndProfile = com.limonatalp4.glasscalcproject.performance.PerformanceManager.resolveProfile(
+            hardwareTier = com.limonatalp4.glasscalcproject.data.model.PerformanceTier.LOW_END,
+            isManualOverride = true,
+            manualTier = com.limonatalp4.glasscalcproject.data.model.PerformanceTier.LOW_END,
+            effectiveApiLevel = 35
+        )
+        val highEndProfile = com.limonatalp4.glasscalcproject.performance.PerformanceManager.resolveProfile(
+            hardwareTier = com.limonatalp4.glasscalcproject.data.model.PerformanceTier.HIGH_END,
+            isManualOverride = true,
+            manualTier = com.limonatalp4.glasscalcproject.data.model.PerformanceTier.HIGH_END,
+            effectiveApiLevel = 35
+        )
+
+        assertTrue(com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy.shouldSimplifyGlass(lowEndProfile))
+        assertFalse(com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy.shouldSimplifyGlass(highEndProfile))
+        assertEquals(
+            R.drawable.widget_currency_glass_bg_low_end_dark,
+            com.limonatalp4.glasscalcproject.widget.resolveCurrencyContainerBackgroundResId(darkTheme, lowEndProfile)
+        )
+        assertEquals(
+            R.drawable.widget_currency_glass_bg_dark,
+            com.limonatalp4.glasscalcproject.widget.resolveCurrencyContainerBackgroundResId(darkTheme, highEndProfile)
+        )
+
+        assertEquals(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy.LOW_END_PASSIVE_UPDATE_COOLDOWN_MS,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy.minPassiveUpdateCooldownMs(lowEndProfile)
+        )
+        assertEquals(
+            12,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy.minBackgroundSyncHours(lowEndProfile, 1)
+        )
+        assertEquals(
+            1,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy.minBackgroundSyncHours(highEndProfile, 1)
+        )
+
+        com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy.resetCooldownForTest()
+        assertFalse(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy
+                .shouldSkipPassiveUpdate(lowEndProfile, nowMs = 1_000_000L, force = false)
+        )
+        assertTrue(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy
+                .shouldSkipPassiveUpdate(lowEndProfile, nowMs = 1_010_000L, force = false)
+        )
+        assertFalse(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy
+                .shouldSkipPassiveUpdate(lowEndProfile, nowMs = 1_010_000L, force = true)
+        )
+        assertFalse(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy
+                .shouldSkipPassiveUpdate(lowEndProfile, nowMs = 1_080_000L, force = false)
+        )
+        assertFalse(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy
+                .shouldSkipPassiveUpdate(highEndProfile, nowMs = 1_080_005L, force = false)
+        )
+
+        assertEquals("0", com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.applyKeypadToken("0", "00"))
+        assertEquals("100", com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.applyKeypadToken("1", "00"))
+    }
 }

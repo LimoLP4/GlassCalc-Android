@@ -3,11 +3,16 @@ package com.limonatalp4.glasscalcproject.worker
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
+import com.limonatalp4.glasscalcproject.data.preferences.WidgetAppSettings
 import com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository
 import com.limonatalp4.glasscalcproject.security.ApkIntegrityChecker
 import com.limonatalp4.glasscalcproject.widget.CurrencyWidget
+import com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 class CurrencySyncWorker(
     appContext: Context,
@@ -21,6 +26,27 @@ class CurrencySyncWorker(
                 return Result.failure()
             }
             val preferences = GlassCalcPreferences(applicationContext)
+            val settings = runCatching {
+                withTimeoutOrNull(1000L) {
+                    preferences.widgetAppSettingsFlow.first()
+                }
+            }.getOrNull() ?: WidgetAppSettings()
+            val profile = CurrencyWidgetPerformancePolicy.resolveProfile(applicationContext, settings)
+
+            if (profile.effectiveTier == PerformanceTier.LOW_END || profile.isForcedLowEndByApi) {
+                val cached = runCatching {
+                    withTimeoutOrNull(1000L) {
+                        preferences.cachedCurrencyRatesFlow.first()
+                    }
+                }.getOrNull()
+                if (cached != null && cached.rates.isNotEmpty()) {
+                    val ageMs = System.currentTimeMillis() - cached.fetchedAtMillis
+                    if (ageMs in 0L until CurrencyWidgetPerformancePolicy.LOW_END_CACHE_FRESH_MS) {
+                        return Result.success()
+                    }
+                }
+            }
+
             val repository = CurrencyRepository(
                 context = applicationContext,
                 preferences = preferences,
@@ -29,7 +55,7 @@ class CurrencySyncWorker(
             repository.loadRatesIfNeeded(forceRefresh = true)
             val state = repository.ratesState.value
             if (state.hasRates) {
-                CurrencyWidget.requestUpdateAll(applicationContext)
+                CurrencyWidget.requestUpdateAll(applicationContext, force = false)
                 Result.success()
             } else if (state.hasError) {
                 Result.retry()

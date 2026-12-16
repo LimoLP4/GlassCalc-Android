@@ -247,13 +247,25 @@ class GlassCalcPreferences(private val context: Context) {
         } else {
             rawLang
         }
+        val rawTier = prefs[PreferencesKeys.PERFORMANCE_MANUAL_TIER]
+        val manualTier = if (rawTier != null) {
+            try {
+                PerformanceTier.valueOf(rawTier)
+            } catch (_: Exception) {
+                null
+            }
+        } else {
+            null
+        }
         WidgetAppSettings(
             savedTheme = savedTheme,
             customAccentColorArgb = prefs[PreferencesKeys.CUSTOM_ACCENT_COLOR],
             simulatedApiEnabled = prefs[PreferencesKeys.SIMULATED_API_ENABLED] ?: false,
             simulatedApiLevel = prefs[PreferencesKeys.SIMULATED_API_LEVEL] ?: 30,
             languageTag = language,
-            angleMode = angleMode
+            angleMode = angleMode,
+            performanceOverrideEnabled = prefs[PreferencesKeys.PERFORMANCE_OVERRIDE_ENABLED] ?: false,
+            performanceManualTier = manualTier
         )
     }
 
@@ -717,5 +729,7 @@ data class WidgetAppSettings(
     val simulatedApiEnabled: Boolean = false,
     val simulatedApiLevel: Int = 30,
     val languageTag: String = "SYSTEM",
-    val angleMode: AngleMode = AngleMode.DEG
+    val angleMode: AngleMode = AngleMode.DEG,
+    val performanceOverrideEnabled: Boolean = false,
+    val performanceManualTier: PerformanceTier? = null
 )

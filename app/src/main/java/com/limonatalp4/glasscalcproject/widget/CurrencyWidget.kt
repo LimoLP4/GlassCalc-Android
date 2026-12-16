@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -46,7 +47,6 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
-import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
@@ -59,10 +59,14 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import com.limonatalp4.glasscalcproject.MainActivity
 import com.limonatalp4.glasscalcproject.R
+import com.limonatalp4.glasscalcproject.data.model.AppTheme
+import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import com.limonatalp4.glasscalcproject.data.preferences.CachedCurrencyRates
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.data.preferences.WidgetAppSettings
 import com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository
+import com.limonatalp4.glasscalcproject.performance.PerformanceManager
+import com.limonatalp4.glasscalcproject.performance.PerformanceProfileState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -72,6 +76,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
 class CurrencyWidget : GlanceAppWidget() {
@@ -117,6 +122,9 @@ class CurrencyWidget : GlanceAppWidget() {
             val themeStyle = remember(appContext, appSettings) {
                 resolveWidgetThemeStyle(appContext, appSettings)
             }
+            val performanceProfile = remember(appContext, appSettings) {
+                CurrencyWidgetPerformancePolicy.resolveProfile(appContext, appSettings)
+            }
 
             val cachedRateMap = cachedRates?.rates.orEmpty()
             val storedTargetAmount = widgetPrefs[KEY_TARGET_AMOUNT]
@@ -158,7 +166,8 @@ class CurrencyWidget : GlanceAppWidget() {
                         rateInfo = rateInfo,
                         isOffline = isOffline,
                         isError = isError,
-                        themeStyle = themeStyle
+                        themeStyle = themeStyle,
+                        performanceProfile = performanceProfile
                     )
                 }
             } else {
@@ -173,7 +182,8 @@ class CurrencyWidget : GlanceAppWidget() {
                         rateInfo = rateInfo,
                         isOffline = isOffline,
                         isError = isError,
-                        themeStyle = themeStyle
+                        themeStyle = themeStyle,
+                        performanceProfile = performanceProfile
                     )
                 }
             }
@@ -268,9 +278,14 @@ class CurrencyWidget : GlanceAppWidget() {
             }
         }
 
-        suspend fun updateAllWidgets(context: Context) {
+        suspend fun updateAllWidgets(context: Context, force: Boolean = true) {
             val appContext = context.applicationContext ?: context
             runCatching {
+                val settings = resolveWidgetActionSettings(appContext)
+                val profile = CurrencyWidgetPerformancePolicy.resolveProfile(appContext, settings)
+                if (CurrencyWidgetPerformancePolicy.shouldSkipPassiveUpdate(profile, force = force)) {
+                    return@runCatching
+                }
                 val validIds = getValidGlanceIds(appContext)
                 if (validIds.isEmpty()) return@runCatching
                 val widget = CurrencyWidget()
@@ -282,12 +297,115 @@ class CurrencyWidget : GlanceAppWidget() {
             }
         }
 
-        fun requestUpdateAll(context: Context) {
+        fun requestUpdateAll(context: Context, force: Boolean = true) {
             val appContext = context.applicationContext ?: context
             widgetUpdateScope.launch {
-                updateAllWidgets(appContext)
+                updateAllWidgets(appContext, force = force)
             }
         }
+    }
+}
+
+internal object CurrencyWidgetPerformancePolicy {
+    const val LOW_END_PASSIVE_UPDATE_COOLDOWN_MS = 60_000L
+    const val MID_RANGE_PASSIVE_UPDATE_COOLDOWN_MS = 15_000L
+    const val HIGH_END_PASSIVE_UPDATE_COOLDOWN_MS = 0L
+
+    const val LOW_END_CACHE_FRESH_MS = 6L * 60L * 60L * 1000L
+    const val MID_RANGE_CACHE_FRESH_MS = 2L * 60L * 60L * 1000L
+    const val HIGH_END_CACHE_FRESH_MS = 30L * 60L * 1000L
+
+    private val lastPassiveUpdateMillis = AtomicLong(0L)
+
+    fun resolveProfile(context: Context, settings: WidgetAppSettings): PerformanceProfileState {
+        val hardwareTier = PerformanceManager.detectHardwareTier(context)
+        val effectiveApi = if (settings.simulatedApiEnabled) {
+            settings.simulatedApiLevel
+        } else {
+            Build.VERSION.SDK_INT
+        }
+        return PerformanceManager.resolveProfile(
+            hardwareTier = hardwareTier,
+            isManualOverride = settings.performanceOverrideEnabled,
+            manualTier = settings.performanceManualTier ?: hardwareTier,
+            effectiveApiLevel = effectiveApi
+        )
+    }
+
+    fun minPassiveUpdateCooldownMs(profile: PerformanceProfileState): Long = when {
+        profile.effectiveTier == PerformanceTier.LOW_END || profile.isForcedLowEndByApi ->
+            LOW_END_PASSIVE_UPDATE_COOLDOWN_MS
+        profile.effectiveTier == PerformanceTier.MID_RANGE ->
+            MID_RANGE_PASSIVE_UPDATE_COOLDOWN_MS
+        else -> HIGH_END_PASSIVE_UPDATE_COOLDOWN_MS
+    }
+
+    fun minBackgroundSyncHours(profile: PerformanceProfileState, requestedHours: Int): Int {
+        val clamped = requestedHours.coerceIn(1, 24)
+        return when {
+            profile.effectiveTier == PerformanceTier.LOW_END || profile.isForcedLowEndByApi ->
+                clamped.coerceAtLeast(12)
+            profile.effectiveTier == PerformanceTier.MID_RANGE ->
+                clamped.coerceAtLeast(4)
+            else -> clamped
+        }
+    }
+
+    fun cacheFreshnessWindowMs(profile: PerformanceProfileState): Long = when {
+        profile.effectiveTier == PerformanceTier.LOW_END || profile.isForcedLowEndByApi ->
+            LOW_END_CACHE_FRESH_MS
+        profile.effectiveTier == PerformanceTier.MID_RANGE ->
+            MID_RANGE_CACHE_FRESH_MS
+        else -> HIGH_END_CACHE_FRESH_MS
+    }
+
+    fun shouldSimplifyGlass(profile: PerformanceProfileState): Boolean =
+        profile.effectiveTier == PerformanceTier.LOW_END || profile.isForcedLowEndByApi
+
+    fun shouldSkipPassiveUpdate(
+        profile: PerformanceProfileState,
+        nowMs: Long = System.currentTimeMillis(),
+        force: Boolean = false
+    ): Boolean {
+        if (force) {
+            lastPassiveUpdateMillis.set(nowMs)
+            return false
+        }
+        val cooldownMs = minPassiveUpdateCooldownMs(profile)
+        if (cooldownMs <= 0L) {
+            lastPassiveUpdateMillis.set(nowMs)
+            return false
+        }
+        val previous = lastPassiveUpdateMillis.get()
+        if (previous > 0L && (nowMs - previous) in 0L until cooldownMs) {
+            return true
+        }
+        lastPassiveUpdateMillis.set(nowMs)
+        return false
+    }
+
+    internal fun resetCooldownForTest() {
+        lastPassiveUpdateMillis.set(0L)
+    }
+}
+
+internal fun resolveCurrencyContainerBackgroundResId(
+    themeStyle: WidgetThemeStyle,
+    performanceProfile: PerformanceProfileState
+): Int {
+    if (CurrencyWidgetPerformancePolicy.shouldSimplifyGlass(performanceProfile)) {
+        return when (themeStyle.resolvedTheme) {
+            AppTheme.WHITE_MODE -> R.drawable.widget_currency_glass_bg_low_end_light
+            AppTheme.DARK_MODE -> R.drawable.widget_glass_bg_amoled
+            else -> R.drawable.widget_currency_glass_bg_low_end_dark
+        }
+    }
+    return when (themeStyle.resolvedTheme) {
+        AppTheme.STANDARD_DARK -> R.drawable.widget_currency_glass_bg_dark
+        AppTheme.AUTOMATIC -> R.drawable.widget_currency_glass_bg
+        AppTheme.MATERIAL_YOU,
+        AppTheme.WHITE_MODE,
+        AppTheme.DARK_MODE -> themeStyle.glassBackgroundResId
     }
 }
 
@@ -331,6 +449,13 @@ internal object CurrencyWidgetHelper {
                     base
                 } else {
                     "$base,"
+                }
+            }
+            "00" -> {
+                when {
+                    sanitized.isEmpty() || sanitized == "0" || sanitized == "—" -> "0"
+                    sanitized.length >= MAX_INPUT_LENGTH -> sanitized
+                    else -> (sanitized + "00").take(MAX_INPUT_LENGTH)
                 }
             }
             else -> {
@@ -385,13 +510,13 @@ internal object CurrencyWidgetHelper {
     }
 }
 
-private enum class CurrencyKeyKind {
+internal enum class CurrencyKeyKind {
     DIGIT,
     ACTION,
-    CONVERT_WIDE
+    CONVERT_ACTION
 }
 
-private data class ScaledCurrencyWidgetSpec(
+internal data class ScaledCurrencyWidgetSpec(
     val containerWidth: Dp,
     val containerHeight: Dp,
     val containerCornerRadius: Dp,
@@ -417,22 +542,21 @@ private data class ScaledCurrencyWidgetSpec(
     val amountFontSize: TextUnit,
     val sectionGap: Dp,
     val buttonSize: Dp,
-    val convertButtonWidth: Dp,
     val buttonCornerRadius: Dp,
     val buttonGap: Dp,
     val buttonFontSize: TextUnit,
-    val convertFontSize: TextUnit
+    val convertIconSize: Dp
 )
 
-private object CurrencyWidgetBaseGeometry {
+internal object CurrencyWidgetBaseGeometry {
     const val BASE_WIDTH = 212f
     const val BASE_HEIGHT = 330f
     const val PADDING_H = 11f
     const val PADDING_V = 10f
-    const val BUTTON_GAP = 6f
+    const val BUTTON_GAP = 7f
 }
 
-private fun resolveScaledCurrencyWidgetSpec(size: DpSize): ScaledCurrencyWidgetSpec {
+internal fun resolveScaledCurrencyWidgetSpec(size: DpSize): ScaledCurrencyWidgetSpec {
     val safeW = if (size.width.value.isFinite() && size.width > 0.dp) size.width.value else CurrencyWidgetBaseGeometry.BASE_WIDTH
     val safeH = if (size.height.value.isFinite() && size.height > 0.dp) size.height.value else CurrencyWidgetBaseGeometry.BASE_HEIGHT
 
@@ -448,14 +572,13 @@ private fun resolveScaledCurrencyWidgetSpec(size: DpSize): ScaledCurrencyWidgetS
     val contentWidthVal = containerWidthVal - (paddingHVal * 2f)
     val buttonGapVal = CurrencyWidgetBaseGeometry.BUTTON_GAP * scale
     val buttonSizeVal = (contentWidthVal - (buttonGapVal * 3f)) / 4f
-    val convertButtonWidthVal = (buttonSizeVal * 2f) + buttonGapVal
 
     val openIconSizeVal = (12f * scale).coerceAtLeast(8f)
     val openIconGapVal = 5f * scale
     val statusTextWidthVal = (contentWidthVal - openIconSizeVal - openIconGapVal).coerceAtLeast(32f)
 
     val cardPaddingHVal = 8f * scale
-    val badgeWidthVal = 52f * scale
+    val badgeWidthVal = 56f * scale
     val badgeGapVal = 6f * scale
     val amountTextWidthVal = (contentWidthVal - (cardPaddingHVal * 2f) - badgeWidthVal - badgeGapVal)
         .coerceAtLeast(24f)
@@ -473,29 +596,28 @@ private fun resolveScaledCurrencyWidgetSpec(size: DpSize): ScaledCurrencyWidgetS
         openIconGap = openIconGapVal.dp,
         statusTextWidth = statusTextWidthVal.dp,
         statusFontSize = (10f * scale).coerceAtLeast(7.5f).sp,
-        cardHeight = (40f * scale).dp,
-        cardCornerRadius = (14f * scale).dp,
+        cardHeight = (42f * scale).dp,
+        cardCornerRadius = (16f * scale).dp,
         cardPaddingHorizontal = cardPaddingHVal.dp,
-        cardGap = (4f * scale).dp,
+        cardGap = (5f * scale).dp,
         badgeWidth = badgeWidthVal.dp,
         badgeHeight = (26f * scale).dp,
         badgeCornerRadius = (13f * scale).dp,
         badgeGap = badgeGapVal.dp,
         amountTextWidth = amountTextWidthVal.dp,
         badgeFontSize = (11.5f * scale).coerceAtLeast(8.5f).sp,
-        amountFontSize = (16.5f * scale).coerceAtLeast(11f).sp,
-        sectionGap = (7f * scale).dp,
+        amountFontSize = (17f * scale).coerceAtLeast(11f).sp,
+        sectionGap = (8f * scale).dp,
         buttonSize = buttonSizeVal.dp,
-        convertButtonWidth = convertButtonWidthVal.dp,
         buttonCornerRadius = (buttonSizeVal / 2f).dp,
         buttonGap = buttonGapVal.dp,
-        buttonFontSize = (15f * scale).coerceAtLeast(9.5f).sp,
-        convertFontSize = (12.5f * scale).coerceAtLeast(9f).sp
+        buttonFontSize = (15.5f * scale).coerceAtLeast(9.5f).sp,
+        convertIconSize = (buttonSizeVal * 0.48f).coerceAtLeast(12f).dp
     )
 }
 
 @Composable
-private fun CurrencyWidgetRoot(
+internal fun CurrencyWidgetRoot(
     context: Context,
     sourceCurrency: String,
     targetCurrency: String,
@@ -505,11 +627,18 @@ private fun CurrencyWidgetRoot(
     rateInfo: String,
     isOffline: Boolean,
     isError: Boolean,
-    themeStyle: WidgetThemeStyle
+    themeStyle: WidgetThemeStyle,
+    performanceProfile: PerformanceProfileState = PerformanceManager.resolveProfile(
+        hardwareTier = PerformanceTier.HIGH_END,
+        isManualOverride = false,
+        manualTier = PerformanceTier.HIGH_END,
+        effectiveApiLevel = Build.VERSION.SDK_INT
+    )
 ) {
     val spec = resolveScaledCurrencyWidgetSpec(LocalSize.current)
     val colors = GlanceTheme.colors
     val openAppAction = actionStartActivity(CurrencyWidget.createOpenAppIntent(context))
+    val containerBgResId = resolveCurrencyContainerBackgroundResId(themeStyle, performanceProfile)
     val statusColor = when {
         isError -> colors.error
         isOffline -> colors.secondary
@@ -527,7 +656,7 @@ private fun CurrencyWidgetRoot(
                 .height(spec.containerHeight)
                 .appWidgetBackground()
                 .cornerRadius(spec.containerCornerRadius)
-                .background(ImageProvider(themeStyle.glassBackgroundResId))
+                .background(ImageProvider(containerBgResId))
                 .padding(horizontal = spec.paddingHorizontal, vertical = spec.paddingVertical),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -561,7 +690,6 @@ private fun CurrencyWidgetRoot(
             Spacer(modifier = GlanceModifier.height(spec.headerGap))
 
             CurrencyFieldRow(
-                context = context,
                 fieldIndex = CurrencyWidget.FIELD_SOURCE,
                 currencyCode = sourceCurrency,
                 amount = sourceAmount,
@@ -573,7 +701,6 @@ private fun CurrencyWidgetRoot(
             Spacer(modifier = GlanceModifier.height(spec.cardGap))
 
             CurrencyFieldRow(
-                context = context,
                 fieldIndex = CurrencyWidget.FIELD_TARGET,
                 currencyCode = targetCurrency,
                 amount = targetAmount,
@@ -595,7 +722,6 @@ private fun CurrencyWidgetRoot(
 
 @Composable
 private fun CurrencyFieldRow(
-    context: Context,
     fieldIndex: Int,
     currencyCode: String,
     amount: String,
@@ -610,7 +736,7 @@ private fun CurrencyFieldRow(
         themeStyle.numberKeyTintColor ?: colors.surfaceVariant
     }
     val badgeTextColor = if (isActive) colors.onPrimary else colors.primary
-    val amountTextColor = if (isActive) colors.primary else colors.onSurfaceVariant
+    val amountTextColor = if (isActive) colors.primary else colors.onSurface
 
     Row(
         modifier = GlanceModifier
@@ -627,7 +753,7 @@ private fun CurrencyFieldRow(
                 .height(spec.badgeHeight)
                 .cornerRadius(spec.badgeCornerRadius)
                 .background(
-                    imageProvider = ImageProvider(R.drawable.widget_button_bg),
+                    imageProvider = ImageProvider(R.drawable.widget_currency_badge_bg),
                     colorFilter = ColorFilter.tint(badgeBg)
                 )
                 .clickable(
@@ -705,7 +831,8 @@ private fun CurrencyKeypadGrid(
         listOf(
             Triple("0", "0", CurrencyKeyKind.DIGIT),
             Triple(",", ",", CurrencyKeyKind.DIGIT),
-            Triple(convertLabel, "CONVERT", CurrencyKeyKind.CONVERT_WIDE)
+            Triple("00", "00", CurrencyKeyKind.DIGIT),
+            Triple(convertLabel, "CONVERT", CurrencyKeyKind.CONVERT_ACTION)
         )
     )
 
@@ -759,10 +886,9 @@ private fun CurrencyKeypadButton(
         themeStyle.numberKeyTintColor ?: colors.surfaceVariant
     }
     val textColor = if (isAccent) colors.onPrimary else colors.primary
-    val width = if (kind == CurrencyKeyKind.CONVERT_WIDE) spec.convertButtonWidth else spec.buttonSize
     val fontSize = when {
-        kind == CurrencyKeyKind.CONVERT_WIDE -> spec.convertFontSize
-        label.length >= 2 -> (spec.buttonFontSize.value * 0.70f).coerceAtLeast(7.5f).sp
+        label.length >= 3 -> (spec.buttonFontSize.value * 0.62f).coerceAtLeast(7.5f).sp
+        label.length == 2 -> (spec.buttonFontSize.value * 0.74f).coerceAtLeast(8f).sp
         else -> spec.buttonFontSize
     }
 
@@ -776,8 +902,7 @@ private fun CurrencyKeypadButton(
 
     Box(
         modifier = GlanceModifier
-            .width(width)
-            .height(spec.buttonSize)
+            .size(spec.buttonSize)
             .cornerRadius(spec.buttonCornerRadius)
             .background(
                 imageProvider = ImageProvider(R.drawable.widget_button_bg),
@@ -786,16 +911,25 @@ private fun CurrencyKeypadButton(
             .clickable(action),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            style = TextStyle(
-                color = textColor,
-                fontSize = fontSize,
-                fontWeight = if (isAccent) FontWeight.Bold else FontWeight.Medium,
-                textAlign = TextAlign.Center
-            ),
-            maxLines = 1
-        )
+        if (kind == CurrencyKeyKind.CONVERT_ACTION) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_currency_convert),
+                contentDescription = label,
+                colorFilter = ColorFilter.tint(textColor),
+                modifier = GlanceModifier.size(spec.convertIconSize)
+            )
+        } else {
+            Text(
+                text = label,
+                style = TextStyle(
+                    color = textColor,
+                    fontSize = fontSize,
+                    fontWeight = if (isAccent) FontWeight.Bold else FontWeight.Medium,
+                    textAlign = TextAlign.Center
+                ),
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -1003,23 +1137,52 @@ class ConvertCurrencyAction : ActionCallback {
     ) {
         val appContext = context.applicationContext ?: context
         val settings = resolveWidgetActionSettings(appContext)
+        val profile = CurrencyWidgetPerformancePolicy.resolveProfile(appContext, settings)
         val localizedContext = createLocalizedWidgetContext(appContext, settings.languageTag)
         val preferences = GlassCalcPreferences(appContext)
-        val repository = CurrencyRepository(appContext, preferences)
+        val cachedRates = loadCachedRatesMap(appContext)
+        val cacheAgeMs = cachedRates?.let { System.currentTimeMillis() - it.fetchedAtMillis } ?: Long.MAX_VALUE
+        val cacheFreshWindowMs = CurrencyWidgetPerformancePolicy.cacheFreshnessWindowMs(profile)
 
         var forceRefresh = false
+        var hadError = false
         updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
-            forceRefresh = prefs[CurrencyWidget.KEY_IS_ERROR] ?: false
+            hadError = prefs[CurrencyWidget.KEY_IS_ERROR] ?: false
+            forceRefresh = hadError
             prefs.toMutablePreferences().apply {
-                this[CurrencyWidget.KEY_RATE_INFO] =
-                    localizedContext.getString(R.string.widget_currency_loading)
+                if (hadError || cachedRates == null || cacheAgeMs >= cacheFreshWindowMs) {
+                    this[CurrencyWidget.KEY_RATE_INFO] =
+                        localizedContext.getString(R.string.widget_currency_loading)
+                }
                 this[CurrencyWidget.KEY_IS_ERROR] = false
             }
         }
-        CurrencyWidget().update(appContext, glanceId)
 
-        repository.loadRatesIfNeeded(forceRefresh = forceRefresh)
-        val state = repository.ratesState.value
+        val canUseFreshCacheWithoutFetch = !hadError &&
+            cachedRates != null &&
+            cachedRates.rates.isNotEmpty() &&
+            cacheAgeMs in 0L until cacheFreshWindowMs
+
+        val resolvedRates: Map<String, Double>
+        val isOfflineFallback: Boolean
+        val rateDate: String
+        val hasRates: Boolean
+
+        if (canUseFreshCacheWithoutFetch) {
+            resolvedRates = cachedRates!!.rates
+            isOfflineFallback = false
+            rateDate = cachedRates.date
+            hasRates = true
+        } else {
+            CurrencyWidget().update(appContext, glanceId)
+            val repository = CurrencyRepository(appContext, preferences)
+            repository.loadRatesIfNeeded(forceRefresh = forceRefresh)
+            val state = repository.ratesState.value
+            resolvedRates = state.rates
+            isOfflineFallback = state.isOfflineFallback
+            rateDate = state.date
+            hasRates = state.hasRates
+        }
 
         updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
             val sourceCurrency = prefs[CurrencyWidget.KEY_SOURCE_CURRENCY] ?: CurrencyWidget.DEFAULT_SOURCE_CURRENCY
@@ -1029,29 +1192,29 @@ class ConvertCurrencyAction : ActionCallback {
             val targetAmount = prefs[CurrencyWidget.KEY_TARGET_AMOUNT] ?: "0"
 
             prefs.toMutablePreferences().apply {
-                if (state.hasRates) {
+                if (hasRates) {
                     if (activeField == CurrencyWidget.FIELD_SOURCE) {
                         this[CurrencyWidget.KEY_TARGET_AMOUNT] = CurrencyWidgetHelper.computeCurrencyConversion(
                             amountText = sourceAmount,
                             fromCurrency = sourceCurrency,
                             toCurrency = targetCurrency,
-                            rates = state.rates
+                            rates = resolvedRates
                         ) ?: "—"
                     } else {
                         this[CurrencyWidget.KEY_SOURCE_AMOUNT] = CurrencyWidgetHelper.computeCurrencyConversion(
                             amountText = targetAmount,
                             fromCurrency = targetCurrency,
                             toCurrency = sourceCurrency,
-                            rates = state.rates
+                            rates = resolvedRates
                         ) ?: "—"
                     }
-                    val rate = CurrencyRepository.formatExchangeRate(sourceCurrency, targetCurrency, state.rates)
-                    this[CurrencyWidget.KEY_IS_OFFLINE] = state.isOfflineFallback
+                    val rate = CurrencyRepository.formatExchangeRate(sourceCurrency, targetCurrency, resolvedRates)
+                    this[CurrencyWidget.KEY_IS_OFFLINE] = isOfflineFallback
                     this[CurrencyWidget.KEY_IS_ERROR] = false
                     this[CurrencyWidget.KEY_RATE_INFO] = when {
-                        state.isOfflineFallback -> localizedContext.getString(
+                        isOfflineFallback -> localizedContext.getString(
                             R.string.widget_currency_offline,
-                            state.date.ifBlank { "Cache" }
+                            rateDate.ifBlank { "Cache" }
                         )
                         rate != null -> "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(rate)} $targetCurrency"
                         else -> localizedContext.getString(R.string.widget_currency_name)

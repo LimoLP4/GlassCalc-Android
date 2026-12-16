@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:description="@string/widget_currency_desc"
     android:initialLayout="@layout/widget_currency_initial_layout"
     android:minWidth="180dp"
@@ -8,9 +9,11 @@
     android:minResizeHeight="250dp"
     android:maxResizeWidth="520dp"
     android:maxResizeHeight="560dp"
-    android:previewImage="@mipmap/ic_launcher_round"
+    android:previewImage="@drawable/widget_currency_preview"
+    android:previewLayout="@layout/widget_currency_preview_layout"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="3"
     android:targetCellHeight="4"
     android:updatePeriodMillis="0"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    tools:targetApi="31" />

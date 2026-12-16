@@ -1,11 +1,14 @@
 package com.limonatalp4.glasscalcproject.worker
 
 import android.content.Context
+import android.os.Build
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.limonatalp4.glasscalcproject.performance.PerformanceManager
+import com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy
 import java.util.concurrent.TimeUnit
 
 object CurrencySyncScheduler {
@@ -22,12 +25,23 @@ object CurrencySyncScheduler {
             return
         }
 
+        val hardwareTier = PerformanceManager.detectHardwareTier(appContext)
+        val profile = PerformanceManager.resolveProfile(
+            hardwareTier = hardwareTier,
+            isManualOverride = false,
+            manualTier = hardwareTier,
+            effectiveApiLevel = Build.VERSION.SDK_INT
+        )
+        val effectiveHours = CurrencyWidgetPerformancePolicy
+            .minBackgroundSyncHours(profile, intervalHours)
+            .coerceIn(MIN_INTERVAL_HOURS, MAX_INTERVAL_HOURS)
+            .toLong()
+
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
 
-        val hours = intervalHours.coerceIn(MIN_INTERVAL_HOURS, MAX_INTERVAL_HOURS).toLong()
-        val request = PeriodicWorkRequestBuilder<CurrencySyncWorker>(hours, TimeUnit.HOURS)
+        val request = PeriodicWorkRequestBuilder<CurrencySyncWorker>(effectiveHours, TimeUnit.HOURS)
             .setConstraints(constraints)
             .build()
 

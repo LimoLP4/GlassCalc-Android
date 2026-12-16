@@ -87,10 +87,14 @@ class CurrencyWidgetReceiver : GlanceAppWidgetReceiver() {
             action == Intent.ACTION_MY_PACKAGE_REPLACED ||
             action == PowerManager.ACTION_POWER_SAVE_MODE_CHANGED
         ) {
+            val forceUpdate = action != PowerManager.ACTION_POWER_SAVE_MODE_CHANGED
             val pendingResult: BroadcastReceiver.PendingResult? = runCatching { goAsync() }.getOrNull()
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                 try {
-                    CurrencyWidget.updateAllWidgets(context.applicationContext ?: context)
+                    CurrencyWidget.updateAllWidgets(
+                        context = context.applicationContext ?: context,
+                        force = forceUpdate
+                    )
                 } finally {
                     pendingResult?.let { runCatching { it.finish() } }
                 }

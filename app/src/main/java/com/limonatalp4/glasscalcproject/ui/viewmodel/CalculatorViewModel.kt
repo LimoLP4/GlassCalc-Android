@@ -379,6 +379,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         _performanceManualTier.value = manualTier
         viewModelScope.launch {
             preferences.setPerformanceProfile(overrideEnabled, manualTier)
+            CurrencyWidget.requestUpdateAll(appContext, force = true)
         }
     }
 
