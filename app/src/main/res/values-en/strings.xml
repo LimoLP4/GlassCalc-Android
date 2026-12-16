@@ -729,6 +729,14 @@
     <string name="widget_currency_loading">Loading rates…</string>
     <string name="widget_currency_del">Delete</string>
     <string name="widget_currency_clear">Clear</string>
+    <string name="widget_currency_config_title">Configure Currency Widget</string>
+    <string name="widget_currency_config_subtitle">Choose base and target currencies for your home screen.</string>
+    <string name="widget_currency_config_base">Base currency</string>
+    <string name="widget_currency_config_target">Target currency</string>
+    <string name="widget_currency_config_preview">Preview</string>
+    <string name="widget_currency_config_save">Apply</string>
+    <string name="widget_currency_config_cancel">Cancel</string>
+    <string name="widget_currency_config_hint">Tip: Tapping a currency pill on the widget also cycles through currencies directly.</string>
 
     <string name="dev_perf_title">Performance profile</string>
     <string name="dev_perf_desc">Scales blur effects and animations to hardware and API level (locked to Low-End below API 31).</string>

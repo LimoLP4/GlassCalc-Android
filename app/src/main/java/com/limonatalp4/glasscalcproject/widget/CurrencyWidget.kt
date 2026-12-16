@@ -764,7 +764,7 @@ private fun CurrencyFieldRow(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "$currencyCode ▾",
+                text = "$currencyCode ↻",
                 style = TextStyle(
                     color = badgeTextColor,
                     fontSize = spec.badgeFontSize,

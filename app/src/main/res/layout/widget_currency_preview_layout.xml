@@ -51,7 +51,7 @@
             android:background="@drawable/widget_currency_preview_active_badge"
             android:gravity="center"
             android:maxLines="1"
-            android:text="EUR ▾"
+            android:text="EUR ↻"
             android:textColor="@color/widget_initial_on_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -85,7 +85,7 @@
             android:background="@drawable/widget_currency_preview_badge"
             android:gravity="center"
             android:maxLines="1"
-            android:text="USD ▾"
+            android:text="USD ↻"
             android:textColor="@color/widget_initial_primary"
             android:textSize="11sp"
             android:textStyle="bold" />

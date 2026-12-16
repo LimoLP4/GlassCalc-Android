@@ -1122,4 +1122,69 @@ class GlassCalcWidgetTest {
         assertEquals("0", com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.applyKeypadToken("0", "00"))
         assertEquals("100", com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.applyKeypadToken("1", "00"))
     }
+
+    @Test
+    fun currencyWidgetConfigActivityIsRegisteredAndConfiguredInProviderInfo() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val pm = context.packageManager
+
+        val configComponent = ComponentName(
+            context,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetConfigActivity::class.java
+        )
+        val activityInfo = pm.getActivityInfo(configComponent, 0)
+        assertTrue("CurrencyWidgetConfigActivity must be exported for launcher configuration", activityInfo.exported)
+
+        val resolved = pm.queryIntentActivities(
+            Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).setPackage(context.packageName),
+            0
+        )
+        assertTrue(
+            "CurrencyWidgetConfigActivity must handle ACTION_APPWIDGET_CONFIGURE",
+            resolved.any {
+                it.activityInfo.name == com.limonatalp4.glasscalcproject.widget.CurrencyWidgetConfigActivity::class.java.name
+            }
+        )
+
+        var configureClass = ""
+        context.resources.getXml(R.xml.currency_widget_info).use { parser ->
+            var eventType = parser.eventType
+            while (eventType != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+                if (eventType == org.xmlpull.v1.XmlPullParser.START_TAG && parser.name == "appwidget-provider") {
+                    configureClass = parser.getAttributeValue(
+                        "http://schemas.android.com/apk/res/android",
+                        "configure"
+                    ).orEmpty()
+                    break
+                }
+                eventType = parser.next()
+            }
+        }
+        assertEquals(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetConfigActivity::class.java.name,
+            configureClass
+        )
+
+        // Missing appWidgetId must finish safely with RESULT_CANCELED
+        val invalidController = Robolectric.buildActivity(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetConfigActivity::class.java,
+            Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+        )
+        val invalidActivity = invalidController.setup().get()
+        assertTrue(invalidActivity.isFinishing)
+        assertEquals(android.app.Activity.RESULT_CANCELED, Shadows.shadowOf(invalidActivity).resultCode)
+
+        // Valid appWidgetId stays open with initial RESULT_CANCELED until confirmed
+        val validIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 42)
+        }
+        val validController = Robolectric.buildActivity(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetConfigActivity::class.java,
+            validIntent
+        )
+        val validActivity = validController.setup().get()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(validActivity.isFinishing)
+        assertEquals(android.app.Activity.RESULT_CANCELED, Shadows.shadowOf(validActivity).resultCode)
+    }
 }

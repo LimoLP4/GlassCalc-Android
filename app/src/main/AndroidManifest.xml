@@ -187,6 +187,16 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/currency_widget_info" />
         </receiver>
+
+        <activity
+            android:name=".widget.CurrencyWidgetConfigActivity"
+            android:exported="true"
+            android:label="@string/widget_currency_config_title"
+            android:theme="@style/Theme.MyApplication">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

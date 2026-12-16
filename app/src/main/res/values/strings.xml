@@ -729,6 +729,14 @@
     <string name="widget_currency_loading">Lade Kurse…</string>
     <string name="widget_currency_del">Löschen</string>
     <string name="widget_currency_clear">Leeren</string>
+    <string name="widget_currency_config_title">Währungs-Widget einrichten</string>
+    <string name="widget_currency_config_subtitle">Wähle Basis- und Zielwährung für deinen Startbildschirm.</string>
+    <string name="widget_currency_config_base">Basiswährung</string>
+    <string name="widget_currency_config_target">Zielwährung</string>
+    <string name="widget_currency_config_preview">Vorschau</string>
+    <string name="widget_currency_config_save">Übernehmen</string>
+    <string name="widget_currency_config_cancel">Abbrechen</string>
+    <string name="widget_currency_config_hint">Tipp: Im Widget schaltet ein Tippen auf die Währungs-Pille die Währung zusätzlich direkt durch.</string>
 
     <string name="dev_perf_title">Performance-Profil</string>
     <string name="dev_perf_desc">Passt Blur-Effekte und Animationen an Hardware und API-Level an (unter API 31 fest Low-End).</string>
