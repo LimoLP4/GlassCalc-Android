@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -455,7 +456,6 @@ private fun GlassDisplayContent(
     GlassSurface(
         modifier = modifier
             .fillMaxWidth()
-            .wrapContentHeight()
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { })
             }
@@ -484,65 +484,102 @@ private fun GlassDisplayContent(
             modifier = Modifier.matchParentSize()
         )
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .wrapContentHeight()
-                .padding(
-                    start = paddingStart,
-                    end = paddingEnd,
-                    top = paddingTop,
-                    bottom = paddingBottom
-                ),
-            verticalArrangement = Arrangement.spacedBy(if (isCompact) 2.dp else 4.dp)
-        ) {
-            DisplayStatusBar(
-                angleMode = angleMode,
-                isScientificExpanded = isScientificExpanded,
-                errorMessage = errorMessage,
-                isKeyboardOpen = isKeyboardOpen,
-                isCompact = isCompact,
-                glassState = glassState,
-                onToggleKeyboard = onToggleKeyboard,
-                onCopyClick = onCopyClick
-            )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val hasBoundedHeight = maxHeight < androidx.compose.ui.unit.Dp.Infinity && maxHeight > 90.dp
+            val dynamicHeightScale = if (hasBoundedHeight && !isLowPerformanceMode) {
+                (maxHeight.value / 135f).coerceIn(if (isCompact) 0.85f else 1.0f, 1.28f)
+            } else {
+                1.0f
+            }
+            val dynamicWidthScale = if (!isLowPerformanceMode && maxWidth < 280.dp) {
+                (maxWidth.value / 280f).coerceIn(0.76f, 1.0f)
+            } else {
+                1.0f
+            }
+            val effectiveTypographyScale = if (isLowPerformanceMode) {
+                1.0f
+            } else {
+                minOf(dynamicHeightScale, dynamicWidthScale * 1.15f).coerceIn(0.76f, 1.28f)
+            }
+            val isCompactStatusBar = isCompact || maxWidth < 260.dp
 
-            DisplayExpressionField(
-                expression = expression,
-                cursorPosition = cursorPosition,
-                isCompact = isCompact,
-                exprColor = exprColor,
-                placeholderColor = colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                accentCursorColor = colorScheme.primary,
-                focusRequester = focusRequester,
-                isKeyboardActiveProvider = { currentKeyboardActive },
-                isKeyboardOpenProvider = { currentKeyboardOpen },
-                isTextFieldFocused = isTextFieldFocused,
-                onFocusChanged = { focused ->
-                    val hadFocus = isTextFieldFocused
-                    isTextFieldFocused = focused
-                    if (hadFocus && !focused) {
-                        isKeyboardActive = false
-                    }
-                },
-                onExpressionChange = { text, cursor -> currentOnExpressionChange(text, cursor) },
-                onCursorPositionChanged = { cursor -> currentOnCursorPositionChanged(cursor) },
-                onDoneEvaluate = {
-                    isKeyboardActive = false
-                    focusManager.clearFocus()
-                    keyboardController?.hide()
-                    currentOnEvaluate()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (hasBoundedHeight) Modifier.fillMaxHeight() else Modifier.wrapContentHeight())
+                    .padding(
+                        start = paddingStart,
+                        end = paddingEnd,
+                        top = paddingTop,
+                        bottom = paddingBottom
+                    ),
+                verticalArrangement = if (hasBoundedHeight) {
+                    Arrangement.Top
+                } else {
+                    Arrangement.spacedBy(if (isCompact) 2.dp else 4.dp)
                 }
-            )
+            ) {
+                DisplayStatusBar(
+                    angleMode = angleMode,
+                    isScientificExpanded = isScientificExpanded,
+                    errorMessage = errorMessage,
+                    isKeyboardOpen = isKeyboardOpen,
+                    isCompact = isCompactStatusBar,
+                    glassState = glassState,
+                    onToggleKeyboard = onToggleKeyboard,
+                    onCopyClick = onCopyClick
+                )
 
-            DisplayResultText(
-                result = result,
-                isCompact = isCompact,
-                resultColor = resultColor,
-                displayFontFamily = displayFontFamily,
-                isPowerSaveMode = isPowerSaveMode,
-                isLowPerformanceMode = isLowPerformanceMode
-            )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (hasBoundedHeight) Modifier.weight(1f) else Modifier.wrapContentHeight()),
+                    verticalArrangement = if (hasBoundedHeight) {
+                        Arrangement.spacedBy((4.dp * effectiveTypographyScale).coerceIn(3.dp, 8.dp), Alignment.Bottom)
+                    } else {
+                        Arrangement.spacedBy(if (isCompact) 2.dp else 4.dp)
+                    }
+                ) {
+                    DisplayExpressionField(
+                        expression = expression,
+                        cursorPosition = cursorPosition,
+                        isCompact = isCompact,
+                        exprColor = exprColor,
+                        placeholderColor = colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                        accentCursorColor = colorScheme.primary,
+                        focusRequester = focusRequester,
+                        isKeyboardActiveProvider = { currentKeyboardActive },
+                        isKeyboardOpenProvider = { currentKeyboardOpen },
+                        isTextFieldFocused = isTextFieldFocused,
+                        onFocusChanged = { focused ->
+                            val hadFocus = isTextFieldFocused
+                            isTextFieldFocused = focused
+                            if (hadFocus && !focused) {
+                                isKeyboardActive = false
+                            }
+                        },
+                        onExpressionChange = { text, cursor -> currentOnExpressionChange(text, cursor) },
+                        onCursorPositionChanged = { cursor -> currentOnCursorPositionChanged(cursor) },
+                        onDoneEvaluate = {
+                            isKeyboardActive = false
+                            focusManager.clearFocus()
+                            keyboardController?.hide()
+                            currentOnEvaluate()
+                        },
+                        heightScale = effectiveTypographyScale
+                    )
+
+                    DisplayResultText(
+                        result = result,
+                        isCompact = isCompact,
+                        resultColor = resultColor,
+                        displayFontFamily = displayFontFamily,
+                        isPowerSaveMode = isPowerSaveMode,
+                        isLowPerformanceMode = isLowPerformanceMode,
+                        heightScale = effectiveTypographyScale
+                    )
+                }
+            }
         }
     }
 }
@@ -853,14 +890,21 @@ private fun DisplayExpressionField(
     onFocusChanged: (Boolean) -> Unit,
     onExpressionChange: (String, Int) -> Unit,
     onCursorPositionChanged: (Int) -> Unit,
-    onDoneEvaluate: () -> Unit
+    onDoneEvaluate: () -> Unit,
+    heightScale: Float = 1.0f
 ) {
     val density = LocalDensity.current
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
 
     val exprTopPadding = if (isCompact) 0.dp else 2.dp
     val exprMinHeight = if (isCompact) 20.dp else 24.dp
-    val exprFontSize = remember(isCompact) { if (isCompact) 18.sp else 22.sp }
+    val exprFontSize = remember(isCompact, heightScale) {
+        if (isCompact && heightScale <= 1.0f) {
+            (19f * heightScale).coerceIn(17f, 19f).sp
+        } else {
+            (22f * heightScale).coerceIn(18f, 27f).sp
+        }
+    }
 
     val exprTextStyle = remember(exprFontSize, exprColor) {
         TextStyle(
@@ -1057,14 +1101,21 @@ private fun DisplayResultText(
     resultColor: Color = MaterialTheme.colorScheme.primary,
     displayFontFamily: FontFamily = FontFamily.Default,
     isPowerSaveMode: Boolean = false,
-    isLowPerformanceMode: Boolean = false
+    isLowPerformanceMode: Boolean = false,
+    heightScale: Float = 1.0f
 ) {
     val perfProfile = LocalPerformanceProfile.current
     val allowOdometer = perfProfile.allowOdometerResult && !isLowPerformanceMode && !isPowerSaveMode
 
     val resultTopPadding = if (isCompact) 0.dp else 2.dp
     val resultMinHeight = if (isCompact) 28.dp else 38.dp
-    val resultFontSize = remember(isCompact) { if (isCompact) 26.sp else 40.sp }
+    val resultFontSize = remember(isCompact, heightScale) {
+        if (isCompact && heightScale <= 1.0f) {
+            (28f * heightScale).coerceIn(24f, 30f).sp
+        } else {
+            (40f * heightScale).coerceIn(28f, 50f).sp
+        }
+    }
     val resultTextStyle = remember(resultFontSize, resultColor, displayFontFamily, allowOdometer) {
         TextStyle(
             fontSize = resultFontSize,

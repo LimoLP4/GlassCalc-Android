@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -146,6 +147,10 @@ import com.limonatalp4.glasscalcproject.domain.converter.UnitCategory
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.window.core.layout.WindowWidthSizeClass
+import androidx.window.core.layout.WindowHeightSizeClass
+import com.limonatalp4.glasscalcproject.ui.layout.ComputedDisplayLayout
+import com.limonatalp4.glasscalcproject.ui.layout.DisplayLayoutProfileManager
+import com.limonatalp4.glasscalcproject.ui.layout.LayoutOrientation
 import com.limonatalp4.glasscalcproject.ui.components.ButtonType
 import com.limonatalp4.glasscalcproject.ui.components.DrawerFormulaSearch
 import com.limonatalp4.glasscalcproject.ui.components.GlassAppBackgroundLayer
@@ -536,6 +541,8 @@ fun CalculatorScreen(
                         isScientificExpanded = isScientificExpanded,
                         isLandscape = isLandscape,
                         isTabletOrMedium = isTabletOrMedium,
+                        widthSizeClass = widthSizeClass,
+                        heightSizeClass = adaptiveInfo.windowSizeClass.windowHeightSizeClass,
                         isPowerSaveMode = isPowerSaveMode,
                         isLowPerformanceMode = isLowPerformanceMode,
                         displayFontFamily = displayFont.toFontFamily(customFontFamily),
@@ -1183,20 +1190,19 @@ private fun CalculatorVerticalLayout(
     isScientificExpanded: Boolean,
     isLandscape: Boolean,
     isTabletOrMedium: Boolean,
+    widthSizeClass: WindowWidthSizeClass = WindowWidthSizeClass.COMPACT,
+    heightSizeClass: WindowHeightSizeClass = WindowHeightSizeClass.MEDIUM,
     isPowerSaveMode: Boolean = false,
     isLowPerformanceMode: Boolean = false,
     displayFontFamily: FontFamily = FontFamily.Default,
     glassState: io.github.nadeemiqbal.liquidglass.LiquidGlassState? = null
 ) {
-    val colorScheme = MaterialTheme.colorScheme
-    val scrollState = rememberScrollState()
-    val scrollbarColor = colorScheme.primary.copy(alpha = 0.45f)
-
+    val configuration = LocalConfiguration.current
+    val effectiveLandscape = isLandscape || configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val density = LocalDensity.current
     val isImeVisible = WindowInsets.ime.getBottom(density) > 0
     val windowInfo = LocalWindowInfo.current
     val windowHeightDp = with(density) { windowInfo.containerSize.height.toDp() }
-    val isLargeScreen = isTabletOrMedium || isLandscape
 
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
@@ -1205,93 +1211,259 @@ private fun CalculatorVerticalLayout(
         val totalAvailableWidth = maxWidth
         val totalAvailableHeight = maxHeight
 
-        val containerMaxWidth = if (isLargeScreen) 680.dp else 440.dp
-        val displayMaxWidth = if (isLargeScreen) 560.dp else 440.dp
-
-        val isUltraCompactLandscape = isLandscape && totalAvailableHeight < 480.dp
-        val isCompactDisplay = (!isLandscape && isImeVisible && windowHeightDp < 640.dp) ||
-            (isLandscape && totalAvailableHeight < 540.dp)
-
-        val horizontalPadding = if (isUltraCompactLandscape) 12.dp else 16.dp
-        val outerVerticalPadding = if (isUltraCompactLandscape || (!isLandscape && isImeVisible)) 4.dp else 6.dp
-        val displaySectionSpacing = if (isCompactDisplay) 6.dp else 8.dp
-        val displayToKeypadSpacing = when {
-            isCompactDisplay -> 6.dp
-            isLargeScreen -> 10.dp
-            else -> 6.dp
+        val profileType = remember(
+            widthSizeClass,
+            heightSizeClass,
+            totalAvailableWidth,
+            totalAvailableHeight,
+            effectiveLandscape
+        ) {
+            DisplayLayoutProfileManager.resolveProfile(
+                widthSizeClass = widthSizeClass,
+                heightSizeClass = heightSizeClass,
+                availableWidth = totalAvailableWidth,
+                availableHeight = totalAvailableHeight,
+                isLandscape = effectiveLandscape
+            )
         }
 
-        LaunchedEffect(isImeVisible, isUltraCompactLandscape) {
-            if (isImeVisible && isUltraCompactLandscape) {
-                scrollState.animateScrollTo(0)
-            }
+        // Im Landscape bleibt das Display starr und unabhängig vom IME-Status; im Portrait skaliert es bei aktiver Systemtastatur auf Kompakt
+        val isCompactPortraitDisplay = !effectiveLandscape && isImeVisible && windowHeightDp < 640.dp
+
+        val layoutParams = remember(
+            profileType,
+            totalAvailableWidth,
+            totalAvailableHeight,
+            isScientificExpanded,
+            isCompactPortraitDisplay,
+            isLowPerformanceMode
+        ) {
+            DisplayLayoutProfileManager.computeLayout(
+                profileType = profileType,
+                availableWidth = totalAvailableWidth,
+                availableHeight = totalAvailableHeight,
+                isScientificExpanded = isScientificExpanded,
+                isCompactDisplay = isCompactPortraitDisplay,
+                isLowPerformanceMode = isLowPerformanceMode
+            )
         }
 
-        val effectiveContentWidth =
-            (minOf(totalAvailableWidth, containerMaxWidth) - horizontalPadding * 2)
-                .coerceAtLeast(240.dp)
-        val minHorizontalSciWidth = 500.dp
+        if (layoutParams.orientation == LayoutOrientation.LANDSCAPE) {
+            LandscapeCalculatorLayout(
+                layoutParams = layoutParams,
+                displayStateFlow = displayStateFlow,
+                actions = actions,
+                angleMode = angleMode,
+                isScientificExpanded = isScientificExpanded,
+                isPowerSaveMode = isPowerSaveMode,
+                isLowPerformanceMode = isLowPerformanceMode,
+                displayFontFamily = displayFontFamily,
+                glassState = glassState
+            )
+        } else {
+            PortraitCalculatorLayout(
+                layoutParams = layoutParams,
+                displayStateFlow = displayStateFlow,
+                actions = actions,
+                angleMode = angleMode,
+                isScientificExpanded = isScientificExpanded,
+                isCompactDisplay = isCompactPortraitDisplay,
+                isTabletOrMedium = isTabletOrMedium,
+                isPowerSaveMode = isPowerSaveMode,
+                isLowPerformanceMode = isLowPerformanceMode,
+                displayFontFamily = displayFontFamily,
+                glassState = glassState
+            )
+        }
+    }
+}
 
+@Composable
+private fun PortraitCalculatorLayout(
+    layoutParams: ComputedDisplayLayout,
+    displayStateFlow: StateFlow<CalculatorDisplayState>,
+    actions: CalculatorKeypadActions,
+    angleMode: AngleMode,
+    isScientificExpanded: Boolean,
+    isCompactDisplay: Boolean,
+    isTabletOrMedium: Boolean,
+    isPowerSaveMode: Boolean,
+    isLowPerformanceMode: Boolean,
+    displayFontFamily: FontFamily,
+    glassState: io.github.nadeemiqbal.liquidglass.LiquidGlassState?
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val scrollState = rememberScrollState()
+    val scrollbarColor = colorScheme.primary.copy(alpha = 0.45f)
+
+    Column(
+        modifier = Modifier
+            .widthIn(max = layoutParams.containerMaxWidth)
+            .fillMaxSize()
+            .padding(
+                horizontal = layoutParams.horizontalPadding,
+                vertical = layoutParams.outerVerticalPadding
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Oberer Bereich: Festes Display (120..140dp) + kompakter Abstand (8..12dp) + Mode-Leiste
         Column(
             modifier = Modifier
-                .widthIn(max = containerMaxWidth)
-                .fillMaxSize()
-                .padding(horizontal = horizontalPadding, vertical = outerVerticalPadding),
+                .widthIn(max = layoutParams.displayMaxWidth)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(layoutParams.displaySectionSpacing),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (isUltraCompactLandscape) {
-                // Sehr niedrige Landscape-Höhe (z. B. Smartphone quer): gesamte Spalte sauber scrollbar halten
-                val useHorizontalScientific = isLandscape && effectiveContentWidth >= minHorizontalSciWidth
-                val interGridSpacing = if (useHorizontalScientific) 10.dp else 8.dp
-                val mainSpacing: Dp
-                val mainButtonSize: Dp
-                val sciSpacing: Dp
-                val sciButtonSize: Dp
+            GlassDisplay(
+                displayStateFlow = displayStateFlow,
+                angleMode = angleMode,
+                isScientificExpanded = isScientificExpanded,
+                onCursorPositionChanged = actions.onCursorPositionChanged,
+                onExpressionChange = actions.onExpressionChange,
+                onEvaluate = actions.onEquals,
+                isCompact = isCompactDisplay,
+                isPowerSaveMode = isPowerSaveMode,
+                isLowPerformanceMode = isLowPerformanceMode,
+                displayFontFamily = displayFontFamily,
+                glassState = glassState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(layoutParams.displayHeight)
+            )
 
-                if (useHorizontalScientific) {
-                    val sideBySideSpacing = 5.dp
-                    val maxSideBySideWidth =
-                        (effectiveContentWidth - interGridSpacing - sideBySideSpacing * 9) / 9f
-                    val sideBySideSize = maxSideBySideWidth.coerceIn(48.dp, 54.dp)
-                    mainSpacing = sideBySideSpacing
-                    mainButtonSize = sideBySideSize
-                    sciSpacing = sideBySideSpacing
-                    sciButtonSize = sideBySideSize
-                } else {
-                    val gridAvailWidth = minOf(effectiveContentWidth, displayMaxWidth)
-                    mainSpacing = 6.dp
-                    mainButtonSize = ((gridAvailWidth - mainSpacing * 4) / 4f).coerceIn(48.dp, 58.dp)
-                    sciSpacing = 5.dp
-                    sciButtonSize = ((gridAvailWidth - sciSpacing * 5) / 5f).coerceIn(40.dp, 50.dp)
+            CalculatorModeBar(
+                angleMode = angleMode,
+                isScientificExpanded = isScientificExpanded,
+                onToggleAngleMode = actions.onToggleAngleMode,
+                onToggleScientificPanel = actions.onToggleScientificPanel
+            )
+        }
+
+        Spacer(modifier = Modifier.height(layoutParams.displayToKeypadSpacing))
+
+        // Unterer Bereich: Quadratisches Tasten-Grid füllt den restlichen Platz ohne Abschneiden
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            val gridAvailWidth = minOf(maxWidth, layoutParams.displayMaxWidth)
+            val keypadAvailHeight = maxHeight
+
+            val mainSpacing = layoutParams.mainSpacing
+            val maxMainFromW = (gridAvailWidth - mainSpacing * 4) / 4f
+            val maxMainFromH = (keypadAvailHeight - mainSpacing * 5) / 5f
+            val minMainBtn = (48.dp - mainSpacing).coerceAtLeast(42.dp)
+            val maxMainCap = if (isTabletOrMedium) 92.dp else 84.dp
+            val mainButtonSize = minOf(layoutParams.mainButtonSize, maxMainFromW, maxMainFromH)
+                .coerceIn(minMainBtn, maxMainCap)
+
+            val sciSpacing = layoutParams.sciSpacing
+            val maxSciFromW = (gridAvailWidth - sciSpacing * 5) / 5f
+            val minSciBtn = (48.dp - sciSpacing).coerceAtLeast(40.dp)
+            val maxSciCap = if (isTabletOrMedium) 70.dp else 60.dp
+            val sciButtonSize = minOf(layoutParams.sciButtonSize, maxSciFromW)
+                .coerceIn(minSciBtn, maxSciCap)
+
+            val totalMainHeight = (mainButtonSize + mainSpacing) * 5
+            val totalSciHeight = if (isScientificExpanded) {
+                (sciButtonSize + sciSpacing) * 6 + layoutParams.interGridSpacing
+            } else {
+                0.dp
+            }
+            val needsScroll = (totalMainHeight + totalSciHeight) > keypadAvailHeight + 2.dp
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (needsScroll) {
+                            Modifier
+                                .drawWithContent {
+                                    drawContent()
+                                    if (scrollState.maxValue > 0) {
+                                        val totalHeight = size.height
+                                        val scrollFraction = scrollState.value.toFloat() / scrollState.maxValue.toFloat()
+                                        val indicatorHeight = (totalHeight * 0.22f).coerceAtLeast(32.dp.toPx())
+                                        val indicatorY = scrollFraction * (totalHeight - indicatorHeight)
+                                        drawRoundRect(
+                                            color = scrollbarColor,
+                                            topLeft = Offset(size.width - 2.dp.toPx(), indicatorY),
+                                            size = Size(3.dp.toPx(), indicatorHeight),
+                                            cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
+                                        )
+                                    }
+                                }
+                                .verticalScroll(scrollState, enabled = true)
+                        } else {
+                            Modifier
+                        }
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                CalculatorKeypadContent(
+                    actions = actions,
+                    isScientificExpanded = isScientificExpanded,
+                    useHorizontalScientific = false,
+                    mainButtonSize = mainButtonSize,
+                    mainSpacing = mainSpacing,
+                    sciButtonSize = sciButtonSize,
+                    sciSpacing = sciSpacing,
+                    interGridSpacing = layoutParams.interGridSpacing,
+                    glassState = glassState
+                )
+
+                if (needsScroll) {
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
+            }
+        }
+    }
+}
 
+@Composable
+private fun LandscapeCalculatorLayout(
+    layoutParams: ComputedDisplayLayout,
+    displayStateFlow: StateFlow<CalculatorDisplayState>,
+    actions: CalculatorKeypadActions,
+    angleMode: AngleMode,
+    isScientificExpanded: Boolean,
+    isPowerSaveMode: Boolean,
+    isLowPerformanceMode: Boolean,
+    displayFontFamily: FontFamily,
+    glassState: io.github.nadeemiqbal.liquidglass.LiquidGlassState?
+) {
+    Box(
+        modifier = Modifier
+            .widthIn(max = layoutParams.containerMaxWidth)
+            .fillMaxSize()
+            .padding(
+                horizontal = layoutParams.horizontalPadding,
+                vertical = layoutParams.outerVerticalPadding
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (layoutParams.useTwoColumnLandscape) {
+            // Zweispaltiges Landscape-Layout: Links Display + ModeBar, Rechts Ziffernblock (+ Scientific)
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(
+                    layoutParams.displayToKeypadSpacing,
+                    Alignment.CenterHorizontally
+                ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .drawWithContent {
-                            drawContent()
-                            if (scrollState.maxValue > 0) {
-                                val totalHeight = size.height
-                                val scrollFraction = scrollState.value.toFloat() / scrollState.maxValue.toFloat()
-                                val indicatorHeight = (totalHeight * 0.22f).coerceAtLeast(32.dp.toPx())
-                                val indicatorY = scrollFraction * (totalHeight - indicatorHeight)
-                                drawRoundRect(
-                                    color = scrollbarColor,
-                                    topLeft = Offset(size.width - 2.dp.toPx(), indicatorY),
-                                    size = Size(3.dp.toPx(), indicatorHeight),
-                                    cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
-                                )
-                            }
-                        }
-                        .verticalScroll(scrollState, enabled = true),
-                    verticalArrangement = Arrangement.spacedBy(displayToKeypadSpacing),
+                        .width(layoutParams.leftPaneWidth)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Column(
-                        modifier = Modifier
-                            .widthIn(max = displayMaxWidth)
-                            .fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(displaySectionSpacing),
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(layoutParams.displaySectionSpacing),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         GlassDisplay(
@@ -1301,42 +1473,95 @@ private fun CalculatorVerticalLayout(
                             onCursorPositionChanged = actions.onCursorPositionChanged,
                             onExpressionChange = actions.onExpressionChange,
                             onEvaluate = actions.onEquals,
-                            isCompact = true,
+                            isCompact = layoutParams.displayHeight < 130.dp,
                             isPowerSaveMode = isPowerSaveMode,
                             isLowPerformanceMode = isLowPerformanceMode,
                             displayFontFamily = displayFontFamily,
-                            glassState = glassState
+                            glassState = glassState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(layoutParams.displayHeight)
                         )
 
                         CalculatorModeBar(
                             angleMode = angleMode,
                             isScientificExpanded = isScientificExpanded,
                             onToggleAngleMode = actions.onToggleAngleMode,
-                            onToggleScientificPanel = actions.onToggleScientificPanel
+                            onToggleScientificPanel = actions.onToggleScientificPanel,
+                            isCompact = layoutParams.isCompactModeBar
                         )
                     }
-
-                    CalculatorKeypadContent(
-                        actions = actions,
-                        isScientificExpanded = isScientificExpanded,
-                        useHorizontalScientific = useHorizontalScientific,
-                        mainButtonSize = mainButtonSize,
-                        mainSpacing = mainSpacing,
-                        sciButtonSize = sciButtonSize,
-                        sciSpacing = sciSpacing,
-                        interGridSpacing = interGridSpacing,
-                        glassState = glassState
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
                 }
-            } else {
-                // Standard-Vertikalaufbau (Smartphone Hochformat, Tablet Hoch-/Querformat, großzügiges Landscape)
+
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val availW = maxWidth
+                    val availH = maxHeight
+
+                    val effectiveMainSpacing: Dp
+                    val effectiveSciSpacing: Dp
+                    val effectiveMainBtn: Dp
+                    val effectiveSciBtn: Dp
+
+                    if (isScientificExpanded) {
+                        effectiveSciSpacing = layoutParams.sciSpacing
+                        effectiveMainSpacing = layoutParams.sciSpacing
+                        val maxCellFromH = availH / 6f
+                        val maxCellFromW = (availW - layoutParams.interGridSpacing) / 9f
+                        val fittedBtn = minOf(maxCellFromH, maxCellFromW) - effectiveSciSpacing
+                        val minTouchBtn = (48.dp - effectiveSciSpacing).coerceAtLeast(42.dp)
+                        val boundedBtn = minOf(layoutParams.sciButtonSize, fittedBtn)
+                            .coerceIn(minTouchBtn, 70.dp)
+                        effectiveSciBtn = boundedBtn
+                        effectiveMainBtn = boundedBtn
+                    } else {
+                        effectiveMainSpacing = layoutParams.mainSpacing
+                        effectiveSciSpacing = layoutParams.sciSpacing
+                        val maxCellFromH = availH / 5f
+                        val maxCellFromW = availW / 4f
+                        val fittedBtn = minOf(maxCellFromH, maxCellFromW) - effectiveMainSpacing
+                        val minTouchBtn = (48.dp - effectiveMainSpacing).coerceAtLeast(42.dp)
+                        effectiveMainBtn = minOf(layoutParams.mainButtonSize, fittedBtn)
+                            .coerceIn(minTouchBtn, 90.dp)
+                        effectiveSciBtn = layoutParams.sciButtonSize
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = availH),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CalculatorKeypadContent(
+                            actions = actions,
+                            isScientificExpanded = isScientificExpanded,
+                            useHorizontalScientific = true,
+                            mainButtonSize = effectiveMainBtn,
+                            mainSpacing = effectiveMainSpacing,
+                            sciButtonSize = effectiveSciBtn,
+                            sciSpacing = effectiveSciSpacing,
+                            interGridSpacing = layoutParams.interGridSpacing,
+                            glassState = glassState
+                        )
+                    }
+                }
+            }
+        } else {
+            // Kompakter Multi-Window-Landscape-Fallback bei sehr geringer Breite: ohne Scrollen höhenbegrenzt
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(layoutParams.displayToKeypadSpacing),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Column(
                     modifier = Modifier
-                        .widthIn(max = displayMaxWidth)
+                        .widthIn(max = layoutParams.displayMaxWidth)
                         .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(displaySectionSpacing),
+                    verticalArrangement = Arrangement.spacedBy(layoutParams.displaySectionSpacing),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     GlassDisplay(
@@ -1346,117 +1571,53 @@ private fun CalculatorVerticalLayout(
                         onCursorPositionChanged = actions.onCursorPositionChanged,
                         onExpressionChange = actions.onExpressionChange,
                         onEvaluate = actions.onEquals,
-                        isCompact = isCompactDisplay,
+                        isCompact = true,
                         isPowerSaveMode = isPowerSaveMode,
                         isLowPerformanceMode = isLowPerformanceMode,
                         displayFontFamily = displayFontFamily,
-                        glassState = glassState
+                        glassState = glassState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(layoutParams.displayHeight)
                     )
 
                     CalculatorModeBar(
                         angleMode = angleMode,
                         isScientificExpanded = isScientificExpanded,
                         onToggleAngleMode = actions.onToggleAngleMode,
-                        onToggleScientificPanel = actions.onToggleScientificPanel
+                        onToggleScientificPanel = actions.onToggleScientificPanel,
+                        isCompact = layoutParams.isCompactModeBar
                     )
                 }
-
-                Spacer(modifier = Modifier.height(displayToKeypadSpacing))
 
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    contentAlignment = Alignment.TopCenter
+                    contentAlignment = Alignment.Center
                 ) {
-                    val useHorizontalScientific = isLandscape && maxWidth >= minHorizontalSciWidth
-                    val keypadAvailWidth = if (useHorizontalScientific) {
-                        maxWidth
+                    val rows = if (isScientificExpanded) 6f else 5f
+                    val colsW = if (isScientificExpanded) {
+                        (maxWidth - layoutParams.interGridSpacing) / 9f
                     } else {
-                        minOf(maxWidth, displayMaxWidth)
+                        maxWidth / 4f
                     }
-                    val keypadAvailHeight = maxHeight
+                    val spacing = layoutParams.mainSpacing
+                    val fittedBtn = minOf(maxHeight / rows, colsW) - spacing
+                    val minTouchBtn = (48.dp - spacing).coerceAtLeast(42.dp)
+                    val btnSize = minOf(layoutParams.mainButtonSize, fittedBtn).coerceIn(minTouchBtn, 62.dp)
 
-                    val mainSpacing: Dp
-                    val mainButtonSize: Dp
-                    val sciSpacing: Dp
-                    val sciButtonSize: Dp
-                    val interGridSpacing: Dp
-
-                    if (!isLargeScreen) {
-                        mainSpacing = 8.dp
-                        mainButtonSize = ((keypadAvailWidth - 32.dp) / 4f).coerceIn(48.dp, 72.dp)
-                        sciSpacing = 5.dp
-                        sciButtonSize = ((keypadAvailWidth - 25.dp) / 5f).coerceIn(36.dp, 60.dp)
-                        interGridSpacing = 10.dp
-                    } else if (useHorizontalScientific) {
-                        interGridSpacing = 12.dp
-                        val sideBySideSpacing = if (keypadAvailHeight > 500.dp) 6.dp else 5.dp
-                        val maxSideBySideFromHeight =
-                            ((keypadAvailHeight - 12.dp) / 6f) - sideBySideSpacing
-                        val maxSideBySideFromWidth =
-                            (keypadAvailWidth - interGridSpacing - sideBySideSpacing * 9) / 9f
-                        val sideBySideSize = minOf(maxSideBySideFromWidth, maxSideBySideFromHeight)
-                            .coerceIn(48.dp, 68.dp)
-                        mainSpacing = sideBySideSpacing
-                        mainButtonSize = sideBySideSize
-                        sciSpacing = sideBySideSpacing
-                        sciButtonSize = sideBySideSize
-                    } else {
-                        // Tablet Hochformat oder sehr schmales Landscape-Fenster (Split-Screen): vertikaler Fallback
-                        val maxMainCellFromHeight = (keypadAvailHeight - 12.dp) / 5f
-                        mainSpacing = when {
-                            maxMainCellFromHeight < 64.dp -> 6.dp
-                            isTabletOrMedium && keypadAvailHeight > 500.dp -> 10.dp
-                            else -> 8.dp
-                        }
-                        val maxMainBtnFromHeight = (maxMainCellFromHeight - mainSpacing).coerceAtLeast(48.dp)
-                        val maxMainBtnFromWidth = (keypadAvailWidth - mainSpacing * 4) / 4f
-                        val maxMainCap = if (isTabletOrMedium && !isLandscape) 80.dp else 74.dp
-                        mainButtonSize = minOf(maxMainBtnFromWidth, maxMainBtnFromHeight)
-                            .coerceIn(48.dp, maxMainCap)
-
-                        sciSpacing = if (isTabletOrMedium && keypadAvailHeight > 650.dp) 6.dp else 5.dp
-                        sciButtonSize = ((keypadAvailWidth - sciSpacing * 5) / 5f)
-                            .coerceIn(40.dp, if (isTabletOrMedium && !isLandscape) 62.dp else 56.dp)
-                        interGridSpacing = if (isLandscape && keypadAvailHeight < 500.dp) 8.dp else 10.dp
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .drawWithContent {
-                                drawContent()
-                                if (scrollState.maxValue > 0) {
-                                    val totalHeight = size.height
-                                    val scrollFraction = scrollState.value.toFloat() / scrollState.maxValue.toFloat()
-                                    val indicatorHeight = (totalHeight * 0.22f).coerceAtLeast(32.dp.toPx())
-                                    val indicatorY = scrollFraction * (totalHeight - indicatorHeight)
-                                    drawRoundRect(
-                                        color = scrollbarColor,
-                                        topLeft = Offset(size.width - 2.dp.toPx(), indicatorY),
-                                        size = Size(3.dp.toPx(), indicatorHeight),
-                                        cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
-                                    )
-                                }
-                            }
-                            .verticalScroll(scrollState, enabled = true),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        CalculatorKeypadContent(
-                            actions = actions,
-                            isScientificExpanded = isScientificExpanded,
-                            useHorizontalScientific = useHorizontalScientific,
-                            mainButtonSize = mainButtonSize,
-                            mainSpacing = mainSpacing,
-                            sciButtonSize = sciButtonSize,
-                            sciSpacing = sciSpacing,
-                            interGridSpacing = interGridSpacing,
-                            glassState = glassState
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-                    }
+                    CalculatorKeypadContent(
+                        actions = actions,
+                        isScientificExpanded = isScientificExpanded,
+                        useHorizontalScientific = true,
+                        mainButtonSize = btnSize,
+                        mainSpacing = spacing,
+                        sciButtonSize = btnSize,
+                        sciSpacing = spacing,
+                        interGridSpacing = layoutParams.interGridSpacing,
+                        glassState = glassState
+                    )
                 }
             }
         }
@@ -1569,7 +1730,8 @@ private fun CalculatorModeBar(
     isScientificExpanded: Boolean,
     onToggleAngleMode: () -> Unit,
     onToggleScientificPanel: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isCompact: Boolean = false
 ) {
     val glassProps = LocalGlassProperties.current
     val colorScheme = MaterialTheme.colorScheme
@@ -1622,8 +1784,8 @@ private fun CalculatorModeBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = if (isCompact) 0.dp else 4.dp),
+        horizontalArrangement = if (isCompact) Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally) else Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         // DEG/RAD Toggle
@@ -1631,7 +1793,7 @@ private fun CalculatorModeBar(
         val angleToggleCd = stringResource(R.string.cd_toggle_angle_mode, angleMode.name)
         GlassSurface(
             modifier = Modifier
-                .size(width = 76.dp, height = 36.dp)
+                .size(width = if (isCompact) 62.dp else 76.dp, height = 36.dp)
                 .pressScale(angleBtnInteraction)
                 .semantics { contentDescription = angleToggleCd }
                 .testTag("btn_toggle_angle_mode"),
@@ -1672,8 +1834,8 @@ private fun CalculatorModeBar(
         val sciToggleCd = stringResource(R.string.cd_toggle_scientific)
         GlassSurface(
             modifier = Modifier
-                .wrapContentWidth()
-                .widthIn(min = 116.dp)
+                .then(if (isCompact) Modifier.weight(1f, fill = false) else Modifier.wrapContentWidth())
+                .widthIn(min = if (isCompact) 96.dp else 116.dp)
                 .height(36.dp)
                 .pressScale(sciBtnInteraction)
                 .semantics { contentDescription = sciToggleCd }
@@ -1688,7 +1850,7 @@ private fun CalculatorModeBar(
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = if (isCompact) 10.dp else 12.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
