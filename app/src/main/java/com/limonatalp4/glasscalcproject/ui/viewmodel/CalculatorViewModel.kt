@@ -620,12 +620,14 @@ class CalculatorViewModel @JvmOverloads constructor(
     private var scrimPersistJob: Job? = null
 
     init {
-        // Verify APK signing certificate integrity off the main thread
-        viewModelScope.launch(Dispatchers.IO) {
-            val integrity = ApkIntegrityChecker.verifyAppSignature(appContext)
-            _integrityCheckResult.value = integrity
-            if (integrity.isTampered) {
-                _isIntegrityCompromised.value = true
+        // Verify APK signing certificate integrity off the main thread in release builds only
+        if (!BuildConfig.DEBUG) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val integrity = ApkIntegrityChecker.verifyAppSignature(appContext)
+                _integrityCheckResult.value = integrity
+                if (integrity.isTampered) {
+                    _isIntegrityCompromised.value = true
+                }
             }
         }
 

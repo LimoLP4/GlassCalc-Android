@@ -77,8 +77,8 @@ class BackgroundImageViewModelTest {
         val prefs = GlassCalcPreferences(app)
         val vm = CalculatorViewModel(app)
 
-        assertEquals(24, BuildConfig.VERSION_CODE)
-        assertEquals("1.4.1", BuildConfig.VERSION_NAME)
+        assertEquals(25, BuildConfig.VERSION_CODE)
+        assertEquals("1.4.2", BuildConfig.VERSION_NAME)
         assertNull(vm.customBackgroundUri.value)
         assertFalse(vm.useSystemLiveWallpaper.value)
         assertEquals(GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA, vm.backgroundScrimAlpha.value, 1e-4f)

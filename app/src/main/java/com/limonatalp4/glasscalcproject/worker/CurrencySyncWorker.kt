@@ -3,6 +3,7 @@ package com.limonatalp4.glasscalcproject.worker
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.limonatalp4.glasscalcproject.BuildConfig
 import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.data.preferences.WidgetAppSettings
@@ -21,9 +22,14 @@ class CurrencySyncWorker(
 
     override suspend fun doWork(): Result {
         return try {
-            val integrity = ApkIntegrityChecker.verifyAppSignature(applicationContext)
-            if (integrity.isTampered) {
-                return Result.failure()
+            val isIntegrityValid = if (!BuildConfig.DEBUG) {
+                val integrity = ApkIntegrityChecker.verifyAppSignature(applicationContext)
+                if (integrity.isTampered) {
+                    return Result.failure()
+                }
+                true
+            } else {
+                true
             }
             val preferences = GlassCalcPreferences(applicationContext)
             val settings = runCatching {
@@ -50,7 +56,7 @@ class CurrencySyncWorker(
             val repository = CurrencyRepository(
                 context = applicationContext,
                 preferences = preferences,
-                isIntegrityAllowed = { !integrity.isTampered }
+                isIntegrityAllowed = { isIntegrityValid }
             )
             repository.loadRatesIfNeeded(forceRefresh = true)
             val state = repository.ratesState.value

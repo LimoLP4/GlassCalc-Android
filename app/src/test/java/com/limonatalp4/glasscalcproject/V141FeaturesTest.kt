@@ -435,6 +435,11 @@ class V141FeaturesTest {
         assertFalse(tamperedResult.isValid)
         assertTrue(tamperedResult.isTampered)
 
+        assertEquals(
+            "8D3617F3520ADBEA7DC3C9A0C59B338361245CA8D7306B82570D20FB237E48A3",
+            ApkIntegrityChecker.EXPECTED_RELEASE_CERT_SHA256
+        )
+
         val debugBypassResult = ApkIntegrityChecker.verifyCertificates(
             certificateBytesList = listOf(tamperedBytes),
             expectedReleaseSha256 = expectedSha256,
@@ -443,6 +448,15 @@ class V141FeaturesTest {
         assertTrue(debugBypassResult.isValid)
         assertFalse(debugBypassResult.isTampered)
         assertTrue(debugBypassResult.isDebugBuild)
+
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        val debugAppCheck = ApkIntegrityChecker.verifyAppSignature(
+            context = appContext,
+            allowDebugBypass = true
+        )
+        assertTrue(debugAppCheck.isValid)
+        assertFalse(debugAppCheck.isTampered)
+        assertTrue(debugAppCheck.isDebugBuild)
 
         // Verify CurrencyRepository blocks network calls when integrity check fails
         val app = ApplicationProvider.getApplicationContext<Application>()

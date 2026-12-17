@@ -1919,8 +1919,8 @@ class ExampleUnitTest {
 
     @Test
     fun testVersion141AndBackgroundSearchMatching() {
-        assertEquals(24, BuildConfig.VERSION_CODE)
-        assertEquals("1.4.1", BuildConfig.VERSION_NAME)
+        assertEquals(25, BuildConfig.VERSION_CODE)
+        assertEquals("1.4.2", BuildConfig.VERSION_NAME)
         assertTrue(
             com.limonatalp4.glasscalcproject.ui.components.matchesSettingsSearch(
                 query = "Hintergrundbild",

@@ -3228,35 +3228,42 @@ private fun DeveloperOptionsSection(
                                             .clip(syncSliderPillShape)
                                             .background(syncSliderPillBg)
                                             .border(syncSliderPillBorder, shape = syncSliderPillShape)
-                                            .padding(horizontal = 20.dp, vertical = 16.dp)
+                                            .padding(horizontal = 16.dp, vertical = 14.dp)
                                     ) {
-                                        Row(
+                                        val syncSliderLabelColor = if (currencySyncEnabled) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                                        }
+                                        val intervalText = if (currentSyncHours == 1) {
+                                            stringResource(R.string.dev_currency_sync_interval_hour_singular, currentSyncHours)
+                                        } else {
+                                            stringResource(R.string.dev_currency_sync_interval_hours, currentSyncHours)
+                                        }
+                                        @OptIn(ExperimentalLayoutApi::class)
+                                        FlowRow(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            itemVerticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            val syncSliderLabelColor = if (currencySyncEnabled) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
-                                            }
                                             Text(
                                                 text = stringResource(R.string.dev_currency_sync_interval_label),
                                                 fontSize = 13.sp,
+                                                lineHeight = 18.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = syncSliderLabelColor
+                                                color = syncSliderLabelColor,
+                                                modifier = Modifier.padding(end = 8.dp)
                                             )
-                                            val intervalText = if (currentSyncHours == 1) {
-                                                stringResource(R.string.dev_currency_sync_interval_hour_singular, currentSyncHours)
-                                            } else {
-                                                stringResource(R.string.dev_currency_sync_interval_hours, currentSyncHours)
-                                            }
                                             Text(
                                                 text = intervalText,
                                                 fontSize = 12.sp,
+                                                lineHeight = 16.sp,
                                                 fontFamily = FontFamily.Monospace,
                                                 fontWeight = FontWeight.Bold,
                                                 color = syncSliderLabelColor,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 modifier = Modifier.testTag("text_currency_sync_interval")
                                             )
                                         }

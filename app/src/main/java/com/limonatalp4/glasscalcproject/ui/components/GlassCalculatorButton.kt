@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 import com.limonatalp4.glasscalcproject.ui.theme.LocalPerformanceProfile
+import com.limonatalp4.glasscalcproject.ui.theme.calculateContrastContentColor
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
 import com.limonatalp4.glasscalcproject.ui.util.LocalDeviceTiltProvider
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticFeedbackEnabled
@@ -94,37 +96,88 @@ internal fun resolveButtonVisualColors(
     onTertiaryContainerColor: Color,
     surfaceVariantColor: Color,
     screenBackgroundColor: Color,
-    buttonBackgroundAlpha: Float
+    buttonBackgroundAlpha: Float,
+    isTiefschwarz: Boolean = false
 ): ButtonVisualColors {
-    val (bgTopColor, bgBottomColor) = when (type) {
-        ButtonType.EQUALS,
-        ButtonType.ACTION_CLEAR,
-        ButtonType.OPERATOR -> {
-            primaryColor.copy(alpha = 0.98f) to primaryColor.copy(alpha = 0.92f)
+    val (bgTopColor, bgBottomColor) = if (isTiefschwarz) {
+        when (type) {
+            ButtonType.EQUALS -> {
+                val topAccent = lerp(primaryContainerColor, primaryColor, 0.22f)
+                topAccent.copy(alpha = 0.80f) to primaryContainerColor.copy(alpha = 0.66f)
+            }
+            ButtonType.ACTION_CLEAR,
+            ButtonType.OPERATOR -> {
+                primaryContainerColor.copy(alpha = 0.64f) to primaryContainerColor.copy(alpha = 0.46f)
+            }
+            ButtonType.FUNCTION -> {
+                tertiaryContainerColor.copy(alpha = 0.34f) to tertiaryContainerColor.copy(alpha = 0.20f)
+            }
+            ButtonType.NUMBER -> {
+                val amoledSurface = if (surfaceVariantColor.luminance() < 0.02f) {
+                    Color(0xFF3E424A)
+                } else {
+                    surfaceVariantColor
+                }
+                amoledSurface.copy(alpha = 0.22f) to amoledSurface.copy(alpha = 0.15f)
+            }
         }
-        ButtonType.FUNCTION -> {
-            tertiaryContainerColor.copy(alpha = 0.52f) to tertiaryContainerColor.copy(alpha = 0.34f)
-        }
-        ButtonType.NUMBER -> {
-            surfaceVariantColor.copy(alpha = buttonBackgroundAlpha + 0.10f) to
-                surfaceVariantColor.copy(alpha = buttonBackgroundAlpha)
+    } else {
+        when (type) {
+            ButtonType.EQUALS,
+            ButtonType.ACTION_CLEAR,
+            ButtonType.OPERATOR -> {
+                primaryColor.copy(alpha = 0.98f) to primaryColor.copy(alpha = 0.92f)
+            }
+            ButtonType.FUNCTION -> {
+                tertiaryContainerColor.copy(alpha = 0.52f) to tertiaryContainerColor.copy(alpha = 0.34f)
+            }
+            ButtonType.NUMBER -> {
+                surfaceVariantColor.copy(alpha = buttonBackgroundAlpha + 0.10f) to
+                    surfaceVariantColor.copy(alpha = buttonBackgroundAlpha)
+            }
         }
     }
 
     val effectiveBackgroundColor = lerp(bgTopColor, bgBottomColor, 0.5f)
         .compositeOver(screenBackgroundColor)
 
-    val contentColor = when (type) {
-        ButtonType.EQUALS,
-        ButtonType.ACTION_CLEAR,
-        ButtonType.OPERATOR -> {
-            onPrimaryColor
+    val contentColor = if (isTiefschwarz) {
+        when (type) {
+            ButtonType.EQUALS,
+            ButtonType.ACTION_CLEAR,
+            ButtonType.OPERATOR -> {
+                calculateContrastContentColor(
+                    backgroundColor = effectiveBackgroundColor,
+                    lightColor = onPrimaryContainerColor,
+                    darkColor = onPrimaryColor,
+                    preferredOnColor = onPrimaryContainerColor
+                )
+            }
+            ButtonType.FUNCTION -> {
+                calculateContrastContentColor(
+                    backgroundColor = effectiveBackgroundColor,
+                    lightColor = onTertiaryContainerColor,
+                    darkColor = Color.Black,
+                    preferredOnColor = onTertiaryContainerColor
+                )
+            }
+            ButtonType.NUMBER -> {
+                primaryColor
+            }
         }
-        ButtonType.FUNCTION -> {
-            onTertiaryContainerColor
-        }
-        ButtonType.NUMBER -> {
-            primaryColor
+    } else {
+        when (type) {
+            ButtonType.EQUALS,
+            ButtonType.ACTION_CLEAR,
+            ButtonType.OPERATOR -> {
+                onPrimaryColor
+            }
+            ButtonType.FUNCTION -> {
+                onTertiaryContainerColor
+            }
+            ButtonType.NUMBER -> {
+                primaryColor
+            }
         }
     }
 
@@ -216,7 +269,8 @@ fun GlassCalculatorButton(
         colorScheme.onTertiaryContainer,
         colorScheme.surfaceVariant,
         colorScheme.background,
-        glassProps.buttonBackgroundAlpha
+        glassProps.buttonBackgroundAlpha,
+        glassProps.isTiefschwarz
     ) {
         resolveButtonVisualColors(
             type = type,
@@ -229,7 +283,8 @@ fun GlassCalculatorButton(
             onTertiaryContainerColor = colorScheme.onTertiaryContainer,
             surfaceVariantColor = colorScheme.surfaceVariant,
             screenBackgroundColor = colorScheme.background,
-            buttonBackgroundAlpha = glassProps.buttonBackgroundAlpha
+            buttonBackgroundAlpha = glassProps.buttonBackgroundAlpha,
+            isTiefschwarz = glassProps.isTiefschwarz
         )
     }
     val effectiveTextColor = if (isLongPressTriggered) onErrorColor else visualColors.contentColor
@@ -243,12 +298,22 @@ fun GlassCalculatorButton(
         label = "flash_color"
     )
 
-    val unifiedBorderColor = remember(colorScheme.primary, glassProps.isDark, customAccentColor) {
+    val unifiedBorderColor = remember(
+        colorScheme.primary,
+        colorScheme.outline,
+        glassProps.isDark,
+        glassProps.isTiefschwarz,
+        customAccentColor
+    ) {
         val accent = customAccentColor ?: colorScheme.primary
-        if (glassProps.isDark) {
-            lerp(Color.White.copy(alpha = 0.15f), accent, 0.25f)
-        } else {
-            lerp(Color.Black.copy(alpha = 0.10f), accent, 0.20f)
+        when {
+            glassProps.isTiefschwarz -> lerp(
+                colorScheme.outline.copy(alpha = 0.22f),
+                accent.copy(alpha = 0.30f),
+                0.22f
+            )
+            glassProps.isDark -> lerp(Color.White.copy(alpha = 0.15f), accent, 0.25f)
+            else -> lerp(Color.Black.copy(alpha = 0.10f), accent, 0.20f)
         }
     }
     val buttonBorderStroke = remember(isLongPressTriggered, colorScheme.error, unifiedBorderColor) {
@@ -261,10 +326,16 @@ fun GlassCalculatorButton(
     val bgBrush = remember(visualColors.topColor, visualColors.bottomColor) {
         Brush.verticalGradient(listOf(visualColors.topColor, visualColors.bottomColor))
     }
-    val highlightBrush = remember(colorScheme.onSurface, glassProps.isDark) {
+    val highlightBrush = remember(colorScheme.onSurface, glassProps.isDark, glassProps.isTiefschwarz) {
         Brush.verticalGradient(
             colors = listOf(
-                colorScheme.onSurface.copy(alpha = if (glassProps.isDark) 0.08f else 0.14f),
+                colorScheme.onSurface.copy(
+                    alpha = when {
+                        glassProps.isTiefschwarz -> 0.03f
+                        glassProps.isDark -> 0.08f
+                        else -> 0.14f
+                    }
+                ),
                 Color.Transparent
             )
         )
@@ -433,6 +504,7 @@ fun GlassCalculatorButton(
 
         val specularModifier = if (perfProfile.allowSpecularHighlights) {
             val isDark = glassProps.isDark
+            val isTiefschwarz = glassProps.isTiefschwarz
             Modifier.drawBehind {
                 val w = size.width
                 val h = size.height
@@ -444,7 +516,11 @@ fun GlassCalculatorButton(
                     x = w * (0.35f + tilt.x * 0.38f),
                     y = h * (0.28f + tilt.y * 0.38f)
                 )
-                val tiltStrength = if (isDark) 0.14f else 0.24f
+                val tiltStrength = when {
+                    isTiefschwarz -> 0.06f
+                    isDark -> 0.14f
+                    else -> 0.24f
+                }
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
@@ -462,7 +538,11 @@ fun GlassCalculatorButton(
                 if (sweep in 0.01f..0.99f) {
                     val bandWidth = w * 0.55f
                     val startX = (w + bandWidth * 2f) * sweep - bandWidth * 1.5f
-                    val peakAlpha = (1f - kotlin.math.abs(sweep * 2f - 1f)) * if (isDark) 0.28f else 0.38f
+                    val peakAlpha = (1f - kotlin.math.abs(sweep * 2f - 1f)) * when {
+                        isTiefschwarz -> 0.16f
+                        isDark -> 0.28f
+                        else -> 0.38f
+                    }
                     drawRect(
                         brush = Brush.linearGradient(
                             colors = listOf(

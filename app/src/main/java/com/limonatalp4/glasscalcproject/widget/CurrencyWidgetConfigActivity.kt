@@ -68,6 +68,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
+import com.limonatalp4.glasscalcproject.BuildConfig
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
@@ -116,7 +117,13 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
         val repository = CurrencyRepository(
             context = appContext,
             preferences = preferences,
-            isIntegrityAllowed = { !ApkIntegrityChecker.verifyAppSignature(appContext).isTampered }
+            isIntegrityAllowed = {
+                if (!BuildConfig.DEBUG) {
+                    !ApkIntegrityChecker.verifyAppSignature(appContext).isTampered
+                } else {
+                    true
+                }
+            }
         )
 
         setContent {

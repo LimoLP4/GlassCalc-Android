@@ -28,23 +28,31 @@ data class IntegrityCheckResult(
 object ApkIntegrityChecker {
 
     /**
-     * Expected SHA-256 fingerprint (uppercase hex without colons) of the official release signing key
-     * (`my-upload-key.jks`). Obtain via: `apksigner verify --print-certs app-release.apk`.
+     * Expected SHA-256 fingerprint (uppercase hex without colons) of the official release signing key.
+     * Obtained via: `apksigner verify --print-certs <apk>`.
      */
     const val EXPECTED_RELEASE_CERT_SHA256: String =
-        "0000000000000000000000000000000000000000000000000000000000000000"
+        "8D3617F3520ADBEA7DC3C9A0C59B338361245CA8D7306B82570D20FB237E48A3"
 
     fun verifyAppSignature(
         context: Context,
         expectedReleaseSha256: String = EXPECTED_RELEASE_CERT_SHA256,
         allowDebugBypass: Boolean = BuildConfig.DEBUG
     ): IntegrityCheckResult {
+        if (allowDebugBypass) {
+            return IntegrityCheckResult(
+                isValid = true,
+                isTampered = false,
+                actualSha256 = null,
+                isDebugBuild = true
+            )
+        }
         val signatures = readPackageSignatures(context)
         val certBytesList = signatures.map { it.toByteArray() }
         return verifyCertificates(
             certificateBytesList = certBytesList,
             expectedReleaseSha256 = expectedReleaseSha256,
-            allowDebugBypass = allowDebugBypass
+            allowDebugBypass = false
         )
     }
 

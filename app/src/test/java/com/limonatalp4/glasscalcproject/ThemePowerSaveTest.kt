@@ -495,5 +495,64 @@ class ThemePowerSaveTest {
             }
         }
     }
+
+    @Test
+    fun amoledButtonsToneDownGlareWhileMaintainingDistinctionAndContrast() {
+        var numberColors: com.limonatalp4.glasscalcproject.ui.components.ButtonVisualColors? = null
+        var operatorColors: com.limonatalp4.glasscalcproject.ui.components.ButtonVisualColors? = null
+        var functionColors: com.limonatalp4.glasscalcproject.ui.components.ButtonVisualColors? = null
+        var equalsColors: com.limonatalp4.glasscalcproject.ui.components.ButtonVisualColors? = null
+
+        composeTestRule.setContent {
+            GlassCalcTheme(selectedTheme = AppTheme.DARK_MODE) {
+                val props = LocalGlassProperties.current
+                val cs = MaterialTheme.colorScheme
+                assertTrue(props.isTiefschwarz)
+
+                fun resolve(type: ButtonType) = resolveButtonVisualColors(
+                    type = type,
+                    customAccentColor = props.customAccentColor,
+                    primaryColor = cs.primary,
+                    onPrimaryColor = cs.onPrimary,
+                    primaryContainerColor = cs.primaryContainer,
+                    onPrimaryContainerColor = cs.onPrimaryContainer,
+                    tertiaryContainerColor = cs.tertiaryContainer,
+                    onTertiaryContainerColor = cs.onTertiaryContainer,
+                    surfaceVariantColor = cs.surfaceVariant,
+                    screenBackgroundColor = cs.background,
+                    buttonBackgroundAlpha = props.buttonBackgroundAlpha,
+                    isTiefschwarz = props.isTiefschwarz
+                )
+
+                numberColors = resolve(ButtonType.NUMBER)
+                operatorColors = resolve(ButtonType.OPERATOR)
+                functionColors = resolve(ButtonType.FUNCTION)
+                equalsColors = resolve(ButtonType.EQUALS)
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val allButtons = listOf(
+            numberColors!!,
+            operatorColors!!,
+            functionColors!!,
+            equalsColors!!
+        )
+        allButtons.forEach { visual ->
+            // Must stand out from pure black (#000000) yet avoid glaring high luminance
+            assertTrue(visual.effectiveBackground.toArgb() != android.graphics.Color.BLACK)
+            assertTrue(
+                "AMOLED button fill should stay toned down: lum=${ColorUtils.calculateLuminance(visual.effectiveBackground.toArgb())}",
+                ColorUtils.calculateLuminance(visual.effectiveBackground.toArgb()) < 0.25
+            )
+            assertTrue(
+                "AMOLED button text must maintain >= 4.5 contrast",
+                ColorUtils.calculateContrast(
+                    visual.contentColor.toArgb(),
+                    visual.effectiveBackground.toArgb()
+                ) >= 4.5
+            )
+        }
+    }
 }
 

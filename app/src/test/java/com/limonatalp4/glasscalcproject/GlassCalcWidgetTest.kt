@@ -44,9 +44,9 @@ import android.os.Looper
 class GlassCalcWidgetTest {
 
     @Test
-    fun versionCodeAndVersionNameMatchUpdate141() {
-        assertEquals(24, BuildConfig.VERSION_CODE)
-        assertEquals("1.4.1", BuildConfig.VERSION_NAME)
+    fun versionCodeAndVersionNameMatchUpdate142() {
+        assertEquals(25, BuildConfig.VERSION_CODE)
+        assertEquals("1.4.2", BuildConfig.VERSION_NAME)
     }
 
     @Test

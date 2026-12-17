@@ -61,6 +61,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
+import com.limonatalp4.glasscalcproject.BuildConfig
 import com.limonatalp4.glasscalcproject.MainActivity
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
@@ -1231,11 +1232,15 @@ class ConvertCurrencyAction : ActionCallback {
             hasRates = true
         } else {
             CurrencyWidget().update(appContext, glanceId)
-            val integrity = ApkIntegrityChecker.verifyAppSignature(appContext)
+            val isIntegrityAllowed = if (!BuildConfig.DEBUG) {
+                !ApkIntegrityChecker.verifyAppSignature(appContext).isTampered
+            } else {
+                true
+            }
             val repository = CurrencyRepository(
                 context = appContext,
                 preferences = preferences,
-                isIntegrityAllowed = { !integrity.isTampered }
+                isIntegrityAllowed = { isIntegrityAllowed }
             )
             repository.loadRatesIfNeeded(forceRefresh = forceRefresh)
             val state = repository.ratesState.value
