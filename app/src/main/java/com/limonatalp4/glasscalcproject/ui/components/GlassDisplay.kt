@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -395,10 +396,12 @@ private fun GlassDisplayContent(
 
     // Stabile, gecachte Layout- und Stilwerte ohne Layout-Thrashing durch animateContentSize
     val displayShape = remember(isCompact) {
-        if (isCompact) RoundedCornerShape(24.dp) else GlassDialogDefaults.UnifiedPillShape
+        if (isCompact) RoundedCornerShape(20.dp) else RoundedCornerShape(26.dp)
     }
-    val horizontalPadding = if (isCompact) 14.dp else 20.dp
-    val verticalPadding = if (isCompact) 8.dp else 16.dp
+    val paddingStart = if (isCompact) 14.dp else 16.dp
+    val paddingEnd = if (isCompact) 10.dp else 12.dp
+    val paddingTop = if (isCompact) 6.dp else 8.dp
+    val paddingBottom = if (isCompact) 4.dp else 6.dp
 
     val colorScheme = MaterialTheme.colorScheme
     val flashColor = colorScheme.primary
@@ -452,6 +455,7 @@ private fun GlassDisplayContent(
     GlassSurface(
         modifier = modifier
             .fillMaxWidth()
+            .wrapContentHeight()
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { })
             }
@@ -483,11 +487,14 @@ private fun GlassDisplayContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .wrapContentHeight()
                 .padding(
-                    horizontal = horizontalPadding,
-                    vertical = verticalPadding
+                    start = paddingStart,
+                    end = paddingEnd,
+                    top = paddingTop,
+                    bottom = paddingBottom
                 ),
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(if (isCompact) 2.dp else 4.dp)
         ) {
             DisplayStatusBar(
                 angleMode = angleMode,
@@ -851,9 +858,9 @@ private fun DisplayExpressionField(
     val density = LocalDensity.current
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
 
-    val exprTopPadding = if (isCompact) 4.dp else 8.dp
-    val exprMinHeight = if (isCompact) 24.dp else 30.dp
-    val exprFontSize = remember(isCompact) { if (isCompact) 19.sp else 24.sp }
+    val exprTopPadding = if (isCompact) 0.dp else 2.dp
+    val exprMinHeight = if (isCompact) 20.dp else 24.dp
+    val exprFontSize = remember(isCompact) { if (isCompact) 18.sp else 22.sp }
 
     val exprTextStyle = remember(exprFontSize, exprColor) {
         TextStyle(
@@ -955,7 +962,7 @@ private fun DisplayExpressionField(
             onTextLayout = { textLayoutResult = it },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = exprTopPadding, end = 8.dp)
+                .padding(top = exprTopPadding)
                 .heightIn(min = exprMinHeight)
                 .focusRequester(focusRequester)
                 .onFocusChanged { focusState ->
@@ -1055,9 +1062,9 @@ private fun DisplayResultText(
     val perfProfile = LocalPerformanceProfile.current
     val allowOdometer = perfProfile.allowOdometerResult && !isLowPerformanceMode && !isPowerSaveMode
 
-    val resultTopPadding = if (isCompact) 2.dp else 4.dp
-    val resultMinHeight = if (isCompact) 32.dp else 50.dp
-    val resultFontSize = remember(isCompact) { if (isCompact) 26.sp else 42.sp }
+    val resultTopPadding = if (isCompact) 0.dp else 2.dp
+    val resultMinHeight = if (isCompact) 28.dp else 38.dp
+    val resultFontSize = remember(isCompact) { if (isCompact) 26.sp else 40.sp }
     val resultTextStyle = remember(resultFontSize, resultColor, displayFontFamily, allowOdometer) {
         TextStyle(
             fontSize = resultFontSize,
@@ -1073,6 +1080,7 @@ private fun DisplayResultText(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
+            .wrapContentHeight()
             .padding(top = resultTopPadding)
             .heightIn(min = resultMinHeight),
         contentAlignment = Alignment.CenterEnd
