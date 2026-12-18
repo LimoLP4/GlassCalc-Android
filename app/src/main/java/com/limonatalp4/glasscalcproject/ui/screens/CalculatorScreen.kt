@@ -160,6 +160,7 @@ import com.limonatalp4.glasscalcproject.ui.components.GlassCalculatorButton
 import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
 import com.limonatalp4.glasscalcproject.ui.components.GlassDisplay
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
+import com.limonatalp4.glasscalcproject.ui.components.LandscapeImeInputPopup
 import com.limonatalp4.glasscalcproject.ui.components.pressScale
 import com.limonatalp4.glasscalcproject.ui.components.rememberAdaptiveGlassState
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
@@ -644,6 +645,44 @@ fun CalculatorScreen(
                     )
                 }
             }
+
+            // Schwebendes Eingabe-Popup über der Tastatur (nur im Landscape auf flachen/schmalen Displays)
+            val imeBottomPx = WindowInsets.ime.getBottom(rootDensity)
+            val imeBottomDp = with(rootDensity) { imeBottomPx.toDp() }
+            val rootWindowInfo = LocalWindowInfo.current
+            val rootWindowHeightDp = with(rootDensity) { rootWindowInfo.containerSize.height.toDp() }
+            val showLandscapeImePopup = isLandscape &&
+                imeBottomPx > 0 &&
+                (rootWindowHeightDp < 600.dp || (rootWindowHeightDp - imeBottomDp) < 280.dp) &&
+                !isDrawerOpen &&
+                !isHistoryOpen &&
+                !isSettingsOpen &&
+                !isUnitConverterOpen &&
+                !showConstantsDialog &&
+                !isGraphOpen
+
+            LandscapeImeInputPopup(
+                visible = showLandscapeImePopup,
+                displayStateFlow = viewModel.displayState,
+                angleMode = angleMode,
+                displayFontFamily = displayFont.toFontFamily(customFontFamily),
+                glassState = glassState,
+                onConfirm = {
+                    HapticUtil.performAppHaptic(
+                        context = context,
+                        view = rootView,
+                        enabled = currentHapticEnabledState,
+                        intensityLevel = currentHapticIntensityState
+                    )
+                    viewModel.onEquals()
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                },
+                onDismiss = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                }
+            )
             
             // In-window Floating Navigation Menu (avoids Android PopupWindow BLASTBufferQueue dtor leaks)
             if (isDrawerOpen || menuVisibleState.targetState || menuVisibleState.currentState) {
