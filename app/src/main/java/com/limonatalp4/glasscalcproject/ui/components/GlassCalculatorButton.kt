@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -101,10 +102,7 @@ internal fun resolveButtonVisualColors(
 ): ButtonVisualColors {
     val (bgTopColor, bgBottomColor) = if (isTiefschwarz) {
         when (type) {
-            ButtonType.EQUALS -> {
-                val topAccent = lerp(primaryContainerColor, primaryColor, 0.22f)
-                topAccent.copy(alpha = 0.80f) to primaryContainerColor.copy(alpha = 0.66f)
-            }
+            ButtonType.EQUALS,
             ButtonType.ACTION_CLEAR,
             ButtonType.OPERATOR -> {
                 primaryContainerColor.copy(alpha = 0.64f) to primaryContainerColor.copy(alpha = 0.46f)
