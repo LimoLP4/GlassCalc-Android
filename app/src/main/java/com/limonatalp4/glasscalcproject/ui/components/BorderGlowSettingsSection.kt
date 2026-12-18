@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BlurOn
@@ -255,162 +255,205 @@ fun BorderGlowSettingsContent(
             }
         }
 
-        // Intensity slider (revealed when glow is not OFF)
+        // Intensity slider pill container (revealed when glow is not OFF)
         AnimatedVisibility(
             visible = currentMode != BorderGlowMode.OFF,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp)
+            val intensityLabelColor = if (isGlowAllowed) {
+                colorScheme.primary
+            } else {
+                colorScheme.primary.copy(alpha = 0.42f)
+            }
+            GlassCardContainer(
+                glassProps = glassProps,
+                shape = GlassDialogDefaults.UnifiedPillShape,
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                glowScale = if (isGlowAllowed) 0.45f else 0f,
+                modifier = Modifier.testTag("card_border_glow_intensity")
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.border_glow_intensity_label),
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.primary
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.border_glow_intensity_label),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = intensityLabelColor
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.border_glow_intensity_percent,
+                                (sliderIntensity * 100f).roundToInt()
+                            ),
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = intensityLabelColor,
+                            modifier = Modifier.testTag("text_border_glow_intensity_percent")
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    val intensityCd = stringResource(
+                        R.string.cd_slider_border_glow_intensity,
+                        (sliderIntensity * 100f).roundToInt()
                     )
-                    Text(
-                        text = stringResource(
-                            R.string.border_glow_intensity_percent,
-                            (sliderIntensity * 100f).roundToInt()
+                    Slider(
+                        value = sliderIntensity,
+                        onValueChange = { value ->
+                            val snapped = ((value.coerceIn(0f, 1f) * 20f).roundToInt() / 20f)
+                                .coerceIn(0f, 1f)
+                            sliderIntensity = snapped
+                            onIntensityChange(snapped)
+                            val bucket = (snapped * 20f).roundToInt()
+                            if (bucket != lastIntensityBucket) {
+                                lastIntensityBucket = bucket
+                                triggerHaptic()
+                            }
+                        },
+                        onValueChangeFinished = {
+                            onIntensityChange(sliderIntensity.coerceIn(0f, 1f))
+                        },
+                        valueRange = 0f..1f,
+                        steps = 19,
+                        enabled = isGlowAllowed,
+                        colors = SliderDefaults.colors(
+                            thumbColor = colorScheme.primary,
+                            activeTrackColor = colorScheme.primary,
+                            inactiveTrackColor = colorScheme.onSurface.copy(alpha = 0.14f),
+                            activeTickColor = colorScheme.onPrimary.copy(alpha = 0.55f),
+                            inactiveTickColor = colorScheme.onSurface.copy(alpha = 0.30f),
+                            disabledThumbColor = colorScheme.onSurface.copy(alpha = 0.38f),
+                            disabledActiveTrackColor = colorScheme.onSurface.copy(alpha = 0.25f),
+                            disabledInactiveTrackColor = colorScheme.onSurface.copy(alpha = 0.08f),
+                            disabledActiveTickColor = colorScheme.onSurface.copy(alpha = 0.22f),
+                            disabledInactiveTickColor = colorScheme.onSurface.copy(alpha = 0.18f)
                         ),
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.primary,
-                        modifier = Modifier.testTag("text_border_glow_intensity_percent")
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = intensityCd }
+                            .testTag("slider_border_glow_intensity")
                     )
                 }
-
-                Spacer(modifier = Modifier.height(2.dp))
-
-                val intensityCd = stringResource(
-                    R.string.cd_slider_border_glow_intensity,
-                    (sliderIntensity * 100f).roundToInt()
-                )
-                Slider(
-                    value = sliderIntensity,
-                    onValueChange = { value ->
-                        val clamped = value.coerceIn(0f, 1f)
-                        sliderIntensity = clamped
-                        onIntensityChange(clamped)
-                        val bucket = (clamped * 20f).roundToInt()
-                        if (bucket != lastIntensityBucket) {
-                            lastIntensityBucket = bucket
-                            triggerHaptic()
-                        }
-                    },
-                    onValueChangeFinished = {
-                        onIntensityChange(sliderIntensity.coerceIn(0f, 1f))
-                    },
-                    valueRange = 0f..1f,
-                    enabled = isGlowAllowed,
-                    colors = SliderDefaults.colors(
-                        thumbColor = colorScheme.primary,
-                        activeTrackColor = colorScheme.primary,
-                        inactiveTrackColor = colorScheme.onSurface.copy(alpha = 0.14f)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { contentDescription = intensityCd }
-                        .testTag("slider_border_glow_intensity")
-                )
             }
         }
 
-        // Speed slider (revealed for animated modes only)
+        // Speed slider pill container (revealed for animated modes only)
         AnimatedVisibility(
             visible = currentMode.isAnimated,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.border_glow_speed_label),
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colorScheme.primary
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.border_glow_speed_value,
-                            sliderSpeed
-                        ),
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = colorScheme.primary,
-                        modifier = Modifier.testTag("text_border_glow_speed_value")
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(2.dp))
-
-                val speedCd = stringResource(
-                    R.string.cd_slider_border_glow_speed,
-                    sliderSpeed
-                )
-                Slider(
-                    value = sliderSpeed,
-                    onValueChange = { value ->
-                        val clamped = value.coerceIn(
-                            GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
-                            GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
+            val isSpeedSliderEnabled = isGlowAllowed && !activeGlowSettings.isAnimationPaused
+            val speedLabelColor = if (isSpeedSliderEnabled) {
+                colorScheme.primary
+            } else {
+                colorScheme.primary.copy(alpha = 0.42f)
+            }
+            GlassCardContainer(
+                glassProps = glassProps,
+                shape = GlassDialogDefaults.UnifiedPillShape,
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                glowScale = if (isSpeedSliderEnabled) 0.45f else 0f,
+                modifier = Modifier.testTag("card_border_glow_speed")
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.border_glow_speed_label),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = speedLabelColor
                         )
-                        sliderSpeed = clamped
-                        onSpeedChange(clamped)
-                        val bucket = (clamped * 10f).roundToInt()
-                        if (bucket != lastSpeedBucket) {
-                            lastSpeedBucket = bucket
-                            triggerHaptic()
-                        }
-                    },
-                    onValueChangeFinished = {
-                        onSpeedChange(
-                            sliderSpeed.coerceIn(
+                        Text(
+                            text = stringResource(
+                                R.string.border_glow_speed_value,
+                                sliderSpeed
+                            ),
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = speedLabelColor,
+                            modifier = Modifier.testTag("text_border_glow_speed_value")
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    val speedCd = stringResource(
+                        R.string.cd_slider_border_glow_speed,
+                        sliderSpeed
+                    )
+                    Slider(
+                        value = sliderSpeed,
+                        onValueChange = { value ->
+                            val snapped = ((value.coerceIn(
+                                GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
+                                GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
+                            ) * 10f).roundToInt() / 10f).coerceIn(
                                 GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
                                 GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
                             )
-                        )
-                    },
-                    valueRange = GlassCalcPreferences.MIN_BORDER_GLOW_SPEED..GlassCalcPreferences.MAX_BORDER_GLOW_SPEED,
-                    enabled = isGlowAllowed && !activeGlowSettings.isAnimationPaused,
-                    colors = SliderDefaults.colors(
-                        thumbColor = colorScheme.primary,
-                        activeTrackColor = colorScheme.primary,
-                        inactiveTrackColor = colorScheme.onSurface.copy(alpha = 0.14f)
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { contentDescription = speedCd }
-                        .testTag("slider_border_glow_speed")
-                )
-
-                AnimatedVisibility(
-                    visible = activeGlowSettings.pauseReason == BorderGlowPauseReason.POWER_SAVE_MODE
-                ) {
-                    Text(
-                        text = stringResource(R.string.border_glow_paused_hint),
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        color = colorScheme.primary.copy(alpha = 0.72f),
+                            sliderSpeed = snapped
+                            onSpeedChange(snapped)
+                            val bucket = (snapped * 10f).roundToInt()
+                            if (bucket != lastSpeedBucket) {
+                                lastSpeedBucket = bucket
+                                triggerHaptic()
+                            }
+                        },
+                        onValueChangeFinished = {
+                            onSpeedChange(
+                                sliderSpeed.coerceIn(
+                                    GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
+                                    GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
+                                )
+                            )
+                        },
+                        valueRange = GlassCalcPreferences.MIN_BORDER_GLOW_SPEED..GlassCalcPreferences.MAX_BORDER_GLOW_SPEED,
+                        steps = 15,
+                        enabled = isSpeedSliderEnabled,
+                        colors = SliderDefaults.colors(
+                            thumbColor = colorScheme.primary,
+                            activeTrackColor = colorScheme.primary,
+                            inactiveTrackColor = colorScheme.onSurface.copy(alpha = 0.14f),
+                            activeTickColor = colorScheme.onPrimary.copy(alpha = 0.55f),
+                            inactiveTickColor = colorScheme.onSurface.copy(alpha = 0.30f),
+                            disabledThumbColor = colorScheme.onSurface.copy(alpha = 0.38f),
+                            disabledActiveTrackColor = colorScheme.onSurface.copy(alpha = 0.25f),
+                            disabledInactiveTrackColor = colorScheme.onSurface.copy(alpha = 0.08f),
+                            disabledActiveTickColor = colorScheme.onSurface.copy(alpha = 0.22f),
+                            disabledInactiveTickColor = colorScheme.onSurface.copy(alpha = 0.18f)
+                        ),
                         modifier = Modifier
-                            .padding(top = 4.dp)
-                            .testTag("text_border_glow_power_save_hint")
+                            .fillMaxWidth()
+                            .semantics { contentDescription = speedCd }
+                            .testTag("slider_border_glow_speed")
                     )
+
+                    AnimatedVisibility(
+                        visible = activeGlowSettings.pauseReason == BorderGlowPauseReason.POWER_SAVE_MODE
+                    ) {
+                        Text(
+                            text = stringResource(R.string.border_glow_paused_hint),
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            color = colorScheme.primary.copy(alpha = 0.72f),
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .testTag("text_border_glow_power_save_hint")
+                        )
+                    }
                 }
             }
         }
@@ -450,10 +493,10 @@ private fun BorderGlowModeChip(
 
     GlassSurface(
         modifier = modifier
-            .heightIn(min = 56.dp)
+            .heightIn(min = 62.dp)
             .pressScale(interactionSource, enabled = enabled)
             .testTag("radio_border_glow_${mode.name}"),
-        shape = RoundedCornerShape(20.dp),
+        shape = GlassDialogDefaults.PillShape,
         customBgColor = bgColor,
         borderStroke = BorderStroke(if (selected && enabled) 1.5.dp else 1.dp, borderColor),
         onClick = onClick,
@@ -466,7 +509,7 @@ private fun BorderGlowModeChip(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 15.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
