@@ -486,6 +486,9 @@ private fun GlassDisplayContent(
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val hasBoundedHeight = maxHeight < androidx.compose.ui.unit.Dp.Infinity && maxHeight > 90.dp
+            val isUltraCompactDisplayHeight = maxHeight < 112.dp
+            val effectivePaddingTop = if (isUltraCompactDisplayHeight) 4.dp else paddingTop
+            val effectivePaddingBottom = if (isUltraCompactDisplayHeight) 4.dp else paddingBottom
             val dynamicHeightScale = if (hasBoundedHeight && !isLowPerformanceMode) {
                 (maxHeight.value / 135f).coerceIn(if (isCompact) 0.85f else 1.0f, 1.28f)
             } else {
@@ -510,8 +513,8 @@ private fun GlassDisplayContent(
                     .padding(
                         start = paddingStart,
                         end = paddingEnd,
-                        top = paddingTop,
-                        bottom = paddingBottom
+                        top = effectivePaddingTop,
+                        bottom = effectivePaddingBottom
                     ),
                 verticalArrangement = if (hasBoundedHeight) {
                     Arrangement.Top
@@ -535,7 +538,10 @@ private fun GlassDisplayContent(
                         .fillMaxWidth()
                         .then(if (hasBoundedHeight) Modifier.weight(1f) else Modifier.wrapContentHeight()),
                     verticalArrangement = if (hasBoundedHeight) {
-                        Arrangement.spacedBy((4.dp * effectiveTypographyScale).coerceIn(3.dp, 8.dp), Alignment.Bottom)
+                        Arrangement.spacedBy(
+                            if (isUltraCompactDisplayHeight) 2.dp else (4.dp * effectiveTypographyScale).coerceIn(3.dp, 8.dp),
+                            Alignment.Bottom
+                        )
                     } else {
                         Arrangement.spacedBy(if (isCompact) 2.dp else 4.dp)
                     }
