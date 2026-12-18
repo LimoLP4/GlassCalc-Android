@@ -5,9 +5,11 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -177,7 +179,36 @@ fun DrawerFormulaSearch(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
+        val glassProps = LocalGlassProperties.current
+        val isDark = glassProps.isDark
+        val isPureBlack = glassProps.isTiefschwarz
         val iconPillShape = GlassDialogDefaults.UnifiedPillShape
+
+        val searchBarBg = remember(isDark, isPureBlack) {
+            when {
+                isPureBlack -> Color.White.copy(alpha = 0.06f)
+                isDark -> Color.Black.copy(alpha = 0.35f)
+                else -> Color.White.copy(alpha = 0.55f)
+            }
+        }
+        val searchBarBorder = remember(isDark, isSearchFocused, colorScheme.primary) {
+            if (isSearchFocused) {
+                BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.65f))
+            } else {
+                BorderStroke(
+                    1.dp,
+                    if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
+                )
+            }
+        }
+        val iconPillBg = remember(isDark, isPureBlack) {
+            when {
+                isPureBlack -> Color.White.copy(alpha = 0.10f)
+                isDark -> Color.White.copy(alpha = 0.08f)
+                else -> Color.White.copy(alpha = 0.85f)
+            }
+        }
+
         // Liquid-Glass-Suchleiste nahtlos integriert in die Menü-Pille (neutraler Glas-Look)
         Row(
             modifier = Modifier
@@ -185,9 +216,9 @@ fun DrawerFormulaSearch(
                 .height(48.dp)
                 .bringIntoViewRequester(bringIntoViewRequester)
                 .clip(searchBarShape)
-                .background(colorScheme.surfaceVariant.copy(alpha = 0.3f))
+                .background(searchBarBg)
                 .border(
-                    border = glassBorder,
+                    border = searchBarBorder,
                     shape = searchBarShape
                 )
                 .clickable(
@@ -212,9 +243,9 @@ fun DrawerFormulaSearch(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(iconPillShape)
-                    .background(colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                    .background(iconPillBg)
                     .border(
-                        border = glassBorder,
+                        border = searchBarBorder,
                         shape = iconPillShape
                     )
                     .padding(8.dp),
@@ -276,9 +307,9 @@ fun DrawerFormulaSearch(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(iconPillShape)
-                            .background(colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                            .background(iconPillBg)
                             .border(
-                                border = glassBorder,
+                                border = searchBarBorder,
                                 shape = iconPillShape
                             )
                             .padding(8.dp),

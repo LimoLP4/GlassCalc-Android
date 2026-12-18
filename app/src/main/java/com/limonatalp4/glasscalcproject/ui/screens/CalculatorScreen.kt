@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Calculate
@@ -93,6 +94,7 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -115,9 +117,11 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -713,10 +717,16 @@ fun CalculatorScreen(
                         .fillMaxSize()
                         .zIndex(10f)
                 ) {
-                    // Transparent outside-tap scrim to dismiss drawer
+                    // Animated dimmed outside-tap scrim to gracefully isolate drawer and suppress background button clash
+                    val drawerScrimAlpha by animateFloatAsState(
+                        targetValue = if (isDrawerOpen) (if (glassProps.isDark) 0.54f else 0.38f) else 0f,
+                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                        label = "drawer_scrim_alpha"
+                    )
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .background(Color.Black.copy(alpha = drawerScrimAlpha))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
@@ -772,8 +782,28 @@ fun CalculatorScreen(
                         val drawerBgColor = drawerColorScheme.surfaceContainerHigh
                         val onSurfaceColor = drawerColorScheme.onSurface
                         val view = LocalView.current
+                        val activeAccent = glassProps.customAccentColor ?: colorScheme.primary
                         
                         val drawerShape = GlassDialogDefaults.DialogShellShape
+                        val drawerBorder = remember(glassProps.isDark, isPureBlack, activeAccent) {
+                            BorderStroke(
+                                width = 1.25.dp,
+                                brush = Brush.verticalGradient(
+                                    colors = listOf(
+                                        if (glassProps.isDark) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.75f),
+                                        activeAccent.copy(alpha = if (glassProps.isDark) 0.32f else 0.22f),
+                                        if (glassProps.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+                                    )
+                                )
+                            )
+                        }
+                        val resolvedDrawerBg = remember(isPureBlack, glassProps.isDark, drawerBgColor) {
+                            when {
+                                isPureBlack -> Color.Black
+                                glassProps.isDark -> Color(0xFF101622)
+                                else -> drawerBgColor.copy(alpha = 0.98f)
+                            }
+                        }
 
                         GlassSurface(
                             modifier = Modifier
@@ -781,52 +811,108 @@ fun CalculatorScreen(
                                 .fillMaxWidth()
                                 .testTag("floating_nav_menu"),
                             shape = drawerShape,
-                            borderStroke = GlassDialogDefaults.dialogShellGlassBorder(glassProps),
-                            customBgColor = if (isPureBlack) Color.Black.copy(alpha = 0.92f) else drawerBgColor.copy(alpha = 0.88f),
-                            shadowElevation = 18.dp,
-                            glassState = glassState
+                            borderStroke = drawerBorder,
+                            customBgColor = resolvedDrawerBg,
+                            shadowElevation = 24.dp,
+                            glassState = glassState,
+                            glowScale = 0.90f
                         ) {
+                            // Subtle ambient vertical glass sheen
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                if (glassProps.isDark) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.22f),
+                                                Color.Transparent,
+                                                activeAccent.copy(alpha = if (glassProps.isDark) 0.03f else 0.02f)
+                                            )
+                                        )
+                                    )
+                            )
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(16.dp)
                                 .verticalScroll(drawerScrollState)
                         ) {
-                            // Header
-                            Column(
+                            // Premium Frosted Header with squircle badge and version pill
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(8.dp)
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(64.dp)
-                                        .clip(CircleShape)
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = if (isPureBlack) Color(0xFF141414) else if (glassProps.isDark) Color(0xFF1A2232) else Color.White.copy(alpha = 0.85f),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (glassProps.isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.08f)
+                                    ),
+                                    shadowElevation = 4.dp,
+                                    modifier = Modifier.size(54.dp)
                                 ) {
-                                    appIconBitmap?.let { bitmap ->
-                                        Image(
-                                            bitmap = bitmap,
-                                            contentDescription = stringResource(R.string.app_name),
-                                            modifier = Modifier.fillMaxSize()
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        appIconBitmap?.let { bitmap ->
+                                            Image(
+                                                bitmap = bitmap,
+                                                contentDescription = stringResource(R.string.app_name),
+                                                modifier = Modifier
+                                                    .size(44.dp)
+                                                    .clip(RoundedCornerShape(13.dp))
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.app_name),
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (glassProps.isDark) Color.White else colorScheme.onSurface,
+                                        letterSpacing = 0.2.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Surface(
+                                        shape = GlassDialogDefaults.UnifiedPillShape,
+                                        color = activeAccent.copy(alpha = if (glassProps.isDark) 0.15f else 0.10f),
+                                        border = BorderStroke(0.75.dp, activeAccent.copy(alpha = 0.32f))
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.app_version_tag, BuildConfig.VERSION_NAME),
+                                            fontSize = 10.5.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = activeAccent,
+                                            maxLines = 1,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                         )
                                     }
                                 }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = stringResource(R.string.app_name),
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = stringResource(R.string.app_version_tag, BuildConfig.VERSION_NAME),
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1
-                                )
                             }
-                            HorizontalDivider(color = onSurfaceColor.copy(alpha = 0.08f))
+
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                Color.Transparent,
+                                                onSurfaceColor.copy(alpha = if (glassProps.isDark) 0.16f else 0.12f),
+                                                Color.Transparent
+                                            )
+                                        )
+                                    )
+                            )
                             Spacer(modifier = Modifier.height(10.dp))
 
                             val menuItems = remember {
@@ -897,12 +983,27 @@ fun CalculatorScreen(
                                 label = "drawer_active_pill_bg"
                             )
 
-                            val outerPillShape = GlassDialogDefaults.UnifiedPillShape
+                            val outerPillShape = GlassDialogDefaults.NestedPanelShape
                             val innerPillShape = GlassDialogDefaults.UnifiedPillShape
-                            val outerPillBg = colorScheme.surfaceVariant.copy(
-                                alpha = if (isPureBlack) 0.45f else 0.30f
-                            )
-                            val outerPillBorder = glassProps.containerBorderStroke
+                            val outerPillBg = remember(isPureBlack, glassProps.isDark) {
+                                when {
+                                    isPureBlack -> Color.White.copy(alpha = 0.05f)
+                                    glassProps.isDark -> Color.White.copy(alpha = 0.06f)
+                                    else -> Color.White.copy(alpha = 0.65f)
+                                }
+                            }
+                            val outerPillBorder = remember(glassProps.isDark, activeAccent) {
+                                BorderStroke(
+                                    width = 1.dp,
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            if (glassProps.isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.80f),
+                                            if (glassProps.isDark) activeAccent.copy(alpha = 0.20f) else activeAccent.copy(alpha = 0.15f),
+                                            if (glassProps.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
+                                        )
+                                    )
+                                )
+                            }
 
                             Box(
                                 modifier = Modifier
@@ -944,19 +1045,56 @@ fun CalculatorScreen(
                                     Spacer(modifier = Modifier.height(itemSpacing * 2))
 
                                     Box(modifier = Modifier.fillMaxWidth()) {
-                                        // Gleitende aktive Pille (konzentrisch zum 32.dp-Container mit feinem Glas-Rand)
+                                        val activePillGradient = remember(activeAccent, colorScheme.tertiary, glassProps.isDark) {
+                                            Brush.horizontalGradient(
+                                                colors = listOf(
+                                                    activeAccent.copy(alpha = if (glassProps.isDark) 0.90f else 0.94f),
+                                                    lerp(activeAccent, colorScheme.tertiary, 0.20f).copy(
+                                                        alpha = if (glassProps.isDark) 0.82f else 0.88f
+                                                    )
+                                                )
+                                            )
+                                        }
+                                        val activePillBorder = remember(activeAccent, glassProps.isDark) {
+                                            BorderStroke(
+                                                width = 1.dp,
+                                                brush = Brush.verticalGradient(
+                                                    colors = listOf(
+                                                        Color.White.copy(alpha = if (glassProps.isDark) 0.50f else 0.70f),
+                                                        activeAccent.copy(alpha = 0.35f)
+                                                    )
+                                                )
+                                            )
+                                        }
+
+                                        // Gleitende aktive Pille (konzentrisch zum Container mit feinem Glas-Rand und Spekular-Glanz)
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .offset { IntOffset(0, indicatorOffsetY.roundToPx()) }
                                                 .height(indicatorHeight)
                                                 .clip(innerPillShape)
-                                                .background(activePillBgColor)
+                                                .background(activePillGradient)
                                                 .border(
-                                                    border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.45f)),
+                                                    border = activePillBorder,
                                                     shape = innerPillShape
                                                 )
-                                        )
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(2.dp)
+                                                    .background(
+                                                        Brush.horizontalGradient(
+                                                            listOf(
+                                                                Color.Transparent,
+                                                                Color.White.copy(alpha = 0.45f),
+                                                                Color.Transparent
+                                                            )
+                                                        )
+                                                    )
+                                            )
+                                        }
 
                                         val effectivePillBgColor = remember(
                                             activePillBgColor,
@@ -1053,16 +1191,30 @@ fun CalculatorScreen(
                                                         Row(
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
-                                                                .padding(horizontal = 18.dp, vertical = 12.dp),
+                                                                .padding(horizontal = 14.dp, vertical = 10.dp),
                                                             verticalAlignment = Alignment.CenterVertically,
                                                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                                                         ) {
-                                                            Icon(
-                                                                imageVector = icon,
-                                                                contentDescription = null,
-                                                                tint = iconTint,
-                                                                modifier = Modifier.size(20.dp)
-                                                            )
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(34.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(
+                                                                        if (isSelected) {
+                                                                            Color.White.copy(alpha = if (selectedPillContentColor == Color.Black) 0.22f else 0.16f)
+                                                                        } else {
+                                                                            if (glassProps.isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f)
+                                                                        }
+                                                                    ),
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = icon,
+                                                                    contentDescription = null,
+                                                                    tint = iconTint,
+                                                                    modifier = Modifier.size(19.dp)
+                                                                )
+                                                            }
                                                             Text(
                                                                 text = stringResource(labelRes),
                                                                 fontSize = 15.sp,
