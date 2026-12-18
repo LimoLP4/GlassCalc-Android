@@ -191,14 +191,11 @@ fun DrawerFormulaSearch(
                 else -> Color.White.copy(alpha = 0.55f)
             }
         }
-        val searchBarBorder = remember(isDark, isSearchFocused, colorScheme.primary) {
+        val searchBarBorder = remember(isSearchFocused, glassProps.containerBorderStroke, colorScheme.primary) {
             if (isSearchFocused) {
                 BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.65f))
             } else {
-                BorderStroke(
-                    1.dp,
-                    if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
-                )
+                glassProps.containerBorderStroke
             }
         }
         val iconPillBg = remember(isDark, isPureBlack) {

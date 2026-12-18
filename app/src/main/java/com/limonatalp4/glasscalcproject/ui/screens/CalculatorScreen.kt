@@ -992,17 +992,8 @@ fun CalculatorScreen(
                                     else -> Color.White.copy(alpha = 0.65f)
                                 }
                             }
-                            val outerPillBorder = remember(glassProps.isDark, activeAccent) {
-                                BorderStroke(
-                                    width = 1.dp,
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(
-                                            if (glassProps.isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.80f),
-                                            if (glassProps.isDark) activeAccent.copy(alpha = 0.20f) else activeAccent.copy(alpha = 0.15f),
-                                            if (glassProps.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
-                                        )
-                                    )
-                                )
+                            val outerPillBorder = remember(glassProps.containerBorderStroke) {
+                                glassProps.containerBorderStroke
                             }
 
                             Box(
