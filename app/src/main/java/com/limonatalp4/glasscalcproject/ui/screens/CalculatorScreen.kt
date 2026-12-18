@@ -1446,104 +1446,132 @@ private fun PortraitCalculatorLayout(
     val colorScheme = MaterialTheme.colorScheme
     val scrollState = rememberScrollState()
     val scrollbarColor = colorScheme.primary.copy(alpha = 0.45f)
+    val density = LocalDensity.current
 
-    Column(
+    // Nur im Hochkant-Modus: oberer Abstand aus topBarVerticalPadding (12.dp) wird unten am Display gespiegelt,
+    // sodass das Display stets exakt mittig zwischen den oberen Buttons und dem Ziffernblock sitzt.
+    val mirrorTopBarGap = 12.dp
+
+    BoxWithConstraints(
         modifier = Modifier
             .widthIn(max = layout.containerMaxWidth)
             .fillMaxSize()
-            .padding(vertical = layout.outerVerticalPadding),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(bottom = layout.outerVerticalPadding),
+        contentAlignment = Alignment.TopCenter
     ) {
-        // Gewichteter Display-Bereich (~0.28f, Höhe geclampt 100.dp..160.dp)
+        val totalPortraitHeight = maxHeight
+        val spacing = 8.dp
+        val sciSpacing = 6.dp
+        val topPadding = 0.dp
+
+        val displayContainerWidth = minOf(maxWidth, layout.displayMaxWidth)
+        val innerWidth = (displayContainerWidth - layout.horizontalPadding * 2).coerceAtLeast(160.dp)
+
+        // Rechendisplay im Hochkant-Modus um 10 % in die Länge (Höhe) ziehen, Breite bleibt unverändert
+        val portraitDisplayHeight = (layout.displayHeight * 1.10f)
+            .coerceAtMost((totalPortraitHeight * 0.42f).coerceAtLeast(layout.minDisplayHeight))
+
+        val maxKeypadHeight = (totalPortraitHeight - portraitDisplayHeight - mirrorTopBarGap)
+            .coerceAtLeast(1.dp)
+        val keypadBudgetHeight = minOf(totalPortraitHeight * layout.keypadWeight, maxKeypadHeight)
+            .coerceAtLeast(1.dp)
+
+        val buttonFromWidth = ((innerWidth - spacing * 3) / 4f).coerceAtLeast(1.dp)
+        val buttonFromHeight = ((keypadBudgetHeight - spacing * 4) / 5f).coerceAtLeast(1.dp)
+        val spacingPx = with(density) { spacing.roundToPx() }
+        val hPadPx = with(density) { layout.horizontalPadding.roundToPx() }
+        val containerWidthPx = with(density) { displayContainerWidth.roundToPx() }
+        val keypadBudgetPx = with(density) { keypadBudgetHeight.roundToPx() }
+        val maxFromWPx = (containerWidthPx - hPadPx * 2 - spacingPx * 3) / 4
+        val maxFromHPx = (keypadBudgetPx - spacingPx * 4) / 5
+
+        val maxPortraitButtonSize = if (isTabletOrMedium) 82.5.dp else 74.25.dp
+
+        val targetMainSize = (minOf(buttonFromWidth, buttonFromHeight) * 0.825f)
+            .coerceIn(48.dp, maxPortraitButtonSize)
+        val targetMainPx = with(density) { targetMainSize.toPx().toInt() }
+        val safeMainPx = minOf(targetMainPx, maxFromWPx, maxFromHPx).coerceAtLeast(1)
+        val deterministicMainBtnSize = with(density) { safeMainPx.toDp() }
+
+        val targetSciMainSize = (buttonFromWidth * 0.825f)
+            .coerceIn(48.dp, maxPortraitButtonSize)
+        val targetSciMainPx = with(density) { targetSciMainSize.toPx().toInt() }
+        val safeSciMainPx = minOf(targetSciMainPx, maxFromWPx).coerceAtLeast(1)
+        val deterministicSciMainBtnSize = with(density) { safeSciMainPx.toDp() }
+
+        val effectiveMainBtnSize = if (isScientificExpanded) {
+            deterministicSciMainBtnSize
+        } else {
+            deterministicMainBtnSize
+        }
+
+        val fullWidthSciBtnSize = ((innerWidth - sciSpacing * 4) / 5f).coerceIn(36.dp, 64.dp)
+
+        val totalMainHeight = effectiveMainBtnSize * 5 + spacing * 4
+        val totalSciHeight = if (isScientificExpanded) {
+            (fullWidthSciBtnSize + sciSpacing) * 6 + layout.interGridSpacing
+        } else {
+            0.dp
+        }
+        val totalKeypadContentHeight = totalMainHeight + totalSciHeight
+        val needsScroll = totalKeypadContentHeight > maxKeypadHeight + 2.dp
+
+        val prevEachGap = ((mirrorTopBarGap + totalPortraitHeight - totalKeypadContentHeight - portraitDisplayHeight) / 2f)
+            .coerceAtLeast(mirrorTopBarGap)
+        val targetEachGap = (prevEachGap * 0.5f).coerceAtLeast(mirrorTopBarGap)
+        val extraTopGap = if (needsScroll) 0.dp else (targetEachGap - mirrorTopBarGap).coerceAtLeast(0.dp)
+        val bottomDisplayGap = if (needsScroll) mirrorTopBarGap else mirrorTopBarGap + extraTopGap
+
         Column(
             modifier = Modifier
                 .widthIn(max = layout.displayMaxWidth)
-                .fillMaxWidth()
-                .padding(horizontal = layout.horizontalPadding)
-                .weight(layout.displayWeight, fill = false),
+                .fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            GlassDisplay(
-                displayStateFlow = displayStateFlow,
-                angleMode = angleMode,
-                isScientificExpanded = isScientificExpanded,
-                onCursorPositionChanged = actions.onCursorPositionChanged,
-                onExpressionChange = actions.onExpressionChange,
-                onEvaluate = actions.onEquals,
-                onToggleAngleMode = actions.onToggleAngleMode,
-                isCompact = isCompactDisplay,
-                isPowerSaveMode = isPowerSaveMode,
-                isLowPerformanceMode = isLowPerformanceMode,
-                displayFontFamily = displayFontFamily,
-                glassState = glassState,
+            if (extraTopGap > 0.dp) {
+                Spacer(modifier = Modifier.height(extraTopGap))
+            }
+
+            // Mittig zentriertes Rechendisplay mit um 50 % reduziertem oberen und unteren Abstand
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .height(layout.displayHeight)
-            )
-        }
-
-        if (isScientificExpanded) {
-            Spacer(modifier = Modifier.height(12.dp))
-        }
-
-        // Gewichteter Tastenbereich (0.72f): Tasten im Portrait skaliert (mind. 48.dp, pixel-sicher gedeckelt) und im freien Bereich zentriert
-        BoxWithConstraints(
-            modifier = Modifier
-                .widthIn(max = layout.displayMaxWidth)
-                .fillMaxWidth()
-                .weight(layout.keypadWeight),
-            contentAlignment = Alignment.Center
-        ) {
-            val density = LocalDensity.current
-            val spacing = 8.dp
-            val sciSpacing = 6.dp
-            val topPadding = 0.dp
-            val keypadAreaHeight = maxHeight
-            val innerWidth = (maxWidth - layout.horizontalPadding * 2).coerceAtLeast(160.dp)
-            val availableKeypadHeight = (keypadAreaHeight - topPadding).coerceAtLeast(1.dp)
-
-            val buttonFromWidth = ((innerWidth - spacing * 3) / 4f).coerceAtLeast(1.dp)
-            val buttonFromHeight = ((availableKeypadHeight - spacing * 4) / 5f).coerceAtLeast(1.dp)
-            val spacingPx = with(density) { spacing.roundToPx() }
-            val hPadPx = with(density) { layout.horizontalPadding.roundToPx() }
-            val topPadPx = with(density) { topPadding.roundToPx() }
-            val maxFromWPx = (constraints.maxWidth - hPadPx * 2 - spacingPx * 3) / 4
-            val maxFromHPx = (constraints.maxHeight - topPadPx - spacingPx * 4) / 5
-
-            val maxPortraitButtonSize = if (isTabletOrMedium) 82.5.dp else 74.25.dp
-
-            val targetMainSize = (minOf(buttonFromWidth, buttonFromHeight) * 0.825f)
-                .coerceIn(48.dp, maxPortraitButtonSize)
-            val targetMainPx = with(density) { targetMainSize.toPx().toInt() }
-            val safeMainPx = minOf(targetMainPx, maxFromWPx, maxFromHPx).coerceAtLeast(1)
-            val deterministicMainBtnSize = with(density) { safeMainPx.toDp() }
-
-            val targetSciMainSize = (buttonFromWidth * 0.825f)
-                .coerceIn(48.dp, maxPortraitButtonSize)
-            val targetSciMainPx = with(density) { targetSciMainSize.toPx().toInt() }
-            val safeSciMainPx = minOf(targetSciMainPx, maxFromWPx).coerceAtLeast(1)
-            val deterministicSciMainBtnSize = with(density) { safeSciMainPx.toDp() }
-
-            val effectiveMainBtnSize = if (isScientificExpanded) {
-                deterministicSciMainBtnSize
-            } else {
-                deterministicMainBtnSize
+                    .padding(horizontal = layout.horizontalPadding)
+                    .height(portraitDisplayHeight),
+                contentAlignment = Alignment.Center
+            ) {
+                GlassDisplay(
+                    displayStateFlow = displayStateFlow,
+                    angleMode = angleMode,
+                    isScientificExpanded = isScientificExpanded,
+                    onCursorPositionChanged = actions.onCursorPositionChanged,
+                    onExpressionChange = actions.onExpressionChange,
+                    onEvaluate = actions.onEquals,
+                    onToggleAngleMode = actions.onToggleAngleMode,
+                    isCompact = isCompactDisplay,
+                    isPowerSaveMode = isPowerSaveMode,
+                    isLowPerformanceMode = isLowPerformanceMode,
+                    displayFontFamily = displayFontFamily,
+                    glassState = glassState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(portraitDisplayHeight)
+                )
             }
 
-            val fullWidthSciBtnSize = ((innerWidth - sciSpacing * 4) / 5f).coerceIn(36.dp, 64.dp)
+            Spacer(modifier = Modifier.height(bottomDisplayGap))
 
-            val totalMainHeight = effectiveMainBtnSize * 5 + spacing * 4
-            val totalSciHeight = if (isScientificExpanded) {
-                fullWidthSciBtnSize * 6 + sciSpacing * 5 + layout.interGridSpacing
-            } else {
-                0.dp
-            }
-            val needsScroll = isScientificExpanded && (totalMainHeight + totalSciHeight) > keypadAreaHeight + 2.dp
-
+            // Ziffernblock (und optionales Scientific-Raster)
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .then(
+                        if (needsScroll) {
+                            Modifier.weight(1f)
+                        } else {
+                            Modifier.height(totalKeypadContentHeight)
+                        }
+                    )
                     .drawWithContent {
                         drawContent()
                         if (scrollState.maxValue > 0) {
@@ -1559,9 +1587,8 @@ private fun PortraitCalculatorLayout(
                             )
                         }
                     }
-                    .verticalScroll(scrollState, enabled = true)
-                    .heightIn(min = keypadAreaHeight),
-                verticalArrangement = Arrangement.Center,
+                    .verticalScroll(scrollState, enabled = true),
+                verticalArrangement = Arrangement.Top,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 CalculatorKeypadContent(
@@ -1583,6 +1610,10 @@ private fun PortraitCalculatorLayout(
                 if (needsScroll) {
                     Spacer(modifier = Modifier.height(8.dp))
                 }
+            }
+
+            if (!needsScroll) {
+                Spacer(modifier = Modifier.weight(1f))
             }
         }
     }

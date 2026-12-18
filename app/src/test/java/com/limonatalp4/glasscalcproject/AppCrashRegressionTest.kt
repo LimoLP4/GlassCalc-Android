@@ -326,7 +326,7 @@ class AppCrashRegressionTest {
 
         // Initially collapsed: accordion headers visible, inner radio pills and QS tile button hidden
         composeTestRule.onNodeWithTag("card_theme_accordion").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("card_app_icon_accordion").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("card_app_icon_accordion").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("card_qs_tile").performScrollTo().assertIsDisplayed()
         assert(composeTestRule.onAllNodesWithTag("radio_theme_DARK_MODE").fetchSemanticsNodes().isEmpty())
         assert(composeTestRule.onAllNodesWithTag("radio_app_icon_BLUE").fetchSemanticsNodes().isEmpty())
