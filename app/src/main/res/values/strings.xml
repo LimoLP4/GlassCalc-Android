@@ -316,6 +316,25 @@
     <string name="accent_color_hex_placeholder">#FF5722</string>
     <string name="accent_color_hex_invalid">Ungültiger Hex-Code (6 Zeichen: 0–9, A–F, z. B. #FF5722)</string>
     <string name="accent_color_hex_clear">Hex-Code löschen</string>
+    <string name="border_glow_accordion_title">Rahmen-Glow</string>
+    <string name="border_glow_desc">Steuere den dynamisch animierten Lichtschein entlang der Umrandungen aller Menüs und Karten.</string>
+    <string name="border_glow_preview_label">Live-Vorschau</string>
+    <string name="border_glow_preview_chip">GlassCalc Menü</string>
+    <string name="border_glow_mode_off">Aus</string>
+    <string name="border_glow_mode_off_desc">Klassischer statischer Glasrahmen</string>
+    <string name="border_glow_mode_static">Statisch</string>
+    <string name="border_glow_mode_static_desc">Ruhiges, dauerhaftes Kantenleuchten</string>
+    <string name="border_glow_mode_pulse">Puls</string>
+    <string name="border_glow_mode_pulse_desc">Sanft atmender Akzent-Glow</string>
+    <string name="border_glow_mode_aurora">Aurora</string>
+    <string name="border_glow_mode_aurora_desc">Fließendes Lichtband rund um den Rahmen</string>
+    <string name="border_glow_intensity_label">Leuchtstärke</string>
+    <string name="border_glow_intensity_percent">%d %%</string>
+    <string name="border_glow_speed_label">Animationsgeschwindigkeit</string>
+    <string name="border_glow_speed_value">%.1f×</string>
+    <string name="border_glow_paused_hint">Animation pausiert im Energiespar- oder Niedrigleistungsmodus.</string>
+    <string name="cd_slider_border_glow_intensity">Rahmen-Glow-Leuchtstärke: %d Prozent</string>
+    <string name="cd_slider_border_glow_speed">Rahmen-Glow-Geschwindigkeit: %.1f fach</string>
 
     <!-- Settings: Units Tab -->
     <string name="units_angle_heading">Standard-Winkelmodus für Trigonometrie:</string>
@@ -442,6 +461,7 @@
     <string name="settings_keywords_theme_standard_dark">dunkel,dark,nacht,grau,standard</string>
     <string name="settings_keywords_theme_dark">amoled,dunkel,dark,tiefschwarz,nacht,schwarz</string>
     <string name="settings_keywords_accent_color">akzentfarbe,akzent,farbe,farben,farbpalette,primary,hex,hexcode,rgb,indigo,lila,violett,türkis,teal,grün,bernstein,amber,orange,koralle,pink,rosa,magenta,blau,standard,custom</string>
+    <string name="settings_keywords_border_glow">glow,rahmen,umrandung,kante,border,leuchten,schein,aurora,puls,pulsierend,animation,animiert,licht,lichtband,neon,dynamisch,modern,intensität,geschwindigkeit,menü,menüs</string>
     <string name="settings_keywords_app_icon">app-icon,icon,symbol,launcher,homescreen,farbe,design</string>
     <string name="settings_keywords_app_icon_classic">klassisch,standard,dunkel,schwarz,classic,default</string>
     <string name="settings_keywords_app_icon_material_you">material you,monet,monochrom,dynamisch,systemfarben,themed icon</string>

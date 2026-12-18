@@ -40,9 +40,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
+import com.limonatalp4.glasscalcproject.data.model.BorderGlowMode
+import com.limonatalp4.glasscalcproject.data.model.BorderGlowSettings
 import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
+import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.performance.PerformanceManager
 import com.limonatalp4.glasscalcproject.performance.PerformanceProfileState
+import com.limonatalp4.glasscalcproject.ui.components.LocalBorderGlowPhase
+import com.limonatalp4.glasscalcproject.ui.components.LocalBorderGlowSettings
+import com.limonatalp4.glasscalcproject.ui.components.rememberBorderGlowPhaseState
 import com.limonatalp4.glasscalcproject.ui.components.rememberGlassRippleIndication
 
 internal const val UNIFIED_GLASS_BORDER_ALPHA = 0.25f
@@ -509,6 +515,9 @@ fun GlassCalcTheme(
     customAccentColorArgb: Int? = null,
     allowBlurOverride: Boolean? = null,
     performanceProfile: PerformanceProfileState? = null,
+    borderGlowMode: BorderGlowMode = BorderGlowMode.OFF,
+    borderGlowIntensity: Float = GlassCalcPreferences.DEFAULT_BORDER_GLOW_INTENSITY,
+    borderGlowSpeed: Float = GlassCalcPreferences.DEFAULT_BORDER_GLOW_SPEED,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -772,9 +781,29 @@ fun GlassCalcTheme(
         )
     }
 
+    val isGlowAnimationActive = !isPowerSaveMode && resolvedPerformanceProfile.allowAccentRippleGlow
+    val borderGlowSettings = remember(borderGlowMode, borderGlowIntensity, borderGlowSpeed, isGlowAnimationActive) {
+        BorderGlowSettings(
+            mode = borderGlowMode,
+            intensity = borderGlowIntensity.coerceIn(0f, 1f),
+            speed = borderGlowSpeed.coerceIn(
+                GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
+                GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
+            ),
+            isAnimationPaused = !isGlowAnimationActive
+        )
+    }
+    val borderGlowPhaseState = rememberBorderGlowPhaseState(
+        mode = borderGlowSettings.mode,
+        speed = borderGlowSettings.speed,
+        isAnimationActive = isGlowAnimationActive
+    )
+
     CompositionLocalProvider(
         LocalGlassProperties provides glassProps,
-        LocalPerformanceProfile provides resolvedPerformanceProfile
+        LocalPerformanceProfile provides resolvedPerformanceProfile,
+        LocalBorderGlowSettings provides borderGlowSettings,
+        LocalBorderGlowPhase provides borderGlowPhaseState
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

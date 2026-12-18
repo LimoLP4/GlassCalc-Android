@@ -164,6 +164,7 @@ fun GlassCardContainer(
     enabled: Boolean = true,
     role: Role? = null,
     interactionSource: MutableInteractionSource? = null,
+    glowScale: Float = 1f,
     content: @Composable () -> Unit
 ) {
     GlassSurface(
@@ -174,7 +175,8 @@ fun GlassCardContainer(
         onClick = onClick,
         enabled = enabled,
         role = role,
-        interactionSource = interactionSource
+        interactionSource = interactionSource,
+        glowScale = glowScale
     ) {
         Box(
             modifier = Modifier
@@ -231,7 +233,8 @@ fun GlassPillOptionContainer(
         selected = selected,
         enabled = enabled,
         role = Role.RadioButton,
-        interactionSource = interactionSource
+        interactionSource = interactionSource,
+        glowScale = if (selected) 0.55f else 0.25f
     ) {
         Box(
             modifier = Modifier

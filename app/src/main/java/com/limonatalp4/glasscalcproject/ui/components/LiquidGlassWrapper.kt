@@ -118,6 +118,8 @@ fun GlassSurface(
     enabled: Boolean = true,
     role: Role? = null,
     interactionSource: MutableInteractionSource? = null,
+    enableBorderGlow: Boolean = true,
+    glowScale: Float = 1f,
     content: @Composable BoxScope.() -> Unit
 ) {
     val glassProps = LocalGlassProperties.current
@@ -178,6 +180,13 @@ fun GlassSurface(
                     GlassSpecularOverlay(isDark = glassProps.isDark)
                 }
                 content()
+                if (enableBorderGlow) {
+                    BorderGlowOverlay(
+                        shape = shape,
+                        glowScale = glowScale,
+                        modifier = Modifier.matchParentSize()
+                    )
+                }
             }
         }
 
@@ -224,6 +233,13 @@ fun GlassSurface(
                 GlassSpecularOverlay(isDark = glassProps.isDark)
             }
             content()
+            if (enableBorderGlow) {
+                BorderGlowOverlay(
+                    shape = shape,
+                    glowScale = glowScale,
+                    modifier = Modifier.matchParentSize()
+                )
+            }
         }
     }
 }

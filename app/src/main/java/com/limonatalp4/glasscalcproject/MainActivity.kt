@@ -146,6 +146,9 @@ fun GlassCalcAppRoot(
     val isLanguageLoaded by viewModel.isLanguageLoaded.collectAsState()
     val useSystemLiveWallpaper by viewModel.useSystemLiveWallpaper.collectAsState()
     val performanceProfile by viewModel.performanceProfile.collectAsState()
+    val borderGlowMode by viewModel.borderGlowMode.collectAsState()
+    val borderGlowIntensity by viewModel.borderGlowIntensity.collectAsState()
+    val borderGlowSpeed by viewModel.borderGlowSpeed.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -225,7 +228,10 @@ fun GlassCalcAppRoot(
         powerSaveModeOverride = isPowerSaveMode,
         customAccentColorArgb = customAccentColor,
         allowBlurOverride = performanceProfile.supportsBlur,
-        performanceProfile = performanceProfile
+        performanceProfile = performanceProfile,
+        borderGlowMode = borderGlowMode,
+        borderGlowIntensity = borderGlowIntensity,
+        borderGlowSpeed = borderGlowSpeed
     ) {
         CalculatorScreen(
             viewModel = viewModel,

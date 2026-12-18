@@ -65,6 +65,7 @@ import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AccentColorOption
 import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
+import com.limonatalp4.glasscalcproject.data.model.BorderGlowMode
 import com.limonatalp4.glasscalcproject.data.model.DisplayFont
 import com.limonatalp4.glasscalcproject.data.model.Language
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
@@ -79,6 +80,7 @@ enum class SettingsInfoCard { VERSION, GITHUB, FRANKFURTER_API, OSS, APACHE }
 data class SettingsSearchVisibility(
     val matchingThemes: List<AppTheme>,
     val showAccentColorCard: Boolean = true,
+    val showBorderGlowCard: Boolean = true,
     val matchingAppIcons: List<AppIconOption> = AppIconOption.entries,
     val showFontCard: Boolean = true,
     val showBackgroundImageCard: Boolean = true,
@@ -109,6 +111,7 @@ data class SettingsSearchVisibility(
     val hasAnyAppearanceMatch: Boolean
         get() = matchingThemes.isNotEmpty() ||
             showAccentColorCard ||
+            showBorderGlowCard ||
             matchingAppIcons.isNotEmpty() ||
             showFontCard ||
             showBackgroundImageCard ||
@@ -366,9 +369,26 @@ fun rememberSettingsSearchVisibility(
         )
     )
 
+    val borderGlowModeNames = BorderGlowMode.entries.map { stringResource(it.labelResId) }
+    val borderGlowScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(stringResource(R.string.border_glow_accordion_title)) + borderGlowModeNames,
+        secondaryTexts = listOf(
+            stringResource(R.string.border_glow_desc),
+            stringResource(R.string.border_glow_intensity_label),
+            stringResource(R.string.border_glow_speed_label),
+            appearanceTabTitle
+        ),
+        keywordStrings = listOf(
+            stringResource(R.string.settings_keywords_border_glow),
+            appearanceKeywords
+        )
+    )
+
     val bestAppearanceScore = listOfNotNull(
         bestThemeScore,
         accentColorScore,
+        borderGlowScore,
         bestAppIconScore,
         fontScore,
         bgImageScore,
@@ -641,6 +661,7 @@ fun rememberSettingsSearchVisibility(
     return SettingsSearchVisibility(
         matchingThemes = matchingThemes,
         showAccentColorCard = accentColorScore != null,
+        showBorderGlowCard = borderGlowScore != null,
         matchingAppIcons = matchingAppIcons,
         showFontCard = fontScore != null,
         showBackgroundImageCard = bgImageScore != null,

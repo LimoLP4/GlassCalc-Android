@@ -34,6 +34,7 @@ import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
+import com.limonatalp4.glasscalcproject.data.model.BorderGlowMode
 import com.limonatalp4.glasscalcproject.data.model.CalculationHistoryItem
 import com.limonatalp4.glasscalcproject.data.model.DisplayFont
 import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
@@ -456,6 +457,9 @@ class CalculatorViewModel @JvmOverloads constructor(
     private var hasLocalBackgroundUriChange = false
     @Volatile
     private var hasLocalBackgroundScrimChange = false
+    private var hasLocalBorderGlowModeChange = false
+    private var hasLocalBorderGlowIntensityChange = false
+    private var hasLocalBorderGlowSpeedChange = false
     @Volatile
     private var hasLocalLiveWallpaperChange = false
     @Volatile
@@ -486,6 +490,15 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     private val _backgroundScrimAlpha = MutableStateFlow(GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA)
     val backgroundScrimAlpha: StateFlow<Float> = _backgroundScrimAlpha.asStateFlow()
+
+    private val _borderGlowMode = MutableStateFlow(BorderGlowMode.AURORA)
+    val borderGlowMode: StateFlow<BorderGlowMode> = _borderGlowMode.asStateFlow()
+
+    private val _borderGlowIntensity = MutableStateFlow(GlassCalcPreferences.DEFAULT_BORDER_GLOW_INTENSITY)
+    val borderGlowIntensity: StateFlow<Float> = _borderGlowIntensity.asStateFlow()
+
+    private val _borderGlowSpeed = MutableStateFlow(GlassCalcPreferences.DEFAULT_BORDER_GLOW_SPEED)
+    val borderGlowSpeed: StateFlow<Float> = _borderGlowSpeed.asStateFlow()
 
     private val _recentAccentColors = MutableStateFlow<List<Int>>(emptyList())
     val recentAccentColors: StateFlow<List<Int>> = _recentAccentColors.asStateFlow()
@@ -618,6 +631,8 @@ class CalculatorViewModel @JvmOverloads constructor(
     private var equalsJob: Job? = null
     private var backgroundImageJob: Job? = null
     private var scrimPersistJob: Job? = null
+    private var borderGlowIntensityPersistJob: Job? = null
+    private var borderGlowSpeedPersistJob: Job? = null
 
     init {
         // Verify APK signing certificate integrity off the main thread in release builds only
@@ -782,6 +797,30 @@ class CalculatorViewModel @JvmOverloads constructor(
                 val savedScrim = preferences.backgroundScrimAlphaFlow.first()
                 if (!hasLocalBackgroundScrimChange) {
                     _backgroundScrimAlpha.value = savedScrim
+                }
+            }
+        }
+        viewModelScope.launch {
+            runCatching {
+                val savedGlowMode = preferences.borderGlowModeFlow.first()
+                if (!hasLocalBorderGlowModeChange) {
+                    _borderGlowMode.value = savedGlowMode
+                }
+            }
+        }
+        viewModelScope.launch {
+            runCatching {
+                val savedGlowIntensity = preferences.borderGlowIntensityFlow.first()
+                if (!hasLocalBorderGlowIntensityChange) {
+                    _borderGlowIntensity.value = savedGlowIntensity
+                }
+            }
+        }
+        viewModelScope.launch {
+            runCatching {
+                val savedGlowSpeed = preferences.borderGlowSpeedFlow.first()
+                if (!hasLocalBorderGlowSpeedChange) {
+                    _borderGlowSpeed.value = savedGlowSpeed
                 }
             }
         }
@@ -1725,6 +1764,37 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
     }
 
+    fun setBorderGlowMode(mode: BorderGlowMode) {
+        hasLocalBorderGlowModeChange = true
+        _borderGlowMode.value = mode
+        viewModelScope.launch(Dispatchers.IO) {
+            preferences.setBorderGlowMode(mode)
+        }
+    }
+
+    fun setBorderGlowIntensity(intensity: Float) {
+        val clamped = intensity.coerceIn(0f, 1f)
+        hasLocalBorderGlowIntensityChange = true
+        _borderGlowIntensity.value = clamped
+        borderGlowIntensityPersistJob?.cancel()
+        borderGlowIntensityPersistJob = viewModelScope.launch(Dispatchers.IO) {
+            preferences.setBorderGlowIntensity(clamped)
+        }
+    }
+
+    fun setBorderGlowSpeed(speed: Float) {
+        val clamped = speed.coerceIn(
+            GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
+            GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
+        )
+        hasLocalBorderGlowSpeedChange = true
+        _borderGlowSpeed.value = clamped
+        borderGlowSpeedPersistJob?.cancel()
+        borderGlowSpeedPersistJob = viewModelScope.launch(Dispatchers.IO) {
+            preferences.setBorderGlowSpeed(clamped)
+        }
+    }
+
     private fun extractDominantColorFromUri(sourceUri: Uri): Int? {
         var bitmap: Bitmap? = null
         return try {
@@ -1866,6 +1936,8 @@ class CalculatorViewModel @JvmOverloads constructor(
         equalsJob?.cancel()
         backgroundImageJob?.cancel()
         scrimPersistJob?.cancel()
+        borderGlowIntensityPersistJob?.cancel()
+        borderGlowSpeedPersistJob?.cancel()
         isHistoryCleared = true
         _history.value = emptyList()
         _isGraphLocked.value = false
@@ -1873,6 +1945,9 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalAccentChange = true
         hasLocalBackgroundUriChange = true
         hasLocalBackgroundScrimChange = true
+        hasLocalBorderGlowModeChange = true
+        hasLocalBorderGlowIntensityChange = true
+        hasLocalBorderGlowSpeedChange = true
         hasLocalLiveWallpaperChange = true
         hasLocalDisplayFontChange = true
         hasLocalCopyOnEqualsChange = true
@@ -1884,6 +1959,9 @@ class CalculatorViewModel @JvmOverloads constructor(
         _useSystemLiveWallpaper.value = false
         _suggestedBackgroundAccentColor.value = null
         _backgroundScrimAlpha.value = GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA
+        _borderGlowMode.value = BorderGlowMode.AURORA
+        _borderGlowIntensity.value = GlassCalcPreferences.DEFAULT_BORDER_GLOW_INTENSITY
+        _borderGlowSpeed.value = GlassCalcPreferences.DEFAULT_BORDER_GLOW_SPEED
         _displayFont.value = DisplayFont.SYSTEM_DEFAULT
         deleteCustomFontFiles()
         _customFontPath.value = null

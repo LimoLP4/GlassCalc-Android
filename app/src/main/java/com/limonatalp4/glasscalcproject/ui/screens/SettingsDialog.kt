@@ -175,6 +175,7 @@ import com.limonatalp4.glasscalcproject.data.model.AccentColorOption
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
+import com.limonatalp4.glasscalcproject.data.model.BorderGlowMode
 import com.limonatalp4.glasscalcproject.data.model.DisplayFont
 import com.limonatalp4.glasscalcproject.data.model.Language
 import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
@@ -183,6 +184,7 @@ import com.limonatalp4.glasscalcproject.performance.PerformanceManager
 import com.limonatalp4.glasscalcproject.performance.PerformanceProfileState
 import com.limonatalp4.glasscalcproject.BuildConfig
 import com.limonatalp4.glasscalcproject.R
+import com.limonatalp4.glasscalcproject.ui.components.BorderGlowSettingsContent
 import com.limonatalp4.glasscalcproject.ui.components.DialogAnimatedContent
 import com.limonatalp4.glasscalcproject.ui.components.GlassAutoCenterPillTabBar
 import com.limonatalp4.glasscalcproject.ui.components.GlassCardContainer
@@ -221,6 +223,9 @@ fun SettingsDialog(
     useSystemLiveWallpaper: Boolean = false,
     suggestedBackgroundAccentColor: Int? = null,
     backgroundScrimAlpha: Float = GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA,
+    borderGlowMode: BorderGlowMode = BorderGlowMode.AURORA,
+    borderGlowIntensity: Float = GlassCalcPreferences.DEFAULT_BORDER_GLOW_INTENSITY,
+    borderGlowSpeed: Float = GlassCalcPreferences.DEFAULT_BORDER_GLOW_SPEED,
     currentDisplayFont: DisplayFont = DisplayFont.SYSTEM_DEFAULT,
     customFontPath: String? = null,
     customFontName: String? = null,
@@ -260,6 +265,9 @@ fun SettingsDialog(
     onDismissSuggestedAccentColor: () -> Unit = {},
     onClearBackgroundImage: () -> Unit = {},
     onBackgroundScrimAlphaChange: (Float) -> Unit = {},
+    onSelectBorderGlowMode: (BorderGlowMode) -> Unit = {},
+    onBorderGlowIntensityChange: (Float) -> Unit = {},
+    onBorderGlowSpeedChange: (Float) -> Unit = {},
     onSelectAngleMode: (AngleMode) -> Unit,
     onSetSimulatedApi: (Boolean, Int) -> Unit,
     onSetPerformanceProfile: (Boolean, PerformanceTier) -> Unit = { _, _ -> },
@@ -300,6 +308,7 @@ fun SettingsDialog(
     // Accordion expansion states for Design, Units & Language tabs
     var themeAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var accentColorAccordionOpen by rememberSaveable { mutableStateOf(false) }
+    var borderGlowAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var appIconAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var fontAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var backgroundAccordionOpen by rememberSaveable { mutableStateOf(false) }
@@ -597,18 +606,23 @@ fun SettingsDialog(
                                     useSystemLiveWallpaper = useSystemLiveWallpaper,
                                     suggestedBackgroundAccentColor = suggestedBackgroundAccentColor,
                                     backgroundScrimAlpha = backgroundScrimAlpha,
+                                    borderGlowMode = borderGlowMode,
+                                    borderGlowIntensity = borderGlowIntensity,
+                                    borderGlowSpeed = borderGlowSpeed,
                                     effectiveApiLevel = effectiveApiLevel,
                                     isTiefschwarz = isTiefschwarz,
                                     colorScheme = colorScheme,
                                     glassProps = glassProps,
                                     themeAccordionOpen = isSearchActive || themeAccordionOpen,
                                     accentColorAccordionOpen = isSearchActive || accentColorAccordionOpen,
+                                    borderGlowAccordionOpen = isSearchActive || borderGlowAccordionOpen,
                                     appIconAccordionOpen = isSearchActive || appIconAccordionOpen,
                                     fontAccordionOpen = isSearchActive || fontAccordionOpen,
                                     backgroundAccordionOpen = isSearchActive || backgroundAccordionOpen,
                                     qsTileAccordionOpen = isSearchActive || qsTileAccordionOpen,
                                     onToggleThemeAccordion = { themeAccordionOpen = !themeAccordionOpen },
                                     onToggleAccentColorAccordion = { accentColorAccordionOpen = !accentColorAccordionOpen },
+                                    onToggleBorderGlowAccordion = { borderGlowAccordionOpen = !borderGlowAccordionOpen },
                                     onToggleAppIconAccordion = { appIconAccordionOpen = !appIconAccordionOpen },
                                     onToggleFontAccordion = { fontAccordionOpen = !fontAccordionOpen },
                                     onToggleBackgroundAccordion = { backgroundAccordionOpen = !backgroundAccordionOpen },
@@ -616,6 +630,9 @@ fun SettingsDialog(
                                     onSelectTheme = onSelectTheme,
                                     onSelectAccentColor = onSelectAccentColor,
                                     onAccentHexChanged = onAccentHexChanged,
+                                    onSelectBorderGlowMode = onSelectBorderGlowMode,
+                                    onBorderGlowIntensityChange = onBorderGlowIntensityChange,
+                                    onBorderGlowSpeedChange = onBorderGlowSpeedChange,
                                     onSelectAppIcon = { icon ->
                                         selectedAppIconPreview = icon
                                         onSelectAppIcon(icon)
@@ -632,6 +649,7 @@ fun SettingsDialog(
                                     triggerHaptic = ::triggerHaptic,
                                     visibleThemes = searchVisibility.matchingThemes,
                                     showAccentColorCard = searchVisibility.showAccentColorCard && !glassProps.isMaterialYou,
+                                    showBorderGlowCard = searchVisibility.showBorderGlowCard,
                                     isMaterialYouActive = glassProps.isMaterialYou,
                                     visibleAppIcons = searchVisibility.matchingAppIcons,
                                     showFontCard = searchVisibility.showFontCard,
@@ -786,18 +804,23 @@ private fun AppearanceSection(
     useSystemLiveWallpaper: Boolean = false,
     suggestedBackgroundAccentColor: Int? = null,
     backgroundScrimAlpha: Float,
+    borderGlowMode: BorderGlowMode = BorderGlowMode.AURORA,
+    borderGlowIntensity: Float = GlassCalcPreferences.DEFAULT_BORDER_GLOW_INTENSITY,
+    borderGlowSpeed: Float = GlassCalcPreferences.DEFAULT_BORDER_GLOW_SPEED,
     effectiveApiLevel: Int,
     isTiefschwarz: Boolean,
     colorScheme: androidx.compose.material3.ColorScheme,
     glassProps: com.limonatalp4.glasscalcproject.ui.theme.GlassThemeProperties,
     themeAccordionOpen: Boolean,
     accentColorAccordionOpen: Boolean,
+    borderGlowAccordionOpen: Boolean = false,
     appIconAccordionOpen: Boolean,
     fontAccordionOpen: Boolean = false,
     backgroundAccordionOpen: Boolean,
     qsTileAccordionOpen: Boolean,
     onToggleThemeAccordion: () -> Unit,
     onToggleAccentColorAccordion: () -> Unit,
+    onToggleBorderGlowAccordion: () -> Unit = {},
     onToggleAppIconAccordion: () -> Unit,
     onToggleFontAccordion: () -> Unit = {},
     onToggleBackgroundAccordion: () -> Unit,
@@ -805,6 +828,9 @@ private fun AppearanceSection(
     onSelectTheme: (AppTheme) -> Unit,
     onSelectAccentColor: (Int?, Int?) -> Unit,
     onAccentHexChanged: (String) -> Unit,
+    onSelectBorderGlowMode: (BorderGlowMode) -> Unit = {},
+    onBorderGlowIntensityChange: (Float) -> Unit = {},
+    onBorderGlowSpeedChange: (Float) -> Unit = {},
     onSelectAppIcon: (AppIconOption) -> Unit,
     onSelectDisplayFont: (DisplayFont) -> Unit = {},
     onImportCustomFont: (Uri) -> Unit = {},
@@ -818,6 +844,7 @@ private fun AppearanceSection(
     triggerHaptic: () -> Unit,
     visibleThemes: List<AppTheme> = AppTheme.entries,
     showAccentColorCard: Boolean = true,
+    showBorderGlowCard: Boolean = true,
     isMaterialYouActive: Boolean = false,
     visibleAppIcons: List<AppIconOption> = AppIconOption.entries,
     showFontCard: Boolean = true,
@@ -1147,6 +1174,33 @@ private fun AppearanceSection(
                         )
                     }
                 }
+            }
+        }
+
+        if (showBorderGlowCard) {
+            SettingsAccordionCard(
+                title = stringResource(id = R.string.border_glow_accordion_title),
+                expanded = borderGlowAccordionOpen,
+                onToggle = onToggleBorderGlowAccordion,
+                isTiefschwarz = isTiefschwarz,
+                colorScheme = colorScheme,
+                glassProps = glassProps,
+                triggerHaptic = triggerHaptic,
+                cardTestTag = "card_border_glow_accordion",
+                toggleButtonTestTag = "btn_toggle_border_glow_accordion",
+                chevronLabel = "border_glow_chevron_rotation"
+            ) {
+                BorderGlowSettingsContent(
+                    currentMode = borderGlowMode,
+                    currentIntensity = borderGlowIntensity,
+                    currentSpeed = borderGlowSpeed,
+                    colorScheme = colorScheme,
+                    glassProps = glassProps,
+                    onSelectMode = onSelectBorderGlowMode,
+                    onIntensityChange = onBorderGlowIntensityChange,
+                    onSpeedChange = onBorderGlowSpeedChange,
+                    triggerHaptic = triggerHaptic
+                )
             }
         }
 

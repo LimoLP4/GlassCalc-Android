@@ -1123,6 +1123,9 @@ fun CalculatorScreen(
             val autoResultEnabled by viewModel.isAutoResultEnabled.collectAsState()
             val currencySyncEnabled by viewModel.currencySyncEnabled.collectAsState()
             val currencySyncIntervalHours by viewModel.currencySyncIntervalHours.collectAsState()
+            val borderGlowMode by viewModel.borderGlowMode.collectAsState()
+            val borderGlowIntensity by viewModel.borderGlowIntensity.collectAsState()
+            val borderGlowSpeed by viewModel.borderGlowSpeed.collectAsState()
             val lifecycleStatus by viewModel.lifecycleStatus.collectAsState()
             val currentLanguage by viewModel.language.collectAsState()
             SettingsDialog(
@@ -1136,6 +1139,9 @@ fun CalculatorScreen(
                 useSystemLiveWallpaper = useSystemLiveWallpaper,
                 suggestedBackgroundAccentColor = suggestedBackgroundAccentColor,
                 backgroundScrimAlpha = backgroundScrimAlpha,
+                borderGlowMode = borderGlowMode,
+                borderGlowIntensity = borderGlowIntensity,
+                borderGlowSpeed = borderGlowSpeed,
                 currentDisplayFont = displayFont,
                 customFontPath = customFontPath,
                 customFontName = customFontName,
@@ -1165,6 +1171,9 @@ fun CalculatorScreen(
                 onDismissSuggestedAccentColor = viewModel::dismissSuggestedBackgroundAccentColor,
                 onClearBackgroundImage = viewModel::clearCustomBackgroundImage,
                 onBackgroundScrimAlphaChange = viewModel::setBackgroundScrimAlpha,
+                onSelectBorderGlowMode = viewModel::setBorderGlowMode,
+                onBorderGlowIntensityChange = viewModel::setBorderGlowIntensity,
+                onBorderGlowSpeedChange = viewModel::setBorderGlowSpeed,
                 onSelectAngleMode = { mode ->
                     if (mode != angleMode) viewModel.toggleAngleMode()
                 },

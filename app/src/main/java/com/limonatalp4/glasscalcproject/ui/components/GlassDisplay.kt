@@ -776,6 +776,7 @@ private fun DisplayStatusBar(
                 onClick = onToggleAngleMode,
                 role = Role.Button,
                 interactionSource = angleBtnInteraction,
+                enableBorderGlow = false,
                 modifier = Modifier
                     .size(width = if (isCompact) 46.dp else 52.dp, height = 32.dp)
                     .pressScale(angleBtnInteraction)
@@ -868,6 +869,7 @@ private fun DisplayStatusBar(
                 onClick = onToggleKeyboard,
                 role = Role.Button,
                 interactionSource = keyboardBtnInteraction,
+                enableBorderGlow = false,
                 modifier = Modifier
                     .size(32.dp)
                     .pressScale(keyboardBtnInteraction)
@@ -897,6 +899,7 @@ private fun DisplayStatusBar(
                 onClick = onCopyClick,
                 role = Role.Button,
                 interactionSource = copyBtnInteraction,
+                enableBorderGlow = false,
                 modifier = Modifier
                     .size(32.dp)
                     .pressScale(copyBtnInteraction)

@@ -224,7 +224,8 @@ fun LandscapeImeInputPopup(
                             shape = CircleShape,
                             customBgColor = badgeBgColor,
                             borderStroke = glassProps.containerBorderStroke,
-                            glassState = glassState
+                            glassState = glassState,
+                            enableBorderGlow = false
                         ) {
                             Box(
                                 modifier = Modifier.fillMaxSize(),
@@ -356,7 +357,8 @@ fun LandscapeImeInputPopup(
                             shape = CircleShape,
                             customBgColor = confirmBgColor,
                             borderStroke = confirmBorder,
-                            glassState = glassState
+                            glassState = glassState,
+                            enableBorderGlow = false
                         ) {
                             Box(
                                 modifier = Modifier.fillMaxSize(),

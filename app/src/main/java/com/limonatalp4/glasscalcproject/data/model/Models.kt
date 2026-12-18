@@ -204,3 +204,44 @@ enum class PerformanceTier(
     }
 }
 
+enum class BorderGlowMode(
+    val labelResId: Int,
+    val descResId: Int,
+    val isAnimated: Boolean
+) {
+    OFF(
+        labelResId = R.string.border_glow_mode_off,
+        descResId = R.string.border_glow_mode_off_desc,
+        isAnimated = false
+    ),
+    STATIC(
+        labelResId = R.string.border_glow_mode_static,
+        descResId = R.string.border_glow_mode_static_desc,
+        isAnimated = false
+    ),
+    PULSE(
+        labelResId = R.string.border_glow_mode_pulse,
+        descResId = R.string.border_glow_mode_pulse_desc,
+        isAnimated = true
+    ),
+    AURORA(
+        labelResId = R.string.border_glow_mode_aurora,
+        descResId = R.string.border_glow_mode_aurora_desc,
+        isAnimated = true
+    );
+
+    companion object {
+        fun fromName(name: String?): BorderGlowMode {
+            if (name.isNullOrBlank()) return AURORA
+            return entries.firstOrNull { it.name == name } ?: AURORA
+        }
+    }
+}
+
+@Immutable
+data class BorderGlowSettings(
+    val mode: BorderGlowMode = BorderGlowMode.AURORA,
+    val intensity: Float = 0.60f,
+    val speed: Float = 1.0f,
+    val isAnimationPaused: Boolean = false
+)

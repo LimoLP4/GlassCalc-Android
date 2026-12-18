@@ -13,6 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
+import com.limonatalp4.glasscalcproject.data.model.BorderGlowMode
 import com.limonatalp4.glasscalcproject.data.model.CalculationHistoryItem
 import com.limonatalp4.glasscalcproject.data.model.DisplayFont
 import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
@@ -60,6 +61,9 @@ class GlassCalcPreferences(private val context: Context) {
         val PERFORMANCE_MANUAL_TIER = stringPreferencesKey("performance_manual_tier")
         val CURRENCY_SYNC_ENABLED = booleanPreferencesKey("currency_sync_enabled")
         val CURRENCY_SYNC_INTERVAL_HOURS = intPreferencesKey("currency_sync_interval_hours")
+        val BORDER_GLOW_MODE = stringPreferencesKey("border_glow_mode")
+        val BORDER_GLOW_INTENSITY = floatPreferencesKey("border_glow_intensity")
+        val BORDER_GLOW_SPEED = floatPreferencesKey("border_glow_speed")
     }
 
     private val safeDataFlow: Flow<Preferences> = context.dataStore.data
@@ -222,6 +226,20 @@ class GlassCalcPreferences(private val context: Context) {
     val currencySyncIntervalHoursFlow: Flow<Int> = safeDataFlow.map { prefs ->
         (prefs[PreferencesKeys.CURRENCY_SYNC_INTERVAL_HOURS] ?: DEFAULT_CURRENCY_SYNC_INTERVAL_HOURS)
             .coerceIn(MIN_CURRENCY_SYNC_INTERVAL_HOURS, MAX_CURRENCY_SYNC_INTERVAL_HOURS)
+    }
+
+    val borderGlowModeFlow: Flow<BorderGlowMode> = safeDataFlow.map { prefs ->
+        BorderGlowMode.fromName(prefs[PreferencesKeys.BORDER_GLOW_MODE])
+    }
+
+    val borderGlowIntensityFlow: Flow<Float> = safeDataFlow.map { prefs ->
+        (prefs[PreferencesKeys.BORDER_GLOW_INTENSITY] ?: DEFAULT_BORDER_GLOW_INTENSITY)
+            .coerceIn(0f, 1f)
+    }
+
+    val borderGlowSpeedFlow: Flow<Float> = safeDataFlow.map { prefs ->
+        (prefs[PreferencesKeys.BORDER_GLOW_SPEED] ?: DEFAULT_BORDER_GLOW_SPEED)
+            .coerceIn(MIN_BORDER_GLOW_SPEED, MAX_BORDER_GLOW_SPEED)
     }
 
     val widgetAppSettingsFlow: Flow<WidgetAppSettings> = safeDataFlow.map { prefs ->
@@ -404,6 +422,36 @@ class GlassCalcPreferences(private val context: Context) {
         try {
             context.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.BACKGROUND_SCRIM_ALPHA] = alpha.coerceIn(0f, MAX_BACKGROUND_SCRIM_ALPHA)
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
+    suspend fun setBorderGlowMode(mode: BorderGlowMode) {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs[PreferencesKeys.BORDER_GLOW_MODE] = mode.name
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
+    suspend fun setBorderGlowIntensity(intensity: Float) {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs[PreferencesKeys.BORDER_GLOW_INTENSITY] = intensity.coerceIn(0f, 1f)
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
+    suspend fun setBorderGlowSpeed(speed: Float) {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs[PreferencesKeys.BORDER_GLOW_SPEED] = speed.coerceIn(MIN_BORDER_GLOW_SPEED, MAX_BORDER_GLOW_SPEED)
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -605,6 +653,9 @@ class GlassCalcPreferences(private val context: Context) {
                 prefs.remove(PreferencesKeys.PERFORMANCE_MANUAL_TIER)
                 prefs[PreferencesKeys.CURRENCY_SYNC_ENABLED] = true
                 prefs[PreferencesKeys.CURRENCY_SYNC_INTERVAL_HOURS] = DEFAULT_CURRENCY_SYNC_INTERVAL_HOURS
+                prefs[PreferencesKeys.BORDER_GLOW_MODE] = BorderGlowMode.AURORA.name
+                prefs[PreferencesKeys.BORDER_GLOW_INTENSITY] = DEFAULT_BORDER_GLOW_INTENSITY
+                prefs[PreferencesKeys.BORDER_GLOW_SPEED] = DEFAULT_BORDER_GLOW_SPEED
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -617,6 +668,10 @@ class GlassCalcPreferences(private val context: Context) {
         const val DEFAULT_CURRENCY_SYNC_INTERVAL_HOURS: Int = 24
         const val MIN_CURRENCY_SYNC_INTERVAL_HOURS: Int = 1
         const val MAX_CURRENCY_SYNC_INTERVAL_HOURS: Int = 24
+        const val DEFAULT_BORDER_GLOW_INTENSITY: Float = 0.60f
+        const val DEFAULT_BORDER_GLOW_SPEED: Float = 1.0f
+        const val MIN_BORDER_GLOW_SPEED: Float = 0.4f
+        const val MAX_BORDER_GLOW_SPEED: Float = 2.0f
     }
 
     private fun parseHistoryJson(jsonStr: String): List<CalculationHistoryItem> {
