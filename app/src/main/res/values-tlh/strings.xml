@@ -783,4 +783,44 @@
 
     <string name="info_accordion_legal_notices">chut De\'</string>
     <string name="settings_keywords_info_legal">chut De chaw apache frankfurter</string>
+
+    <!-- Border Glow & Dynamic Wallpaper Accent -->
+    <string name="border_glow_accordion_title">HeH wovmoH</string>
+    <string name="border_glow_desc">Hoch HIDjolvam chaw\' HeHmey wovmoHghach yISeH.</string>
+    <string name="border_glow_preview_label">DaH legh</string>
+    <string name="border_glow_preview_chip">GlassCalc HIDjolvam</string>
+    <string name="border_glow_mode_off">Qotlh</string>
+    <string name="border_glow_mode_off_desc">motlh tam glass HeH</string>
+    <string name="border_glow_mode_static">tam</string>
+    <string name="border_glow_mode_static_desc">HeH wovmoHtaHghach</string>
+    <string name="border_glow_mode_pulse">tIq</string>
+    <string name="border_glow_mode_pulse_desc">tunghach wovmoH</string>
+    <string name="border_glow_mode_aurora">Aurora</string>
+    <string name="border_glow_mode_aurora_desc">HeH ghoDaq wov qet</string>
+    <string name="border_glow_intensity_label">HoS</string>
+    <string name="border_glow_intensity_percent">%d%%</string>
+    <string name="border_glow_speed_label">Do</string>
+    <string name="border_glow_speed_value">%.1f×</string>
+    <string name="border_glow_paused_hint">HoS polmeH vIHHa\'moH (tam wov Qap).</string>
+    <string name="border_glow_disabled_api_hint">HeH wovmoHmeH Android 12+ (API 31) poQ. DaH: API %d.</string>
+    <string name="border_glow_disabled_low_perf_hint">HoS SeH Low-End Daq Qotlh, GPU polmeH.</string>
+    <string name="border_glow_mid_range_hint">HoS SeH Mid-Range: wov HoS lISpu\'.</string>
+    <string name="dev_feature_border_glow">HeH wovmoH</string>
+    <string name="cd_slider_border_glow_intensity">HeH wov HoS: %d vatlhvI\'</string>
+    <string name="cd_slider_border_glow_speed">HeH wov Do: %.1f logh</string>
+    <string name="settings_keywords_border_glow">glow,border,HeH,wov,aurora,pulse,tIq,Do,HoS,animation</string>
+
+    <string name="bg_image_status_load_error">mIlloq laDlaHbe\'</string>
+    <string name="bg_image_btn_replace">mIlloq choH</string>
+    <string name="bg_image_preview_sample_value">123.45</string>
+    <string name="bg_image_error_too_large">mIlloq tInqu\' (25 MB veb).</string>
+    <string name="bg_image_error_invalid">mIlloq Segh lulo\'laHbe\'.</string>
+    <string name="bg_image_error_read">mIlloq laDlaHbe\'.</string>
+    <string name="bg_image_error_picker_unavailable">mIlloq wIvwI\' tu\'be\'.</string>
+    <string name="bg_live_wallpaper_device_unsupported">janwI\'vamDaq Live Wallpaper Qapbe\'.</string>
+    <string name="bg_auto_accent_title">mIlloq rItlh choH</string>
+    <string name="bg_auto_accent_desc">mIlloq rItlh potlhDaq rItlh Hurgh je choHmoH.</string>
+    <string name="bg_auto_accent_active_hex">mIlloq rItlh Qap: %s</string>
+    <string name="bg_dynamic_scrim_hint">mIlloq rItlhDaq Hurgh choHtaH</string>
+    <string name="bg_scrim_presets_cd">Hurgh %d vatlhvI\' Daq cher</string>
 </resources>

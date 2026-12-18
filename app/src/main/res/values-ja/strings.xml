@@ -783,4 +783,44 @@
 
     <string name="info_accordion_legal_notices">法的通知</string>
     <string name="settings_keywords_info_legal">法的通知 ライセンス サードパーティ apache frankfurter</string>
+
+    <!-- Border Glow & Dynamic Wallpaper Accent -->
+    <string name="border_glow_accordion_title">ボーダーグロー</string>
+    <string name="border_glow_desc">メニューやカードの枠線に沿って光るアニメーション発光をカスタマイズします。</string>
+    <string name="border_glow_preview_label">ライブプレビュー</string>
+    <string name="border_glow_preview_chip">GlassCalc メニュー</string>
+    <string name="border_glow_mode_off">オフ</string>
+    <string name="border_glow_mode_off_desc">従来の静的なガラス枠線</string>
+    <string name="border_glow_mode_static">静的</string>
+    <string name="border_glow_mode_static_desc">常に穏やかに光るエッジ発光</string>
+    <string name="border_glow_mode_pulse">パルス</string>
+    <string name="border_glow_mode_pulse_desc">呼吸するように明滅するアクセント光</string>
+    <string name="border_glow_mode_aurora">オーロラ</string>
+    <string name="border_glow_mode_aurora_desc">枠線の周囲を流れる光の帯</string>
+    <string name="border_glow_intensity_label">発光の強さ</string>
+    <string name="border_glow_intensity_percent">%d%%</string>
+    <string name="border_glow_speed_label">アニメーション速度</string>
+    <string name="border_glow_speed_value">%.1f×</string>
+    <string name="border_glow_paused_hint">省電力モード中はアニメーションを一時停止します（静的発光のみ有効）。</string>
+    <string name="border_glow_disabled_api_hint">ボーダーグローには Android 12 以上（API 31）が必要です。現在: API %d。</string>
+    <string name="border_glow_disabled_low_perf_hint">バッテリーと GPU を節約するため、低パフォーマンスプロファイルでは無効です。</string>
+    <string name="border_glow_mid_range_hint">中パフォーマンスプロファイル: 滑らかな描画のため発光強度を最適化しました。</string>
+    <string name="dev_feature_border_glow">ボーダーグロー</string>
+    <string name="cd_slider_border_glow_intensity">ボーダーグローの強さ: %dパーセント</string>
+    <string name="cd_slider_border_glow_speed">ボーダーグローの速度: %.1f倍</string>
+    <string name="settings_keywords_border_glow">グロー,枠線,ボーダー,発光,オーロラ,パルス,アニメーション,光,ネオン,強さ,速度,border,glow,aurora</string>
+
+    <string name="bg_image_status_load_error">背景画像を読み込めませんでした</string>
+    <string name="bg_image_btn_replace">画像を変更</string>
+    <string name="bg_image_preview_sample_value">123.45</string>
+    <string name="bg_image_error_too_large">選択した画像が 25 MB の上限を超えています。</string>
+    <string name="bg_image_error_invalid">選択したファイルは対応していない画像形式です。</string>
+    <string name="bg_image_error_read">選択した画像を読み取れませんでした。</string>
+    <string name="bg_image_error_picker_unavailable">この端末では画像ピッカーを利用できません。</string>
+    <string name="bg_live_wallpaper_device_unsupported">この端末ではライブ壁紙に対応していません。</string>
+    <string name="bg_auto_accent_title">動的壁紙アクセント</string>
+    <string name="bg_auto_accent_desc">カスタム背景の主要な色に合わせて、アクセントカラーとガラスベールを自動調整します。</string>
+    <string name="bg_auto_accent_active_hex">適用中の画像カラー: %s</string>
+    <string name="bg_dynamic_scrim_hint">ベールは壁紙の色に合わせて動的に色付けされます</string>
+    <string name="bg_scrim_presets_cd">ベールの不透明度を %dパーセントに設定</string>
 </resources>

@@ -783,4 +783,44 @@
 
     <string name="info_accordion_legal_notices">कानूनी सूचनाएं</string>
     <string name="settings_keywords_info_legal">कानूनी सूचनाएं लाइसेंस तृतीय पक्ष apache frankfurter</string>
+
+    <!-- Border Glow & Dynamic Wallpaper Accent -->
+    <string name="border_glow_accordion_title">बॉर्डर ग्लो</string>
+    <string name="border_glow_desc">मेनू और कार्ड की सीमाओं के चारों ओर एनिमेटेड प्रकाश चमक को अनुकूलित करें।</string>
+    <string name="border_glow_preview_label">लाइव पूर्वावलोकन</string>
+    <string name="border_glow_preview_chip">GlassCalc मेनू</string>
+    <string name="border_glow_mode_off">बंद</string>
+    <string name="border_glow_mode_off_desc">क्लासिक स्थिर ग्लास बॉर्डर</string>
+    <string name="border_glow_mode_static">स्थिर</string>
+    <string name="border_glow_mode_static_desc">किनारों पर निरंतर हल्की चमक</string>
+    <string name="border_glow_mode_pulse">पल्स</string>
+    <string name="border_glow_mode_pulse_desc">धीमी सांस लेती एक्सेंट चमक</string>
+    <string name="border_glow_mode_aurora">ऑरोरा</string>
+    <string name="border_glow_mode_aurora_desc">सीमाओं के चारों ओर बहती प्रकाश पट्टी</string>
+    <string name="border_glow_intensity_label">तीव्रता</string>
+    <string name="border_glow_intensity_percent">%d%%</string>
+    <string name="border_glow_speed_label">एनीमेशन गति</string>
+    <string name="border_glow_speed_value">%.1f×</string>
+    <string name="border_glow_paused_hint">पावर-सेव मोड में एनीमेशन रुका हुआ है (स्थिर चमक सक्रिय)।</string>
+    <string name="border_glow_disabled_api_hint">बॉर्डर ग्लो के लिए Android 12+ (API 31) आवश्यक है। वर्तमान: API %d।</string>
+    <string name="border_glow_disabled_low_perf_hint">बैटरी और GPU बचाने के लिए लो परफ़ॉर्मेंस प्रोफ़ाइल में अक्षम।</string>
+    <string name="border_glow_mid_range_hint">मीडियम परफ़ॉर्मेंस प्रोफ़ाइल: सुचारू रेंडरिंग के लिए अनुकूलित तीव्रता।</string>
+    <string name="dev_feature_border_glow">बॉर्डर ग्लो</string>
+    <string name="cd_slider_border_glow_intensity">बॉर्डर ग्लो तीव्रता: %d प्रतिशत</string>
+    <string name="cd_slider_border_glow_speed">बॉर्डर ग्लो गति: %.1f गुना</string>
+    <string name="settings_keywords_border_glow">बॉर्डर,ग्लो,चमक,ऑरोरा,पल्स,एनीमेशन,प्रकाश,नियॉन,तीव्रता,गति,border,glow,aurora,pulse</string>
+
+    <string name="bg_image_status_load_error">पृष्ठभूमि छवि लोड नहीं की जा सकी</string>
+    <string name="bg_image_btn_replace">छवि बदलें</string>
+    <string name="bg_image_preview_sample_value">123.45</string>
+    <string name="bg_image_error_too_large">चयनित छवि 25 MB सीमा से अधिक है।</string>
+    <string name="bg_image_error_invalid">चयनित फ़ाइल एक समर्थित छवि प्रारूप नहीं है।</string>
+    <string name="bg_image_error_read">चयनित छवि पढ़ी नहीं जा सकी।</string>
+    <string name="bg_image_error_picker_unavailable">इस डिवाइस पर कोई छवि चयनकर्ता उपलब्ध नहीं है।</string>
+    <string name="bg_live_wallpaper_device_unsupported">इस डिवाइस पर लाइव वॉलपेपर समर्थित नहीं हैं।</string>
+    <string name="bg_auto_accent_title">डायनामिक वॉलपेपर एक्सेंट</string>
+    <string name="bg_auto_accent_desc">कस्टम वॉलपेपर के प्रमुख रंग के अनुसार एक्सेंट रंग और ग्लास पर्दे को स्वचालित रूप से ढालता है।</string>
+    <string name="bg_auto_accent_active_hex">सक्रिय छवि रंग: %s</string>
+    <string name="bg_dynamic_scrim_hint">पर्दा वॉलपेपर के रंग से गतिशील रूप से रंगा गया है</string>
+    <string name="bg_scrim_presets_cd">पर्दे की अपारदर्शिता %d प्रतिशत पर सेट करें</string>
 </resources>

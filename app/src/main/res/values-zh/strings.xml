@@ -783,4 +783,44 @@
 
     <string name="info_accordion_legal_notices">法律声明</string>
     <string name="settings_keywords_info_legal">法律声明 许可 第三方 开源 apache frankfurter</string>
+
+    <!-- Border Glow & Dynamic Wallpaper Accent -->
+    <string name="border_glow_accordion_title">边框光晕</string>
+    <string name="border_glow_desc">自定义菜单与卡片边框周围的动态光晕效果。</string>
+    <string name="border_glow_preview_label">实时预览</string>
+    <string name="border_glow_preview_chip">GlassCalc 菜单</string>
+    <string name="border_glow_mode_off">关闭</string>
+    <string name="border_glow_mode_off_desc">经典静态玻璃边框</string>
+    <string name="border_glow_mode_static">静态</string>
+    <string name="border_glow_mode_static_desc">柔和恒定的边缘光晕</string>
+    <string name="border_glow_mode_pulse">脉冲</string>
+    <string name="border_glow_mode_pulse_desc">轻柔呼吸的强调光效</string>
+    <string name="border_glow_mode_aurora">极光</string>
+    <string name="border_glow_mode_aurora_desc">沿边框流动的霓虹光带</string>
+    <string name="border_glow_intensity_label">光晕强度</string>
+    <string name="border_glow_intensity_percent">%d%%</string>
+    <string name="border_glow_speed_label">动画速度</string>
+    <string name="border_glow_speed_value">%.1f×</string>
+    <string name="border_glow_paused_hint">省电模式下动画已暂停（当前为静态光晕）。</string>
+    <string name="border_glow_disabled_api_hint">边框光晕需要 Android 12+（API 31）。当前：API %d。</string>
+    <string name="border_glow_disabled_low_perf_hint">已在低性能配置下禁用以节省电量和 GPU。</string>
+    <string name="border_glow_mid_range_hint">中性能配置：已优化光晕强度以保证流畅显示。</string>
+    <string name="dev_feature_border_glow">边框光晕</string>
+    <string name="cd_slider_border_glow_intensity">边框光晕强度：百分之 %d</string>
+    <string name="cd_slider_border_glow_speed">边框光晕速度：%.1f 倍</string>
+    <string name="settings_keywords_border_glow">光晕,边框,发光,极光,脉冲,动画,霓虹,强度,速度,border,glow,aurora,pulse</string>
+
+    <string name="bg_image_status_load_error">无法加载背景图片</string>
+    <string name="bg_image_btn_replace">更换图片</string>
+    <string name="bg_image_preview_sample_value">123.45</string>
+    <string name="bg_image_error_too_large">所选图片超过了 25 MB 的限制。</string>
+    <string name="bg_image_error_invalid">所选文件不是受支持的图片格式。</string>
+    <string name="bg_image_error_read">无法读取所选图片。</string>
+    <string name="bg_image_error_picker_unavailable">此设备上没有可用的图片选择器。</string>
+    <string name="bg_live_wallpaper_device_unsupported">此设备不支持动态壁纸。</string>
+    <string name="bg_auto_accent_title">动态壁纸强调色</string>
+    <string name="bg_auto_accent_desc">根据自定义壁纸的主色调自动调整强调色与玻璃遮罩。</string>
+    <string name="bg_auto_accent_active_hex">当前图片颜色：%s</string>
+    <string name="bg_dynamic_scrim_hint">遮罩将根据壁纸颜色动态着色</string>
+    <string name="bg_scrim_presets_cd">将遮罩不透明度设为百分之 %d</string>
 </resources>

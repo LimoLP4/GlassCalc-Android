@@ -783,4 +783,44 @@
 
     <string name="info_accordion_legal_notices">Правовая информация</string>
     <string name="settings_keywords_info_legal">правовая информация лицензии сторонние apache frankfurter</string>
+
+    <!-- Border Glow & Dynamic Wallpaper Accent -->
+    <string name="border_glow_accordion_title">Свечение границ</string>
+    <string name="border_glow_desc">Настройте динамическое анимированное свечение вдоль границ меню и карточек.</string>
+    <string name="border_glow_preview_label">Предпросмотр</string>
+    <string name="border_glow_preview_chip">Меню GlassCalc</string>
+    <string name="border_glow_mode_off">Выкл.</string>
+    <string name="border_glow_mode_off_desc">Классическая статичная стеклянная рамка</string>
+    <string name="border_glow_mode_static">Статичный</string>
+    <string name="border_glow_mode_static_desc">Ровное фоновое свечение краёв</string>
+    <string name="border_glow_mode_pulse">Пульс</string>
+    <string name="border_glow_mode_pulse_desc">Плавное дышащее акцентное свечение</string>
+    <string name="border_glow_mode_aurora">Аврора</string>
+    <string name="border_glow_mode_aurora_desc">Переливающаяся световая волна по контуру</string>
+    <string name="border_glow_intensity_label">Интенсивность</string>
+    <string name="border_glow_intensity_percent">%d%%</string>
+    <string name="border_glow_speed_label">Скорость анимации</string>
+    <string name="border_glow_speed_value">%.1f×</string>
+    <string name="border_glow_paused_hint">Анимация приостановлена в режиме энергосбережения (активно статичное свечение).</string>
+    <string name="border_glow_disabled_api_hint">Свечение границ требует Android 12+ (API 31). Текущий: API %d.</string>
+    <string name="border_glow_disabled_low_perf_hint">Отключено в низком профиле производительности для экономии батареи и GPU.</string>
+    <string name="border_glow_mid_range_hint">Средний профиль производительности: яркость оптимизирована для плавности.</string>
+    <string name="dev_feature_border_glow">Свечение границ</string>
+    <string name="cd_slider_border_glow_intensity">Интенсивность свечения границ: %d процентов</string>
+    <string name="cd_slider_border_glow_speed">Скорость свечения границ: %.1f раз</string>
+    <string name="settings_keywords_border_glow">свечение,рамка,границы,контур,аврора,пульс,анимация,свет,неон,интенсивность,скорость,border,glow,aurora</string>
+
+    <string name="bg_image_status_load_error">Не удалось загрузить фоновое изображение</string>
+    <string name="bg_image_btn_replace">Сменить изображение</string>
+    <string name="bg_image_preview_sample_value">123,45</string>
+    <string name="bg_image_error_too_large">Выбранное изображение превышает лимит в 25 МБ.</string>
+    <string name="bg_image_error_invalid">Выбранный файл не является поддерживаемым форматом изображения.</string>
+    <string name="bg_image_error_read">Не удалось прочитать выбранное изображение.</string>
+    <string name="bg_image_error_picker_unavailable">На этом устройстве недоступен выбор изображений.</string>
+    <string name="bg_live_wallpaper_device_unsupported">Живые обои не поддерживаются на этом устройстве.</string>
+    <string name="bg_auto_accent_title">Динамический акцент обоев</string>
+    <string name="bg_auto_accent_desc">Автоматически подбирает цвет акцента и оттенок стекла под основной цвет вашего фона.</string>
+    <string name="bg_auto_accent_active_hex">Активный цвет фона: %s</string>
+    <string name="bg_dynamic_scrim_hint">Вуаль динамически тонируется в цвет обоев</string>
+    <string name="bg_scrim_presets_cd">Установить плотность вуали на %d процентов</string>
 </resources>

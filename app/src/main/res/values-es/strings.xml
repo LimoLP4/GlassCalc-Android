@@ -783,4 +783,44 @@
 
     <string name="info_accordion_legal_notices">Avisos legales</string>
     <string name="settings_keywords_info_legal">avisos legales licencias terceros apache frankfurter</string>
+
+    <!-- Border Glow & Dynamic Wallpaper Accent -->
+    <string name="border_glow_accordion_title">Brillo de bordes</string>
+    <string name="border_glow_desc">Personaliza el resplandor de luz animado alrededor de los bordes de menús y tarjetas.</string>
+    <string name="border_glow_preview_label">Vista previa en vivo</string>
+    <string name="border_glow_preview_chip">Menú GlassCalc</string>
+    <string name="border_glow_mode_off">Desactivado</string>
+    <string name="border_glow_mode_off_desc">Borde de cristal estático clásico</string>
+    <string name="border_glow_mode_static">Estático</string>
+    <string name="border_glow_mode_static_desc">Resplandor ambiental constante</string>
+    <string name="border_glow_mode_pulse">Pulso</string>
+    <string name="border_glow_mode_pulse_desc">Brillo de acento con respiración suave</string>
+    <string name="border_glow_mode_aurora">Aurora</string>
+    <string name="border_glow_mode_aurora_desc">Banda de luz fluida alrededor del borde</string>
+    <string name="border_glow_intensity_label">Intensidad</string>
+    <string name="border_glow_intensity_percent">%d%%</string>
+    <string name="border_glow_speed_label">Velocidad de animación</string>
+    <string name="border_glow_speed_value">%.1f×</string>
+    <string name="border_glow_paused_hint">Animación pausada en modo de ahorro de energía (brillo estático activo).</string>
+    <string name="border_glow_disabled_api_hint">El brillo de bordes requiere Android 12+ (API 31). Actual: API %d.</string>
+    <string name="border_glow_disabled_low_perf_hint">Desactivado en el perfil de rendimiento Bajo para ahorrar batería y GPU.</string>
+    <string name="border_glow_mid_range_hint">Perfil de rendimiento Medio: intensidad optimizada para una visualización fluida.</string>
+    <string name="dev_feature_border_glow">Brillo de bordes</string>
+    <string name="cd_slider_border_glow_intensity">Intensidad del brillo de bordes: %d por ciento</string>
+    <string name="cd_slider_border_glow_speed">Velocidad del brillo de bordes: %.1f veces</string>
+    <string name="settings_keywords_border_glow">brillo,bordes,resplandor,aura,aurora,pulso,animación,luz,neón,dinámico,intensidad,velocidad,border,glow</string>
+
+    <string name="bg_image_status_load_error">No se pudo cargar la imagen de fondo</string>
+    <string name="bg_image_btn_replace">Cambiar imagen</string>
+    <string name="bg_image_preview_sample_value">123,45</string>
+    <string name="bg_image_error_too_large">La imagen seleccionada supera el límite de 25 MB.</string>
+    <string name="bg_image_error_invalid">El archivo seleccionado no es un formato de imagen compatible.</string>
+    <string name="bg_image_error_read">No se pudo leer la imagen seleccionada.</string>
+    <string name="bg_image_error_picker_unavailable">No hay ningún selector de imágenes disponible en este dispositivo.</string>
+    <string name="bg_live_wallpaper_device_unsupported">Los fondos animados no son compatibles con este dispositivo.</string>
+    <string name="bg_auto_accent_title">Color de acento dinámico</string>
+    <string name="bg_auto_accent_desc">Adapta automáticamente el color de acento y el velo de cristal al color dominante de tu fondo.</string>
+    <string name="bg_auto_accent_active_hex">Color de imagen activo: %s</string>
+    <string name="bg_dynamic_scrim_hint">El velo se tiñe dinámicamente con el color del fondo</string>
+    <string name="bg_scrim_presets_cd">Ajustar la opacidad del velo al %d por ciento</string>
 </resources>

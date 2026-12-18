@@ -783,4 +783,44 @@
 
     <string name="info_accordion_legal_notices">Avisos legais</string>
     <string name="settings_keywords_info_legal">avisos legais licenças terceiros apache frankfurter</string>
+
+    <!-- Border Glow & Dynamic Wallpaper Accent -->
+    <string name="border_glow_accordion_title">Brilho das bordas</string>
+    <string name="border_glow_desc">Personalize o brilho luminoso animado ao redor das bordas de menus e cartões.</string>
+    <string name="border_glow_preview_label">Pré-visualização ao vivo</string>
+    <string name="border_glow_preview_chip">Menu GlassCalc</string>
+    <string name="border_glow_mode_off">Desativado</string>
+    <string name="border_glow_mode_off_desc">Borda de vidro estática clássica</string>
+    <string name="border_glow_mode_static">Estático</string>
+    <string name="border_glow_mode_static_desc">Brilho ambiente contínuo nas bordas</string>
+    <string name="border_glow_mode_pulse">Pulso</string>
+    <string name="border_glow_mode_pulse_desc">Brilho de destaque com respiração suave</string>
+    <string name="border_glow_mode_aurora">Aurora</string>
+    <string name="border_glow_mode_aurora_desc">Faixa de luz fluida ao redor das bordas</string>
+    <string name="border_glow_intensity_label">Intensidade</string>
+    <string name="border_glow_intensity_percent">%d%%</string>
+    <string name="border_glow_speed_label">Velocidade da animação</string>
+    <string name="border_glow_speed_value">%.1f×</string>
+    <string name="border_glow_paused_hint">Animação pausada no modo de economia de energia (brilho estático ativo).</string>
+    <string name="border_glow_disabled_api_hint">O brilho das bordas exige Android 12+ (API 31). Atual: API %d.</string>
+    <string name="border_glow_disabled_low_perf_hint">Desativado no perfil de desempenho Baixo para economizar bateria e GPU.</string>
+    <string name="border_glow_mid_range_hint">Perfil de desempenho Médio: intensidade otimizada para renderização fluida.</string>
+    <string name="dev_feature_border_glow">Brilho das bordas</string>
+    <string name="cd_slider_border_glow_intensity">Intensidade do brilho das bordas: %d por cento</string>
+    <string name="cd_slider_border_glow_speed">Velocidade do brilho das bordas: %.1f vezes</string>
+    <string name="settings_keywords_border_glow">brilho,bordas,contorno,aura,aurora,pulso,animação,luz,neon,dinâmico,intensidade,velocidade,border,glow</string>
+
+    <string name="bg_image_status_load_error">Não foi possível carregar a imagem de fundo</string>
+    <string name="bg_image_btn_replace">Alterar imagem</string>
+    <string name="bg_image_preview_sample_value">123,45</string>
+    <string name="bg_image_error_too_large">A imagem selecionada excede o limite de 25 MB.</string>
+    <string name="bg_image_error_invalid">O arquivo selecionado não é um formato de imagem compatível.</string>
+    <string name="bg_image_error_read">Não foi possível ler a imagem selecionada.</string>
+    <string name="bg_image_error_picker_unavailable">Nenhum seletor de imagens está disponível neste dispositivo.</string>
+    <string name="bg_live_wallpaper_device_unsupported">Papéis de parede animados não são compatíveis com este dispositivo.</string>
+    <string name="bg_auto_accent_title">Cor de destaque dinâmica</string>
+    <string name="bg_auto_accent_desc">Adapta automaticamente a cor de destaque e o véu de vidro à cor dominante do papel de parede.</string>
+    <string name="bg_auto_accent_active_hex">Cor da imagem ativa: %s</string>
+    <string name="bg_dynamic_scrim_hint">O véu é colorido dinamicamente com a cor da imagem</string>
+    <string name="bg_scrim_presets_cd">Definir opacidade do véu para %d por cento</string>
 </resources>

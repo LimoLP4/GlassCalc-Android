@@ -783,4 +783,44 @@
 
     <string name="info_accordion_legal_notices">Mentions légales</string>
     <string name="settings_keywords_info_legal">mentions légales licences tiers apache frankfurter</string>
+
+    <!-- Border Glow & Dynamic Wallpaper Accent -->
+    <string name="border_glow_accordion_title">Lueur des bordures</string>
+    <string name="border_glow_desc">Personnalise le halo lumineux animé autour des bordures des menus et des cartes.</string>
+    <string name="border_glow_preview_label">Aperçu en direct</string>
+    <string name="border_glow_preview_chip">Menu GlassCalc</string>
+    <string name="border_glow_mode_off">Désactivé</string>
+    <string name="border_glow_mode_off_desc">Bordure en verre statique classique</string>
+    <string name="border_glow_mode_static">Statique</string>
+    <string name="border_glow_mode_static_desc">Lueur ambiante constante sur les bords</string>
+    <string name="border_glow_mode_pulse">Pulsation</string>
+    <string name="border_glow_mode_pulse_desc">Lueur d\'accentuation au souffle doux</string>
+    <string name="border_glow_mode_aurora">Aurore</string>
+    <string name="border_glow_mode_aurora_desc">Ruban lumineux fluide autour des bordures</string>
+    <string name="border_glow_intensity_label">Intensité</string>
+    <string name="border_glow_intensity_percent">%d %%</string>
+    <string name="border_glow_speed_label">Vitesse d\'animation</string>
+    <string name="border_glow_speed_value">%.1f×</string>
+    <string name="border_glow_paused_hint">Animation en pause en mode économie d\'énergie (lueur statique active).</string>
+    <string name="border_glow_disabled_api_hint">La lueur des bordures nécessite Android 12+ (API 31). Actuel : API %d.</string>
+    <string name="border_glow_disabled_low_perf_hint">Désactivé dans le profil de performance Faible pour préserver la batterie et le GPU.</string>
+    <string name="border_glow_mid_range_hint">Profil de performance Moyen : intensité optimisée pour un rendu fluide.</string>
+    <string name="dev_feature_border_glow">Lueur des bordures</string>
+    <string name="cd_slider_border_glow_intensity">Intensité de la lueur des bordures : %d pour cent</string>
+    <string name="cd_slider_border_glow_speed">Vitesse de la lueur des bordures : %.1f fois</string>
+    <string name="settings_keywords_border_glow">lueur,bordure,contour,halo,aurore,pulsation,animation,lumière,néon,dynamique,intensité,vitesse,border,glow</string>
+
+    <string name="bg_image_status_load_error">Impossible de charger l\'image d\'arrière-plan</string>
+    <string name="bg_image_btn_replace">Changer l\'image</string>
+    <string name="bg_image_preview_sample_value">123,45</string>
+    <string name="bg_image_error_too_large">L\'image sélectionnée dépasse la limite de 25 Mo.</string>
+    <string name="bg_image_error_invalid">Le fichier sélectionné n\'est pas un format d\'image pris en charge.</string>
+    <string name="bg_image_error_read">Impossible de lire l\'image sélectionnée.</string>
+    <string name="bg_image_error_picker_unavailable">Aucun sélecteur d\'image n\'est disponible sur cet appareil.</string>
+    <string name="bg_live_wallpaper_device_unsupported">Les fonds d\'écran animés ne sont pas pris en charge sur cet appareil.</string>
+    <string name="bg_auto_accent_title">Couleur d\'accent dynamique</string>
+    <string name="bg_auto_accent_desc">Adapte automatiquement la couleur d\'accentuation et le voile de verre à la teinte dominante de votre image.</string>
+    <string name="bg_auto_accent_active_hex">Couleur de l\'image active : %s</string>
+    <string name="bg_dynamic_scrim_hint">Le voile est teinté dynamiquement selon la couleur de l\'image</string>
+    <string name="bg_scrim_presets_cd">Régler l\'opacité du voile à %d pour cent</string>
 </resources>
