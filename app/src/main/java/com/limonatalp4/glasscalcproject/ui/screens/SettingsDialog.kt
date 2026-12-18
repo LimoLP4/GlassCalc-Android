@@ -1319,7 +1319,7 @@ private fun AppearanceSection(
                 val previewShape = GlassDialogDefaults.NestedPanelShape
                 val previewScrimColor = resolveDynamicBackgroundScrimColor(
                     baseSurfaceColor = colorScheme.surface,
-                    accentColor = colorScheme.primary,
+                    accentColor = glassProps.effectiveAccentColor,
                     dominantImageColorArgb = if (hasCustomBg) backgroundDominantColor else null,
                     isDark = glassProps.isDark,
                     isTiefschwarz = isTiefschwarz,
@@ -1333,7 +1333,8 @@ private fun AppearanceSection(
                     shape = previewShape,
                     customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.35f),
                     borderStroke = glassProps.containerBorderStroke,
-                    glowScale = 0.65f
+                    enableBorderGlow = false,
+                    glowScale = 0f
                 ) {
                     Box(
                         modifier = Modifier
@@ -1412,7 +1413,8 @@ private fun AppearanceSection(
                                     Color.White.copy(alpha = 0.62f)
                                 },
                                 borderStroke = glassProps.containerBorderStroke,
-                                enableBorderGlow = false
+                                enableBorderGlow = true,
+                                glowScale = 1.0f
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp),

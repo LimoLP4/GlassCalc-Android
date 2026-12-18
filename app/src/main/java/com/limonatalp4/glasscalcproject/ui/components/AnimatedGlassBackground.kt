@@ -186,7 +186,7 @@ fun GlassAppBackgroundLayer(
         if (showLiveWallpaper || showCustomImage) {
             val resolvedScrimTarget = resolveDynamicBackgroundScrimColor(
                 baseSurfaceColor = colorScheme.surface,
-                accentColor = colorScheme.primary,
+                accentColor = glassProps.effectiveAccentColor,
                 dominantImageColorArgb = if (showCustomImage) dominantImageColorArgb else null,
                 isDark = glassProps.isDark,
                 isTiefschwarz = glassProps.isTiefschwarz,

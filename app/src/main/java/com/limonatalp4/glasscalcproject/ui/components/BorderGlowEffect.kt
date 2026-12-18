@@ -127,6 +127,13 @@ fun BorderGlowOverlay(
             val haloStrokeWidth = (3.4f + 2.4f * intensity).dp.toPx()
             val rimStroke = Stroke(width = rimStrokeWidth)
             val haloStroke = Stroke(width = haloStrokeWidth)
+            val contrastStroke = Stroke(width = rimStrokeWidth + 0.9.dp.toPx())
+            val contrastAlpha = if (isDark) {
+                (0.24f * intensity).coerceIn(0f, 0.40f)
+            } else {
+                (0.16f * intensity).coerceIn(0f, 0.28f)
+            }
+            val contrastColor = Color.Black.copy(alpha = contrastAlpha)
             val cx = w / 2f
             val cy = h / 2f
 
@@ -208,6 +215,7 @@ fun BorderGlowOverlay(
                     BorderGlowMode.OFF -> Unit
 
                     BorderGlowMode.STATIC -> {
+                        drawOutline(outline = outline, color = contrastColor, style = contrastStroke)
                         drawOutline(outline = outline, brush = staticHaloBrush, style = haloStroke)
                         drawOutline(outline = outline, brush = staticBrush, style = rimStroke)
                     }
@@ -216,6 +224,10 @@ fun BorderGlowOverlay(
                         val phase = phaseState.value
                         val wave = 0.5f - 0.5f * cos(phase * 2.0 * PI).toFloat()
                         val breathAlpha = 0.36f + 0.64f * wave
+                        val pulseContrastColor = contrastColor.copy(
+                            alpha = contrastAlpha * (0.45f + 0.55f * wave)
+                        )
+                        drawOutline(outline = outline, color = pulseContrastColor, style = contrastStroke)
                         drawOutline(
                             outline = outline,
                             brush = staticHaloBrush,
@@ -236,6 +248,7 @@ fun BorderGlowOverlay(
                         auroraRimShader.setLocalMatrix(rotationMatrix)
                         auroraHaloShader.setLocalMatrix(rotationMatrix)
 
+                        drawOutline(outline = outline, color = contrastColor, style = contrastStroke)
                         drawOutline(
                             outline = outline,
                             brush = auroraHaloBrush,
