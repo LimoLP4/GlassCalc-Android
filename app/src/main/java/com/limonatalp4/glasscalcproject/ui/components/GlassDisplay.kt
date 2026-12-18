@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -173,6 +174,7 @@ fun GlassDisplay(
     onCursorPositionChanged: (Int) -> Unit = {},
     onExpressionChange: (String, Int) -> Unit = { _, newCursor -> onCursorPositionChanged(newCursor) },
     onEvaluate: () -> Unit = {},
+    onToggleAngleMode: () -> Unit = {},
     isCompact: Boolean = false,
     isPowerSaveMode: Boolean = false,
     isLowPerformanceMode: Boolean = false,
@@ -191,6 +193,7 @@ fun GlassDisplay(
         onCursorPositionChanged = onCursorPositionChanged,
         onExpressionChange = onExpressionChange,
         onEvaluate = onEvaluate,
+        onToggleAngleMode = onToggleAngleMode,
         isCompact = isCompact,
         isPowerSaveMode = isPowerSaveMode,
         isLowPerformanceMode = isLowPerformanceMode,
@@ -216,6 +219,7 @@ fun GlassDisplay(
     onCursorPositionChanged: (Int) -> Unit = {},
     onExpressionChange: (String, Int) -> Unit = { _, newCursor -> onCursorPositionChanged(newCursor) },
     onEvaluate: () -> Unit = {},
+    onToggleAngleMode: () -> Unit = {},
     isCompact: Boolean = false,
     isPowerSaveMode: Boolean = false,
     isLowPerformanceMode: Boolean = false,
@@ -237,6 +241,7 @@ fun GlassDisplay(
         onCursorPositionChanged = onCursorPositionChanged,
         onExpressionChange = onExpressionChange,
         onEvaluate = onEvaluate,
+        onToggleAngleMode = onToggleAngleMode,
         isCompact = isCompact,
         isPowerSaveMode = isPowerSaveMode,
         isLowPerformanceMode = isLowPerformanceMode,
@@ -258,6 +263,7 @@ fun GlassDisplay(
     onCursorPositionChanged: (Int) -> Unit = {},
     onExpressionChange: (String, Int) -> Unit = { _, newCursor -> onCursorPositionChanged(newCursor) },
     onEvaluate: () -> Unit = {},
+    onToggleAngleMode: () -> Unit = {},
     isCompact: Boolean = false,
     isPowerSaveMode: Boolean = false,
     isLowPerformanceMode: Boolean = false,
@@ -274,6 +280,7 @@ fun GlassDisplay(
         onCursorPositionChanged = onCursorPositionChanged,
         onExpressionChange = onExpressionChange,
         onEvaluate = onEvaluate,
+        onToggleAngleMode = onToggleAngleMode,
         isCompact = isCompact,
         isPowerSaveMode = isPowerSaveMode,
         isLowPerformanceMode = isLowPerformanceMode,
@@ -296,6 +303,7 @@ private fun GlassDisplayContent(
     onCursorPositionChanged: (Int) -> Unit = {},
     onExpressionChange: (String, Int) -> Unit = { _, newCursor -> onCursorPositionChanged(newCursor) },
     onEvaluate: () -> Unit = {},
+    onToggleAngleMode: () -> Unit = {},
     isCompact: Boolean = false,
     isPowerSaveMode: Boolean = false,
     isLowPerformanceMode: Boolean = false,
@@ -371,6 +379,7 @@ private fun GlassDisplayContent(
     val currentOnExpressionChange by rememberUpdatedState(onExpressionChange)
     val currentOnCursorPositionChanged by rememberUpdatedState(onCursorPositionChanged)
     val currentOnEvaluate by rememberUpdatedState(onEvaluate)
+    val currentOnToggleAngleMode by rememberUpdatedState(onToggleAngleMode)
     val currentHapticEnabled by rememberUpdatedState(hapticFeedbackEnabled)
     val currentHapticIntensity by rememberUpdatedState(hapticIntensity)
 
@@ -452,6 +461,17 @@ private fun GlassDisplayContent(
             performCopy()
         }
     }
+    val onAngleModeClick = remember(context, view) {
+        {
+            HapticUtil.performAppHaptic(
+                context = context,
+                view = view,
+                enabled = currentHapticEnabled,
+                intensityLevel = currentHapticIntensity
+            )
+            currentOnToggleAngleMode()
+        }
+    }
 
     GlassSurface(
         modifier = modifier
@@ -529,6 +549,7 @@ private fun GlassDisplayContent(
                     isKeyboardOpen = isKeyboardOpen,
                     isCompact = isCompactStatusBar,
                     glassState = glassState,
+                    onToggleAngleMode = onAngleModeClick,
                     onToggleKeyboard = onToggleKeyboard,
                     onCopyClick = onCopyClick
                 )
@@ -689,6 +710,7 @@ private fun DisplayStatusBar(
     isKeyboardOpen: Boolean,
     isCompact: Boolean,
     glassState: LiquidGlassState?,
+    onToggleAngleMode: () -> Unit,
     onToggleKeyboard: () -> Unit,
     onCopyClick: () -> Unit
 ) {
@@ -744,28 +766,46 @@ private fun DisplayStatusBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AnimatedContent(
-                targetState = angleMode.name,
-                transitionSpec = {
-                    (fadeIn(tween(durationMillis = 130, easing = FastOutSlowInEasing)) +
-                        slideInVertically(tween(durationMillis = 130, easing = FastOutSlowInEasing)) { it / 3 })
-                        .togetherWith(
-                            fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)) +
-                                slideOutVertically(tween(durationMillis = 90, easing = FastOutLinearInEasing)) { -it / 3 }
+            val angleBtnInteraction = remember { MutableInteractionSource() }
+            val angleToggleCd = stringResource(R.string.cd_toggle_angle_mode, angleMode.name)
+            GlassSurface(
+                shape = CircleShape,
+                customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                borderStroke = glassProps.containerBorderStroke,
+                glassState = glassState,
+                onClick = onToggleAngleMode,
+                role = Role.Button,
+                interactionSource = angleBtnInteraction,
+                modifier = Modifier
+                    .size(width = if (isCompact) 46.dp else 52.dp, height = 32.dp)
+                    .pressScale(angleBtnInteraction)
+                    .semantics { contentDescription = angleToggleCd }
+                    .testTag("btn_toggle_angle_mode")
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AnimatedContent(
+                        targetState = angleMode.name,
+                        transitionSpec = {
+                            (fadeIn(tween(durationMillis = 130, easing = FastOutSlowInEasing)) +
+                                slideInVertically(tween(durationMillis = 130, easing = FastOutSlowInEasing)) { it / 3 })
+                                .togetherWith(
+                                    fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)) +
+                                        slideOutVertically(tween(durationMillis = 90, easing = FastOutLinearInEasing)) { -it / 3 }
+                                )
+                                .using(SizeTransform(clip = false) { _, _ -> snap() })
+                        },
+                        label = "angle_mode_badge"
+                    ) { modeName ->
+                        Text(
+                            text = modeName,
+                            style = angleBadgeStyle,
+                            modifier = Modifier.testTag("badge_angle_mode")
                         )
-                        .using(SizeTransform(clip = false) { _, _ -> snap() })
-                },
-                label = "angle_mode_badge"
-            ) { modeName ->
-                val angleBadgeCd = stringResource(R.string.cd_badge_angle_mode, modeName)
-                Text(
-                    text = modeName,
-                    style = angleBadgeStyle,
-                    modifier = Modifier
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                        .semantics { contentDescription = angleBadgeCd }
-                        .testTag("badge_angle_mode")
-                )
+                    }
+                }
             }
 
             AnimatedVisibility(

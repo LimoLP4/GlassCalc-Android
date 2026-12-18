@@ -483,39 +483,129 @@ fun CalculatorScreen(
                             }
                         }
 
-                        // History Pill (Right)
-                        val historyBtnInteraction = remember { MutableInteractionSource() }
-                        GlassSurface(
+                        // Scientific Toggle + History Pill (Right)
+                        Row(
                             modifier = Modifier
-                                .pressScale(historyBtnInteraction)
-                                .testTag("history_pill"),
-                            shape = GlassDialogDefaults.UnifiedPillShape,
-                            customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            borderStroke = glassProps.containerBorderStroke,
-                            shadowElevation = 10.dp,
-                            glassState = glassState
+                                .weight(1f, fill = false)
+                                .padding(start = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val view = LocalView.current
-                            IconButton(
-                                onClick = {
-                                    focusManager.clearFocus()
-                                    keyboardController?.hide()
-                                    HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)
-                                    openedFromDrawer = false
-                                    isHistoryOpen = true
-                                },
-                                interactionSource = historyBtnInteraction,
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .padding(4.dp)
-                                    .testTag("btn_top_history")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.History,
-                                    contentDescription = stringResource(R.string.nav_history_show),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
+                            val sciBtnInteraction = remember { MutableInteractionSource() }
+                            val sciToggleCd = stringResource(R.string.cd_toggle_scientific)
+                            val scientificButtonBorder = remember(isScientificExpanded, glassProps.containerBorderStroke, colorScheme.primary) {
+                                if (isScientificExpanded) {
+                                    BorderStroke(width = 1.dp, color = colorScheme.primary)
+                                } else {
+                                    glassProps.containerBorderStroke
+                                }
+                            }
+                            val modeTextStyle = remember(colorScheme.primary) {
+                                TextStyle(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colorScheme.primary
                                 )
+                            }
+                            val sciView = LocalView.current
+                            val onSciClick = remember(context, sciView, viewModel) {
+                                {
+                                    HapticUtil.performAppHaptic(
+                                        context,
+                                        sciView,
+                                        currentHapticEnabledState,
+                                        currentHapticIntensityState
+                                    )
+                                    viewModel.toggleScientificPanel()
+                                }
+                            }
+
+                            GlassSurface(
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .height(36.dp)
+                                    .pressScale(sciBtnInteraction)
+                                    .semantics { contentDescription = sciToggleCd }
+                                    .testTag("btn_toggle_scientific"),
+                                shape = GlassDialogDefaults.UnifiedPillShape,
+                                customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                borderStroke = scientificButtonBorder,
+                                shadowElevation = 10.dp,
+                                glassState = glassState,
+                                onClick = onSciClick,
+                                role = Role.Button,
+                                interactionSource = sciBtnInteraction
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .padding(horizontal = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Science,
+                                            contentDescription = null,
+                                            tint = colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        AnimatedContent(
+                                            targetState = isScientificExpanded,
+                                            transitionSpec = {
+                                                fadeIn(tween(durationMillis = 130, easing = FastOutSlowInEasing))
+                                                    .togetherWith(fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)))
+                                                    .using(SizeTransform(clip = false) { _, _ -> snap() })
+                                            },
+                                            label = "pill_sci_mode_anim"
+                                        ) { expanded ->
+                                            Text(
+                                                text = if (expanded) stringResource(R.string.mode_standard) else stringResource(R.string.mode_scientific),
+                                                style = modeTextStyle,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            val historyBtnInteraction = remember { MutableInteractionSource() }
+                            GlassSurface(
+                                modifier = Modifier
+                                    .pressScale(historyBtnInteraction)
+                                    .testTag("history_pill"),
+                                shape = GlassDialogDefaults.UnifiedPillShape,
+                                customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                borderStroke = glassProps.containerBorderStroke,
+                                shadowElevation = 10.dp,
+                                glassState = glassState
+                            ) {
+                                val view = LocalView.current
+                                IconButton(
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        keyboardController?.hide()
+                                        HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)
+                                        openedFromDrawer = false
+                                        isHistoryOpen = true
+                                    },
+                                    interactionSource = historyBtnInteraction,
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .padding(4.dp)
+                                        .testTag("btn_top_history")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.History,
+                                        contentDescription = stringResource(R.string.nav_history_show),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -1299,14 +1389,13 @@ private fun PortraitCalculatorLayout(
             .padding(vertical = layout.outerVerticalPadding),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Gewichteter Display-Bereich (~0.28f, Höhe geclampt 100.dp..160.dp) + 8..12dp Abstand zur DEG/SCI-Zeile
+        // Gewichteter Display-Bereich (~0.28f, Höhe geclampt 100.dp..160.dp)
         Column(
             modifier = Modifier
                 .widthIn(max = layout.displayMaxWidth)
                 .fillMaxWidth()
                 .padding(horizontal = layout.horizontalPadding)
                 .weight(layout.displayWeight, fill = false),
-            verticalArrangement = Arrangement.spacedBy(layout.displaySectionSpacing),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             GlassDisplay(
@@ -1316,6 +1405,7 @@ private fun PortraitCalculatorLayout(
                 onCursorPositionChanged = actions.onCursorPositionChanged,
                 onExpressionChange = actions.onExpressionChange,
                 onEvaluate = actions.onEquals,
+                onToggleAngleMode = actions.onToggleAngleMode,
                 isCompact = isCompactDisplay,
                 isPowerSaveMode = isPowerSaveMode,
                 isLowPerformanceMode = isLowPerformanceMode,
@@ -1326,20 +1416,13 @@ private fun PortraitCalculatorLayout(
                     .weight(1f, fill = false)
                     .height(layout.displayHeight)
             )
-
-            CalculatorModeBar(
-                angleMode = angleMode,
-                isScientificExpanded = isScientificExpanded,
-                onToggleAngleMode = actions.onToggleAngleMode,
-                onToggleScientificPanel = actions.onToggleScientificPanel
-            )
         }
 
         if (isScientificExpanded) {
             Spacer(modifier = Modifier.height(12.dp))
         }
 
-        // Gewichteter Tastenbereich (0.72f): Tasten im Portrait um 25% kleiner (mind. 48.dp) und im freien Bereich zentriert
+        // Gewichteter Tastenbereich (0.72f): Tasten im Portrait skaliert (mind. 48.dp, pixel-sicher gedeckelt) und im freien Bereich zentriert
         BoxWithConstraints(
             modifier = Modifier
                 .widthIn(max = layout.displayMaxWidth)
@@ -1363,15 +1446,15 @@ private fun PortraitCalculatorLayout(
             val maxFromWPx = (constraints.maxWidth - hPadPx * 2 - spacingPx * 3) / 4
             val maxFromHPx = (constraints.maxHeight - topPadPx - spacingPx * 4) / 5
 
-            val maxPortraitButtonSize = if (isTabletOrMedium) 75.dp else 67.5.dp
+            val maxPortraitButtonSize = if (isTabletOrMedium) 82.5.dp else 74.25.dp
 
-            val targetMainSize = (minOf(buttonFromWidth, buttonFromHeight) * 0.75f)
+            val targetMainSize = (minOf(buttonFromWidth, buttonFromHeight) * 0.825f)
                 .coerceIn(48.dp, maxPortraitButtonSize)
             val targetMainPx = with(density) { targetMainSize.toPx().toInt() }
             val safeMainPx = minOf(targetMainPx, maxFromWPx, maxFromHPx).coerceAtLeast(1)
             val deterministicMainBtnSize = with(density) { safeMainPx.toDp() }
 
-            val targetSciMainSize = (buttonFromWidth * 0.75f)
+            val targetSciMainSize = (buttonFromWidth * 0.825f)
                 .coerceIn(48.dp, maxPortraitButtonSize)
             val targetSciMainPx = with(density) { targetSciMainSize.toPx().toInt() }
             val safeSciMainPx = minOf(targetSciMainPx, maxFromWPx).coerceAtLeast(1)
@@ -1452,8 +1535,6 @@ private fun LandscapeCalculatorLayout(
     displayFontFamily: FontFamily,
     glassState: io.github.nadeemiqbal.liquidglass.LiquidGlassState?
 ) {
-    val modeBarHeight = if (layout.scenario == LayoutScenario.LANDSCAPE_COMPACT) 32.dp else 36.dp
-
     BoxWithConstraints(
         modifier = Modifier
             .widthIn(max = layout.containerMaxWidth)
@@ -1467,9 +1548,9 @@ private fun LandscapeCalculatorLayout(
         val totalAvailWidth = maxWidth
         val totalAvailHeight = maxHeight
 
-        // Linke Spalte: Display + DEG/Scientific + Ziffernblock, strikt an totalAvailHeight gekoppelt
+        // Linke Spalte: Display + Ziffernblock, strikt an totalAvailHeight gekoppelt
         val remainingLeftHeight = (totalAvailHeight - layout.displayHeight -
-            layout.displaySectionSpacing - modeBarHeight - layout.displayToKeypadSpacing - 2.dp)
+            layout.displayToKeypadSpacing - 2.dp)
             .coerceAtLeast(150.dp)
         val mainSpacing = layout.mainSpacing
         val maxMainFromH = (remainingLeftHeight - mainSpacing * 4) / 5f
@@ -1493,7 +1574,7 @@ private fun LandscapeCalculatorLayout(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Links: Display + ModeBar + Ziffernblock
+            // Links: Display + Ziffernblock
             Column(
                 modifier = Modifier
                     .width(layout.leftPaneWidth)
@@ -1501,37 +1582,23 @@ private fun LandscapeCalculatorLayout(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(layout.displaySectionSpacing),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    GlassDisplay(
-                        displayStateFlow = displayStateFlow,
-                        angleMode = angleMode,
-                        isScientificExpanded = isScientificExpanded,
-                        onCursorPositionChanged = actions.onCursorPositionChanged,
-                        onExpressionChange = actions.onExpressionChange,
-                        onEvaluate = actions.onEquals,
-                        isCompact = layout.displayHeight < 126.dp,
-                        isPowerSaveMode = isPowerSaveMode,
-                        isLowPerformanceMode = isLowPerformanceMode,
-                        displayFontFamily = displayFontFamily,
-                        glassState = glassState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(layout.displayHeight)
-                    )
-
-                    CalculatorModeBar(
-                        angleMode = angleMode,
-                        isScientificExpanded = isScientificExpanded,
-                        onToggleAngleMode = actions.onToggleAngleMode,
-                        onToggleScientificPanel = actions.onToggleScientificPanel,
-                        isCompact = layout.isCompactModeBar,
-                        barHeight = modeBarHeight
-                    )
-                }
+                GlassDisplay(
+                    displayStateFlow = displayStateFlow,
+                    angleMode = angleMode,
+                    isScientificExpanded = isScientificExpanded,
+                    onCursorPositionChanged = actions.onCursorPositionChanged,
+                    onExpressionChange = actions.onExpressionChange,
+                    onEvaluate = actions.onEquals,
+                    onToggleAngleMode = actions.onToggleAngleMode,
+                    isCompact = layout.displayHeight < 126.dp,
+                    isPowerSaveMode = isPowerSaveMode,
+                    isLowPerformanceMode = isLowPerformanceMode,
+                    displayFontFamily = displayFontFamily,
+                    glassState = glassState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(layout.displayHeight)
+                )
 
                 Spacer(modifier = Modifier.height(layout.displayToKeypadSpacing))
 
@@ -1712,167 +1779,6 @@ private fun CalculatorKeypadContent(
                     Modifier
                 }
             )
-        }
-    }
-}
-
-@Composable
-private fun CalculatorModeBar(
-    angleMode: AngleMode,
-    isScientificExpanded: Boolean,
-    onToggleAngleMode: () -> Unit,
-    onToggleScientificPanel: () -> Unit,
-    modifier: Modifier = Modifier,
-    isCompact: Boolean = false,
-    barHeight: Dp = 36.dp
-) {
-    val glassProps = LocalGlassProperties.current
-    val colorScheme = MaterialTheme.colorScheme
-    val localContext = LocalContext.current
-    val localView = LocalView.current
-    val hapticFeedbackEnabled = LocalHapticFeedbackEnabled.current
-    val hapticIntensity = LocalHapticIntensity.current
-
-    val currentHapticEnabled by rememberUpdatedState(hapticFeedbackEnabled)
-    val currentHapticIntensity by rememberUpdatedState(hapticIntensity)
-    val currentOnToggleAngle by rememberUpdatedState(onToggleAngleMode)
-    val currentOnToggleSci by rememberUpdatedState(onToggleScientificPanel)
-
-    val angleButtonBorder = glassProps.containerBorderStroke
-    val scientificButtonBorder = remember(isScientificExpanded, glassProps.containerBorderStroke, colorScheme.primary) {
-        if (isScientificExpanded) {
-            BorderStroke(width = 1.dp, color = colorScheme.primary)
-        } else {
-            glassProps.containerBorderStroke
-        }
-    }
-    val angleTextStyle = remember(colorScheme.primary) {
-        TextStyle(
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = colorScheme.primary
-        )
-    }
-    val modeTextStyle = remember(colorScheme.primary) {
-        TextStyle(
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = colorScheme.primary
-        )
-    }
-
-    val onAngleClick = remember(localContext, localView) {
-        {
-            HapticUtil.performAppHaptic(localContext, localView, currentHapticEnabled, currentHapticIntensity)
-            currentOnToggleAngle()
-        }
-    }
-    val onSciClick = remember(localContext, localView) {
-        {
-            HapticUtil.performAppHaptic(localContext, localView, currentHapticEnabled, currentHapticIntensity)
-            currentOnToggleSci()
-        }
-    }
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = if (isCompact) Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally) else Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // DEG/RAD Toggle
-        val angleBtnInteraction = remember { MutableInteractionSource() }
-        val angleToggleCd = stringResource(R.string.cd_toggle_angle_mode, angleMode.name)
-        GlassSurface(
-            modifier = Modifier
-                .size(width = if (isCompact) 62.dp else 76.dp, height = barHeight)
-                .pressScale(angleBtnInteraction)
-                .semantics { contentDescription = angleToggleCd }
-                .testTag("btn_toggle_angle_mode"),
-            shape = CircleShape,
-            borderStroke = angleButtonBorder,
-            shadowElevation = 6.dp,
-            onClick = onAngleClick,
-            role = Role.Button,
-            interactionSource = angleBtnInteraction
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                AnimatedContent(
-                    targetState = angleMode,
-                    transitionSpec = {
-                        (fadeIn(tween(durationMillis = 130, easing = FastOutSlowInEasing)) +
-                            slideInVertically(tween(durationMillis = 130, easing = FastOutSlowInEasing)) { it / 3 })
-                            .togetherWith(
-                                fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)) +
-                                    slideOutVertically(tween(durationMillis = 90, easing = FastOutLinearInEasing)) { -it / 3 }
-                            )
-                            .using(SizeTransform(clip = false) { _, _ -> snap() })
-                    },
-                    label = "pill_angle_mode_anim"
-                ) { mode ->
-                    Text(
-                        text = if (mode == AngleMode.DEG) "DEG" else "RAD",
-                        style = angleTextStyle
-                    )
-                }
-            }
-        }
-
-        // Scientific Expand / Collapse Button
-        val sciBtnInteraction = remember { MutableInteractionSource() }
-        val sciToggleCd = stringResource(R.string.cd_toggle_scientific)
-        GlassSurface(
-            modifier = Modifier
-                .then(if (isCompact) Modifier.weight(1f, fill = false) else Modifier.wrapContentWidth())
-                .widthIn(min = if (isCompact) 96.dp else 116.dp)
-                .height(barHeight)
-                .pressScale(sciBtnInteraction)
-                .semantics { contentDescription = sciToggleCd }
-                .testTag("btn_toggle_scientific"),
-            shape = CircleShape,
-            borderStroke = scientificButtonBorder,
-            shadowElevation = 6.dp,
-            onClick = onSciClick,
-            role = Role.Button,
-            interactionSource = sciBtnInteraction
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .padding(horizontal = if (isCompact) 10.dp else 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Science,
-                        contentDescription = null,
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    AnimatedContent(
-                        targetState = isScientificExpanded,
-                        transitionSpec = {
-                            fadeIn(tween(durationMillis = 130, easing = FastOutSlowInEasing))
-                                .togetherWith(fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)))
-                                .using(SizeTransform(clip = false) { _, _ -> snap() })
-                        },
-                        label = "pill_sci_mode_anim"
-                    ) { expanded ->
-                        Text(
-                            text = if (expanded) stringResource(R.string.mode_standard) else stringResource(R.string.mode_scientific),
-                            style = modeTextStyle,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
         }
     }
 }
