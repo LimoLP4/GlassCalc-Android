@@ -338,11 +338,13 @@ fun rememberSettingsSearchVisibility(
             stringResource(R.string.bg_image_accordion_title),
             stringResource(R.string.bg_image_btn_select),
             stringResource(R.string.bg_live_wallpaper_title),
+            stringResource(R.string.bg_auto_accent_title),
             stringResource(R.string.bg_image_btn_default)
         ),
         secondaryTexts = listOf(
             stringResource(R.string.bg_image_desc),
             stringResource(R.string.bg_live_wallpaper_desc),
+            stringResource(R.string.bg_auto_accent_desc),
             stringResource(R.string.bg_palette_suggestion_title),
             stringResource(R.string.bg_image_scrim_label),
             appearanceTabTitle

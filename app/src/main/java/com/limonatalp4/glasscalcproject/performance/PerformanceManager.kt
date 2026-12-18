@@ -30,7 +30,14 @@ data class PerformanceProfileState(
     val allowSpecularHighlights: Boolean = effectiveTier == PerformanceTier.HIGH_END && !isForcedLowEndByApi,
     val allowAccentRippleGlow: Boolean = effectiveTier != PerformanceTier.LOW_END && !isForcedLowEndByApi,
     val allowButtonBounce: Boolean = effectiveTier != PerformanceTier.LOW_END && !isForcedLowEndByApi,
-    val allowOdometerResult: Boolean = effectiveTier != PerformanceTier.LOW_END && !isForcedLowEndByApi
+    val allowOdometerResult: Boolean = effectiveTier != PerformanceTier.LOW_END && !isForcedLowEndByApi,
+    val allowBorderGlow: Boolean = effectiveTier != PerformanceTier.LOW_END && !isForcedLowEndByApi,
+    val allowAnimatedBorderGlow: Boolean = effectiveTier != PerformanceTier.LOW_END && !isForcedLowEndByApi,
+    val borderGlowQualityScale: Float = when {
+        isForcedLowEndByApi || effectiveTier == PerformanceTier.LOW_END -> 0f
+        effectiveTier == PerformanceTier.MID_RANGE -> 0.72f
+        else -> 1.0f
+    }
 )
 
 /**
@@ -122,7 +129,14 @@ object PerformanceManager {
             allowSpecularHighlights = isHighEnd,
             allowAccentRippleGlow = isMidOrHigh,
             allowButtonBounce = isMidOrHigh,
-            allowOdometerResult = isMidOrHigh
+            allowOdometerResult = isMidOrHigh,
+            allowBorderGlow = isMidOrHigh,
+            allowAnimatedBorderGlow = isMidOrHigh,
+            borderGlowQualityScale = when {
+                !isMidOrHigh -> 0f
+                isHighEnd -> 1.0f
+                else -> 0.72f
+            }
         )
     }
 }

@@ -41,6 +41,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.model.BorderGlowMode
+import com.limonatalp4.glasscalcproject.data.model.BorderGlowPauseReason
 import com.limonatalp4.glasscalcproject.data.model.BorderGlowSettings
 import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
@@ -538,8 +539,8 @@ fun GlassCalcTheme(
         )
     }
 
-    DisposableEffect(appContext, lifecycleOwner, powerManager, powerSaveModeOverride, selectedTheme) {
-        if (selectedTheme != AppTheme.AUTOMATIC || powerSaveModeOverride != null || powerManager == null) {
+    DisposableEffect(appContext, lifecycleOwner, powerManager, powerSaveModeOverride) {
+        if (powerSaveModeOverride != null || powerManager == null) {
             onDispose { }
         } else {
             val refreshPowerSaveState = {
@@ -781,8 +782,27 @@ fun GlassCalcTheme(
         )
     }
 
-    val isGlowAnimationActive = !isPowerSaveMode && resolvedPerformanceProfile.allowAccentRippleGlow
-    val borderGlowSettings = remember(borderGlowMode, borderGlowIntensity, borderGlowSpeed, isGlowAnimationActive) {
+    val effectivePowerSaveMode = powerSaveModeOverride ?: systemPowerSaveMode
+    val glowPauseReason = when {
+        resolvedPerformanceProfile.isForcedLowEndByApi -> BorderGlowPauseReason.FORCED_LOW_END_API
+        !resolvedPerformanceProfile.allowBorderGlow -> BorderGlowPauseReason.LOW_END_TIER
+        effectivePowerSaveMode -> BorderGlowPauseReason.POWER_SAVE_MODE
+        else -> BorderGlowPauseReason.NONE
+    }
+    val isGlowAllowedByPerf = resolvedPerformanceProfile.allowBorderGlow
+    val isGlowAnimationActive = isGlowAllowedByPerf &&
+        resolvedPerformanceProfile.allowAnimatedBorderGlow &&
+        !effectivePowerSaveMode
+    val borderGlowSettings = remember(
+        borderGlowMode,
+        borderGlowIntensity,
+        borderGlowSpeed,
+        isGlowAllowedByPerf,
+        isGlowAnimationActive,
+        glowPauseReason,
+        resolvedPerformanceProfile.borderGlowQualityScale,
+        resolvedPerformanceProfile.allowSpecularHighlights
+    ) {
         BorderGlowSettings(
             mode = borderGlowMode,
             intensity = borderGlowIntensity.coerceIn(0f, 1f),
@@ -790,7 +810,11 @@ fun GlassCalcTheme(
                 GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
                 GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
             ),
-            isAnimationPaused = !isGlowAnimationActive
+            isAllowedByPerformance = isGlowAllowedByPerf,
+            isAnimationPaused = glowPauseReason != BorderGlowPauseReason.NONE,
+            pauseReason = glowPauseReason,
+            qualityMultiplier = resolvedPerformanceProfile.borderGlowQualityScale,
+            allowSpecularCore = resolvedPerformanceProfile.allowSpecularHighlights
         )
     }
     val borderGlowPhaseState = rememberBorderGlowPhaseState(

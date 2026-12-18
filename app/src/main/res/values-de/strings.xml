@@ -332,7 +332,11 @@
     <string name="border_glow_intensity_percent">%d %%</string>
     <string name="border_glow_speed_label">Animationsgeschwindigkeit</string>
     <string name="border_glow_speed_value">%.1f×</string>
-    <string name="border_glow_paused_hint">Animation pausiert im Energiespar- oder Niedrigleistungsmodus.</string>
+    <string name="border_glow_paused_hint">Animation pausiert im Energiesparmodus (statischer Glow aktiv).</string>
+    <string name="border_glow_disabled_api_hint">Rahmen-Glow erfordert Android 12+ (API 31). Aktuell: API %d.</string>
+    <string name="border_glow_disabled_low_perf_hint">Im Leistungsprofil „Niedrig“ deaktiviert, um Akku und GPU zu schonen.</string>
+    <string name="border_glow_mid_range_hint">Leistungsprofil „Mittel“: optimierte Leuchtstärke für flüssige Darstellung.</string>
+    <string name="dev_feature_border_glow">Rahmen-Glow</string>
     <string name="cd_slider_border_glow_intensity">Rahmen-Glow-Leuchtstärke: %d Prozent</string>
     <string name="cd_slider_border_glow_speed">Rahmen-Glow-Geschwindigkeit: %.1f fach</string>
 
@@ -663,27 +667,40 @@
     <string name="bg_image_desc">Wähle ein eigenes Bild aus deiner Galerie oder nutze dein System-Live-Wallpaper. Der Liquid-Glass-Blur bleibt darüber aktiv.</string>
     <string name="bg_image_status_custom">Eigenes Hintergrundbild aktiv</string>
     <string name="bg_image_status_default">Standard-Verlauf aktiv</string>
+    <string name="bg_image_status_load_error">Hintergrundbild konnte nicht geladen werden</string>
     <string name="bg_image_btn_select">Bild auswählen</string>
+    <string name="bg_image_btn_replace">Bild ändern</string>
     <string name="bg_image_btn_default">Standard-Hintergrund</string>
     <string name="bg_image_scrim_label">Schleier-Deckkraft</string>
     <string name="bg_image_scrim_percent">%d%%</string>
     <string name="bg_image_preview_desc">Vorschau des Hintergrundbilds</string>
+    <string name="bg_image_preview_sample_value">123,45</string>
+    <string name="bg_image_error_too_large">Das gewählte Bild überschreitet das Limit von 25 MB.</string>
+    <string name="bg_image_error_invalid">Die gewählte Datei ist kein unterstütztes Bildformat.</string>
+    <string name="bg_image_error_read">Das Bild konnte nicht gelesen werden.</string>
+    <string name="bg_image_error_picker_unavailable">Auf diesem Gerät ist keine Bildauswahl verfügbar.</string>
     <string name="bg_live_wallpaper_title">System-Live-Wallpaper verwenden</string>
     <string name="bg_live_wallpaper_desc">Zeigt dein aktives System- oder Live-Wallpaper hinter dem Liquid-Glass-Effekt.</string>
     <string name="bg_live_wallpaper_unsupported">Erfordert Android 12+ (API 31) – aktiv: API %d.</string>
+    <string name="bg_live_wallpaper_device_unsupported">Live-Wallpaper werden von diesem Gerät nicht unterstützt.</string>
     <string name="bg_live_wallpaper_active">System-Live-Wallpaper aktiv</string>
     <string name="bg_live_wallpaper_active_named">Live-Wallpaper: %s</string>
     <string name="bg_palette_suggestion_title">Dominante Farbe erkannt</string>
     <string name="bg_palette_suggestion_desc">Extrahierte Farbe (%s) als neue Akzentfarbe übernehmen?</string>
     <string name="bg_palette_btn_apply">Übernehmen</string>
     <string name="bg_palette_btn_dismiss">Verwerfen</string>
+    <string name="bg_auto_accent_title">Dynamische Bild-Akzentfarbe</string>
+    <string name="bg_auto_accent_desc">Passt Akzentfarbe und Glasschleier automatisch an die dominante Farbe des Hintergrundbilds an.</string>
+    <string name="bg_auto_accent_active_hex">Bildfarbe aktiv: %s</string>
+    <string name="bg_dynamic_scrim_hint">Schleier wird dynamisch in der Bildfarbe getönt</string>
+    <string name="bg_scrim_presets_cd">Schleier-Deckkraft auf %d Prozent setzen</string>
     <string name="shortcut_converter_short">Einheiten</string>
     <string name="shortcut_converter_long">Einheitenumrechnung</string>
     <string name="shortcut_graph_short">Graph</string>
     <string name="shortcut_graph_long">Graph öffnen</string>
     <string name="shortcut_currency_short">Währung</string>
     <string name="shortcut_currency_long">Währungsumrechnung</string>
-    <string name="settings_keywords_bg_image">hintergrund,hintergrundbild,bild,foto,wallpaper,live,live-wallpaper,palette,background,image,photo,gallery,galerie,schleier,scrim,deckkraft</string>
+    <string name="settings_keywords_bg_image">hintergrund,hintergrundbild,bild,foto,wallpaper,live,live-wallpaper,palette,background,image,photo,gallery,galerie,schleier,scrim,deckkraft,dynamisch,akzent</string>
 
     <!-- v1.4.1: Fonts, Copy-on-Equals, TalkBack & Currency Widget -->
     <string name="font_accordion_title">Schriftart</string>

@@ -56,8 +56,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.BorderGlowMode
+import com.limonatalp4.glasscalcproject.data.model.BorderGlowPauseReason
+import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.ui.theme.GlassThemeProperties
+import com.limonatalp4.glasscalcproject.ui.theme.LocalPerformanceProfile
 import kotlin.math.roundToInt
 
 /**
@@ -77,6 +80,9 @@ fun BorderGlowSettingsContent(
     triggerHaptic: () -> Unit
 ) {
     val activeGlowSettings = LocalBorderGlowSettings.current
+    val perfProfile = LocalPerformanceProfile.current
+    val isGlowAllowed = activeGlowSettings.isAllowedByPerformance
+    val isMidRangeOptimized = isGlowAllowed && perfProfile.effectiveTier == PerformanceTier.MID_RANGE
     val previewBgColor = remember(glassProps.isDark, glassProps.isTiefschwarz, colorScheme.surfaceVariant) {
         when {
             glassProps.isTiefschwarz -> Color.Black
@@ -112,8 +118,40 @@ fun BorderGlowSettingsContent(
             text = stringResource(R.string.border_glow_desc),
             fontSize = 12.sp,
             lineHeight = 16.sp,
-            color = colorScheme.primary
+            color = if (isGlowAllowed) colorScheme.primary else colorScheme.primary.copy(alpha = 0.55f)
         )
+
+        AnimatedVisibility(
+            visible = activeGlowSettings.pauseReason == BorderGlowPauseReason.FORCED_LOW_END_API ||
+                activeGlowSettings.pauseReason == BorderGlowPauseReason.LOW_END_TIER
+        ) {
+            val warningText = when (activeGlowSettings.pauseReason) {
+                BorderGlowPauseReason.FORCED_LOW_END_API ->
+                    stringResource(R.string.border_glow_disabled_api_hint, perfProfile.effectiveApiLevel)
+                BorderGlowPauseReason.LOW_END_TIER ->
+                    stringResource(R.string.border_glow_disabled_low_perf_hint)
+                else -> ""
+            }
+            if (warningText.isNotEmpty()) {
+                Text(
+                    text = warningText,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                    color = colorScheme.error,
+                    modifier = Modifier.testTag("text_border_glow_disabled_reason")
+                )
+            }
+        }
+
+        AnimatedVisibility(visible = isMidRangeOptimized && currentMode != BorderGlowMode.OFF) {
+            Text(
+                text = stringResource(R.string.border_glow_mid_range_hint),
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                color = colorScheme.primary.copy(alpha = 0.72f),
+                modifier = Modifier.testTag("text_border_glow_mid_range_hint")
+            )
+        }
 
         // Live preview stage showcasing the exact animated glow border in real time
         Box(
@@ -151,7 +189,9 @@ fun BorderGlowSettingsContent(
                     glowScale = 1.0f
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 20.dp),
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 20.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -190,6 +230,7 @@ fun BorderGlowSettingsContent(
                     BorderGlowModeChip(
                         mode = leftMode,
                         selected = currentMode == leftMode,
+                        enabled = isGlowAllowed,
                         colorScheme = colorScheme,
                         glassProps = glassProps,
                         onClick = {
@@ -201,6 +242,7 @@ fun BorderGlowSettingsContent(
                     BorderGlowModeChip(
                         mode = rightMode,
                         selected = currentMode == rightMode,
+                        enabled = isGlowAllowed,
                         colorScheme = colorScheme,
                         glassProps = glassProps,
                         onClick = {
@@ -270,6 +312,7 @@ fun BorderGlowSettingsContent(
                         onIntensityChange(sliderIntensity.coerceIn(0f, 1f))
                     },
                     valueRange = 0f..1f,
+                    enabled = isGlowAllowed,
                     colors = SliderDefaults.colors(
                         thumbColor = colorScheme.primary,
                         activeTrackColor = colorScheme.primary,
@@ -344,6 +387,7 @@ fun BorderGlowSettingsContent(
                         )
                     },
                     valueRange = GlassCalcPreferences.MIN_BORDER_GLOW_SPEED..GlassCalcPreferences.MAX_BORDER_GLOW_SPEED,
+                    enabled = isGlowAllowed && !activeGlowSettings.isAnimationPaused,
                     colors = SliderDefaults.colors(
                         thumbColor = colorScheme.primary,
                         activeTrackColor = colorScheme.primary,
@@ -355,13 +399,17 @@ fun BorderGlowSettingsContent(
                         .testTag("slider_border_glow_speed")
                 )
 
-                AnimatedVisibility(visible = activeGlowSettings.isAnimationPaused) {
+                AnimatedVisibility(
+                    visible = activeGlowSettings.pauseReason == BorderGlowPauseReason.POWER_SAVE_MODE
+                ) {
                     Text(
                         text = stringResource(R.string.border_glow_paused_hint),
                         fontSize = 11.sp,
                         lineHeight = 14.sp,
                         color = colorScheme.primary.copy(alpha = 0.72f),
-                        modifier = Modifier.padding(top = 4.dp)
+                        modifier = Modifier
+                            .padding(top = 4.dp)
+                            .testTag("text_border_glow_power_save_hint")
                     )
                 }
             }
@@ -373,6 +421,7 @@ fun BorderGlowSettingsContent(
 private fun BorderGlowModeChip(
     mode: BorderGlowMode,
     selected: Boolean,
+    enabled: Boolean,
     colorScheme: ColorScheme,
     glassProps: GlassThemeProperties,
     onClick: () -> Unit,
@@ -380,37 +429,39 @@ private fun BorderGlowModeChip(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val bgColor by animateColorAsState(
-        targetValue = if (selected) {
-            colorScheme.primaryContainer.copy(alpha = 0.85f)
-        } else {
-            colorScheme.surfaceVariant.copy(alpha = 0.42f)
+        targetValue = when {
+            !enabled -> colorScheme.surfaceVariant.copy(alpha = 0.24f)
+            selected -> colorScheme.primaryContainer.copy(alpha = 0.85f)
+            else -> colorScheme.surfaceVariant.copy(alpha = 0.42f)
         },
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "glow_chip_bg"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (selected) {
-            colorScheme.primary
-        } else {
-            glassProps.buttonBorderColor
+        targetValue = when {
+            !enabled -> glassProps.buttonBorderColor.copy(alpha = 0.35f)
+            selected -> colorScheme.primary
+            else -> glassProps.buttonBorderColor
         },
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "glow_chip_border"
     )
+    val contentAlpha = if (enabled) 1f else 0.40f
 
     GlassSurface(
         modifier = modifier
             .heightIn(min = 56.dp)
-            .pressScale(interactionSource)
+            .pressScale(interactionSource, enabled = enabled)
             .testTag("radio_border_glow_${mode.name}"),
         shape = RoundedCornerShape(20.dp),
         customBgColor = bgColor,
-        borderStroke = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
+        borderStroke = BorderStroke(if (selected && enabled) 1.5.dp else 1.dp, borderColor),
         onClick = onClick,
         selected = selected,
+        enabled = enabled,
         role = Role.RadioButton,
         interactionSource = interactionSource,
-        glowScale = if (selected) 0.55f else 0f
+        glowScale = if (selected && enabled) 0.55f else 0f
     ) {
         Row(
             modifier = Modifier
@@ -422,7 +473,7 @@ private fun BorderGlowModeChip(
             Icon(
                 imageVector = iconForGlowMode(mode),
                 contentDescription = null,
-                tint = colorScheme.primary,
+                tint = colorScheme.primary.copy(alpha = contentAlpha),
                 modifier = Modifier.size(18.dp)
             )
             Column(modifier = Modifier.weight(1f)) {
@@ -430,7 +481,7 @@ private fun BorderGlowModeChip(
                     text = stringResource(mode.labelResId),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.primary,
+                    color = colorScheme.primary.copy(alpha = contentAlpha),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -438,7 +489,7 @@ private fun BorderGlowModeChip(
                     text = stringResource(mode.descResId),
                     fontSize = 10.5.sp,
                     lineHeight = 13.sp,
-                    color = colorScheme.primary.copy(alpha = 0.72f),
+                    color = colorScheme.primary.copy(alpha = 0.72f * contentAlpha),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

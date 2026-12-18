@@ -96,8 +96,8 @@ fun BorderGlowOverlay(
     overridePhaseState: State<Float>? = null
 ) {
     val settings = overrideSettings ?: LocalBorderGlowSettings.current
-    val intensity = (settings.intensity * glowScale).coerceIn(0f, 1f)
-    if (settings.mode == BorderGlowMode.OFF || intensity <= 0.01f) {
+    val intensity = (settings.intensity * glowScale * settings.qualityMultiplier).coerceIn(0f, 1f)
+    if (!settings.isAllowedByPerformance || settings.mode == BorderGlowMode.OFF || intensity <= 0.01f) {
         return
     }
 
@@ -134,8 +134,24 @@ fun BorderGlowOverlay(
             val peakRimAlpha = if (isDark) 0.92f else 0.78f
             val haloFactor = if (isDark) 0.30f else 0.17f
 
-            val brightAccent = lerp(accentColor, Color.White, if (isDark) 0.24f else 0.08f)
-            val whiteCore = lerp(accentColor, Color.White, if (isDark) 0.78f else 0.35f)
+            val brightAccent = lerp(
+                accentColor,
+                Color.White,
+                when {
+                    !settings.allowSpecularCore -> if (isDark) 0.12f else 0.04f
+                    isDark -> 0.24f
+                    else -> 0.08f
+                }
+            )
+            val whiteCore = lerp(
+                accentColor,
+                Color.White,
+                when {
+                    !settings.allowSpecularCore -> if (isDark) 0.28f else 0.14f
+                    isDark -> 0.78f
+                    else -> 0.35f
+                }
+            )
             val auroraColors = intArrayOf(
                 accentColor.copy(alpha = baseRimAlpha * intensity).toArgb(),
                 accentColor.copy(alpha = (0.38f + 0.20f * intensity) * intensity).toArgb(),

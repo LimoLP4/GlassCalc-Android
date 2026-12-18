@@ -77,6 +77,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.core.view.WindowCompat
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
@@ -98,6 +99,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -202,6 +204,7 @@ import com.limonatalp4.glasscalcproject.ui.components.SettingsUnitCard
 import com.limonatalp4.glasscalcproject.ui.components.pressScale
 import com.limonatalp4.glasscalcproject.ui.components.rememberDialogTransitionController
 import com.limonatalp4.glasscalcproject.ui.components.rememberSettingsSearchVisibility
+import com.limonatalp4.glasscalcproject.ui.components.resolveDynamicBackgroundScrimColor
 import com.limonatalp4.glasscalcproject.service.GlassCalcTileService
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 import com.limonatalp4.glasscalcproject.ui.theme.resolveAccentSwatchColor
@@ -222,6 +225,9 @@ fun SettingsDialog(
     customBackgroundUri: String? = null,
     useSystemLiveWallpaper: Boolean = false,
     suggestedBackgroundAccentColor: Int? = null,
+    backgroundDominantColor: Int? = null,
+    autoWallpaperAccentEnabled: Boolean = false,
+    isBackgroundImageLoading: Boolean = false,
     backgroundScrimAlpha: Float = GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA,
     borderGlowMode: BorderGlowMode = BorderGlowMode.AURORA,
     borderGlowIntensity: Float = GlassCalcPreferences.DEFAULT_BORDER_GLOW_INTENSITY,
@@ -265,6 +271,7 @@ fun SettingsDialog(
     onDismissSuggestedAccentColor: () -> Unit = {},
     onClearBackgroundImage: () -> Unit = {},
     onBackgroundScrimAlphaChange: (Float) -> Unit = {},
+    onToggleAutoWallpaperAccent: (Boolean) -> Unit = {},
     onSelectBorderGlowMode: (BorderGlowMode) -> Unit = {},
     onBorderGlowIntensityChange: (Float) -> Unit = {},
     onBorderGlowSpeedChange: (Float) -> Unit = {},
@@ -605,6 +612,9 @@ fun SettingsDialog(
                                     customBackgroundUri = customBackgroundUri,
                                     useSystemLiveWallpaper = useSystemLiveWallpaper,
                                     suggestedBackgroundAccentColor = suggestedBackgroundAccentColor,
+                                    backgroundDominantColor = backgroundDominantColor,
+                                    autoWallpaperAccentEnabled = autoWallpaperAccentEnabled,
+                                    isBackgroundImageLoading = isBackgroundImageLoading,
                                     backgroundScrimAlpha = backgroundScrimAlpha,
                                     borderGlowMode = borderGlowMode,
                                     borderGlowIntensity = borderGlowIntensity,
@@ -646,6 +656,7 @@ fun SettingsDialog(
                                     onDismissSuggestedAccentColor = onDismissSuggestedAccentColor,
                                     onClearBackgroundImage = onClearBackgroundImage,
                                     onBackgroundScrimAlphaChange = onBackgroundScrimAlphaChange,
+                                    onToggleAutoWallpaperAccent = onToggleAutoWallpaperAccent,
                                     triggerHaptic = ::triggerHaptic,
                                     visibleThemes = searchVisibility.matchingThemes,
                                     showAccentColorCard = searchVisibility.showAccentColorCard && !glassProps.isMaterialYou,
@@ -803,6 +814,9 @@ private fun AppearanceSection(
     customBackgroundUri: String?,
     useSystemLiveWallpaper: Boolean = false,
     suggestedBackgroundAccentColor: Int? = null,
+    backgroundDominantColor: Int? = null,
+    autoWallpaperAccentEnabled: Boolean = false,
+    isBackgroundImageLoading: Boolean = false,
     backgroundScrimAlpha: Float,
     borderGlowMode: BorderGlowMode = BorderGlowMode.AURORA,
     borderGlowIntensity: Float = GlassCalcPreferences.DEFAULT_BORDER_GLOW_INTENSITY,
@@ -841,6 +855,7 @@ private fun AppearanceSection(
     onDismissSuggestedAccentColor: () -> Unit = {},
     onClearBackgroundImage: () -> Unit,
     onBackgroundScrimAlphaChange: (Float) -> Unit,
+    onToggleAutoWallpaperAccent: (Boolean) -> Unit = {},
     triggerHaptic: () -> Unit,
     visibleThemes: List<AppTheme> = AppTheme.entries,
     showAccentColorCard: Boolean = true,
@@ -1271,6 +1286,8 @@ private fun AppearanceSection(
             val hasCustomBg = !isLiveWallpaperActive && !customBackgroundUri.isNullOrBlank()
             val hasActiveCustomLayer = hasCustomBg || isLiveWallpaperActive
 
+            var previewLoadFailed by remember(customBackgroundUri) { mutableStateOf(false) }
+            var isPreviewLoading by remember(customBackgroundUri) { mutableStateOf(false) }
             var sliderScrim by remember(backgroundScrimAlpha) {
                 mutableFloatStateOf(
                     backgroundScrimAlpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
@@ -1299,97 +1316,203 @@ private fun AppearanceSection(
                     color = colorScheme.primary
                 )
 
-                SettingsGlassCard(
-                    glassProps = glassProps,
-                    shape = GlassDialogDefaults.NestedPanelShape,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                        horizontal = 12.dp,
-                        vertical = 10.dp
-                    )
+                val previewShape = RoundedCornerShape(18.dp)
+                val previewScrimColor = resolveDynamicBackgroundScrimColor(
+                    baseSurfaceColor = colorScheme.surface,
+                    accentColor = colorScheme.primary,
+                    dominantImageColorArgb = if (hasCustomBg) backgroundDominantColor else null,
+                    isDark = glassProps.isDark,
+                    isTiefschwarz = isTiefschwarz,
+                    scrimAlpha = sliderScrim
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(116.dp)
+                        .clip(previewShape)
+                        .border(glassProps.containerBorderStroke, previewShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    colorScheme.primary.copy(alpha = 0.28f),
+                                    colorScheme.tertiary.copy(alpha = 0.20f),
+                                    colorScheme.surface.copy(alpha = if (glassProps.isDark) 0.92f else 0.96f)
+                                )
+                            )
+                        )
+                        .testTag("preview_background_card")
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        val previewShape = RoundedCornerShape(14.dp)
+                    if (hasCustomBg && !previewLoadFailed) {
+                        val previewRequest = remember(context, customBackgroundUri) {
+                            ImageRequest.Builder(context)
+                                .data(customBackgroundUri)
+                                .crossfade(false)
+                                .build()
+                        }
+                        AsyncImage(
+                            model = previewRequest,
+                            contentDescription = stringResource(R.string.bg_image_preview_desc),
+                            contentScale = ContentScale.Crop,
+                            onLoading = { isPreviewLoading = true },
+                            onSuccess = {
+                                isPreviewLoading = false
+                                previewLoadFailed = false
+                            },
+                            onError = {
+                                isPreviewLoading = false
+                                previewLoadFailed = true
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        if (previewScrimColor.alpha > 0.004f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(previewScrimColor)
+                            )
+                        }
+                    } else if (isLiveWallpaperActive) {
                         Box(
                             modifier = Modifier
-                                .size(54.dp)
-                                .clip(previewShape)
-                                .border(glassProps.containerBorderStroke, previewShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            colorScheme.primary.copy(alpha = 0.35f),
-                                            colorScheme.tertiary.copy(alpha = 0.25f)
-                                        )
-                                    )
-                                ),
+                                .fillMaxSize()
+                                .background(previewScrimColor),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (hasCustomBg) {
-                                val previewRequest = remember(context, customBackgroundUri) {
-                                    ImageRequest.Builder(context)
-                                        .data(customBackgroundUri)
-                                        .crossfade(true)
-                                        .build()
-                                }
-                                AsyncImage(
-                                    model = previewRequest,
-                                    contentDescription = stringResource(R.string.bg_image_preview_desc),
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
+                            Icon(
+                                imageVector = Icons.Default.Wallpaper,
+                                contentDescription = stringResource(R.string.bg_image_preview_desc),
+                                tint = colorScheme.primary.copy(alpha = 0.42f),
+                                modifier = Modifier.size(44.dp)
+                            )
+                        }
+                    } else if (previewLoadFailed) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.BrokenImage,
+                                contentDescription = stringResource(R.string.bg_image_status_load_error),
+                                tint = colorScheme.error.copy(alpha = 0.85f),
+                                modifier = Modifier.size(34.dp)
+                            )
+                        }
+                    }
+
+                    // Mini frosted calculator readout pill so users can judge legibility live
+                    if (!previewLoadFailed && !isBackgroundImageLoading && !isPreviewLoading) {
+                        val miniPillShape = GlassDialogDefaults.UnifiedPillShape
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .clip(miniPillShape)
+                                .background(
+                                    color = if (glassProps.isDark) {
+                                        Color.Black.copy(alpha = 0.36f)
+                                    } else {
+                                        Color.White.copy(alpha = 0.56f)
+                                    }
                                 )
-                                val previewScrimColor = if (glassProps.isDark) {
-                                    Color.Black.copy(alpha = sliderScrim)
-                                } else {
-                                    colorScheme.surface.copy(alpha = sliderScrim)
-                                }
+                                .border(
+                                    width = 1.dp,
+                                    color = if (glassProps.isDark) {
+                                        Color.White.copy(alpha = 0.22f)
+                                    } else {
+                                        colorScheme.primary.copy(alpha = 0.28f)
+                                    },
+                                    shape = miniPillShape
+                                )
+                                .padding(horizontal = 18.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.bg_image_preview_sample_value),
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (glassProps.isDark) Color.White else colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    if (isBackgroundImageLoading || isPreviewLoading) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.28f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(
+                                color = colorScheme.primary,
+                                strokeWidth = 2.5.dp,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
+
+                    // Bottom status overlay bar inside preview card
+                    val statusText = when {
+                        previewLoadFailed && hasCustomBg ->
+                            stringResource(R.string.bg_image_status_load_error)
+                        isLiveWallpaperActive && liveWallpaperLabel != null ->
+                            stringResource(R.string.bg_live_wallpaper_active_named, liveWallpaperLabel)
+                        isLiveWallpaperActive ->
+                            stringResource(R.string.bg_live_wallpaper_active)
+                        hasCustomBg ->
+                            stringResource(R.string.bg_image_status_custom)
+                        else ->
+                            stringResource(R.string.bg_image_status_default)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.52f))
+                                )
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            if (hasCustomBg && !previewLoadFailed && backgroundDominantColor != null) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(previewScrimColor)
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(backgroundDominantColor))
+                                        .border(0.75.dp, Color.White.copy(alpha = 0.7f), CircleShape)
                                 )
-                            } else {
-                                Icon(
-                                    imageVector = if (isLiveWallpaperActive) Icons.Default.Wallpaper else Icons.Default.Image,
-                                    contentDescription = stringResource(R.string.bg_image_preview_desc),
-                                    tint = colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            val statusText = when {
-                                isLiveWallpaperActive && liveWallpaperLabel != null ->
-                                    stringResource(R.string.bg_live_wallpaper_active_named, liveWallpaperLabel)
-                                isLiveWallpaperActive ->
-                                    stringResource(R.string.bg_live_wallpaper_active)
-                                hasCustomBg ->
-                                    stringResource(R.string.bg_image_status_custom)
-                                else ->
-                                    stringResource(R.string.bg_image_status_default)
                             }
                             Text(
                                 text = statusText,
-                                fontSize = 13.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = colorScheme.primary,
+                                color = if (previewLoadFailed && hasCustomBg) {
+                                    colorScheme.errorContainer
+                                } else {
+                                    Color.White
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("text_background_image_status")
                             )
-                            if (hasActiveCustomLayer) {
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "${stringResource(R.string.bg_image_scrim_label)}: ${
-                                        stringResource(R.string.bg_image_scrim_percent, (sliderScrim * 100f).roundToInt())
-                                    }",
-                                    fontSize = 11.5.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = colorScheme.primary.copy(alpha = 0.85f)
-                                )
-                            }
+                        }
+                        if (hasActiveCustomLayer && !previewLoadFailed) {
+                            Text(
+                                text = stringResource(
+                                    R.string.bg_image_scrim_percent,
+                                    (sliderScrim * 100f).roundToInt()
+                                ),
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White.copy(alpha = 0.92f)
+                            )
                         }
                     }
                 }
@@ -1467,12 +1590,95 @@ private fun AppearanceSection(
                                 color = colorScheme.error,
                                 modifier = Modifier.testTag("text_live_wallpaper_unsupported")
                             )
+                        } else if (!isWallpaperSupported) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.bg_live_wallpaper_device_unsupported),
+                                fontSize = 11.5.sp,
+                                color = colorScheme.error,
+                                modifier = Modifier.testTag("text_live_wallpaper_unsupported")
+                            )
                         }
                     }
                 }
 
                 AnimatedVisibility(
-                    visible = suggestedBackgroundAccentColor != null && !isLiveWallpaperActive,
+                    visible = hasCustomBg,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    SettingsGlassCard(
+                        glassProps = glassProps,
+                        shape = GlassDialogDefaults.NestedPanelShape,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                            horizontal = 14.dp,
+                            vertical = 10.dp
+                        ),
+                        modifier = Modifier.testTag("card_auto_wallpaper_accent")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                if (backgroundDominantColor != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(backgroundDominantColor))
+                                            .border(1.dp, glassProps.buttonBorderColor, CircleShape)
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.bg_auto_accent_title),
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colorScheme.primary
+                                    )
+                                    Text(
+                                        text = if (autoWallpaperAccentEnabled && backgroundDominantColor != null) {
+                                            stringResource(
+                                                R.string.bg_auto_accent_active_hex,
+                                                CalculatorViewModel.formatAccentHex(backgroundDominantColor)
+                                            )
+                                        } else {
+                                            stringResource(R.string.bg_auto_accent_desc)
+                                        },
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 15.sp,
+                                        color = colorScheme.primary.copy(alpha = 0.85f)
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = autoWallpaperAccentEnabled,
+                                onCheckedChange = { checked ->
+                                    triggerHaptic()
+                                    onToggleAutoWallpaperAccent(checked)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = colorScheme.onPrimary,
+                                    checkedTrackColor = colorScheme.primary,
+                                    uncheckedThumbColor = colorScheme.outline,
+                                    uncheckedTrackColor = colorScheme.surfaceVariant
+                                ),
+                                modifier = Modifier.testTag("switch_auto_wallpaper_accent")
+                            )
+                        }
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = suggestedBackgroundAccentColor != null && !isLiveWallpaperActive && !autoWallpaperAccentEnabled,
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut()
                 ) {
@@ -1575,26 +1781,40 @@ private fun AppearanceSection(
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut()
                 ) {
-                    val sliderPillShape = GlassDialogDefaults.UnifiedPillShape
+                    val sliderCardShape = GlassDialogDefaults.NestedPanelShape
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(sliderPillShape)
+                            .clip(sliderCardShape)
                             .background(colorScheme.surfaceVariant.copy(alpha = 0.30f))
-                            .border(glassProps.containerBorderStroke, shape = sliderPillShape)
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .border(glassProps.containerBorderStroke, shape = sliderCardShape)
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = stringResource(R.string.bg_image_scrim_label),
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colorScheme.primary
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (hasCustomBg && backgroundDominantColor != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(backgroundDominantColor))
+                                            .border(0.75.dp, glassProps.buttonBorderColor, CircleShape)
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(R.string.bg_image_scrim_label),
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colorScheme.primary
+                                )
+                            }
                             Text(
                                 text = stringResource(
                                     R.string.bg_image_scrim_percent,
@@ -1642,17 +1862,87 @@ private fun AppearanceSection(
                                 .semantics { contentDescription = scrimSliderCd }
                                 .testTag("slider_background_scrim")
                         )
+                        if (hasCustomBg && backgroundDominantColor != null) {
+                            Text(
+                                text = stringResource(R.string.bg_dynamic_scrim_hint),
+                                fontSize = 11.sp,
+                                color = colorScheme.primary.copy(alpha = 0.78f)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        val presets = remember { listOf(0f, 0.25f, 0.45f, 0.65f) }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            presets.forEach { preset ->
+                                val percent = (preset * 100f).roundToInt()
+                                val isPresetActive = kotlin.math.abs(sliderScrim - preset) < 0.025f
+                                val presetCd = stringResource(R.string.bg_scrim_presets_cd, percent)
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .clip(GlassDialogDefaults.UnifiedPillShape)
+                                        .background(
+                                            if (isPresetActive) {
+                                                colorScheme.primary
+                                            } else {
+                                                colorScheme.surface.copy(alpha = if (glassProps.isDark) 0.42f else 0.68f)
+                                            }
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (isPresetActive) {
+                                                colorScheme.primary
+                                            } else {
+                                                glassProps.buttonBorderColor.copy(alpha = 0.65f)
+                                            },
+                                            shape = GlassDialogDefaults.UnifiedPillShape
+                                        )
+                                        .clickable {
+                                            triggerHaptic()
+                                            sliderScrim = preset
+                                            lastHapticBucket = (preset * 20f).roundToInt()
+                                            onBackgroundScrimAlphaChange(preset)
+                                        }
+                                        .semantics { contentDescription = presetCd }
+                                        .testTag("btn_scrim_preset_$percent"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.bg_image_scrim_percent, percent),
+                                        fontSize = 11.5.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = if (isPresetActive) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isPresetActive) colorScheme.onPrimary else colorScheme.primary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
                 GlassPrimaryActionPillButton(
-                    text = stringResource(R.string.bg_image_btn_select),
+                    text = stringResource(
+                        if (hasCustomBg) R.string.bg_image_btn_replace else R.string.bg_image_btn_select
+                    ),
                     icon = Icons.Default.Image,
                     onClick = {
+                        if (isBackgroundImageLoading) return@GlassPrimaryActionPillButton
                         triggerHaptic()
-                        photoPickerLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
+                        runCatching {
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }.onFailure {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.bg_image_error_picker_unavailable),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     },
                     testTag = "btn_pick_background_image"
                 )
@@ -2825,6 +3115,7 @@ private fun DeveloperOptionsSection(
                                             R.string.dev_feature_edge_to_edge to 29,
                                             R.string.dev_feature_material_you to 31,
                                             R.string.dev_feature_blur_effect to 31,
+                                            R.string.dev_feature_border_glow to 31,
                                             R.string.dev_feature_swipe_gestures to 33
                                         )
                                     }

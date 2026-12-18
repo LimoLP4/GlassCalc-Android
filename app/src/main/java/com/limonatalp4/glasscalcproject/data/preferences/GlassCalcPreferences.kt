@@ -64,6 +64,7 @@ class GlassCalcPreferences(private val context: Context) {
         val BORDER_GLOW_MODE = stringPreferencesKey("border_glow_mode")
         val BORDER_GLOW_INTENSITY = floatPreferencesKey("border_glow_intensity")
         val BORDER_GLOW_SPEED = floatPreferencesKey("border_glow_speed")
+        val AUTO_WALLPAPER_ACCENT_ENABLED = booleanPreferencesKey("auto_wallpaper_accent_enabled")
     }
 
     private val safeDataFlow: Flow<Preferences> = context.dataStore.data
@@ -179,6 +180,10 @@ class GlassCalcPreferences(private val context: Context) {
 
     val useSystemLiveWallpaperFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
         prefs[PreferencesKeys.USE_SYSTEM_LIVE_WALLPAPER] ?: false
+    }
+
+    val autoWallpaperAccentEnabledFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
+        prefs[PreferencesKeys.AUTO_WALLPAPER_ACCENT_ENABLED] ?: false
     }
 
     val displayFontFlow: Flow<DisplayFont> = safeDataFlow.map { prefs ->
@@ -468,6 +473,16 @@ class GlassCalcPreferences(private val context: Context) {
         }
     }
 
+    suspend fun setAutoWallpaperAccentEnabled(enabled: Boolean) {
+        try {
+            context.dataStore.edit { prefs ->
+                prefs[PreferencesKeys.AUTO_WALLPAPER_ACCENT_ENABLED] = enabled
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
+    }
+
     suspend fun setDisplayFont(font: DisplayFont) {
         try {
             context.dataStore.edit { prefs ->
@@ -656,6 +671,7 @@ class GlassCalcPreferences(private val context: Context) {
                 prefs[PreferencesKeys.BORDER_GLOW_MODE] = BorderGlowMode.AURORA.name
                 prefs[PreferencesKeys.BORDER_GLOW_INTENSITY] = DEFAULT_BORDER_GLOW_INTENSITY
                 prefs[PreferencesKeys.BORDER_GLOW_SPEED] = DEFAULT_BORDER_GLOW_SPEED
+                prefs[PreferencesKeys.AUTO_WALLPAPER_ACCENT_ENABLED] = false
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e

@@ -24,6 +24,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -40,11 +42,46 @@ import io.github.nadeemiqbal.liquidglass.liquidGlassSource
 import kotlin.math.max
 
 /**
+ * Computes a harmonious, theme-safe scrim veil color dynamically tinted toward
+ * the custom background image's dominant color (or the active accent color as fallback).
+ * Ensures Light mode stays soft and readable, Dark stays deep, and Tiefschwarz stays AMOLED-true.
+ */
+fun resolveDynamicBackgroundScrimColor(
+    baseSurfaceColor: Color,
+    accentColor: Color,
+    dominantImageColorArgb: Int?,
+    isDark: Boolean,
+    isTiefschwarz: Boolean,
+    scrimAlpha: Float
+): Color {
+    val clampedAlpha = scrimAlpha.coerceIn(0f, 0.85f)
+    if (clampedAlpha <= 0.004f) return Color.Transparent
+
+    val sourceTint = dominantImageColorArgb?.let { Color(it).copy(alpha = 1f) } ?: accentColor.copy(alpha = 1f)
+    val tintedBase = when {
+        isTiefschwarz -> {
+            // Keep AMOLED deep black dominant while carrying a subtle hint of the image hue
+            val raw = lerp(Color.Black, sourceTint, 0.14f)
+            if (raw.luminance() > 0.08f) lerp(Color.Black, raw, 0.45f) else raw
+        }
+        isDark -> {
+            val raw = lerp(Color.Black, sourceTint, 0.24f)
+            if (raw.luminance() > 0.16f) lerp(Color.Black, raw, 0.55f) else raw
+        }
+        else -> {
+            lerp(baseSurfaceColor.copy(alpha = 1f), sourceTint, 0.18f)
+        }
+    }
+    return tintedBase.copy(alpha = clampedAlpha)
+}
+
+/**
  * Renders the main root background layer inside the [liquidGlassSource] container:
  * - When [useSystemLiveWallpaper] is active, keeps the root canvas transparent so the system
  *   live wallpaper shines through behind Liquid Glass with an adaptive readability scrim.
  * - When a custom background image URI is configured and loads cleanly, renders it cropped full-bleed
- *   with an automatic theme-adaptive readability scrim.
+ *   over a guaranteed opaque base clear fill inside [liquidGlassSource] (eliminating 0% scrim
+ *   ghosting/framebuffer artifacts) with a dynamic image-color-tinted readability scrim.
  * - Otherwise renders a smooth, slowly flowing accent gradient via [rememberInfiniteTransition],
  *   pausing only when device Power Save Mode or LOW_END performance profile is active.
  * - On HIGH_END and MID_RANGE (with API >= 31), applies a subtle gyroscope tilt parallax shift
@@ -58,7 +95,8 @@ fun GlassAppBackgroundLayer(
     isPowerSaveMode: Boolean,
     glassState: LiquidGlassState,
     modifier: Modifier = Modifier,
-    isLowPerformanceMode: Boolean = false
+    isLowPerformanceMode: Boolean = false,
+    dominantImageColorArgb: Int? = null
 ) {
     val glassProps = LocalGlassProperties.current
     val perfProfile = LocalPerformanceProfile.current
@@ -106,19 +144,31 @@ fun GlassAppBackgroundLayer(
     val rootBackgroundModifier = if (showLiveWallpaper) {
         modifier.background(Color.Transparent)
     } else {
-        modifier
-            .clipToBounds()
-            .background(glassProps.backgroundBrush)
+        modifier.clipToBounds()
     }
 
     Box(
         modifier = rootBackgroundModifier.then(sourceModifier)
     ) {
+        if (!showLiveWallpaper) {
+            // Guaranteed 100%-opaque base clear layer INSIDE liquidGlassSource so the offscreen
+            // glass capture buffer never retains stale frames or glitches when scrimAlpha == 0f
+            // or while a custom image is loading / shifting under parallax.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(colorScheme.background.copy(alpha = 1f))
+                    .background(glassProps.backgroundBrush)
+            )
+        }
+
         if (showCustomImage) {
             val imageRequest = remember(context, customBackgroundUri) {
                 ImageRequest.Builder(context)
                     .data(customBackgroundUri)
-                    .crossfade(true)
+                    // Disable crossfade inside liquidGlassSource to prevent transparent intermediate
+                    // frames from causing ghosting artifacts in blurred glass surfaces.
+                    .crossfade(false)
                     .build()
             }
             AsyncImage(
@@ -134,20 +184,26 @@ fun GlassAppBackgroundLayer(
         }
 
         if (showLiveWallpaper || showCustomImage) {
-            val targetScrimColor by animateColorAsState(
-                targetValue = if (glassProps.isDark) {
-                    Color.Black.copy(alpha = scrimAlpha.coerceIn(0f, 0.85f))
-                } else {
-                    colorScheme.surface.copy(alpha = scrimAlpha.coerceIn(0f, 0.85f))
-                },
-                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+            val resolvedScrimTarget = resolveDynamicBackgroundScrimColor(
+                baseSurfaceColor = colorScheme.surface,
+                accentColor = colorScheme.primary,
+                dominantImageColorArgb = if (showCustomImage) dominantImageColorArgb else null,
+                isDark = glassProps.isDark,
+                isTiefschwarz = glassProps.isTiefschwarz,
+                scrimAlpha = scrimAlpha
+            )
+            val animatedScrimColor by animateColorAsState(
+                targetValue = resolvedScrimTarget,
+                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
                 label = "background_scrim_color"
             )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(targetScrimColor)
-            )
+            if (animatedScrimColor.alpha > 0.004f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(animatedScrimColor)
+                )
+            }
         } else if (!isPowerSaveMode && !isLowPerformanceMode && perfProfile.allowIdleAnimations) {
             AnimatedAccentGradientLayer(
                 primaryColor = colorScheme.primary,
@@ -165,6 +221,7 @@ fun GlassAppBackgroundLayer(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(parallaxModifier)
+                    .background(colorScheme.background.copy(alpha = 1f))
                     .background(glassProps.backgroundBrush)
             )
         }

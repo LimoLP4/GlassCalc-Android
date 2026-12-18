@@ -244,6 +244,9 @@ fun CalculatorScreen(
     val customBackgroundUri by viewModel.customBackgroundUri.collectAsState()
     val useSystemLiveWallpaper by viewModel.useSystemLiveWallpaper.collectAsState()
     val suggestedBackgroundAccentColor by viewModel.suggestedBackgroundAccentColor.collectAsState()
+    val backgroundDominantColor by viewModel.backgroundDominantColor.collectAsState()
+    val autoWallpaperAccentEnabled by viewModel.autoWallpaperAccentEnabled.collectAsState()
+    val isBackgroundImageLoading by viewModel.isBackgroundImageLoading.collectAsState()
     val pendingShortcutDestination by viewModel.pendingShortcutDestination.collectAsState()
     val simulatedApiEnabled by viewModel.simulatedApiEnabled.collectAsState()
     val simulatedApiLevel by viewModel.simulatedApiLevel.collectAsState()
@@ -402,7 +405,8 @@ fun CalculatorScreen(
                 isPowerSaveMode = isPowerSaveMode,
                 glassState = glassState,
                 modifier = Modifier.matchParentSize(),
-                isLowPerformanceMode = isLowPerformanceMode
+                isLowPerformanceMode = isLowPerformanceMode,
+                dominantImageColorArgb = backgroundDominantColor
             )
             // Main Content
             Scaffold(
@@ -1138,6 +1142,9 @@ fun CalculatorScreen(
                 customBackgroundUri = customBackgroundUri,
                 useSystemLiveWallpaper = useSystemLiveWallpaper,
                 suggestedBackgroundAccentColor = suggestedBackgroundAccentColor,
+                backgroundDominantColor = backgroundDominantColor,
+                autoWallpaperAccentEnabled = autoWallpaperAccentEnabled,
+                isBackgroundImageLoading = isBackgroundImageLoading,
                 backgroundScrimAlpha = backgroundScrimAlpha,
                 borderGlowMode = borderGlowMode,
                 borderGlowIntensity = borderGlowIntensity,
@@ -1171,6 +1178,7 @@ fun CalculatorScreen(
                 onDismissSuggestedAccentColor = viewModel::dismissSuggestedBackgroundAccentColor,
                 onClearBackgroundImage = viewModel::clearCustomBackgroundImage,
                 onBackgroundScrimAlphaChange = viewModel::setBackgroundScrimAlpha,
+                onToggleAutoWallpaperAccent = viewModel::setAutoWallpaperAccentEnabled,
                 onSelectBorderGlowMode = viewModel::setBorderGlowMode,
                 onBorderGlowIntensityChange = viewModel::setBorderGlowIntensity,
                 onBorderGlowSpeedChange = viewModel::setBorderGlowSpeed,

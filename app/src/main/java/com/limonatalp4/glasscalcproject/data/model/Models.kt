@@ -238,10 +238,21 @@ enum class BorderGlowMode(
     }
 }
 
+enum class BorderGlowPauseReason {
+    NONE,
+    FORCED_LOW_END_API,
+    LOW_END_TIER,
+    POWER_SAVE_MODE
+}
+
 @Immutable
 data class BorderGlowSettings(
     val mode: BorderGlowMode = BorderGlowMode.AURORA,
     val intensity: Float = 0.60f,
     val speed: Float = 1.0f,
-    val isAnimationPaused: Boolean = false
+    val isAllowedByPerformance: Boolean = true,
+    val isAnimationPaused: Boolean = false,
+    val pauseReason: BorderGlowPauseReason = BorderGlowPauseReason.NONE,
+    val qualityMultiplier: Float = 1.0f,
+    val allowSpecularCore: Boolean = true
 )

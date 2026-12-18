@@ -19,10 +19,12 @@ import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import java.io.File
+import java.util.UUID
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.text.font.FontFamily
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
@@ -463,6 +465,8 @@ class CalculatorViewModel @JvmOverloads constructor(
     @Volatile
     private var hasLocalLiveWallpaperChange = false
     @Volatile
+    private var hasLocalAutoWallpaperAccentChange = false
+    @Volatile
     private var hasLocalDisplayFontChange = false
     @Volatile
     private var hasLocalCustomFontChange = false
@@ -484,6 +488,15 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     private val _suggestedBackgroundAccentColor = MutableStateFlow<Int?>(null)
     val suggestedBackgroundAccentColor: StateFlow<Int?> = _suggestedBackgroundAccentColor.asStateFlow()
+
+    private val _backgroundDominantColor = MutableStateFlow<Int?>(null)
+    val backgroundDominantColor: StateFlow<Int?> = _backgroundDominantColor.asStateFlow()
+
+    private val _autoWallpaperAccentEnabled = MutableStateFlow(false)
+    val autoWallpaperAccentEnabled: StateFlow<Boolean> = _autoWallpaperAccentEnabled.asStateFlow()
+
+    private val _isBackgroundImageLoading = MutableStateFlow(false)
+    val isBackgroundImageLoading: StateFlow<Boolean> = _isBackgroundImageLoading.asStateFlow()
 
     private val _pendingShortcutDestination = MutableStateFlow<ShortcutDestination?>(null)
     val pendingShortcutDestination: StateFlow<ShortcutDestination?> = _pendingShortcutDestination.asStateFlow()
@@ -783,12 +796,41 @@ class CalculatorViewModel @JvmOverloads constructor(
             }
         }
 
-        // Load saved custom background image URI and scrim opacity from DataStore
+        // Load saved custom background image URI, dominant color, auto-accent flag, and scrim opacity from DataStore
         viewModelScope.launch {
             runCatching {
                 val savedBgUri = preferences.customBackgroundUriFlow.first()
                 if (!hasLocalBackgroundUriChange) {
-                    _customBackgroundUri.value = savedBgUri
+                    if (!savedBgUri.isNullOrBlank()) {
+                        val parsedUri = Uri.parse(savedBgUri)
+                        val isMissingLocalFile = parsedUri.scheme == "file" &&
+                            parsedUri.path?.let { !File(it).exists() } == true
+                        if (isMissingLocalFile) {
+                            _customBackgroundUri.value = null
+                            _backgroundDominantColor.value = null
+                            withContext(Dispatchers.IO) {
+                                preferences.setCustomBackgroundUri(null)
+                            }
+                        } else {
+                            _customBackgroundUri.value = savedBgUri
+                            val extracted = withContext(Dispatchers.IO) {
+                                extractDominantColorFromUri(parsedUri)
+                            }
+                            if (!hasLocalBackgroundUriChange && _customBackgroundUri.value == savedBgUri) {
+                                _backgroundDominantColor.value = extracted
+                            }
+                        }
+                    } else {
+                        _customBackgroundUri.value = null
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
+            runCatching {
+                val savedAutoAccent = preferences.autoWallpaperAccentEnabledFlow.first()
+                if (!hasLocalAutoWallpaperAccentChange) {
+                    _autoWallpaperAccentEnabled.value = savedAutoAccent
                 }
             }
         }
@@ -1528,31 +1570,84 @@ class CalculatorViewModel @JvmOverloads constructor(
         _pendingShortcutDestination.value = null
     }
 
+    private sealed class BackgroundCopyResult {
+        data class Success(val uriString: String, val fileName: String) : BackgroundCopyResult()
+        data object TooLarge : BackgroundCopyResult()
+        data object InvalidImage : BackgroundCopyResult()
+        data object ReadError : BackgroundCopyResult()
+    }
+
     fun setCustomBackgroundImage(uri: Uri) {
-        hasLocalBackgroundUriChange = true
-        hasLocalLiveWallpaperChange = true
         val rawUriString = uri.toString()
         if (rawUriString.isBlank()) return
-        _useSystemLiveWallpaper.value = false
-        _customBackgroundUri.value = rawUriString
-        _suggestedBackgroundAccentColor.value = null
+        hasLocalBackgroundUriChange = true
+        hasLocalLiveWallpaperChange = true
+        _isBackgroundImageLoading.value = true
 
         backgroundImageJob?.cancel()
         backgroundImageJob = viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                appContext.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
+            try {
+                runCatching {
+                    appContext.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+                val copyResult = copyBackgroundImageToInternalStorage(uri)
+                if (!isActive) {
+                    if (copyResult is BackgroundCopyResult.Success) {
+                        runCatching { File(appContext.filesDir, copyResult.fileName).delete() }
+                    }
+                    return@launch
+                }
+                when (copyResult) {
+                    is BackgroundCopyResult.Success -> {
+                        val extractedColor = extractDominantColorFromUri(Uri.parse(copyResult.uriString))
+                            ?: extractDominantColorFromUri(uri)
+                        if (!isActive) {
+                            runCatching { File(appContext.filesDir, copyResult.fileName).delete() }
+                            return@launch
+                        }
+                        deleteCustomBackgroundFiles(exceptFileName = copyResult.fileName)
+                        _useSystemLiveWallpaper.value = false
+                        _customBackgroundUri.value = copyResult.uriString
+                        _backgroundDominantColor.value = extractedColor
+                        _suggestedBackgroundAccentColor.value =
+                            if (_autoWallpaperAccentEnabled.value) null else extractedColor
+                        preferences.setUseSystemLiveWallpaper(false)
+                        preferences.setCustomBackgroundUri(copyResult.uriString)
+                    }
+                    BackgroundCopyResult.TooLarge -> {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                appContext,
+                                appContext.getString(R.string.bg_image_error_too_large),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                    BackgroundCopyResult.InvalidImage -> {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                appContext,
+                                appContext.getString(R.string.bg_image_error_invalid),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                    BackgroundCopyResult.ReadError -> {
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                appContext,
+                                appContext.getString(R.string.bg_image_error_read),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+            } finally {
+                _isBackgroundImageLoading.value = false
             }
-            val persistedRef = copyBackgroundImageToInternalStorage(uri) ?: rawUriString
-            val extractedColor = extractDominantColorFromUri(Uri.parse(persistedRef))
-                ?: extractDominantColorFromUri(uri)
-            if (!isActive) return@launch
-            _customBackgroundUri.value = persistedRef
-            _suggestedBackgroundAccentColor.value = extractedColor
-            preferences.setUseSystemLiveWallpaper(false)
-            preferences.setCustomBackgroundUri(persistedRef)
         }
     }
 
@@ -1560,10 +1655,12 @@ class CalculatorViewModel @JvmOverloads constructor(
         if (enabled && getEffectiveApiLevel() < Build.VERSION_CODES.S) return
         hasLocalLiveWallpaperChange = true
         hasLocalBackgroundUriChange = true
+        _isBackgroundImageLoading.value = false
         _useSystemLiveWallpaper.value = enabled
         if (enabled) {
             _customBackgroundUri.value = null
             _suggestedBackgroundAccentColor.value = null
+            _backgroundDominantColor.value = null
         }
 
         backgroundImageJob?.cancel()
@@ -1579,14 +1676,30 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun clearCustomBackgroundImage() {
         hasLocalBackgroundUriChange = true
         hasLocalLiveWallpaperChange = true
+        _isBackgroundImageLoading.value = false
         _customBackgroundUri.value = null
         _useSystemLiveWallpaper.value = false
         _suggestedBackgroundAccentColor.value = null
+        _backgroundDominantColor.value = null
         backgroundImageJob?.cancel()
         backgroundImageJob = viewModelScope.launch(Dispatchers.IO) {
             deleteCustomBackgroundFiles()
             preferences.setCustomBackgroundUri(null)
             preferences.setUseSystemLiveWallpaper(false)
+        }
+    }
+
+    fun setAutoWallpaperAccentEnabled(enabled: Boolean) {
+        hasLocalAutoWallpaperAccentChange = true
+        _autoWallpaperAccentEnabled.value = enabled
+        if (enabled) {
+            if (currentTheme.value == AppTheme.MATERIAL_YOU) {
+                setTheme(AppTheme.AUTOMATIC)
+            }
+            _suggestedBackgroundAccentColor.value = null
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            preferences.setAutoWallpaperAccentEnabled(enabled)
         }
     }
 
@@ -1760,6 +1873,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         _backgroundScrimAlpha.value = clamped
         scrimPersistJob?.cancel()
         scrimPersistJob = viewModelScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(40L)
             preferences.setBackgroundScrimAlpha(clamped)
         }
     }
@@ -1795,6 +1909,33 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
     }
 
+    private fun selectBestPaletteColor(palette: Palette): Int? {
+        val orderedCandidates = listOfNotNull(
+            palette.vibrantSwatch,
+            palette.lightVibrantSwatch,
+            palette.darkVibrantSwatch,
+            palette.dominantSwatch,
+            palette.mutedSwatch,
+            palette.lightMutedSwatch,
+            palette.darkMutedSwatch
+        )
+        if (orderedCandidates.isEmpty()) return null
+
+        val hsl = FloatArray(3)
+        // Prefer a chromatic swatch with visible saturation and non-extreme lightness so dark or
+        // near-monochrome wallpapers don't turn the app accent pitch black or blinding white.
+        val chromaticSwatch = orderedCandidates.firstOrNull { swatch ->
+            ColorUtils.colorToHSL(swatch.rgb, hsl)
+            val saturation = hsl[1]
+            val lightness = hsl[2]
+            saturation >= 0.14f && lightness in 0.14f..0.88f
+        }
+        val chosen = chromaticSwatch?.rgb
+            ?: palette.dominantSwatch?.rgb
+            ?: orderedCandidates.first().rgb
+        return (0xFF shl 24) or (chosen and 0x00FFFFFF)
+    }
+
     private fun extractDominantColorFromUri(sourceUri: Uri): Int? {
         var bitmap: Bitmap? = null
         return try {
@@ -1821,11 +1962,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             }
             val decoded = bitmap ?: return null
             val palette = Palette.from(decoded).generate()
-            palette.dominantSwatch?.rgb
-                ?: palette.vibrantSwatch?.rgb
-                ?: palette.mutedSwatch?.rgb
-                ?: palette.lightVibrantSwatch?.rgb
-                ?: palette.darkVibrantSwatch?.rgb
+            selectBestPaletteColor(palette)
         } catch (_: Throwable) {
             null
         } finally {
@@ -1833,17 +1970,57 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun copyBackgroundImageToInternalStorage(sourceUri: Uri): String? {
-        return runCatching {
-            val mimeType = appContext.contentResolver.getType(sourceUri).orEmpty()
-            val ext = when {
-                mimeType.contains("png", ignoreCase = true) -> "png"
-                mimeType.contains("webp", ignoreCase = true) -> "webp"
-                else -> "jpg"
-            }
-            val targetFile = File(appContext.filesDir, "${CUSTOM_BG_FILE_PREFIX}${System.currentTimeMillis()}.$ext")
-            val maxBytes = 25L * 1024L * 1024L
-            var copiedBytes = 0L
+    private fun isValidImageHeader(file: File): Boolean {
+        if (!file.exists() || file.length() < 12L) return false
+        val header = ByteArray(12)
+        val read = runCatching { file.inputStream().use { it.read(header) } }.getOrDefault(0)
+        if (read < 4) return false
+
+        val isJpeg = header[0] == 0xFF.toByte() && header[1] == 0xD8.toByte() && header[2] == 0xFF.toByte()
+        val isPng = read >= 8 &&
+            header[0] == 0x89.toByte() && header[1] == 0x50.toByte() &&
+            header[2] == 0x4E.toByte() && header[3] == 0x47.toByte() &&
+            header[4] == 0x0D.toByte() && header[5] == 0x0A.toByte() &&
+            header[6] == 0x1A.toByte() && header[7] == 0x0A.toByte()
+        val isGif = read >= 6 &&
+            header[0] == 0x47.toByte() && header[1] == 0x49.toByte() &&
+            header[2] == 0x46.toByte() && header[3] == 0x38.toByte() &&
+            (header[4] == 0x37.toByte() || header[4] == 0x39.toByte()) &&
+            header[5] == 0x61.toByte()
+        val isWebp = read >= 12 &&
+            header[0] == 0x52.toByte() && header[1] == 0x49.toByte() &&
+            header[2] == 0x46.toByte() && header[3] == 0x46.toByte() &&
+            header[8] == 0x57.toByte() && header[9] == 0x45.toByte() &&
+            header[10] == 0x42.toByte() && header[11] == 0x50.toByte()
+        val isBmp = header[0] == 0x42.toByte() && header[1] == 0x4D.toByte()
+        val isIsoBmff = read >= 12 &&
+            header[4] == 0x66.toByte() && header[5] == 0x74.toByte() &&
+            header[6] == 0x79.toByte() && header[7] == 0x70.toByte() &&
+            (String(header, 8, 4, Charsets.US_ASCII).lowercase() in setOf(
+                "heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1", "avif", "avis"
+            ))
+
+        return isJpeg || isPng || isGif || isWebp || isBmp || isIsoBmff
+    }
+
+    private fun copyBackgroundImageToInternalStorage(sourceUri: Uri): BackgroundCopyResult {
+        val mimeType = runCatching { appContext.contentResolver.getType(sourceUri).orEmpty() }.getOrDefault("")
+        val ext = when {
+            mimeType.contains("png", ignoreCase = true) -> "png"
+            mimeType.contains("webp", ignoreCase = true) -> "webp"
+            mimeType.contains("heic", ignoreCase = true) -> "heic"
+            mimeType.contains("heif", ignoreCase = true) -> "heif"
+            mimeType.contains("gif", ignoreCase = true) -> "gif"
+            mimeType.contains("bmp", ignoreCase = true) -> "bmp"
+            else -> "jpg"
+        }
+        val fileName = "${CUSTOM_BG_FILE_PREFIX}${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}.$ext"
+        val targetFile = File(appContext.filesDir, fileName)
+        val maxBytes = 25L * 1024L * 1024L
+        var exceededLimit = false
+        var copiedBytes = 0L
+
+        return try {
             val opened = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
                 targetFile.outputStream().use { output ->
                     val buffer = ByteArray(16 * 1024)
@@ -1852,22 +2029,46 @@ class CalculatorViewModel @JvmOverloads constructor(
                         if (read <= 0) break
                         copiedBytes += read
                         if (copiedBytes > maxBytes) {
-                            throw IllegalStateException("Background image exceeds 25 MB limit")
+                            exceededLimit = true
+                            return@use false
                         }
                         output.write(buffer, 0, read)
                     }
+                    true
                 }
-                true
             } ?: false
 
+            if (exceededLimit) {
+                runCatching { targetFile.delete() }
+                return BackgroundCopyResult.TooLarge
+            }
             if (!opened || copiedBytes <= 0L) {
                 runCatching { targetFile.delete() }
-                return null
+                return BackgroundCopyResult.ReadError
             }
 
-            deleteCustomBackgroundFiles(exceptFileName = targetFile.name)
-            Uri.fromFile(targetFile).toString()
-        }.getOrNull()
+            // Verify magic-byte signature and decodable bounds before activating the image
+            if (!isValidImageHeader(targetFile)) {
+                runCatching { targetFile.delete() }
+                return BackgroundCopyResult.InvalidImage
+            }
+            val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            targetFile.inputStream().use { input ->
+                BitmapFactory.decodeStream(input, null, boundsOptions)
+            }
+            if (boundsOptions.outWidth <= 0 || boundsOptions.outHeight <= 0) {
+                runCatching { targetFile.delete() }
+                return BackgroundCopyResult.InvalidImage
+            }
+
+            BackgroundCopyResult.Success(
+                uriString = Uri.fromFile(targetFile).toString(),
+                fileName = fileName
+            )
+        } catch (_: Throwable) {
+            runCatching { targetFile.delete() }
+            if (exceededLimit) BackgroundCopyResult.TooLarge else BackgroundCopyResult.ReadError
+        }
     }
 
     private fun deleteCustomBackgroundFiles(exceptFileName: String? = null) {
@@ -1949,6 +2150,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalBorderGlowIntensityChange = true
         hasLocalBorderGlowSpeedChange = true
         hasLocalLiveWallpaperChange = true
+        hasLocalAutoWallpaperAccentChange = true
         hasLocalDisplayFontChange = true
         hasLocalCopyOnEqualsChange = true
         hasLocalPerformanceChange = true
@@ -1957,7 +2159,10 @@ class CalculatorViewModel @JvmOverloads constructor(
         _customAccentColor.value = null
         _customBackgroundUri.value = null
         _useSystemLiveWallpaper.value = false
+        _isBackgroundImageLoading.value = false
         _suggestedBackgroundAccentColor.value = null
+        _backgroundDominantColor.value = null
+        _autoWallpaperAccentEnabled.value = false
         _backgroundScrimAlpha.value = GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA
         _borderGlowMode.value = BorderGlowMode.AURORA
         _borderGlowIntensity.value = GlassCalcPreferences.DEFAULT_BORDER_GLOW_INTENSITY

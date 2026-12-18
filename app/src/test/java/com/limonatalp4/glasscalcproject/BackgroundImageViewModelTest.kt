@@ -266,4 +266,116 @@ class BackgroundImageViewModelTest {
         vm.handleShortcutIntent(unknownIntent)
         assertNull(vm.pendingShortcutDestination.value)
     }
+
+    @Test
+    fun testDynamicWallpaperAccentAndScrimTinting() = runBlocking {
+        // 0% scrim returns pure transparent without residual artifacts
+        val zeroDark = com.limonatalp4.glasscalcproject.ui.components.resolveDynamicBackgroundScrimColor(
+            baseSurfaceColor = androidx.compose.ui.graphics.Color.White,
+            accentColor = androidx.compose.ui.graphics.Color.Cyan,
+            dominantImageColorArgb = Color.rgb(255, 80, 0),
+            isDark = true,
+            isTiefschwarz = false,
+            scrimAlpha = 0f
+        )
+        assertEquals(0f, zeroDark.alpha, 1e-4f)
+
+        // Non-zero scrim tints subtly toward dominant wallpaper color while preserving target alpha
+        val darkTinted = com.limonatalp4.glasscalcproject.ui.components.resolveDynamicBackgroundScrimColor(
+            baseSurfaceColor = androidx.compose.ui.graphics.Color.Black,
+            accentColor = androidx.compose.ui.graphics.Color.Cyan,
+            dominantImageColorArgb = Color.rgb(220, 40, 40),
+            isDark = true,
+            isTiefschwarz = false,
+            scrimAlpha = 0.40f
+        )
+        assertEquals(0.40f, darkTinted.alpha, 1e-3f)
+        assertTrue("Expected red-tinted dark scrim", darkTinted.red > darkTinted.blue)
+
+        val lightTinted = com.limonatalp4.glasscalcproject.ui.components.resolveDynamicBackgroundScrimColor(
+            baseSurfaceColor = androidx.compose.ui.graphics.Color.White,
+            accentColor = androidx.compose.ui.graphics.Color.Blue,
+            dominantImageColorArgb = Color.rgb(0, 180, 90),
+            isDark = false,
+            isTiefschwarz = false,
+            scrimAlpha = 0.35f
+        )
+        assertEquals(0.35f, lightTinted.alpha, 1e-3f)
+        assertTrue("Expected green-tinted light scrim", lightTinted.green > lightTinted.red)
+
+        // Dynamic wallpaper accent toggle persists and extracts dominant color across VM restart
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        val vm = CalculatorViewModel(app)
+        val tempSourceFile = File(app.cacheDir, "test_dynamic_accent_orange.png")
+        writeSolidPng(tempSourceFile, Color.rgb(255, 112, 67))
+        try {
+            vm.setTheme(AppTheme.MATERIAL_YOU)
+            waitUntil { vm.currentTheme.value == AppTheme.MATERIAL_YOU }
+
+            vm.setAutoWallpaperAccentEnabled(true)
+            assertTrue(vm.autoWallpaperAccentEnabled.value)
+            waitUntil { vm.currentTheme.value == AppTheme.AUTOMATIC }
+            waitUntil { runBlocking { prefs.autoWallpaperAccentEnabledFlow.first() } }
+
+            vm.setCustomBackgroundImage(Uri.fromFile(tempSourceFile))
+            waitUntil {
+                vm.backgroundDominantColor.value != null && !vm.customBackgroundUri.value.isNullOrBlank()
+            }
+            // One-shot suggestion stays suppressed while automatic sync is active
+            assertNull(vm.suggestedBackgroundAccentColor.value)
+
+            val restoredVm = CalculatorViewModel(app)
+            waitUntil {
+                restoredVm.autoWallpaperAccentEnabled.value &&
+                    restoredVm.backgroundDominantColor.value != null
+            }
+
+            restoredVm.resetApp()
+            assertFalse(restoredVm.autoWallpaperAccentEnabled.value)
+            assertNull(restoredVm.backgroundDominantColor.value)
+            waitUntil { runBlocking { !prefs.autoWallpaperAccentEnabledFlow.first() } }
+        } finally {
+            tempSourceFile.delete()
+        }
+    }
+
+    @Test
+    fun testInvalidImagePreservesPreviousAndMissingFileCleansUp() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        val vm = CalculatorViewModel(app)
+
+        val validFile = File(app.cacheDir, "test_valid_bg.png")
+        val corruptFile = File(app.cacheDir, "test_corrupt_bg.jpg")
+        writeSolidPng(validFile, Color.rgb(66, 165, 245))
+        corruptFile.writeText("not a real image file")
+
+        try {
+            vm.setCustomBackgroundImage(Uri.fromFile(validFile))
+            waitUntil { !vm.customBackgroundUri.value.isNullOrBlank() && !vm.isBackgroundImageLoading.value }
+            val previousValidUri = vm.customBackgroundUri.value!!
+
+            // Invalid/corrupt file must be rejected without wiping the existing valid wallpaper
+            vm.setCustomBackgroundImage(Uri.fromFile(corruptFile))
+            waitUntil { !vm.isBackgroundImageLoading.value }
+            assertEquals(previousValidUri, vm.customBackgroundUri.value)
+            assertEquals(previousValidUri, prefs.customBackgroundUriFlow.first())
+
+            // Simulate the persisted local file disappearing on disk before next app start
+            val missingFile = Uri.parse(previousValidUri).path?.let { File(it) }
+            assertNotNull(missingFile)
+            assertTrue(missingFile!!.delete())
+
+            val restartedVm = CalculatorViewModel(app)
+            waitUntil {
+                restartedVm.customBackgroundUri.value == null &&
+                    runBlocking { prefs.customBackgroundUriFlow.first() == null }
+            }
+            assertNull(restartedVm.backgroundDominantColor.value)
+        } finally {
+            validFile.delete()
+            corruptFile.delete()
+        }
+    }
 }

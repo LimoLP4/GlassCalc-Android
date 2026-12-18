@@ -145,6 +145,9 @@ fun GlassCalcAppRoot(
     val effectiveLanguage by viewModel.effectiveLanguage.collectAsState()
     val isLanguageLoaded by viewModel.isLanguageLoaded.collectAsState()
     val useSystemLiveWallpaper by viewModel.useSystemLiveWallpaper.collectAsState()
+    val customBackgroundUri by viewModel.customBackgroundUri.collectAsState()
+    val backgroundDominantColor by viewModel.backgroundDominantColor.collectAsState()
+    val autoWallpaperAccentEnabled by viewModel.autoWallpaperAccentEnabled.collectAsState()
     val performanceProfile by viewModel.performanceProfile.collectAsState()
     val borderGlowMode by viewModel.borderGlowMode.collectAsState()
     val borderGlowIntensity by viewModel.borderGlowIntensity.collectAsState()
@@ -222,11 +225,22 @@ fun GlassCalcAppRoot(
         }
     }
 
+    val effectiveCustomAccentColor = if (
+        autoWallpaperAccentEnabled &&
+        !isLiveWallpaperActive &&
+        !customBackgroundUri.isNullOrBlank() &&
+        backgroundDominantColor != null
+    ) {
+        backgroundDominantColor
+    } else {
+        customAccentColor
+    }
+
     GlassCalcTheme(
         selectedTheme = currentTheme,
         simulatedApiLevel = effectiveApi,
         powerSaveModeOverride = isPowerSaveMode,
-        customAccentColorArgb = customAccentColor,
+        customAccentColorArgb = effectiveCustomAccentColor,
         allowBlurOverride = performanceProfile.supportsBlur,
         performanceProfile = performanceProfile,
         borderGlowMode = borderGlowMode,
