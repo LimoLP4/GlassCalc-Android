@@ -681,6 +681,15 @@ fun CalculatorScreen(
                 onDismiss = {
                     focusManager.clearFocus()
                     keyboardController?.hide()
+                },
+                onToggleAngleMode = {
+                    HapticUtil.performAppHaptic(
+                        context = context,
+                        view = rootView,
+                        enabled = currentHapticEnabledState,
+                        intensityLevel = currentHapticIntensityState
+                    )
+                    viewModel.toggleAngleMode()
                 }
             )
             

@@ -1,17 +1,21 @@
 package com.limonatalp4.glasscalcproject.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -51,10 +56,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -84,6 +91,7 @@ fun LandscapeImeInputPopup(
     glassState: LiquidGlassState?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    onToggleAngleMode: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -141,7 +149,9 @@ fun LandscapeImeInputPopup(
             }
         }
         val cursorShape = remember { RoundedCornerShape(1.dp) }
+        val angleBtnInteraction = remember { MutableInteractionSource() }
         val confirmInteraction = remember { MutableInteractionSource() }
+        val angleToggleCd = stringResource(R.string.cd_toggle_angle_mode, angleMode.name)
         val exprCd = if (expression.isEmpty()) {
             stringResource(R.string.cd_display_expression_empty)
         } else {
@@ -188,31 +198,63 @@ fun LandscapeImeInputPopup(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Angle mode pill matching DisplayStatusBar styling
-                    GlassSurface(
-                        modifier = Modifier.size(width = 48.dp, height = 32.dp),
-                        shape = CircleShape,
-                        customBgColor = badgeBgColor,
-                        borderStroke = glassProps.containerBorderStroke,
-                        glassState = glassState
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = angleMode.name,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace,
-                                color = colorScheme.primary,
-                                maxLines = 1,
-                                softWrap = false
+                    // Toggleable angle mode pill matching DisplayStatusBar styling with >= 48.dp touch target
+                    Box(
+                        modifier = Modifier
+                            .size(width = 52.dp, height = 48.dp)
+                            .clip(CircleShape)
+                            .clickable(
+                                interactionSource = angleBtnInteraction,
+                                indication = ripple(bounded = true),
+                                role = Role.Button,
+                                onClick = onToggleAngleMode
                             )
+                            .semantics { contentDescription = angleToggleCd }
+                            .testTag("btn_ime_popup_toggle_angle_mode"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        GlassSurface(
+                            modifier = Modifier
+                                .size(width = 48.dp, height = 32.dp)
+                                .pressScale(angleBtnInteraction),
+                            shape = CircleShape,
+                            customBgColor = badgeBgColor,
+                            borderStroke = glassProps.containerBorderStroke,
+                            glassState = glassState
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AnimatedContent(
+                                    targetState = angleMode.name,
+                                    transitionSpec = {
+                                        (fadeIn(tween(durationMillis = 130, easing = FastOutSlowInEasing)) +
+                                            slideInVertically(tween(durationMillis = 130, easing = FastOutSlowInEasing)) { it / 3 })
+                                            .togetherWith(
+                                                fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)) +
+                                                    slideOutVertically(tween(durationMillis = 90, easing = FastOutLinearInEasing)) { -it / 3 }
+                                            )
+                                            .using(SizeTransform(clip = false) { _, _ -> snap() })
+                                    },
+                                    label = "ime_popup_angle_mode_badge"
+                                ) { modeName ->
+                                    Text(
+                                        text = modeName,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = colorScheme.primary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.testTag("ime_popup_badge_angle_mode")
+                                    )
+                                }
+                            }
                         }
                     }
 
