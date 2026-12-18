@@ -1535,6 +1535,8 @@ private fun LandscapeCalculatorLayout(
     displayFontFamily: FontFamily,
     glassState: io.github.nadeemiqbal.liquidglass.LiquidGlassState?
 ) {
+    val isExpandedTablet = layout.scenario == LayoutScenario.LANDSCAPE_EXPANDED
+
     BoxWithConstraints(
         modifier = Modifier
             .widthIn(max = layout.containerMaxWidth)
@@ -1547,97 +1549,119 @@ private fun LandscapeCalculatorLayout(
     ) {
         val totalAvailWidth = maxWidth
         val totalAvailHeight = maxHeight
+        val verticalCushion = if (isExpandedTablet) 8.dp else 6.dp
+        val effectiveHeight = (totalAvailHeight - verticalCushion * 2).coerceAtLeast(180.dp)
+        val paneSpacing = if (isExpandedTablet) 16.dp else 12.dp
+        val mainSpacing = if (isExpandedTablet) 8.dp else 6.dp
+        val sciSpacing = if (isExpandedTablet) 6.dp else 4.dp
 
-        // Linke Spalte: Display + Ziffernblock, strikt an totalAvailHeight gekoppelt
-        val remainingLeftHeight = (totalAvailHeight - layout.displayHeight -
-            layout.displayToKeypadSpacing - 2.dp)
-            .coerceAtLeast(150.dp)
-        val mainSpacing = layout.mainSpacing
-        val maxMainFromH = (remainingLeftHeight - mainSpacing * 4) / 5f
-        val maxMainFromW = (layout.leftPaneWidth - mainSpacing * 3) / 4f
-        val fittedMainBtn = minOf(layout.mainButtonSize, maxMainFromH, maxMainFromW).coerceAtLeast(38.dp)
+        // 3-Spalten-Aufteilung: Display links, Ziffernblock daneben, reservierter Platz rechts für Scientific
+        val usableForPanes = (totalAvailWidth - paneSpacing * 2).coerceAtLeast(320.dp)
+
+        val maxMainBtnCap = if (isExpandedTablet) 84.dp else 62.dp
+        val maxSciBtnCap = if (isExpandedTablet) 68.dp else 50.dp
+        val mainFromH = ((effectiveHeight - mainSpacing * 4) / 5f).coerceIn(36.dp, maxMainBtnCap)
+        val sciFromH = ((effectiveHeight - sciSpacing * 6) / 6f).coerceIn(34.dp, maxSciBtnCap)
+
+        val minDisplayW = if (isExpandedTablet) 260.dp else 184.dp
+        val maxDisplayW = if (isExpandedTablet) 420.dp else 320.dp
+        val desiredDisplayW = (usableForPanes * 0.34f).coerceIn(minDisplayW, maxDisplayW)
+
+        val availForBothGrids = (usableForPanes - desiredDisplayW).coerceAtLeast(240.dp)
+        val rawMainW = mainFromH * 4 + mainSpacing * 3
+        val rawSciW = (sciFromH + sciSpacing) * 5
+        val totalRawGridsW = rawMainW + rawSciW
+
+        val widthScale = if (totalRawGridsW > availForBothGrids && totalRawGridsW > 0.dp) {
+            (availForBothGrids / totalRawGridsW).coerceIn(0.60f, 1.0f)
+        } else {
+            1.0f
+        }
+
+        val fittedMainBtn = minOf(
+            mainFromH,
+            ((rawMainW * widthScale - mainSpacing * 3) / 4f)
+        ).coerceAtLeast(34.dp)
         val mainGridWidth = fittedMainBtn * 4 + mainSpacing * 3
 
-        // Rechte Spalte (nur aktiv bei SCI): 6-reihiges Wissenschafts-Grid an totalAvailHeight gekoppelt
-        val rightAvailWidth = (totalAvailWidth - layout.leftPaneWidth - layout.interGridSpacing)
-            .coerceAtLeast(190.dp)
-        val sciSpacing = layout.sciSpacing
-        val maxSciFromH = (totalAvailHeight - sciSpacing * 6 - 2.dp) / 6f
-        val maxSciFromW = (rightAvailWidth - sciSpacing * 5) / 5f
-        val fittedSciBtn = minOf(layout.sciButtonSize, maxSciFromH, maxSciFromW).coerceAtLeast(38.dp)
+        val fittedSciBtn = minOf(
+            sciFromH,
+            ((rawSciW * widthScale) / 5f - sciSpacing)
+        ).coerceAtLeast(30.dp)
         val sciGridWidth = (fittedSciBtn + sciSpacing) * 5
+
+        // Feste Display-Abmessungen (unabhängig vom IME-Status für starre Bounds)
+        val displayWidth = (usableForPanes - mainGridWidth - sciGridWidth)
+            .coerceIn(minDisplayW, maxDisplayW)
+        val displayHeight = if (isExpandedTablet) {
+            (effectiveHeight * 0.42f).coerceIn(layout.displayHeight, 220.dp)
+        } else {
+            (effectiveHeight * 0.56f).coerceIn(layout.displayHeight, 190.dp)
+        }
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = totalAvailHeight),
-            horizontalArrangement = Arrangement.Center,
+                .heightIn(max = totalAvailHeight)
+                .padding(vertical = verticalCushion),
+            horizontalArrangement = Arrangement.spacedBy(paneSpacing, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Links: Display + Ziffernblock
-            Column(
+            // Links: Rechenfeld (feste Breite & Höhe)
+            GlassDisplay(
+                displayStateFlow = displayStateFlow,
+                angleMode = angleMode,
+                isScientificExpanded = isScientificExpanded,
+                onCursorPositionChanged = actions.onCursorPositionChanged,
+                onExpressionChange = actions.onExpressionChange,
+                onEvaluate = actions.onEquals,
+                onToggleAngleMode = actions.onToggleAngleMode,
+                isCompact = displayHeight < 130.dp || displayWidth < 260.dp,
+                isPowerSaveMode = isPowerSaveMode,
+                isLowPerformanceMode = isLowPerformanceMode,
+                displayFontFamily = displayFontFamily,
+                glassState = glassState,
                 modifier = Modifier
-                    .width(layout.leftPaneWidth)
-                    .heightIn(max = totalAvailHeight),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .width(displayWidth)
+                    .height(displayHeight)
+            )
+
+            // Mitte / Rechts: Zahlentastenfeld mit voller nutzbarer Höhe
+            MainKeyboardGrid(
+                actions = actions,
+                glassState = glassState,
+                buttonSize = fittedMainBtn,
+                spacing = mainSpacing,
+                topPadding = 0.dp,
+                modifier = Modifier.width(mainGridWidth)
+            )
+
+            // Rechts: Reservierter Bereich für das aufklappbare wissenschaftliche Tastenfeld
+            Box(
+                modifier = Modifier
+                    .width(sciGridWidth)
+                    .heightIn(max = effectiveHeight),
+                contentAlignment = Alignment.Center
             ) {
-                GlassDisplay(
-                    displayStateFlow = displayStateFlow,
-                    angleMode = angleMode,
-                    isScientificExpanded = isScientificExpanded,
-                    onCursorPositionChanged = actions.onCursorPositionChanged,
-                    onExpressionChange = actions.onExpressionChange,
-                    onEvaluate = actions.onEquals,
-                    onToggleAngleMode = actions.onToggleAngleMode,
-                    isCompact = layout.displayHeight < 126.dp,
-                    isPowerSaveMode = isPowerSaveMode,
-                    isLowPerformanceMode = isLowPerformanceMode,
-                    displayFontFamily = displayFontFamily,
-                    glassState = glassState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(layout.displayHeight)
-                )
-
-                Spacer(modifier = Modifier.height(layout.displayToKeypadSpacing))
-
-                MainKeyboardGrid(
-                    actions = actions,
-                    glassState = glassState,
-                    buttonSize = fittedMainBtn,
-                    spacing = mainSpacing,
-                    topPadding = 0.dp,
-                    modifier = Modifier.width(mainGridWidth)
-                )
-            }
-
-            // Rechts: Wissenschaftliches Tastenfeld (nur wenn SCI aktiv)
-            AnimatedVisibility(
-                visible = isScientificExpanded,
-                enter = if (layout.enableReducedAnimations) {
-                    androidx.compose.animation.EnterTransition.None
-                } else {
-                    expandHorizontally(
-                        expandFrom = Alignment.Start,
-                        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
-                    ) + fadeIn(animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing))
-                },
-                exit = if (layout.enableReducedAnimations) {
-                    androidx.compose.animation.ExitTransition.None
-                } else {
-                    shrinkHorizontally(
-                        shrinkTowards = Alignment.Start,
-                        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
-                    ) + fadeOut(animationSpec = tween(durationMillis = 120, easing = FastOutLinearInEasing))
-                }
-            ) {
-                Row(
-                    modifier = Modifier.heightIn(max = totalAvailHeight),
-                    verticalAlignment = Alignment.CenterVertically
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = isScientificExpanded,
+                    enter = if (layout.enableReducedAnimations) {
+                        androidx.compose.animation.EnterTransition.None
+                    } else {
+                        expandHorizontally(
+                            expandFrom = Alignment.Start,
+                            animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
+                        ) + fadeIn(animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing))
+                    },
+                    exit = if (layout.enableReducedAnimations) {
+                        androidx.compose.animation.ExitTransition.None
+                    } else {
+                        shrinkHorizontally(
+                            shrinkTowards = Alignment.Start,
+                            animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
+                        ) + fadeOut(animationSpec = tween(durationMillis = 120, easing = FastOutLinearInEasing))
+                    }
                 ) {
-                    Spacer(modifier = Modifier.width(layout.interGridSpacing))
-
                     ScientificKeyboardGrid(
                         actions = actions,
                         glassState = glassState,
