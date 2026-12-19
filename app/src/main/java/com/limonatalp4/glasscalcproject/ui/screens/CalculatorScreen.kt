@@ -1777,8 +1777,9 @@ private fun PortraitCalculatorLayout(
         val displayContainerWidth = minOf(maxWidth, layout.displayMaxWidth)
         val innerWidth = (displayContainerWidth - layout.horizontalPadding * 2).coerceAtLeast(160.dp)
 
-        // Rechendisplay im Hochkant-Modus um 10 % in die Länge (Höhe) ziehen, Breite bleibt unverändert
-        val portraitDisplayHeight = (layout.displayHeight * 1.10f)
+        // Rechendisplay im Hochkant-Modus etwas vertikal in die Länge ziehen (2-zeilige Formeleingabe), übrige UI bleibt unberührt
+        val portraitDisplayMultiplier = if (isCompactDisplay) 1.12f else 1.28f
+        val portraitDisplayHeight = (layout.displayHeight * portraitDisplayMultiplier)
             .coerceAtMost((totalPortraitHeight * 0.42f).coerceAtLeast(layout.minDisplayHeight))
 
         val maxKeypadHeight = (totalPortraitHeight - portraitDisplayHeight - mirrorTopBarGap)
@@ -2000,9 +2001,9 @@ private fun LandscapeCalculatorLayout(
         val displayWidth = (usableForPanes - mainGridWidth - sciGridWidth)
             .coerceIn(minDisplayW, maxDisplayW)
         val displayHeight = if (isExpandedTablet) {
-            (effectiveHeight * 0.42f).coerceIn(layout.displayHeight, 220.dp)
+            (effectiveHeight * 0.48f).coerceIn(layout.displayHeight, 240.dp)
         } else {
-            (effectiveHeight * 0.56f).coerceIn(layout.displayHeight, 190.dp)
+            (effectiveHeight * 0.62f).coerceIn(layout.displayHeight, 210.dp)
         }
 
         Row(

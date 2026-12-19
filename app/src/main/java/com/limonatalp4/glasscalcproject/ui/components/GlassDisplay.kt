@@ -47,11 +47,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Keyboard
@@ -112,7 +114,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -163,6 +168,317 @@ internal fun filterCalculatorExpression(
         }
     }
     return sb.toString() to newCursor
+}
+
+internal data class MathDisplayToken(
+    val start: Int,
+    val end: Int,
+    val breakPriorityBefore: Int
+)
+
+private val BINARY_OP_CHARS = setOf('+', '−', '×', '÷', '*', '/', '⁄')
+private val UNARY_PREFIX_PREV_CHARS = setOf('(', '^', ';', '+', '−', '-', '×', '÷', '*', '/', '⁄')
+private val FUNCTION_NAMES = setOf(
+    "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh",
+    "sin", "cos", "tan", "abs", "ln", "log", "sqrt"
+)
+
+internal fun tokenizeMathExpression(expression: String): List<MathDisplayToken> {
+    if (expression.isEmpty()) return emptyList()
+    val tokens = ArrayList<MathDisplayToken>(expression.length / 2 + 1)
+    var i = 0
+    val n = expression.length
+
+    fun isBinaryContext(pos: Int): Boolean {
+        var j = pos - 1
+        while (j >= 0 && expression[j] == ' ') j--
+        if (j < 0) return false
+        return expression[j] !in UNARY_PREFIX_PREV_CHARS
+    }
+
+    fun canBreakBeforeImplicitTerm(pos: Int): Boolean {
+        var j = pos - 1
+        while (j >= 0 && expression[j] == ' ') j--
+        if (j < 0) return false
+        val prev = expression[j]
+        return prev.isDigit() || prev == ')' || prev == 'π' || prev == 'e' || prev == 'x' ||
+            prev == '!' || prev == '%' || prev == '²' || prev == '³' || prev == 'ⁿ'
+    }
+
+    fun termBreakPriority(start: Int): Int {
+        if (start <= 0) return 0
+        val prev = expression[start - 1]
+        if (prev == ';') return 3
+        if (canBreakBeforeImplicitTerm(start) || prev in BINARY_OP_CHARS) return 2
+        return 0
+    }
+
+    while (i < n) {
+        val ch = expression[i]
+
+        if (ch == ' ') {
+            val spaceStart = i
+            while (i < n && expression[i] == ' ') i++
+            if (i < n) {
+                val next = expression[i]
+                if (expression.startsWith("mod", startIndex = i) &&
+                    (i + 3 >= n || !expression[i + 3].isLetterOrDigit())
+                ) {
+                    val end = (i + 3 + if (i + 3 < n && expression[i + 3] == ' ') 1 else 0).coerceAtMost(n)
+                    tokens.add(MathDisplayToken(spaceStart, end, breakPriorityBefore = if (spaceStart > 0) 3 else 0))
+                    i = end
+                    continue
+                }
+                if (next in BINARY_OP_CHARS || (next == '-' && isBinaryContext(i))) {
+                    tokens.add(MathDisplayToken(spaceStart, i + 1, breakPriorityBefore = if (spaceStart > 0) 3 else 0))
+                    i += 1
+                    continue
+                }
+            }
+            val afterSemicolon = spaceStart > 0 && expression[spaceStart - 1] == ';'
+            tokens.add(
+                MathDisplayToken(
+                    spaceStart,
+                    i,
+                    breakPriorityBefore = if (afterSemicolon) 3 else if (spaceStart > 0) 2 else 0
+                )
+            )
+            continue
+        }
+
+        if (ch.isDigit() || ch == '.' || ch == ',') {
+            val start = i
+            while (i < n && (expression[i].isDigit() || expression[i] == '.' || expression[i] == ',')) {
+                i++
+            }
+            tokens.add(MathDisplayToken(start, i, breakPriorityBefore = termBreakPriority(start)))
+            continue
+        }
+
+        if (expression.startsWith("d/dx", startIndex = i)) {
+            val start = i
+            i += 4
+            if (i < n && expression[i] == '(') i++
+            tokens.add(MathDisplayToken(start, i, breakPriorityBefore = termBreakPriority(start)))
+            continue
+        }
+        if ((ch == '³' || ch == 'ⁿ') && i + 1 < n && expression[i + 1] == '√') {
+            val start = i
+            i += 2
+            if (i < n && expression[i] == '(') i++
+            tokens.add(MathDisplayToken(start, i, breakPriorityBefore = termBreakPriority(start)))
+            continue
+        }
+        if (ch == '√' || ch == '∫') {
+            val start = i
+            i++
+            if (i < n && expression[i] == '(') i++
+            tokens.add(MathDisplayToken(start, i, breakPriorityBefore = termBreakPriority(start)))
+            continue
+        }
+
+        if (ch.isLetter()) {
+            val start = i
+            while (i < n && expression[i].isLetter()) i++
+            val word = expression.substring(start, i)
+            if (word == "mod") {
+                if (i < n && expression[i] == ' ') i++
+                tokens.add(MathDisplayToken(start, i, breakPriorityBefore = if (start > 0) 3 else 0))
+                continue
+            }
+            if (word in FUNCTION_NAMES || (i < n && expression[i] == '(')) {
+                if (i < n && expression[i] == '(') i++
+                tokens.add(MathDisplayToken(start, i, breakPriorityBefore = termBreakPriority(start)))
+                continue
+            }
+            tokens.add(MathDisplayToken(start, i, breakPriorityBefore = termBreakPriority(start)))
+            continue
+        }
+
+        if (ch in BINARY_OP_CHARS || ch == '-') {
+            val start = i
+            i++
+            val isBinary = ch != '-' || isBinaryContext(start)
+            if (!isBinary && i < n && (expression[i].isDigit() || expression[i] == '.' || expression[i] == ',')) {
+                while (i < n && (expression[i].isDigit() || expression[i] == '.' || expression[i] == ',')) {
+                    i++
+                }
+                tokens.add(MathDisplayToken(start, i, breakPriorityBefore = termBreakPriority(start)))
+            } else {
+                val prio = when {
+                    start == 0 -> 0
+                    isBinary -> 3
+                    expression[start - 1] == ';' -> 3
+                    expression[start - 1] in BINARY_OP_CHARS -> 2
+                    else -> 0
+                }
+                tokens.add(MathDisplayToken(start, i, breakPriorityBefore = prio))
+            }
+            continue
+        }
+
+        if (ch == ';') {
+            tokens.add(MathDisplayToken(i, i + 1, breakPriorityBefore = 0))
+            i++
+            continue
+        }
+
+        if (ch == '(') {
+            val start = i
+            i++
+            tokens.add(MathDisplayToken(start, i, breakPriorityBefore = termBreakPriority(start)))
+            continue
+        }
+
+        if (ch == ')' || ch == '^' || ch == '!' || ch == '%' || ch == '²' || ch == '³' || ch == 'ⁿ' || ch == '|') {
+            tokens.add(MathDisplayToken(i, i + 1, breakPriorityBefore = 0))
+            i++
+            continue
+        }
+
+        val start = i
+        i++
+        tokens.add(MathDisplayToken(start, i, breakPriorityBefore = termBreakPriority(start)))
+    }
+
+    return tokens
+}
+
+internal fun computeMathLineBreaks(
+    expression: String,
+    maxLineWidthPx: Float,
+    measureWidthPx: (String) -> Float
+): List<Int> {
+    if (expression.length <= 1 || maxLineWidthPx <= 0f) return emptyList()
+    if (measureWidthPx(expression) <= maxLineWidthPx) return emptyList()
+
+    val tokens = tokenizeMathExpression(expression)
+    if (tokens.isEmpty()) return emptyList()
+
+    val breaks = ArrayList<Int>(4)
+    var lineStart = 0
+    var tokenIdx = 0
+    var bestP3Break = -1
+    var bestP3TokenIdx = -1
+    var bestP2Break = -1
+    var bestP2TokenIdx = -1
+
+    while (tokenIdx < tokens.size) {
+        val token = tokens[tokenIdx]
+        if (token.end <= lineStart) {
+            tokenIdx++
+            continue
+        }
+        if (token.start > lineStart) {
+            when (token.breakPriorityBefore) {
+                3 -> {
+                    bestP3Break = token.start
+                    bestP3TokenIdx = tokenIdx
+                }
+                2 -> {
+                    bestP2Break = token.start
+                    bestP2TokenIdx = tokenIdx
+                }
+            }
+        }
+
+        val candidate = expression.substring(lineStart, token.end)
+        if (measureWidthPx(candidate) <= maxLineWidthPx) {
+            tokenIdx++
+            continue
+        }
+
+        if (bestP3Break > lineStart) {
+            breaks.add(bestP3Break)
+            lineStart = bestP3Break
+            tokenIdx = bestP3TokenIdx
+        } else if (bestP2Break > lineStart) {
+            breaks.add(bestP2Break)
+            lineStart = bestP2Break
+            tokenIdx = bestP2TokenIdx
+        } else {
+            var lo = lineStart + 1
+            var hi = token.end - 1
+            var fitEnd = lineStart + 1
+            while (lo <= hi) {
+                val mid = (lo + hi) ushr 1
+                if (measureWidthPx(expression.substring(lineStart, mid)) <= maxLineWidthPx) {
+                    fitEnd = mid
+                    lo = mid + 1
+                } else {
+                    hi = mid - 1
+                }
+            }
+            if (fitEnd >= expression.length) break
+            breaks.add(fitEnd)
+            lineStart = fitEnd
+            if (fitEnd >= token.end) {
+                tokenIdx++
+            }
+        }
+
+        bestP3Break = -1
+        bestP3TokenIdx = -1
+        bestP2Break = -1
+        bestP2TokenIdx = -1
+    }
+
+    return breaks
+}
+
+internal fun buildMathExpressionVisualTransformation(
+    expression: String,
+    breakIndices: List<Int>
+): VisualTransformation {
+    if (breakIndices.isEmpty() || expression.isEmpty()) {
+        return VisualTransformation.None
+    }
+    val validBreaks = breakIndices
+        .asSequence()
+        .filter { it in 1 until expression.length }
+        .distinct()
+        .sorted()
+        .toList()
+    if (validBreaks.isEmpty()) {
+        return VisualTransformation.None
+    }
+
+    val transformedBuilder = StringBuilder(expression.length + validBreaks.size)
+    var last = 0
+    for (b in validBreaks) {
+        transformedBuilder.append(expression, last, b)
+        transformedBuilder.append('\n')
+        last = b
+    }
+    transformedBuilder.append(expression, last, expression.length)
+    val transformedString = transformedBuilder.toString()
+
+    val offsetMapping = object : OffsetMapping {
+        override fun originalToTransformed(offset: Int): Int {
+            val safe = offset.coerceIn(0, expression.length)
+            var breaksBeforeOrAt = 0
+            for (b in validBreaks) {
+                if (b <= safe) breaksBeforeOrAt++ else break
+            }
+            return (safe + breaksBeforeOrAt).coerceIn(0, transformedString.length)
+        }
+
+        override fun transformedToOriginal(offset: Int): Int {
+            val safe = offset.coerceIn(0, transformedString.length)
+            var newlinesBefore = 0
+            for (k in validBreaks.indices) {
+                val newlinePos = validBreaks[k] + k
+                if (safe > newlinePos) {
+                    newlinesBefore++
+                } else {
+                    break
+                }
+            }
+            return (safe - newlinesBefore).coerceIn(0, expression.length)
+        }
+    }
+
+    return VisualTransformation { TransformedText(AnnotatedString(transformedString), offsetMapping) }
 }
 
 @Immutable
@@ -535,9 +851,9 @@ private fun GlassDisplayContent(
     val flashColor = colorScheme.primary
     val exprColor by animateColorAsState(
         targetValue = if (expression.isEmpty()) {
-            colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+            colorScheme.primary.copy(alpha = 0.45f)
         } else {
-            colorScheme.onSurfaceVariant
+            colorScheme.primary
         },
         animationSpec = tween(durationMillis = 130, easing = FastOutSlowInEasing),
         label = "display_expr_color"
@@ -710,6 +1026,23 @@ private fun GlassDisplayContent(
             }
             val isCompactStatusBar = isCompact || maxWidth < 260.dp
 
+            val resultEstimatedHeight = if (isCompact && effectiveTypographyScale <= 1.0f) {
+                with(density) { (28f * effectiveTypographyScale).coerceIn(24f, 30f).sp.toDp() } * 1.18f
+            } else {
+                with(density) { (40f * effectiveTypographyScale).coerceIn(28f, 50f).sp.toDp() } * 1.18f
+            }
+            val exprSpacingDp = if (isUltraCompactDisplayHeight) {
+                2.dp
+            } else {
+                (4.dp * effectiveTypographyScale).coerceIn(3.dp, 8.dp)
+            }
+            val maxAvailableExprHeight = if (hasBoundedHeight) {
+                (maxHeight - effectivePaddingTop - effectivePaddingBottom - 32.dp - resultEstimatedHeight - exprSpacingDp - 6.dp)
+                    .coerceAtLeast(if (isCompact) 24.dp else 32.dp)
+            } else {
+                Dp.Unspecified
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -745,7 +1078,7 @@ private fun GlassDisplayContent(
                         .then(if (hasBoundedHeight) Modifier.weight(1f) else Modifier.wrapContentHeight()),
                     verticalArrangement = if (hasBoundedHeight) {
                         Arrangement.spacedBy(
-                            if (isUltraCompactDisplayHeight) 2.dp else (4.dp * effectiveTypographyScale).coerceIn(3.dp, 8.dp),
+                            exprSpacingDp,
                             Alignment.Bottom
                         )
                     } else {
@@ -757,7 +1090,7 @@ private fun GlassDisplayContent(
                         cursorPosition = cursorPosition,
                         isCompact = isCompact,
                         exprColor = exprColor,
-                        placeholderColor = colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                        placeholderColor = colorScheme.primary.copy(alpha = 0.45f),
                         accentCursorColor = colorScheme.primary,
                         focusRequester = focusRequester,
                         isKeyboardActiveProvider = { currentKeyboardActive },
@@ -778,7 +1111,8 @@ private fun GlassDisplayContent(
                             keyboardController?.hide()
                             currentOnEvaluate()
                         },
-                        heightScale = effectiveTypographyScale
+                        heightScale = effectiveTypographyScale,
+                        maxAvailableHeight = maxAvailableExprHeight
                     )
 
                     DisplayResultText(
@@ -1130,33 +1464,45 @@ private fun DisplayExpressionField(
     onExpressionChange: (String, Int) -> Unit,
     onCursorPositionChanged: (Int) -> Unit,
     onDoneEvaluate: () -> Unit,
-    heightScale: Float = 1.0f
+    heightScale: Float = 1.0f,
+    maxAvailableHeight: Dp = Dp.Unspecified
 ) {
     val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val scrollState = rememberScrollState()
 
     val exprTopPadding = if (isCompact) 0.dp else 2.dp
-    val exprMinHeight = if (isCompact) 20.dp else 24.dp
+    val exprMinHeight = if (isCompact) 22.dp else 28.dp
     val exprFontSize = remember(isCompact, heightScale) {
         if (isCompact && heightScale <= 1.0f) {
-            (19f * heightScale).coerceIn(17f, 19f).sp
+            (18f * heightScale).coerceIn(16f, 19f).sp
         } else {
-            (22f * heightScale).coerceIn(18f, 27f).sp
+            (20f * heightScale).coerceIn(17f, 23f).sp
         }
     }
+    val exprLineHeight = remember(exprFontSize) { exprFontSize * 1.24f }
+    val twoLineTargetHeight = with(density) { (exprLineHeight * 2).toDp() } + 4.dp
+    val maxViewportHeight = if (maxAvailableHeight != Dp.Unspecified) {
+        minOf(twoLineTargetHeight, maxAvailableHeight).coerceAtLeast(exprMinHeight)
+    } else {
+        twoLineTargetHeight.coerceAtLeast(exprMinHeight)
+    }
 
-    val exprTextStyle = remember(exprFontSize, exprColor) {
+    val exprTextStyle = remember(exprFontSize, exprLineHeight, exprColor) {
         TextStyle(
             fontSize = exprFontSize,
+            lineHeight = exprLineHeight,
             fontWeight = FontWeight.Normal,
             color = exprColor,
             textAlign = TextAlign.End,
             platformStyle = PlatformTextStyle(includeFontPadding = false)
         )
     }
-    val placeholderTextStyle = remember(exprFontSize, placeholderColor) {
+    val placeholderTextStyle = remember(exprFontSize, exprLineHeight, placeholderColor) {
         TextStyle(
             fontSize = exprFontSize,
+            lineHeight = exprLineHeight,
             fontWeight = FontWeight.Normal,
             color = placeholderColor,
             textAlign = TextAlign.End,
@@ -1226,80 +1572,144 @@ private fun DisplayExpressionField(
         stringResource(R.string.cd_display_expression, expression)
     }
 
-    InterceptPlatformTextInput(
-        interceptor = { request, nextHandler ->
-            if (!isKeyboardActiveProvider()) {
-                snapshotFlow { isKeyboardActiveProvider() }.first { it }
-            }
-            nextHandler.startInputMethod(request)
-        }
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = exprTopPadding)
     ) {
-        BasicTextField(
-            value = textFieldValue,
-            onValueChange = onTextValueChange,
-            singleLine = true,
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            textStyle = exprTextStyle,
-            cursorBrush = cursorBrush,
-            onTextLayout = { textLayoutResult = it },
+        val fieldWidthPx = with(density) { (maxWidth - 4.dp).coerceAtLeast(1.dp).toPx() }
+        val lineBreaks = remember(expression, fieldWidthPx, exprTextStyle, textMeasurer) {
+            computeMathLineBreaks(
+                expression = expression,
+                maxLineWidthPx = fieldWidthPx
+            ) { slice ->
+                textMeasurer.measure(
+                    text = AnnotatedString(slice),
+                    style = exprTextStyle,
+                    maxLines = 1,
+                    softWrap = false
+                ).size.width.toFloat()
+            }
+        }
+        val exprVisualTransformation = remember(expression, lineBreaks) {
+            buildMathExpressionVisualTransformation(expression, lineBreaks)
+        }
+        val transformedCursor = remember(safeSelection, exprVisualTransformation) {
+            var breaksBeforeOrAt = 0
+            for (b in lineBreaks) {
+                if (b <= safeSelection) breaksBeforeOrAt++ else break
+            }
+            safeSelection + breaksBeforeOrAt
+        }
+        val maxViewportPx = with(density) { maxViewportHeight.toPx() }
+
+        LaunchedEffect(transformedCursor, expression, textLayoutResult, maxViewportPx) {
+            val layout = textLayoutResult ?: return@LaunchedEffect
+            if (expression.isEmpty()) {
+                if (scrollState.value != 0) scrollState.scrollTo(0)
+                return@LaunchedEffect
+            }
+            val safeTransformed = transformedCursor.coerceIn(0, layout.layoutInput.text.length)
+            val rect = runCatching { layout.getCursorRect(safeTransformed) }.getOrNull() ?: return@LaunchedEffect
+            val viewportH = maxViewportPx.coerceAtLeast(1f)
+            val currentScroll = scrollState.value.toFloat()
+            val targetScroll = when {
+                rect.bottom > currentScroll + viewportH -> (rect.bottom - viewportH).roundToInt().coerceAtLeast(0)
+                rect.top < currentScroll -> rect.top.roundToInt().coerceAtLeast(0)
+                else -> null
+            }
+            if (targetScroll != null && targetScroll != scrollState.value) {
+                scrollState.animateScrollTo(targetScroll)
+            }
+        }
+
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = exprTopPadding)
-                .heightIn(min = exprMinHeight)
-                .focusRequester(focusRequester)
-                .onFocusChanged { focusState ->
-                    currentOnFocusChanged(focusState.isFocused)
+                .heightIn(min = exprMinHeight, max = maxViewportHeight)
+                .verticalScroll(scrollState)
+        ) {
+            InterceptPlatformTextInput(
+                interceptor = { request, nextHandler ->
+                    if (!isKeyboardActiveProvider()) {
+                        snapshotFlow { isKeyboardActiveProvider() }.first { it }
+                    }
+                    nextHandler.startInputMethod(request)
                 }
-                .semantics { contentDescription = expressionCd }
-                .testTag("display_expression_text"),
-            decorationBox = { innerTextField ->
-                BoxWithConstraints(
+            ) {
+                BasicTextField(
+                    value = textFieldValue,
+                    onValueChange = onTextValueChange,
+                    singleLine = false,
+                    maxLines = Int.MAX_VALUE,
+                    visualTransformation = exprVisualTransformation,
+                    keyboardOptions = keyboardOptions,
+                    keyboardActions = keyboardActions,
+                    textStyle = exprTextStyle,
+                    cursorBrush = cursorBrush,
+                    onTextLayout = { textLayoutResult = it },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = exprMinHeight),
-                    contentAlignment = Alignment.CenterEnd
-                ) {
-                    Text(
-                        text = "0",
-                        style = placeholderTextStyle,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.graphicsLayer {
-                            alpha = placeholderAlphaState.value
+                        .heightIn(min = exprMinHeight)
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { focusState ->
+                            currentOnFocusChanged(focusState.isFocused)
                         }
-                    )
-                    innerTextField()
-                    if (!isTextFieldFocused) {
-                        val layout = textLayoutResult
-                        val maxWidthPx = with(density) { (maxWidth - 2.dp).coerceAtLeast(0.dp).toPx() }
-                        val distanceFromRightPx = if (expression.isEmpty() || layout == null) {
-                            0
-                        } else {
-                            val safePos = cursorPosition.coerceIn(0, layout.layoutInput.text.length)
-                            val rect = runCatching { layout.getCursorRect(safePos) }.getOrNull()
-                            if (rect != null) {
-                                (layout.size.width - rect.left)
-                                    .coerceIn(0f, maxWidthPx)
-                                    .roundToInt()
-                            } else {
-                                0
+                        .semantics { contentDescription = expressionCd }
+                        .testTag("display_expression_text"),
+                    decorationBox = { innerTextField ->
+                        BoxWithConstraints(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = exprMinHeight),
+                            contentAlignment = Alignment.BottomEnd
+                        ) {
+                            Text(
+                                text = "0",
+                                style = placeholderTextStyle,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .graphicsLayer {
+                                        alpha = placeholderAlphaState.value
+                                    }
+                            )
+                            innerTextField()
+                            if (!isTextFieldFocused) {
+                                val layout = textLayoutResult
+                                val cursorWidthPx = with(density) { 2.dp.toPx() }
+                                val maxWidthPx = with(density) { maxWidth.toPx() }
+                                val cursorRect = if (expression.isEmpty() || layout == null) {
+                                    null
+                                } else {
+                                    val safePos = transformedCursor.coerceIn(0, layout.layoutInput.text.length)
+                                    runCatching { layout.getCursorRect(safePos) }.getOrNull()
+                                }
+                                val distanceFromRightPx = if (cursorRect != null && layout != null) {
+                                    (layout.size.width - cursorRect.left)
+                                        .coerceIn(0f, (maxWidthPx - cursorWidthPx).coerceAtLeast(0f))
+                                        .roundToInt()
+                                } else {
+                                    0
+                                }
+                                val topOffsetPx = cursorRect?.top?.roundToInt()?.coerceAtLeast(0) ?: 0
+                                val fallbackCursorHeight = cursorRect?.let {
+                                    with(density) { it.height.toDp() }
+                                }?.takeIf { it > 0.dp } ?: if (isCompact) 20.dp else 25.dp
+
+                                BlinkingFallbackCursor(
+                                    color = accentCursorColor,
+                                    distanceFromRightPx = distanceFromRightPx,
+                                    topOffsetPx = topOffsetPx,
+                                    cursorHeight = fallbackCursorHeight,
+                                    modifier = Modifier.align(if (cursorRect != null) Alignment.TopEnd else Alignment.CenterEnd)
+                                )
                             }
                         }
-                        val fallbackCursorHeight = layout?.let {
-                            val safePos = cursorPosition.coerceIn(0, it.layoutInput.text.length)
-                            runCatching { with(density) { it.getCursorRect(safePos).height.toDp() } }.getOrNull()
-                        }?.takeIf { it > 0.dp } ?: if (isCompact) 22.dp else 28.dp
-
-                        BlinkingFallbackCursor(
-                            color = accentCursorColor,
-                            distanceFromRightPx = distanceFromRightPx,
-                            cursorHeight = fallbackCursorHeight,
-                            modifier = Modifier.align(Alignment.CenterEnd)
-                        )
                     }
-                }
+                )
             }
-        )
+        }
     }
 }
 
@@ -1307,6 +1717,7 @@ private fun DisplayExpressionField(
 private fun BlinkingFallbackCursor(
     color: Color,
     distanceFromRightPx: Int,
+    topOffsetPx: Int = 0,
     cursorHeight: Dp,
     modifier: Modifier = Modifier
 ) {
@@ -1323,7 +1734,7 @@ private fun BlinkingFallbackCursor(
 
     Box(
         modifier = modifier
-            .offset { IntOffset(x = -distanceFromRightPx, y = 0) }
+            .offset { IntOffset(x = -distanceFromRightPx, y = topOffsetPx) }
             .width(2.dp)
             .height(cursorHeight)
             .graphicsLayer {

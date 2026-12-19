@@ -1,10 +1,13 @@
 package com.limonatalp4.glasscalcproject
 
 import android.os.Build
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowHeightSizeClass
 import androidx.window.core.layout.WindowWidthSizeClass
 import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
+import com.limonatalp4.glasscalcproject.ui.components.buildMathExpressionVisualTransformation
+import com.limonatalp4.glasscalcproject.ui.components.computeMathLineBreaks
 import com.limonatalp4.glasscalcproject.ui.layout.CalculatorLayoutResolver
 import com.limonatalp4.glasscalcproject.ui.layout.LayoutScenario
 import org.junit.Assert.assertEquals
@@ -181,5 +184,76 @@ class DisplayLayoutProfileTest {
             effectiveApiLevel = Build.VERSION_CODES.UPSIDE_DOWN_CAKE
         )
         assertFalse(highEnd.enableReducedAnimations)
+    }
+
+    @Test
+    fun testMathematicalExpressionWrappingPreservesNumbersFunctionsAndUnarySigns() {
+        val measureMonospace: (String) -> Float = { it.length * 10f }
+
+        // 1. Breaks before binary operator without splitting numbers or function names
+        val formula = "123456+78910×sin(45)-cos(30)"
+        val breaks = computeMathLineBreaks(formula, maxLineWidthPx = 180f, measureWidthPx = measureMonospace)
+        assertTrue("Expected wrap breaks for long formula", breaks.isNotEmpty())
+        val wrapped = buildMathExpressionVisualTransformation(formula, breaks)
+            .filter(AnnotatedString(formula)).text.text
+        val lines = wrapped.split('\n')
+        assertEquals(2, lines.size)
+        assertTrue("Line 1 should fit within 18 chars: ${lines[0]}", lines[0].length <= 18)
+        assertTrue("Line 2 should start with operator for mathematical clarity: ${lines[1]}", lines[1].first() in setOf('+', '−', '-', '×', '÷'))
+        assertFalse("Must never split sin( across lines: $wrapped", wrapped.contains("si\nn") || wrapped.contains("sin\n("))
+
+        // 2. Unary minus stays glued to its operand
+        val unaryFormula = "(-123456)+(-789012)"
+        val unaryBreaks = computeMathLineBreaks(unaryFormula, maxLineWidthPx = 120f, measureWidthPx = measureMonospace)
+        val unaryWrapped = buildMathExpressionVisualTransformation(unaryFormula, unaryBreaks)
+            .filter(AnnotatedString(unaryFormula)).text.text
+        assertEquals("(-123456)\n+(-789012)", unaryWrapped)
+
+        // 3. Derivative/integral prefixes & semicolon boundaries stay intact
+        val derivFormula = "d/dx(x^3+2x; x; 0)"
+        val derivBreaks = computeMathLineBreaks(derivFormula, maxLineWidthPx = 140f, measureWidthPx = measureMonospace)
+        val derivWrapped = buildMathExpressionVisualTransformation(derivFormula, derivBreaks)
+            .filter(AnnotatedString(derivFormula)).text.text
+        assertFalse("Must never split d/dx( across lines: $derivWrapped", derivWrapped.contains("d/\ndx"))
+        assertTrue("Expected break cleanly at argument boundary after ';': $derivWrapped", derivWrapped.contains(";\n"))
+
+        // 4. Giant pure digit string wraps cleanly without hanging
+        val digits = "1234567890123456789012345678"
+        val digitBreaks = computeMathLineBreaks(digits, maxLineWidthPx = 150f, measureWidthPx = measureMonospace)
+        assertEquals(listOf(15), digitBreaks)
+    }
+
+    @Test
+    fun testMathExpressionVisualTransformationOffsetMappingIsMonotonicAndValid() {
+        val expressions = listOf(
+            "123456+78910×sin(45)-cos(30)+999",
+            "∫(x^2; x; 0; 10)+³√(27)-12345 mod 7",
+            "12345678901234567890123456789012345"
+        )
+        val measureMonospace: (String) -> Float = { it.length * 10f }
+
+        for (expr in expressions) {
+            val breaks = computeMathLineBreaks(expr, maxLineWidthPx = 140f, measureWidthPx = measureMonospace)
+            val transformed = buildMathExpressionVisualTransformation(expr, breaks)
+                .filter(AnnotatedString(expr))
+            val transformedText = transformed.text.text
+            val mapping = transformed.offsetMapping
+
+            var prevTransformed = -1
+            for (orig in 0..expr.length) {
+                val mapped = mapping.originalToTransformed(orig)
+                assertTrue("Mapped offset $mapped out of bounds 0..${transformedText.length}", mapped in 0..transformedText.length)
+                assertTrue("originalToTransformed must be monotonic", mapped >= prevTransformed)
+                prevTransformed = mapped
+            }
+
+            var prevOriginal = -1
+            for (t in 0..transformedText.length) {
+                val mappedBack = mapping.transformedToOriginal(t)
+                assertTrue("Mapped-back offset $mappedBack out of bounds 0..${expr.length}", mappedBack in 0..expr.length)
+                assertTrue("transformedToOriginal must be monotonic", mappedBack >= prevOriginal)
+                prevOriginal = mappedBack
+            }
+        }
     }
 }

@@ -273,7 +273,7 @@ fun LandscapeImeInputPopup(
                             Text(
                                 text = "0",
                                 fontSize = 20.sp,
-                                color = colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                color = colorScheme.primary.copy(alpha = 0.45f),
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -290,7 +290,7 @@ fun LandscapeImeInputPopup(
                                 Text(
                                     text = beforeCursor,
                                     fontSize = 20.sp,
-                                    color = colorScheme.onSurfaceVariant,
+                                    color = colorScheme.primary,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -306,7 +306,7 @@ fun LandscapeImeInputPopup(
                                 Text(
                                     text = afterCursor,
                                     fontSize = 20.sp,
-                                    color = colorScheme.onSurfaceVariant,
+                                    color = colorScheme.primary,
                                     maxLines = 1,
                                     softWrap = false
                                 )
