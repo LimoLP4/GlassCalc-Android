@@ -574,6 +574,34 @@ class V141FeaturesTest {
         assertTrue(fullProfile.allowAccentRippleGlow)
         assertTrue(fullProfile.allowButtonBounce)
         assertTrue(fullProfile.allowOdometerResult)
+
+        // Unknown RAM (0 MB when getMemoryInfo fails) must fall back conservatively to MID_RANGE
+        val unknownRamTier = PerformanceManager.detectHardwareTierFromSpecs(
+            HardwareDeviceSpecs(isLowRamDevice = false, totalRamMb = 0L, cpuCores = 8, sdkInt = 35)
+        )
+        assertEquals(PerformanceTier.MID_RANGE, unknownRamTier)
+
+        // API 31-32 and API 36+ keep HIGH_END/MID_RANGE effects while matching hardware blur guard (33..35)
+        listOf(31, 32, 36).forEach { api ->
+            val profile = PerformanceManager.resolveProfile(
+                hardwareTier = PerformanceTier.HIGH_END,
+                isManualOverride = false,
+                manualTier = PerformanceTier.HIGH_END,
+                effectiveApiLevel = api
+            )
+            assertEquals(PerformanceTier.HIGH_END, profile.effectiveTier)
+            assertFalse(profile.isForcedLowEndByApi)
+            assertFalse("Expected supportsBlur=false on API $api", profile.supportsBlur)
+            assertTrue(profile.allowBorderGlow)
+            assertTrue(profile.allowParallax)
+        }
+        val api33Profile = PerformanceManager.resolveProfile(
+            hardwareTier = PerformanceTier.HIGH_END,
+            isManualOverride = false,
+            manualTier = PerformanceTier.HIGH_END,
+            effectiveApiLevel = 33
+        )
+        assertTrue(api33Profile.supportsBlur)
     }
 
     @Test

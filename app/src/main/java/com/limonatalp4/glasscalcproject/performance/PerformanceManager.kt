@@ -52,6 +52,11 @@ data class PerformanceProfileState(
 object PerformanceManager {
 
     const val MIN_BLUR_API_LEVEL = 31
+    const val MIN_RUNTIME_SHADER_BLUR_API_LEVEL = 33
+    const val MAX_SAFE_BLUR_API_LEVEL = 35
+
+    fun supportsHardwareBlurForApi(apiLevel: Int): Boolean =
+        apiLevel in MIN_RUNTIME_SHADER_BLUR_API_LEVEL..MAX_SAFE_BLUR_API_LEVEL
 
     fun readHardwareSpecs(context: Context): HardwareDeviceSpecs {
         val appContext = context.applicationContext ?: context
@@ -86,7 +91,7 @@ object PerformanceManager {
             return PerformanceTier.LOW_END
         }
         if (specs.sdkInt >= Build.VERSION_CODES.S &&
-            (specs.totalRamMb >= 7168L || specs.totalRamMb == 0L && specs.cpuCores >= 8) &&
+            specs.totalRamMb >= 7168L &&
             specs.cpuCores >= 8
         ) {
             return PerformanceTier.HIGH_END
@@ -122,7 +127,7 @@ object PerformanceManager {
             effectiveApiLevel = effectiveApiLevel,
             isForcedLowEndByApi = isForcedLowEndByApi,
             isManualAboveHardware = isManualAboveHardware,
-            supportsBlur = isMidOrHigh,
+            supportsBlur = isMidOrHigh && supportsHardwareBlurForApi(effectiveApiLevel),
             allowIdleAnimations = isMidOrHigh,
             allowParallax = isMidOrHigh,
             allowColoredShadows = isMidOrHigh,

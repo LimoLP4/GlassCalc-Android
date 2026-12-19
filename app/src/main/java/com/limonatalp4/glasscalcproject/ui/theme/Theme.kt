@@ -642,9 +642,9 @@ fun GlassCalcTheme(
         }
     }
 
-    // Native blur supported only on Android 12+ (API 31+) and when PerformanceManager permits
+    // Native RuntimeShader blur supported only on API 33..35 and when PerformanceManager permits
     val supportsBlur = (allowBlurOverride ?: resolvedPerformanceProfile.supportsBlur) &&
-        effectiveApi >= PerformanceManager.MIN_BLUR_API_LEVEL
+        PerformanceManager.supportsHardwareBlurForApi(effectiveApi)
 
     // Predictive back animations supported on Android 13+ (API 33+)
     val supportsPredictiveBack = effectiveApi >= 33

@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.limonatalp4.glasscalcproject.performance.PerformanceManager
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 import io.github.nadeemiqbal.liquidglass.LiquidGlassQuality
 import io.github.nadeemiqbal.liquidglass.LiquidGlassState
@@ -36,7 +37,7 @@ import io.github.nadeemiqbal.liquidglass.rememberLiquidGlassState
 fun isBlurHardwareSupported(): Boolean {
     return try {
         // 1. Must be at least Android 13 (API 33) for AGSL RuntimeShader support
-        if (Build.VERSION.SDK_INT < 33) return false
+        if (Build.VERSION.SDK_INT < PerformanceManager.MIN_RUNTIME_SHADER_BLUR_API_LEVEL) return false
 
         // 2. Detect Android emulators / virtualized GPU environments.
         // In emulators (emu64a, goldfish, ranchu), Skia RenderThread segfaults (SEGV_ACCERR)
@@ -55,8 +56,8 @@ fun isBlurHardwareSupported(): Boolean {
             return false
         }
 
-        // 3. Android 17 / API 36+ specific guard (as requested for Samsung S25 / Android 17)
-        if (Build.VERSION.SDK_INT >= 36) {
+        // 3. Android 16/17 (API 36+) specific guard (as requested for Samsung S25 / Android 17)
+        if (Build.VERSION.SDK_INT > PerformanceManager.MAX_SAFE_BLUR_API_LEVEL) {
             return false
         }
 
