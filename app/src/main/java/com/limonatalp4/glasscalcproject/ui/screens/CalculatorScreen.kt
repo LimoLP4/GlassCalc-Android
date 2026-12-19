@@ -421,6 +421,8 @@ fun CalculatorScreen(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
                     val topBarVerticalPadding = 12.dp
+                    val topBarPillHeight = 43.2.dp
+                    val historyTouchOverflow = 2.4.dp // (48.dp - 43.2.dp) / 2
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -430,7 +432,12 @@ fun CalculatorScreen(
                                     .union(WindowInsets.displayCutout)
                                     .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
                             )
-                            .padding(horizontal = 16.dp, vertical = topBarVerticalPadding),
+                            .padding(
+                                start = 16.dp,
+                                end = 16.dp - historyTouchOverflow,
+                                top = topBarVerticalPadding,
+                                bottom = topBarVerticalPadding
+                            ),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -448,50 +455,57 @@ fun CalculatorScreen(
                                 lastActiveScreenTag = "nav_item_calculator"
                             }
                         }
-                        GlassSurface(
+                        Box(
                             modifier = Modifier
-                                .pressScale(menuBtnInteraction)
-                                .testTag("header_pill"),
-                            shape = GlassDialogDefaults.UnifiedPillShape,
-                            customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            borderStroke = glassProps.containerBorderStroke,
-                            shadowElevation = 10.dp,
-                            glassState = glassState,
-                            onClick = toggleDrawer,
-                            role = Role.Button,
-                            interactionSource = menuBtnInteraction
+                                .height(48.dp)
+                                .clickable(
+                                    interactionSource = menuBtnInteraction,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = toggleDrawer
+                                )
+                                .testTag("btn_hamburger_menu"),
+                            contentAlignment = Alignment.CenterStart
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
+                            GlassSurface(
+                                modifier = Modifier
+                                    .height(topBarPillHeight)
+                                    .pressScale(menuBtnInteraction)
+                                    .testTag("header_pill"),
+                                shape = GlassDialogDefaults.UnifiedPillShape,
+                                customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                borderStroke = glassProps.containerBorderStroke,
+                                shadowElevation = 9.dp,
+                                glassState = glassState
                             ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .clickable(
-                                            interactionSource = menuBtnInteraction,
-                                            indication = null,
-                                            onClick = toggleDrawer
-                                        )
-                                        .testTag("btn_hamburger_menu")
+                                        .fillMaxHeight()
+                                        .padding(horizontal = 5.4.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Menu,
-                                        contentDescription = stringResource(R.string.nav_open_menu),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(32.4.dp)
+                                            .clip(CircleShape)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Menu,
+                                            contentDescription = stringResource(R.string.nav_open_menu),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+
+                                    Text(
+                                        text = stringResource(R.string.app_name),
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontSize = 14.4.sp,
+                                        modifier = Modifier.padding(start = 5.4.dp, end = 12.6.dp)
                                     )
                                 }
-
-                                Text(
-                                    text = stringResource(R.string.app_name),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontSize = 16.sp,
-                                    modifier = Modifier.padding(start = 6.dp, end = 14.dp)
-                                )
                             }
                         }
 
@@ -500,7 +514,10 @@ fun CalculatorScreen(
                             modifier = Modifier
                                 .weight(1f, fill = false)
                                 .padding(start = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            horizontalArrangement = Arrangement.spacedBy(
+                                8.dp - historyTouchOverflow,
+                                Alignment.End
+                            ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val sciBtnInteraction = remember { MutableInteractionSource() }
@@ -514,7 +531,7 @@ fun CalculatorScreen(
                             }
                             val modeTextStyle = remember(colorScheme.primary) {
                                 TextStyle(
-                                    fontSize = 12.sp,
+                                    fontSize = 10.8.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colorScheme.primary
                                 )
@@ -532,96 +549,110 @@ fun CalculatorScreen(
                                 }
                             }
 
-                            GlassSurface(
+                            Box(
                                 modifier = Modifier
                                     .weight(1f, fill = false)
                                     .height(48.dp)
-                                    .pressScale(sciBtnInteraction)
+                                    .clickable(
+                                        interactionSource = sciBtnInteraction,
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = onSciClick
+                                    )
                                     .semantics { contentDescription = sciToggleCd }
                                     .testTag("btn_toggle_scientific"),
-                                shape = GlassDialogDefaults.UnifiedPillShape,
-                                customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                borderStroke = scientificButtonBorder,
-                                shadowElevation = 10.dp,
-                                glassState = glassState,
-                                onClick = onSciClick,
-                                role = Role.Button,
-                                interactionSource = sciBtnInteraction
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
+                                GlassSurface(
                                     modifier = Modifier
-                                        .fillMaxHeight()
-                                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                                    contentAlignment = Alignment.Center
+                                        .height(topBarPillHeight)
+                                        .pressScale(sciBtnInteraction),
+                                    shape = GlassDialogDefaults.UnifiedPillShape,
+                                    customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    borderStroke = scientificButtonBorder,
+                                    shadowElevation = 9.dp,
+                                    glassState = glassState
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .padding(horizontal = 12.6.dp, vertical = 5.4.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Science,
-                                            contentDescription = null,
-                                            tint = colorScheme.primary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        AnimatedContent(
-                                            targetState = isScientificExpanded,
-                                            transitionSpec = {
-                                                fadeIn(tween(durationMillis = 130, easing = FastOutSlowInEasing))
-                                                    .togetherWith(fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)))
-                                                    .using(SizeTransform(clip = false) { _, _ -> snap() })
-                                            },
-                                            label = "pill_sci_mode_anim"
-                                        ) { expanded ->
-                                            Text(
-                                                text = if (expanded) stringResource(R.string.mode_standard) else stringResource(R.string.mode_scientific),
-                                                style = modeTextStyle,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Ellipsis
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Science,
+                                                contentDescription = null,
+                                                tint = colorScheme.primary,
+                                                modifier = Modifier.size(14.4.dp)
                                             )
+                                            AnimatedContent(
+                                                targetState = isScientificExpanded,
+                                                transitionSpec = {
+                                                    fadeIn(tween(durationMillis = 130, easing = FastOutSlowInEasing))
+                                                        .togetherWith(fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)))
+                                                        .using(SizeTransform(clip = false) { _, _ -> snap() })
+                                                },
+                                                label = "pill_sci_mode_anim"
+                                            ) { expanded ->
+                                                Text(
+                                                    text = if (expanded) stringResource(R.string.mode_standard) else stringResource(R.string.mode_scientific),
+                                                    style = modeTextStyle,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
 
                             val historyBtnInteraction = remember { MutableInteractionSource() }
-                            GlassSurface(
+                            val historyCd = stringResource(R.string.nav_history_show)
+                            val historyView = LocalView.current
+                            Box(
                                 modifier = Modifier
-                                    .height(48.dp)
-                                    .pressScale(historyBtnInteraction)
-                                    .testTag("history_pill"),
-                                shape = GlassDialogDefaults.UnifiedPillShape,
-                                customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                borderStroke = glassProps.containerBorderStroke,
-                                shadowElevation = 10.dp,
-                                glassState = glassState
-                            ) {
-                                val view = LocalView.current
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .padding(horizontal = 6.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    IconButton(
+                                    .size(48.dp)
+                                    .clickable(
+                                        interactionSource = historyBtnInteraction,
+                                        indication = null,
+                                        role = Role.Button,
                                         onClick = {
                                             focusManager.clearFocus()
                                             keyboardController?.hide()
-                                            HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)
+                                            HapticUtil.performAppHaptic(context, historyView, hapticFeedbackEnabled, hapticIntensity)
                                             openedFromDrawer = false
                                             isHistoryOpen = true
-                                        },
-                                        interactionSource = historyBtnInteraction,
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .testTag("btn_top_history")
+                                        }
+                                    )
+                                    .semantics { contentDescription = historyCd }
+                                    .testTag("btn_top_history"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                GlassSurface(
+                                    modifier = Modifier
+                                        .size(topBarPillHeight)
+                                        .pressScale(historyBtnInteraction)
+                                        .testTag("history_pill"),
+                                    shape = GlassDialogDefaults.UnifiedPillShape,
+                                    customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    borderStroke = glassProps.containerBorderStroke,
+                                    shadowElevation = 9.dp,
+                                    glassState = glassState
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.History,
-                                            contentDescription = stringResource(R.string.nav_history_show),
+                                            contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                 }
@@ -729,7 +760,7 @@ fun CalculatorScreen(
                 ) {
                     // Animated dimmed outside-tap scrim to gracefully isolate drawer and suppress background button clash
                     val drawerScrimAlpha by animateFloatAsState(
-                        targetValue = if (isDrawerOpen) (if (glassProps.isDark) 0.54f else 0.38f) else 0f,
+                        targetValue = if (isDrawerOpen) (if (glassProps.isDark) 0.56f else 0.36f) else 0f,
                         animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
                         label = "drawer_scrim_alpha"
                     )
@@ -789,29 +820,38 @@ fun CalculatorScreen(
                     ) {
                         val isPureBlack = glassProps.isTiefschwarz
                         val drawerColorScheme = MaterialTheme.colorScheme
-                        val drawerBgColor = drawerColorScheme.surfaceContainerHigh
-                        val onSurfaceColor = drawerColorScheme.onSurface
                         val view = LocalView.current
-                        val activeAccent = glassProps.customAccentColor ?: colorScheme.primary
-                        
+                        val activeAccent = glassProps.effectiveAccentColor
+                        val drawerBorderAccent = remember(activeAccent, glassProps.isDark) {
+                            if (!glassProps.isDark && activeAccent.luminance() > 0.65f) {
+                                lerp(activeAccent, Color.Black, 0.25f)
+                            } else {
+                                activeAccent
+                            }
+                        }
+
                         val drawerShape = GlassDialogDefaults.DialogShellShape
-                        val drawerBorder = remember(glassProps.isDark, isPureBlack, activeAccent) {
+                        val drawerBorder = remember(glassProps.isDark, isPureBlack, drawerBorderAccent) {
                             BorderStroke(
-                                width = 1.25.dp,
+                                width = 0.75.dp,
                                 brush = Brush.verticalGradient(
                                     colors = listOf(
-                                        if (glassProps.isDark) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.75f),
-                                        activeAccent.copy(alpha = if (glassProps.isDark) 0.32f else 0.22f),
-                                        if (glassProps.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
+                                        lerp(
+                                            if (glassProps.isDark) Color.White else drawerBorderAccent,
+                                            drawerBorderAccent,
+                                            0.50f
+                                        ).copy(alpha = if (glassProps.isDark) 0.26f else 0.24f),
+                                        drawerBorderAccent.copy(alpha = if (glassProps.isDark) 0.16f else 0.18f),
+                                        drawerBorderAccent.copy(alpha = if (glassProps.isDark) 0.10f else 0.12f)
                                     )
                                 )
                             )
                         }
-                        val resolvedDrawerBg = remember(isPureBlack, glassProps.isDark, drawerBgColor) {
+                        val resolvedDrawerBg = remember(isPureBlack, glassProps.isDark, activeAccent) {
                             when {
-                                isPureBlack -> Color.Black
-                                glassProps.isDark -> Color(0xFF101622)
-                                else -> drawerBgColor.copy(alpha = 0.98f)
+                                isPureBlack -> lerp(Color.Black, activeAccent, 0.04f).copy(alpha = 0.91f)
+                                glassProps.isDark -> lerp(Color(0xFF0A0E16), activeAccent, 0.07f).copy(alpha = 0.88f)
+                                else -> lerp(Color(0xFFF6F8FC), activeAccent, 0.05f).copy(alpha = 0.90f)
                             }
                         }
 
@@ -825,18 +865,18 @@ fun CalculatorScreen(
                             customBgColor = resolvedDrawerBg,
                             shadowElevation = 24.dp,
                             glassState = glassState,
-                            glowScale = 0.90f
+                            glowScale = 0.60f
                         ) {
-                            // Subtle ambient vertical glass sheen
+                            // Soft, even Liquid Glass sheen matching the unified accent tone
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
                                     .background(
                                         Brush.verticalGradient(
                                             colors = listOf(
-                                                if (glassProps.isDark) Color.White.copy(alpha = 0.05f) else Color.White.copy(alpha = 0.22f),
+                                                if (glassProps.isDark) Color.White.copy(alpha = 0.03f) else Color.White.copy(alpha = 0.16f),
                                                 Color.Transparent,
-                                                activeAccent.copy(alpha = if (glassProps.isDark) 0.03f else 0.02f)
+                                                activeAccent.copy(alpha = if (glassProps.isDark) 0.04f else 0.03f)
                                             )
                                         )
                                     )
@@ -844,7 +884,7 @@ fun CalculatorScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp)
+                                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)
                         ) {
                             // Premium Frosted Header: badge, centered snug title pill, standalone X button, and left-aligned version pill
                             val closeDrawerCd = stringResource(R.string.nav_close)
@@ -861,17 +901,23 @@ fun CalculatorScreen(
                             Layout(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                    .padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
                                 content = {
+                                    // Unified soft glass tint & hairline border for all header pills
+                                    val headerPillBg = activeAccent.copy(
+                                        alpha = if (glassProps.isDark) 0.10f else 0.08f
+                                    )
+                                    val headerPillBorder = BorderStroke(
+                                        0.75.dp,
+                                        drawerBorderAccent.copy(alpha = if (glassProps.isDark) 0.20f else 0.22f)
+                                    )
+
                                     // 0: App icon badge sized and centered to match the stacked title + version pills
                                     Surface(
                                         shape = RoundedCornerShape(20.dp),
-                                        color = if (isPureBlack) Color(0xFF141414) else if (glassProps.isDark) Color(0xFF1A2232) else Color.White.copy(alpha = 0.85f),
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (glassProps.isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.08f)
-                                        ),
-                                        shadowElevation = 4.dp,
+                                        color = headerPillBg,
+                                        border = headerPillBorder,
+                                        shadowElevation = 0.dp,
                                         modifier = Modifier.size(64.dp)
                                     ) {
                                         Box(
@@ -890,11 +936,11 @@ fun CalculatorScreen(
                                         }
                                     }
 
-                                    // 1: Snug GlassCalc pill
+                                    // 1: Snug GlassCalc pill in unified accent glass style
                                     Surface(
                                         shape = GlassDialogDefaults.UnifiedPillShape,
-                                        color = if (isPureBlack) Color.White.copy(alpha = 0.05f) else if (glassProps.isDark) Color.White.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.70f),
-                                        border = glassProps.containerBorderStroke,
+                                        color = headerPillBg,
+                                        border = headerPillBorder,
                                         modifier = Modifier
                                             .wrapContentWidth()
                                             .defaultMinSize(minHeight = 36.dp)
@@ -908,7 +954,7 @@ fun CalculatorScreen(
                                                 text = stringResource(R.string.app_name),
                                                 fontSize = 17.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (glassProps.isDark) Color.White else colorScheme.onSurface,
+                                                color = activeAccent,
                                                 letterSpacing = 0.2.sp,
                                                 textAlign = TextAlign.Center,
                                                 maxLines = 1,
@@ -929,8 +975,9 @@ fun CalculatorScreen(
                                     ) {
                                         GlassSurface(
                                             shape = GlassDialogDefaults.UnifiedPillShape,
-                                            customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                            borderStroke = glassProps.containerBorderStroke,
+                                            customBgColor = headerPillBg,
+                                            borderStroke = headerPillBorder,
+                                            enableBorderGlow = false,
                                             modifier = Modifier
                                                 .size(36.dp)
                                                 .pressScale(closeBtnInteraction)
@@ -947,7 +994,7 @@ fun CalculatorScreen(
                                                 Icon(
                                                     imageVector = Icons.Default.Close,
                                                     contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    tint = activeAccent,
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                             }
@@ -957,8 +1004,8 @@ fun CalculatorScreen(
                                     // 3: Snug version pill aligned with GlassCalc pill's left edge
                                     Surface(
                                         shape = GlassDialogDefaults.UnifiedPillShape,
-                                        color = activeAccent.copy(alpha = if (glassProps.isDark) 0.15f else 0.10f),
-                                        border = BorderStroke(0.75.dp, activeAccent.copy(alpha = 0.32f)),
+                                        color = headerPillBg,
+                                        border = headerPillBorder,
                                         modifier = Modifier.wrapContentWidth()
                                     ) {
                                         Box(
@@ -1023,12 +1070,12 @@ fun CalculatorScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(1.dp)
+                                    .height(0.75.dp)
                                     .background(
                                         Brush.horizontalGradient(
                                             listOf(
                                                 Color.Transparent,
-                                                onSurfaceColor.copy(alpha = if (glassProps.isDark) 0.16f else 0.12f),
+                                                drawerBorderAccent.copy(alpha = if (glassProps.isDark) 0.16f else 0.14f),
                                                 Color.Transparent
                                             )
                                         )
@@ -1097,24 +1144,16 @@ fun CalculatorScreen(
                                 ),
                                 label = "drawer_pill_height"
                             )
-                            val activeAccent = glassProps.customAccentColor ?: colorScheme.primary
-                            val activePillBgColor by animateColorAsState(
-                                targetValue = activeAccent.copy(alpha = 0.85f),
-                                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-                                label = "drawer_active_pill_bg"
-                            )
-
                             val outerPillShape = GlassDialogDefaults.NestedPanelShape
                             val innerPillShape = GlassDialogDefaults.UnifiedPillShape
-                            val outerPillBg = remember(isPureBlack, glassProps.isDark) {
-                                when {
-                                    isPureBlack -> Color.White.copy(alpha = 0.05f)
-                                    glassProps.isDark -> Color.White.copy(alpha = 0.06f)
-                                    else -> Color.White.copy(alpha = 0.65f)
-                                }
+                            val outerPillBg = remember(glassProps.isDark, activeAccent) {
+                                activeAccent.copy(alpha = if (glassProps.isDark) 0.05f else 0.04f)
                             }
-                            val outerPillBorder = remember(glassProps.containerBorderStroke) {
-                                glassProps.containerBorderStroke
+                            val outerPillBorder = remember(glassProps.isDark, drawerBorderAccent) {
+                                BorderStroke(
+                                    width = 0.75.dp,
+                                    color = drawerBorderAccent.copy(alpha = if (glassProps.isDark) 0.18f else 0.22f)
+                                )
                             }
 
                             Box(
@@ -1164,29 +1203,31 @@ fun CalculatorScreen(
                                             .clip(RoundedCornerShape(18.dp))
                                             .verticalScroll(drawerScrollState)
                                     ) {
-                                        val activePillGradient = remember(activeAccent, colorScheme.tertiary, glassProps.isDark) {
+                                        val activePillGradient = remember(activeAccent, glassProps.isDark) {
                                             Brush.horizontalGradient(
                                                 colors = listOf(
-                                                    activeAccent.copy(alpha = if (glassProps.isDark) 0.90f else 0.94f),
-                                                    lerp(activeAccent, colorScheme.tertiary, 0.20f).copy(
-                                                        alpha = if (glassProps.isDark) 0.82f else 0.88f
-                                                    )
+                                                    activeAccent.copy(alpha = if (glassProps.isDark) 0.18f else 0.16f),
+                                                    activeAccent.copy(alpha = if (glassProps.isDark) 0.12f else 0.10f)
                                                 )
                                             )
                                         }
-                                        val activePillBorder = remember(activeAccent, glassProps.isDark) {
+                                        val activePillBorder = remember(drawerBorderAccent, glassProps.isDark) {
                                             BorderStroke(
-                                                width = 1.dp,
+                                                width = 0.75.dp,
                                                 brush = Brush.verticalGradient(
                                                     colors = listOf(
-                                                        Color.White.copy(alpha = if (glassProps.isDark) 0.50f else 0.70f),
-                                                        activeAccent.copy(alpha = 0.35f)
+                                                        lerp(
+                                                            if (glassProps.isDark) Color.White else drawerBorderAccent,
+                                                            drawerBorderAccent,
+                                                            0.45f
+                                                        ).copy(alpha = if (glassProps.isDark) 0.28f else 0.26f),
+                                                        drawerBorderAccent.copy(alpha = if (glassProps.isDark) 0.22f else 0.20f)
                                                     )
                                                 )
                                             )
                                         }
 
-                                        // Gleitende aktive Pille (konzentrisch zum Container mit feinem Glas-Rand und Spekular-Glanz)
+                                        // Gleitende aktive Pille (sanftes Akzent-Glas mit dezentem Glanz)
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -1202,46 +1243,17 @@ fun CalculatorScreen(
                                             Box(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .height(2.dp)
+                                                    .height(1.dp)
                                                     .background(
                                                         Brush.horizontalGradient(
                                                             listOf(
                                                                 Color.Transparent,
-                                                                Color.White.copy(alpha = 0.45f),
+                                                                Color.White.copy(alpha = if (glassProps.isDark) 0.20f else 0.36f),
                                                                 Color.Transparent
                                                             )
                                                         )
                                                     )
                                             )
-                                        }
-
-                                        val effectivePillBgColor = remember(
-                                            activePillBgColor,
-                                            isPureBlack,
-                                            drawerBgColor
-                                        ) {
-                                            activePillBgColor.compositeOver(
-                                                if (isPureBlack) Color.Black else drawerBgColor
-                                            )
-                                        }
-                                        val selectedPillContentColor = remember(
-                                            effectivePillBgColor,
-                                            drawerColorScheme.onPrimary
-                                        ) {
-                                            val lum = effectivePillBgColor.luminance()
-                                            if (lum > 0.5f) {
-                                                if (drawerColorScheme.onPrimary.luminance() < 0.35f) {
-                                                    drawerColorScheme.onPrimary
-                                                } else {
-                                                    Color.Black
-                                                }
-                                            } else {
-                                                calculateContrastContentColor(
-                                                    backgroundColor = effectivePillBgColor,
-                                                    lightColor = Color.White,
-                                                    darkColor = Color.Black
-                                                )
-                                            }
                                         }
 
                                         Column(
@@ -1253,18 +1265,18 @@ fun CalculatorScreen(
                                                 val menuItemInteraction = remember { MutableInteractionSource() }
                                                 val iconTint by animateColorAsState(
                                                     targetValue = if (isSelected) {
-                                                        selectedPillContentColor
+                                                        activeAccent
                                                     } else {
-                                                        onSurfaceColor.copy(alpha = 0.85f)
+                                                        activeAccent.copy(alpha = 0.88f)
                                                     },
                                                     animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
                                                     label = "nav_icon_tint_$tag"
                                                 )
                                                 val labelColor by animateColorAsState(
                                                     targetValue = if (isSelected) {
-                                                        selectedPillContentColor
+                                                        activeAccent
                                                     } else {
-                                                        onSurfaceColor
+                                                        activeAccent.copy(alpha = 0.86f)
                                                     },
                                                     animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
                                                     label = "nav_label_color_$tag"
@@ -1319,10 +1331,25 @@ fun CalculatorScreen(
                                                                     .size(34.dp)
                                                                     .clip(CircleShape)
                                                                     .background(
+                                                                        activeAccent.copy(
+                                                                            alpha = if (isSelected) {
+                                                                                if (glassProps.isDark) 0.18f else 0.14f
+                                                                            } else {
+                                                                                if (glassProps.isDark) 0.08f else 0.07f
+                                                                            }
+                                                                        )
+                                                                    )
+                                                                    .then(
                                                                         if (isSelected) {
-                                                                            Color.White.copy(alpha = if (selectedPillContentColor == Color.Black) 0.22f else 0.16f)
+                                                                            Modifier.border(
+                                                                                width = 0.5.dp,
+                                                                                color = drawerBorderAccent.copy(
+                                                                                    alpha = if (glassProps.isDark) 0.24f else 0.22f
+                                                                                ),
+                                                                                shape = CircleShape
+                                                                            )
                                                                         } else {
-                                                                            if (glassProps.isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.04f)
+                                                                            Modifier
                                                                         }
                                                                     ),
                                                                 contentAlignment = Alignment.Center

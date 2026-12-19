@@ -374,10 +374,16 @@ fun UnitConverterDialog(
                                 }
                             },
                         shape = GlassDialogDefaults.DialogShellShape,
-                        customBgColor = if (isPureBlack) Color.Black else dialogBgColor,
+                        customBgColor = GlassDialogDefaults.dialogShellBackgroundColor(glassProps),
                         borderStroke = GlassDialogDefaults.dialogShellGlassBorder(glassProps),
-                        shadowElevation = 20.dp
+                        shadowElevation = 20.dp,
+                        glowScale = 0.60f
                     ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(GlassDialogDefaults.dialogShellSheenBrush(glassProps))
+                    )
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -406,19 +412,15 @@ fun UnitConverterDialog(
                             ) {
                                 val infoBtnBg by animateColorAsState(
                                     targetValue = if (showSystemsInfo) {
-                                        MaterialTheme.colorScheme.primaryContainer
+                                        GlassDialogDefaults.pillOptionBackgroundColor(selected = true)
                                     } else {
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                        GlassDialogDefaults.subtlePillBackgroundColor(glassProps)
                                     },
                                     animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
                                     label = "converter_info_btn_bg"
                                 )
                                 val infoBtnTint by animateColorAsState(
-                                    targetValue = if (showSystemsInfo) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    },
+                                    targetValue = MaterialTheme.colorScheme.primary,
                                     animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
                                     label = "converter_info_btn_tint"
                                 )
@@ -427,10 +429,11 @@ fun UnitConverterDialog(
                                     shape = GlassDialogDefaults.PillShape,
                                     customBgColor = infoBtnBg,
                                     borderStroke = if (showSystemsInfo) {
-                                        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                        GlassDialogDefaults.activeGlassBorderStroke(glassProps)
                                     } else {
-                                        glassProps.containerBorderStroke
+                                        GlassDialogDefaults.hairlineBorderStroke(glassProps)
                                     },
+                                    enableBorderGlow = false,
                                     modifier = Modifier.pressScale(infoBtnInteraction)
                                 ) {
                                     IconButton(
@@ -458,8 +461,9 @@ fun UnitConverterDialog(
                                 val closeBtnInteraction = remember { MutableInteractionSource() }
                                 GlassSurface(
                                     shape = GlassDialogDefaults.PillShape,
-                                    customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    borderStroke = glassProps.containerBorderStroke,
+                                    customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
+                                    borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+                                    enableBorderGlow = false,
                                     modifier = Modifier.pressScale(closeBtnInteraction)
                                 ) {
                                     IconButton(
@@ -600,9 +604,9 @@ fun UnitConverterDialog(
                     minTabHeight = 40.dp,
                     tabPadding = PaddingValues(vertical = 9.dp, horizontal = 12.dp),
                     labelFontSize = 11.5.sp,
-                    activeIndicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    activeIndicatorColor = GlassDialogDefaults.pillOptionBackgroundColor(selected = true),
                     activeContentColor = MaterialTheme.colorScheme.primary,
-                    inactiveContentColor = MaterialTheme.colorScheme.primary,
+                    inactiveContentColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.86f),
                     animationLabelPrefix = "cat"
                 )
 
@@ -699,8 +703,9 @@ fun UnitConverterDialog(
                             val swapInteraction = remember { MutableInteractionSource() }
                             GlassSurface(
                                 shape = GlassDialogDefaults.PillShape,
-                                customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                borderStroke = glassProps.containerBorderStroke,
+                                customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
+                                borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+                                enableBorderGlow = false,
                                 modifier = Modifier.pressScale(swapInteraction)
                             ) {
                                 IconButton(
@@ -755,11 +760,12 @@ fun UnitConverterDialog(
                             }
                         }
 
+                        val inputBorderAccent = GlassDialogDefaults.borderAccentColor(glassProps)
                         val inputBorderColor by animateColorAsState(
                             targetValue = if (isInputFocused) {
-                                primaryColor
+                                inputBorderAccent.copy(alpha = 0.44f)
                             } else {
-                                glassProps.buttonBorderColor
+                                inputBorderAccent.copy(alpha = if (glassProps.isDark) 0.20f else 0.22f)
                             },
                             animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
                             label = "converter_input_border"
@@ -776,7 +782,7 @@ fun UnitConverterDialog(
                                 .background(inputBgColor)
                                 .border(
                                     border = BorderStroke(
-                                        width = if (isInputFocused) 1.5.dp else 1.dp,
+                                        width = if (isInputFocused) 1.dp else 0.75.dp,
                                         color = inputBorderColor
                                     ),
                                     shape = GlassDialogDefaults.PillShape
@@ -987,8 +993,9 @@ private fun UnitPairsAccordionCard(
                 )
                 GlassSurface(
                     shape = CircleShape,
-                    customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    borderStroke = glassProps.containerBorderStroke,
+                    customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
+                    borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+                    enableBorderGlow = false,
                     modifier = Modifier
                         .size(36.dp)
                         .pressScale(pillInteraction)
@@ -1100,17 +1107,14 @@ private fun CurrencyRateStatusPill(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val refreshInteraction = remember { MutableInteractionSource() }
-    val statusBg = if (isPureBlack) {
-        Color(0xFF0A0A0A)
-    } else {
-        colorScheme.surfaceVariant.copy(alpha = 0.4f)
-    }
+    val statusBg = GlassDialogDefaults.searchBarBackgroundColor(isPureBlack)
     val statusTextColor = colorScheme.primary
 
     GlassSurface(
         shape = GlassDialogDefaults.NestedPanelShape,
         customBgColor = statusBg,
-        borderStroke = glassProps.containerBorderStroke,
+        borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+        glowScale = 0.35f,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("currency_rate_status_pill")
@@ -1176,8 +1180,9 @@ private fun CurrencyRateStatusPill(
 
                 GlassSurface(
                     shape = CircleShape,
-                    customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    borderStroke = glassProps.containerBorderStroke,
+                    customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
+                    borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+                    enableBorderGlow = false,
                     modifier = Modifier.pressScale(refreshInteraction)
                 ) {
                     IconButton(

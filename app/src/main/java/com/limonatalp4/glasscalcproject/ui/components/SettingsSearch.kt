@@ -702,8 +702,9 @@ fun SettingsSearchBar(
     modifier: Modifier = Modifier
 ) {
     val shape = GlassDialogDefaults.PillShape
+    val glassProps = LocalGlassProperties.current
     val searchBarBgColor = GlassDialogDefaults.searchBarBackgroundColor(isTiefschwarz)
-    val searchBarBorder = LocalGlassProperties.current.containerBorderStroke
+    val iconPillBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps)
     val textColor = MaterialTheme.colorScheme.primary
     val hintColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
 
@@ -720,6 +721,7 @@ fun SettingsSearchBar(
     val textFieldInteractionSource = remember { MutableInteractionSource() }
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     var isSearchFocused by remember { mutableStateOf(false) }
+    val searchBarBorder = GlassDialogDefaults.hairlineBorderStroke(glassProps, focused = isSearchFocused)
     val imeBottomPx = WindowInsets.ime.getBottom(density)
 
     LaunchedEffect(isSearchFocused, imeBottomPx) {
@@ -773,7 +775,7 @@ fun SettingsSearchBar(
             modifier = Modifier
                 .size(36.dp)
                 .clip(iconPillShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                .background(iconPillBgColor)
                 .border(
                     border = searchBarBorder,
                     shape = iconPillShape
@@ -852,7 +854,7 @@ fun SettingsSearchBar(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(iconPillShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        .background(iconPillBgColor)
                         .border(
                             border = searchBarBorder,
                             shape = iconPillShape
@@ -878,13 +880,15 @@ fun SettingsSearchEmptyState(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val glassProps = LocalGlassProperties.current
     GlassSurface(
         modifier = modifier
             .fillMaxWidth()
             .testTag("settings_search_empty"),
         shape = GlassDialogDefaults.SearchEmptyStateShape,
-        customBgColor = if (isTiefschwarz) Color.Black else colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        borderStroke = LocalGlassProperties.current.containerBorderStroke
+        customBgColor = GlassDialogDefaults.cardBackgroundColor(),
+        borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+        glowScale = 0.4f
     ) {
         Column(
             modifier = Modifier

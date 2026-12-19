@@ -10,6 +10,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,7 +100,6 @@ fun DrawerFormulaSearch(
     modifier: Modifier = Modifier
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val glassBorder = LocalGlassProperties.current.containerBorderStroke
     val searchBarShape = GlassDialogDefaults.UnifiedPillShape
     val suggestionPillShape = GlassDialogDefaults.UnifiedPillShape
 
@@ -182,28 +183,28 @@ fun DrawerFormulaSearch(
         val glassProps = LocalGlassProperties.current
         val isDark = glassProps.isDark
         val isPureBlack = glassProps.isTiefschwarz
+        val activeAccent = glassProps.effectiveAccentColor
+        val borderAccent = remember(activeAccent, isDark) {
+            if (!isDark && activeAccent.luminance() > 0.65f) {
+                lerp(activeAccent, Color.Black, 0.25f)
+            } else {
+                activeAccent
+            }
+        }
         val iconPillShape = GlassDialogDefaults.UnifiedPillShape
 
-        val searchBarBg = remember(isDark, isPureBlack) {
-            when {
-                isPureBlack -> Color.White.copy(alpha = 0.06f)
-                isDark -> Color.Black.copy(alpha = 0.35f)
-                else -> Color.White.copy(alpha = 0.55f)
-            }
+        val searchBarBg = remember(isDark, activeAccent) {
+            activeAccent.copy(alpha = if (isDark) 0.07f else 0.06f)
         }
-        val searchBarBorder = remember(isSearchFocused, glassProps.containerBorderStroke, colorScheme.primary) {
+        val searchBarBorder = remember(isSearchFocused, borderAccent, isDark) {
             if (isSearchFocused) {
-                BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.65f))
+                BorderStroke(0.75.dp, borderAccent.copy(alpha = 0.44f))
             } else {
-                glassProps.containerBorderStroke
+                BorderStroke(0.75.dp, borderAccent.copy(alpha = if (isDark) 0.18f else 0.22f))
             }
         }
-        val iconPillBg = remember(isDark, isPureBlack) {
-            when {
-                isPureBlack -> Color.White.copy(alpha = 0.10f)
-                isDark -> Color.White.copy(alpha = 0.08f)
-                else -> Color.White.copy(alpha = 0.85f)
-            }
+        val iconPillBg = remember(isDark, activeAccent) {
+            activeAccent.copy(alpha = if (isDark) 0.10f else 0.08f)
         }
 
         // Liquid-Glass-Suchleiste nahtlos integriert in die Menü-Pille (neutraler Glas-Look)
@@ -329,8 +330,8 @@ fun DrawerFormulaSearch(
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
-            val suggestionBgColor = colorScheme.surfaceVariant.copy(alpha = 0.3f)
-            val suggestionBorder = glassBorder
+            val suggestionBgColor = activeAccent.copy(alpha = if (isDark) 0.10f else 0.08f)
+            val suggestionBorder = BorderStroke(0.75.dp, borderAccent.copy(alpha = if (isDark) 0.18f else 0.22f))
 
             LazyColumn(
                 modifier = Modifier

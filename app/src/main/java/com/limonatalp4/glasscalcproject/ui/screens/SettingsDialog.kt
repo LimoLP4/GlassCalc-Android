@@ -448,10 +448,16 @@ fun SettingsDialog(
                                 }
                             },
                         shape = GlassDialogDefaults.DialogShellShape,
-                        customBgColor = if (isTiefschwarz) Color.Black else colorScheme.surfaceContainerHigh,
+                        customBgColor = GlassDialogDefaults.dialogShellBackgroundColor(glassProps),
                         borderStroke = GlassDialogDefaults.dialogShellGlassBorder(glassProps),
-                        shadowElevation = 20.dp
+                        shadowElevation = 20.dp,
+                        glowScale = 0.60f
                     ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(GlassDialogDefaults.dialogShellSheenBrush(glassProps))
+                    )
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -472,8 +478,9 @@ fun SettingsDialog(
                             val closeBtnInteraction = remember { MutableInteractionSource() }
                             GlassSurface(
                                 shape = GlassDialogDefaults.PillShape,
-                                customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                borderStroke = glassProps.containerBorderStroke,
+                                customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
+                                borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+                                enableBorderGlow = false,
                                 modifier = Modifier.pressScale(closeBtnInteraction)
                             ) {
                                 IconButton(
@@ -2561,8 +2568,9 @@ private fun SettingsAccordionCard(
                 )
                 GlassSurface(
                     shape = CircleShape,
-                    customBgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    borderStroke = glassProps.containerBorderStroke,
+                    customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
+                    borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+                    enableBorderGlow = false,
                     modifier = Modifier
                         .size(36.dp)
                         .pressScale(pillInteraction)
@@ -4510,7 +4518,7 @@ private fun SettingsGlassCard(
     shape: androidx.compose.ui.graphics.Shape = GlassDialogDefaults.SettingsCardShape,
     contentPadding: androidx.compose.foundation.layout.PaddingValues = GlassDialogDefaults.SettingsCardContentPadding,
     backgroundColor: Color = GlassDialogDefaults.cardBackgroundColor(),
-    borderStroke: BorderStroke = glassProps.containerBorderStroke,
+    borderStroke: BorderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     role: Role? = null,
@@ -4557,9 +4565,9 @@ private fun SettingsTabBar(
         minTabHeight = 36.dp,
         tabPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp, horizontal = 10.dp),
         labelFontSize = 12.sp,
-        activeIndicatorColor = MaterialTheme.colorScheme.primaryContainer,
+        activeIndicatorColor = GlassDialogDefaults.pillOptionBackgroundColor(selected = true),
         activeContentColor = MaterialTheme.colorScheme.primary,
-        inactiveContentColor = MaterialTheme.colorScheme.primary,
+        inactiveContentColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.86f),
         animationLabelPrefix = "settings_tab"
     )
 }

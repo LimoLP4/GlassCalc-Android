@@ -1222,7 +1222,9 @@ fun FunctionGraphView(
             .testTag("function_graph_view"),
         glassState = glassState,
         shape = GlassDialogDefaults.UnifiedPillShape,
-        borderStroke = glassProps.containerBorderStroke
+        customBgColor = GlassDialogDefaults.cardBackgroundColor(),
+        borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+        glowScale = 0.45f
     ) {
         Column(
             modifier = Modifier
@@ -1269,15 +1271,18 @@ fun FunctionGraphView(
                             },
                             shape = GlassDialogDefaults.UnifiedPillShape,
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = colorScheme.primaryContainer,
+                                containerColor = GlassDialogDefaults.pillOptionBackgroundColor(selected = false),
+                                selectedContainerColor = GlassDialogDefaults.pillOptionBackgroundColor(selected = true),
                                 selectedLabelColor = colorScheme.primary,
-                                labelColor = colorScheme.primary
+                                labelColor = colorScheme.primary.copy(alpha = 0.86f)
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = isSelected,
-                                selectedBorderColor = colorScheme.primary,
-                                borderColor = glassProps.buttonBorderColor
+                                selectedBorderColor = GlassDialogDefaults.pillOptionBorderColor(true, glassProps),
+                                borderColor = GlassDialogDefaults.pillOptionBorderColor(false, glassProps),
+                                borderWidth = 0.75.dp,
+                                selectedBorderWidth = 0.75.dp
                             ),
                             modifier = Modifier.height(32.dp)
                         )
@@ -1412,9 +1417,9 @@ fun FunctionGraphView(
                     .height(resolvedCanvasHeight)
                     .heightIn(max = if (isCompactVertical) 190.dp else 230.dp)
                     .clip(GlassDialogDefaults.UnifiedPillShape)
-                    .background(if (isTiefschwarz) Color.Black else colorScheme.surfaceContainerLow)
+                    .background(GlassDialogDefaults.searchBarBackgroundColor(isTiefschwarz))
                     .border(
-                        glassProps.containerBorderStroke,
+                        GlassDialogDefaults.hairlineBorderStroke(glassProps),
                         GlassDialogDefaults.UnifiedPillShape
                     )
                     .then(gestureModifier)
@@ -1794,9 +1799,9 @@ fun FunctionGraphView(
                             .align(Alignment.TopEnd)
                             .padding(8.dp)
                             .clip(GlassDialogDefaults.UnifiedPillShape)
-                            .background(colorScheme.surface.copy(alpha = 0.50f))
+                            .background(GlassDialogDefaults.dialogShellBackgroundColor(glassProps).copy(alpha = 0.78f))
                             .border(
-                                glassProps.containerBorderStroke,
+                                GlassDialogDefaults.hairlineBorderStroke(glassProps),
                                 GlassDialogDefaults.UnifiedPillShape
                             )
                             .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -1848,8 +1853,9 @@ fun FunctionGraphView(
                 GlassSurface(
                     shape = GlassDialogDefaults.UnifiedPillShape,
                     glassState = glassState,
-                    customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                    borderStroke = glassProps.containerBorderStroke,
+                    customBgColor = GlassDialogDefaults.cardBackgroundColor(),
+                    borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+                    glowScale = 0.30f,
                     modifier = Modifier.testTag("graph_controls_pill")
                 ) {
                     Row(
@@ -2002,8 +2008,9 @@ fun FunctionGraphView(
                         .testTag("graph_trace_hud"),
                     glassState = glassState,
                     shape = GlassDialogDefaults.UnifiedPillShape,
-                    customBgColor = if (isTiefschwarz) Color(0xFF141414).copy(alpha = 0.85f) else colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    borderStroke = glassProps.containerBorderStroke
+                    customBgColor = GlassDialogDefaults.searchBarBackgroundColor(isTiefschwarz),
+                    borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+                    glowScale = 0.35f
                 ) {
                     Column(
                         modifier = Modifier
@@ -2026,9 +2033,10 @@ fun FunctionGraphView(
                             val clearPointsInteraction = remember { MutableInteractionSource() }
                             GlassSurface(
                                 shape = GlassDialogDefaults.UnifiedPillShape,
-                                customBgColor = if (isTiefschwarz) Color(0xFF1C1C1E).copy(alpha = 0.85f) else colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                borderStroke = glassProps.containerBorderStroke,
+                                customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
+                                borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
                                 glassState = glassState,
+                                enableBorderGlow = false,
                                 modifier = Modifier.pressScale(clearPointsInteraction)
                             ) {
                                 IconButton(

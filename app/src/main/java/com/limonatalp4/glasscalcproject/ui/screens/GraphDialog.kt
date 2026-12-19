@@ -1,5 +1,6 @@
 package com.limonatalp4.glasscalcproject.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -66,7 +66,6 @@ fun GraphDialog(
     onBackPressed: (() -> Unit)? = null
 ) {
     val glassProps = LocalGlassProperties.current
-    val isTiefschwarz = glassProps.isTiefschwarz
     val colorScheme = MaterialTheme.colorScheme
     val hapticFeedbackEnabled = LocalHapticFeedbackEnabled.current
     val hapticIntensity = LocalHapticIntensity.current
@@ -133,10 +132,16 @@ fun GraphDialog(
                                 }
                             },
                         shape = GlassDialogDefaults.DialogShellShape,
-                        customBgColor = if (isTiefschwarz) Color.Black else colorScheme.surfaceContainerHigh,
+                        customBgColor = GlassDialogDefaults.dialogShellBackgroundColor(glassProps),
                         borderStroke = GlassDialogDefaults.dialogShellGlassBorder(glassProps),
-                        shadowElevation = 20.dp
+                        shadowElevation = 20.dp,
+                        glowScale = 0.60f
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(GlassDialogDefaults.dialogShellSheenBrush(glassProps))
+                        )
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -161,8 +166,9 @@ fun GraphDialog(
                                 val closeBtnInteraction = remember { MutableInteractionSource() }
                                 GlassSurface(
                                     shape = GlassDialogDefaults.UnifiedPillShape,
-                                    customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    borderStroke = glassProps.containerBorderStroke,
+                                    customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
+                                    borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+                                    enableBorderGlow = false,
                                     modifier = Modifier.pressScale(closeBtnInteraction)
                                 ) {
                                     IconButton(

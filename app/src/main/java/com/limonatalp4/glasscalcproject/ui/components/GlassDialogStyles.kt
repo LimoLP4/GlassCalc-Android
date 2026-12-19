@@ -47,8 +47,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -85,17 +88,122 @@ object GlassDialogDefaults {
     val PrimaryActionButtonShape: Shape = UnifiedPillShape
 
     @Composable
+    fun borderAccentColor(
+        glassProps: GlassThemeProperties = LocalGlassProperties.current
+    ): Color {
+        val activeAccent = glassProps.effectiveAccentColor
+        return remember(activeAccent, glassProps.isDark) {
+            if (!glassProps.isDark && activeAccent.luminance() > 0.65f) {
+                lerp(activeAccent, Color.Black, 0.25f)
+            } else {
+                activeAccent
+            }
+        }
+    }
+
+    @Composable
+    fun dialogShellBackgroundColor(
+        glassProps: GlassThemeProperties = LocalGlassProperties.current
+    ): Color {
+        val activeAccent = glassProps.effectiveAccentColor
+        return remember(glassProps.isTiefschwarz, glassProps.isDark, activeAccent) {
+            when {
+                glassProps.isTiefschwarz -> lerp(Color.Black, activeAccent, 0.04f).copy(alpha = 0.91f)
+                glassProps.isDark -> lerp(Color(0xFF0A0E16), activeAccent, 0.07f).copy(alpha = 0.88f)
+                else -> lerp(Color(0xFFF6F8FC), activeAccent, 0.05f).copy(alpha = 0.90f)
+            }
+        }
+    }
+
+    @Composable
+    fun dialogShellSheenBrush(
+        glassProps: GlassThemeProperties = LocalGlassProperties.current
+    ): Brush {
+        val activeAccent = glassProps.effectiveAccentColor
+        return remember(glassProps.isDark, activeAccent) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    if (glassProps.isDark) Color.White.copy(alpha = 0.03f) else Color.White.copy(alpha = 0.16f),
+                    Color.Transparent,
+                    activeAccent.copy(alpha = if (glassProps.isDark) 0.04f else 0.03f)
+                )
+            )
+        }
+    }
+
+    @Composable
     fun dialogShellGlassBorder(
         glassProps: GlassThemeProperties = LocalGlassProperties.current
-    ): BorderStroke = remember(glassProps.isDark, glassProps.isTiefschwarz) {
-        BorderStroke(
-            width = 1.dp,
-            color = if (glassProps.isDark || glassProps.isTiefschwarz) {
-                Color.White.copy(alpha = 0.15f)
-            } else {
-                Color.Black.copy(alpha = 0.10f)
-            }
-        )
+    ): BorderStroke {
+        val borderAccent = borderAccentColor(glassProps)
+        return remember(glassProps.isDark, glassProps.isTiefschwarz, borderAccent) {
+            BorderStroke(
+                width = 0.75.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        lerp(
+                            if (glassProps.isDark) Color.White else borderAccent,
+                            borderAccent,
+                            0.50f
+                        ).copy(alpha = if (glassProps.isDark) 0.26f else 0.24f),
+                        borderAccent.copy(alpha = if (glassProps.isDark) 0.16f else 0.18f),
+                        borderAccent.copy(alpha = if (glassProps.isDark) 0.10f else 0.12f)
+                    )
+                )
+            )
+        }
+    }
+
+    @Composable
+    fun hairlineBorderStroke(
+        glassProps: GlassThemeProperties = LocalGlassProperties.current,
+        focused: Boolean = false
+    ): BorderStroke {
+        val borderAccent = borderAccentColor(glassProps)
+        return remember(glassProps.isDark, borderAccent, focused) {
+            BorderStroke(
+                width = 0.75.dp,
+                color = borderAccent.copy(
+                    alpha = when {
+                        focused -> 0.44f
+                        glassProps.isDark -> 0.20f
+                        else -> 0.22f
+                    }
+                )
+            )
+        }
+    }
+
+    @Composable
+    fun activeGlassBorderStroke(
+        glassProps: GlassThemeProperties = LocalGlassProperties.current
+    ): BorderStroke {
+        val borderAccent = borderAccentColor(glassProps)
+        return remember(glassProps.isDark, borderAccent) {
+            BorderStroke(
+                width = 0.75.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        lerp(
+                            if (glassProps.isDark) Color.White else borderAccent,
+                            borderAccent,
+                            0.45f
+                        ).copy(alpha = if (glassProps.isDark) 0.28f else 0.26f),
+                        borderAccent.copy(alpha = if (glassProps.isDark) 0.22f else 0.20f)
+                    )
+                )
+            )
+        }
+    }
+
+    @Composable
+    fun subtlePillBackgroundColor(
+        glassProps: GlassThemeProperties = LocalGlassProperties.current
+    ): Color {
+        val activeAccent = glassProps.effectiveAccentColor
+        return remember(glassProps.isDark, activeAccent) {
+            activeAccent.copy(alpha = if (glassProps.isDark) 0.10f else 0.08f)
+        }
     }
 
     val SearchBarHeight: Dp = 48.dp
@@ -114,31 +222,56 @@ object GlassDialogDefaults {
     val SettingsCardContentPadding = PaddingValues(horizontal = 24.dp, vertical = 22.dp)
 
     @Composable
-    fun cardBackgroundColor(): Color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+    fun cardBackgroundColor(): Color {
+        val glassProps = LocalGlassProperties.current
+        val activeAccent = glassProps.effectiveAccentColor
+        return remember(glassProps.isDark, activeAccent) {
+            activeAccent.copy(alpha = if (glassProps.isDark) 0.06f else 0.05f)
+        }
+    }
 
     @Composable
-    fun pillBarBackgroundColor(isTiefschwarz: Boolean): Color =
-        if (isTiefschwarz) Color.Black else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    fun pillBarBackgroundColor(isTiefschwarz: Boolean): Color {
+        val glassProps = LocalGlassProperties.current
+        val activeAccent = glassProps.effectiveAccentColor
+        return remember(isTiefschwarz, glassProps.isDark, activeAccent) {
+            activeAccent.copy(alpha = if (glassProps.isDark) 0.05f else 0.04f)
+        }
+    }
 
     @Composable
-    fun searchBarBackgroundColor(isTiefschwarz: Boolean): Color =
-        if (isTiefschwarz) Color(0xFF0A0A0A) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+    fun searchBarBackgroundColor(isTiefschwarz: Boolean): Color {
+        val glassProps = LocalGlassProperties.current
+        val activeAccent = glassProps.effectiveAccentColor
+        return remember(isTiefschwarz, glassProps.isDark, activeAccent) {
+            activeAccent.copy(alpha = if (glassProps.isDark) 0.07f else 0.06f)
+        }
+    }
 
     @Composable
-    fun pillOptionBackgroundColor(selected: Boolean): Color = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    fun pillOptionBackgroundColor(selected: Boolean): Color {
+        val glassProps = LocalGlassProperties.current
+        val activeAccent = glassProps.effectiveAccentColor
+        return remember(selected, glassProps.isDark, activeAccent) {
+            if (selected) {
+                activeAccent.copy(alpha = if (glassProps.isDark) 0.18f else 0.15f)
+            } else {
+                activeAccent.copy(alpha = if (glassProps.isDark) 0.07f else 0.06f)
+            }
+        }
     }
 
     @Composable
     fun pillOptionBorderColor(
         selected: Boolean,
         glassProps: GlassThemeProperties
-    ): Color = if (selected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        glassProps.buttonBorderColor
+    ): Color {
+        val borderAccent = borderAccentColor(glassProps)
+        return if (selected) {
+            borderAccent.copy(alpha = if (glassProps.isDark) 0.36f else 0.32f)
+        } else {
+            borderAccent.copy(alpha = if (glassProps.isDark) 0.18f else 0.22f)
+        }
     }
 
     @Composable
@@ -159,12 +292,12 @@ fun GlassCardContainer(
     shape: Shape = GlassDialogDefaults.LargeCardShape,
     contentPadding: PaddingValues = GlassDialogDefaults.CardContentPadding,
     backgroundColor: Color = GlassDialogDefaults.cardBackgroundColor(),
-    borderStroke: BorderStroke = glassProps.containerBorderStroke,
+    borderStroke: BorderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     role: Role? = null,
     interactionSource: MutableInteractionSource? = null,
-    glowScale: Float = 1f,
+    glowScale: Float = 0.55f,
     content: @Composable () -> Unit
 ) {
     GlassSurface(
@@ -226,7 +359,7 @@ fun GlassPillOptionContainer(
             .heightIn(min = minHeight)
             .pressScale(interactionSource, enabled = enabled),
         shape = GlassDialogDefaults.PillShape,
-        borderWidth = if (selected) 1.5.dp else 1.dp,
+        borderWidth = if (selected) 1.dp else 0.75.dp,
         customBorderColor = cardBorder,
         customBgColor = cardBg,
         onClick = onClick,
@@ -234,7 +367,7 @@ fun GlassPillOptionContainer(
         enabled = enabled,
         role = Role.RadioButton,
         interactionSource = interactionSource,
-        glowScale = if (selected) 0.55f else 0.25f
+        glowScale = if (selected) 0.45f else 0.0f
     ) {
         Box(
             modifier = Modifier
@@ -272,9 +405,9 @@ fun GlassAutoCenterPillTabBar(
     tabPadding: PaddingValues = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
     labelFontSize: TextUnit = 12.sp,
     tabSpacing: Dp = 4.dp,
-    activeIndicatorColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    activeIndicatorColor: Color = GlassDialogDefaults.pillOptionBackgroundColor(selected = true),
     activeContentColor: Color = MaterialTheme.colorScheme.primary,
-    inactiveContentColor: Color = MaterialTheme.colorScheme.primary,
+    inactiveContentColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.86f),
     animationLabelPrefix: String = "pill_tab"
 ) {
     if (items.isEmpty()) return
@@ -348,13 +481,16 @@ fun GlassAutoCenterPillTabBar(
     val widthModifier = if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier.wrapContentWidth()
     val currentOnSelectIndex by rememberUpdatedState(onSelectIndex)
 
+    val pillBarBorder = GlassDialogDefaults.hairlineBorderStroke(glassProps)
+    val activeIndicatorBorder = GlassDialogDefaults.activeGlassBorderStroke(glassProps)
+
     Box(
         modifier = modifier
             .then(widthModifier)
             .clip(GlassDialogDefaults.PillShape)
             .background(GlassDialogDefaults.pillBarBackgroundColor(isTiefschwarz))
             .border(
-                border = glassProps.containerBorderStroke,
+                border = pillBarBorder,
                 shape = GlassDialogDefaults.PillShape
             )
             .padding(4.dp)
@@ -375,6 +511,10 @@ fun GlassAutoCenterPillTabBar(
                         .height(resolvedTabHeight)
                         .clip(GlassDialogDefaults.PillShape)
                         .background(activePillBgColor)
+                        .border(
+                            border = activeIndicatorBorder,
+                            shape = GlassDialogDefaults.PillShape
+                        )
                 )
             }
 
@@ -457,22 +597,24 @@ fun GlassPrimaryActionPillButton(
     val interactionSource = remember { MutableInteractionSource() }
     val shape = GlassDialogDefaults.PrimaryActionButtonShape
 
+    val disabledBg = GlassDialogDefaults.cardBackgroundColor()
+    val disabledBorder = GlassDialogDefaults.hairlineBorderStroke(glassProps)
     val backgroundColor = if (enabled) {
         colorScheme.primary.copy(alpha = 0.95f)
     } else {
-        colorScheme.surfaceVariant.copy(alpha = 0.32f)
+        disabledBg
     }
-    val borderStroke = remember(enabled, colorScheme.primary, glassProps.containerBorderStroke) {
+    val borderStroke = remember(enabled, colorScheme.primary, disabledBorder) {
         if (enabled) {
-            BorderStroke(width = 1.dp, color = colorScheme.primary.copy(alpha = 0.30f))
+            BorderStroke(width = 0.75.dp, color = colorScheme.primary.copy(alpha = 0.30f))
         } else {
-            glassProps.containerBorderStroke
+            disabledBorder
         }
     }
     val contentColor = if (enabled) {
         colorScheme.onPrimary
     } else {
-        colorScheme.onSurfaceVariant.copy(alpha = 0.40f)
+        colorScheme.primary.copy(alpha = 0.42f)
     }
 
     CompositionLocalProvider(LocalContentColor provides contentColor) {
