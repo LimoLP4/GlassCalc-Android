@@ -879,14 +879,22 @@ fun CalculatorScreen(
                                 }
 
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.app_name),
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (glassProps.isDark) Color.White else colorScheme.onSurface,
-                                        letterSpacing = 0.2.sp
-                                    )
-                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Surface(
+                                        shape = GlassDialogDefaults.UnifiedPillShape,
+                                        color = if (isPureBlack) Color.White.copy(alpha = 0.05f) else if (glassProps.isDark) Color.White.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.70f),
+                                        border = glassProps.containerBorderStroke,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.app_name),
+                                            fontSize = 17.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (glassProps.isDark) Color.White else colorScheme.onSurface,
+                                            letterSpacing = 0.2.sp,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
                                     Surface(
                                         shape = GlassDialogDefaults.UnifiedPillShape,
                                         color = activeAccent.copy(alpha = if (glassProps.isDark) 0.15f else 0.10f),
