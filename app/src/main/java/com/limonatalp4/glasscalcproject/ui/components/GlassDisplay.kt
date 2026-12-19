@@ -406,12 +406,12 @@ private fun GlassDisplayContent(
 
     // Stabile, gecachte Layout- und Stilwerte ohne Layout-Thrashing durch animateContentSize
     val displayShape = remember(isCompact) {
-        if (isCompact) RoundedCornerShape(20.dp) else RoundedCornerShape(26.dp)
+        if (isCompact) RoundedCornerShape(28.dp) else RoundedCornerShape(36.dp)
     }
-    val paddingStart = if (isCompact) 14.dp else 16.dp
-    val paddingEnd = if (isCompact) 10.dp else 12.dp
-    val paddingTop = if (isCompact) 6.dp else 8.dp
-    val paddingBottom = if (isCompact) 4.dp else 6.dp
+    val paddingStart = if (isCompact) 16.dp else 18.dp
+    val paddingEnd = if (isCompact) 14.dp else 18.dp
+    val paddingTop = if (isCompact) 8.dp else 10.dp
+    val paddingBottom = if (isCompact) 6.dp else 10.dp
 
     val colorScheme = MaterialTheme.colorScheme
     val flashColor = colorScheme.primary
