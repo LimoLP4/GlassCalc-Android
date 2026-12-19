@@ -164,8 +164,7 @@ private data class AccentGlowRippleIndication(
                                 )
                             }
                         }
-                        is PressInteraction.Release,
-                        is PressInteraction.Cancel -> {
+                        is PressInteraction.Release -> {
                             activeAnimJob?.cancel()
                             activeAnimJob = launch {
                                 if (glowAlpha.value < 0.75f) {
@@ -186,9 +185,24 @@ private data class AccentGlowRippleIndication(
                                 )
                             }
                         }
+                        is PressInteraction.Cancel -> {
+                            activeAnimJob?.cancel()
+                            activeAnimJob = launch {
+                                glowAlpha.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = tween(durationMillis = 150, easing = FastOutLinearInEasing)
+                                )
+                            }
+                        }
                     }
                 }
             }
+        }
+
+        override fun onDetach() {
+            activeAnimJob?.cancel()
+            activeAnimJob = null
+            pressPosition = null
         }
 
         override fun ContentDrawScope.draw() {

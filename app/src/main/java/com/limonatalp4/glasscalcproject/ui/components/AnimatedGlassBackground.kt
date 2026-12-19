@@ -1,7 +1,5 @@
 package com.limonatalp4.glasscalcproject.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -135,7 +133,7 @@ fun GlassAppBackgroundLayer(
         Modifier
     }
 
-    val sourceModifier = if (glassState.quality != LiquidGlassQuality.Fallback) {
+    val sourceModifier = if (!showLiveWallpaper && glassState.quality != LiquidGlassQuality.Fallback) {
         Modifier.liquidGlassSource(glassState)
     } else {
         Modifier
@@ -184,7 +182,7 @@ fun GlassAppBackgroundLayer(
         }
 
         if (showLiveWallpaper || showCustomImage) {
-            val resolvedScrimTarget = resolveDynamicBackgroundScrimColor(
+            val resolvedScrimColor = resolveDynamicBackgroundScrimColor(
                 baseSurfaceColor = colorScheme.surface,
                 accentColor = glassProps.effectiveAccentColor,
                 dominantImageColorArgb = if (showCustomImage) dominantImageColorArgb else null,
@@ -192,18 +190,15 @@ fun GlassAppBackgroundLayer(
                 isTiefschwarz = glassProps.isTiefschwarz,
                 scrimAlpha = scrimAlpha
             )
-            val animatedScrimColor by animateColorAsState(
-                targetValue = resolvedScrimTarget,
-                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
-                label = "background_scrim_color"
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        if (resolvedScrimColor.alpha > 0.004f) {
+                            drawRect(color = resolvedScrimColor)
+                        }
+                    }
             )
-            if (animatedScrimColor.alpha > 0.004f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(animatedScrimColor)
-                )
-            }
         } else if (!isPowerSaveMode && !isLowPerformanceMode && perfProfile.allowIdleAnimations) {
             AnimatedAccentGradientLayer(
                 primaryColor = colorScheme.primary,

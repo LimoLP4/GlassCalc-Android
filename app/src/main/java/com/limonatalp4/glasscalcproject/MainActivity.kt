@@ -4,7 +4,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.graphics.PixelFormat
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -157,11 +159,22 @@ fun GlassCalcAppRoot(
     val activity = remember(context) { context.findActivity() }
     val initialWindowBackground = remember(activity) { activity?.window?.decorView?.background }
 
-    // Sync Power Save Mode whenever the app starts or resumes (e.g. after closing Quick Settings)
-    DisposableEffect(lifecycleOwner, viewModel) {
+    val effectiveApi = if (simulatedApiEnabled) simulatedApiLevel else Build.VERSION.SDK_INT
+    val isLiveWallpaperActive = useSystemLiveWallpaper && effectiveApi >= Build.VERSION_CODES.S
+    var wasLiveWallpaperApplied by remember { mutableStateOf(false) }
+
+    // Sync Power Save Mode and wallpaper window flags whenever the app starts or resumes
+    DisposableEffect(lifecycleOwner, viewModel, activity, isLiveWallpaperActive, initialWindowBackground) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshPowerSaveMode()
+                if (activity != null && (isLiveWallpaperActive || wasLiveWallpaperApplied)) {
+                    applyWallpaperWindowState(
+                        activity = activity,
+                        showSystemWallpaper = isLiveWallpaperActive,
+                        fallbackBackground = initialWindowBackground
+                    )
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -201,27 +214,24 @@ fun GlassCalcAppRoot(
         }
     }
 
-    val effectiveApi = if (simulatedApiEnabled) simulatedApiLevel else Build.VERSION.SDK_INT
-    val isLiveWallpaperActive = useSystemLiveWallpaper && effectiveApi >= Build.VERSION_CODES.S
-    var wasLiveWallpaperApplied by remember { mutableStateOf(false) }
-
-    LaunchedEffect(activity, isLiveWallpaperActive) {
+    LaunchedEffect(activity, isLiveWallpaperActive, initialWindowBackground) {
         val targetActivity = activity ?: return@LaunchedEffect
-        val targetWindow = targetActivity.window ?: return@LaunchedEffect
         if (isLiveWallpaperActive) {
             wasLiveWallpaperApplied = true
-            targetWindow.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-            targetWindow.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                runCatching { targetActivity.setTranslucent(true) }
-            }
+            applyWallpaperWindowState(
+                activity = targetActivity,
+                showSystemWallpaper = true,
+                fallbackBackground = initialWindowBackground
+            )
         } else if (wasLiveWallpaperApplied) {
             wasLiveWallpaperApplied = false
-            targetWindow.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-            targetWindow.setBackgroundDrawable(initialWindowBackground)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                runCatching { targetActivity.setTranslucent(false) }
-            }
+            applyWallpaperWindowState(
+                activity = targetActivity,
+                showSystemWallpaper = false,
+                fallbackBackground = initialWindowBackground
+            )
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching { targetActivity.setTranslucent(false) }
         }
     }
 
@@ -250,6 +260,30 @@ fun GlassCalcAppRoot(
         CalculatorScreen(
             viewModel = viewModel,
             modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+private fun applyWallpaperWindowState(
+    activity: Activity,
+    showSystemWallpaper: Boolean,
+    fallbackBackground: Drawable?
+) {
+    val targetWindow = activity.window ?: return
+    // Never call Activity.setTranslucent(true): that keeps the previous app (e.g. TikTok)
+    // visible behind this Activity instead of isolating the system wallpaper.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        runCatching { activity.setTranslucent(false) }
+    }
+    if (showSystemWallpaper) {
+        targetWindow.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        targetWindow.setFormat(PixelFormat.TRANSLUCENT)
+        targetWindow.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+    } else {
+        targetWindow.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        targetWindow.setFormat(PixelFormat.OPAQUE)
+        targetWindow.setBackgroundDrawable(
+            fallbackBackground ?: ColorDrawable(android.graphics.Color.BLACK)
         )
     }
 }

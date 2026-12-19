@@ -374,8 +374,9 @@ fun CalculatorScreen(
         }
     }
 
-    val glassState = key(!glassProps.supportsBlur) {
-        rememberAdaptiveGlassState(forceFallback = !glassProps.supportsBlur)
+    val forceGlassFallback = !glassProps.supportsBlur || isLiveWallpaperActive
+    val glassState = key(forceGlassFallback) {
+        rememberAdaptiveGlassState(forceFallback = forceGlassFallback)
     }
 
     val rootDensity = LocalDensity.current

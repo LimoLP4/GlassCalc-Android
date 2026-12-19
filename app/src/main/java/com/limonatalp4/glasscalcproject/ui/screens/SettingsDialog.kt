@@ -1298,13 +1298,21 @@ private fun AppearanceSection(
 
             var previewLoadFailed by remember(customBackgroundUri) { mutableStateOf(false) }
             var isPreviewLoading by remember(customBackgroundUri) { mutableStateOf(false) }
-            var sliderScrim by remember(backgroundScrimAlpha) {
+            var isDraggingScrim by remember { mutableStateOf(false) }
+            var sliderScrim by remember {
                 mutableFloatStateOf(
                     backgroundScrimAlpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
                 )
             }
-            var lastHapticBucket by remember(backgroundScrimAlpha) {
+            var lastHapticBucket by remember {
                 mutableIntStateOf((backgroundScrimAlpha * 20f).roundToInt())
+            }
+            LaunchedEffect(backgroundScrimAlpha, isDraggingScrim) {
+                if (!isDraggingScrim) {
+                    val clamped = backgroundScrimAlpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
+                    sliderScrim = clamped
+                    lastHapticBucket = (clamped * 20f).roundToInt()
+                }
             }
 
             SettingsAccordionCard(
@@ -1836,6 +1844,7 @@ private fun AppearanceSection(
                             Slider(
                                 value = sliderScrim,
                                 onValueChange = { newValue ->
+                                    isDraggingScrim = true
                                     val clamped = newValue.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
                                     sliderScrim = clamped
                                     onBackgroundScrimAlphaChange(clamped)
@@ -1846,6 +1855,7 @@ private fun AppearanceSection(
                                     }
                                 },
                                 onValueChangeFinished = {
+                                    isDraggingScrim = false
                                     onBackgroundScrimAlphaChange(
                                         sliderScrim.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
                                     )

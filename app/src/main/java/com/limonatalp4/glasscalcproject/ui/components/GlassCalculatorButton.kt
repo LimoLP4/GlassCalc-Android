@@ -65,10 +65,12 @@ import com.limonatalp4.glasscalcproject.ui.util.LocalHapticIntensity
 import io.github.nadeemiqbal.liquidglass.LiquidGlassState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class ButtonType {
     NUMBER,
@@ -255,20 +257,40 @@ fun GlassCalculatorButton(
         null
     }
 
-    // Specular Highlight press sweep (strictly HIGH_END only)
+    // Specular Highlight press sweep (strictly HIGH_END only).
+    // Driven by PressInteraction.Press so quick finger-ups never cancel the sweep mid-button
+    // and leave a frozen bright sheen behind.
     val specularPressSweep = remember { Animatable(0f) }
-    LaunchedEffect(perfProfile.allowSpecularHighlights, pressedStateActive) {
+    LaunchedEffect(perfProfile.allowSpecularHighlights, interactionSource) {
         if (!perfProfile.allowSpecularHighlights) {
-            if (specularPressSweep.value != 0f) {
+            specularPressSweep.snapTo(0f)
+            return@LaunchedEffect
+        }
+        var sweepJob: Job? = null
+        try {
+            interactionSource.interactions.collect { interaction ->
+                if (interaction is PressInteraction.Press) {
+                    sweepJob?.cancel()
+                    sweepJob = launch {
+                        try {
+                            specularPressSweep.snapTo(0f)
+                            specularPressSweep.animateTo(
+                                targetValue = 1f,
+                                animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing)
+                            )
+                        } finally {
+                            withContext(NonCancellable) {
+                                specularPressSweep.snapTo(0f)
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            sweepJob?.cancel()
+            withContext(NonCancellable) {
                 specularPressSweep.snapTo(0f)
             }
-        } else if (pressedStateActive) {
-            specularPressSweep.snapTo(0f)
-            specularPressSweep.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing)
-            )
-            specularPressSweep.snapTo(0f)
         }
     }
 
