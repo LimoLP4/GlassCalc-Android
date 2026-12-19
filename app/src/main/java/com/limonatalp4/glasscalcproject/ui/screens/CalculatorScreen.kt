@@ -532,7 +532,7 @@ fun CalculatorScreen(
                             GlassSurface(
                                 modifier = Modifier
                                     .weight(1f, fill = false)
-                                    .height(36.dp)
+                                    .height(48.dp)
                                     .pressScale(sciBtnInteraction)
                                     .semantics { contentDescription = sciToggleCd }
                                     .testTag("btn_toggle_scientific"),
@@ -548,7 +548,7 @@ fun CalculatorScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxHeight()
-                                        .padding(horizontal = 12.dp),
+                                        .padding(horizontal = 14.dp, vertical = 6.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Row(
@@ -585,6 +585,7 @@ fun CalculatorScreen(
                             val historyBtnInteraction = remember { MutableInteractionSource() }
                             GlassSurface(
                                 modifier = Modifier
+                                    .height(48.dp)
                                     .pressScale(historyBtnInteraction)
                                     .testTag("history_pill"),
                                 shape = GlassDialogDefaults.UnifiedPillShape,
@@ -594,26 +595,32 @@ fun CalculatorScreen(
                                 glassState = glassState
                             ) {
                                 val view = LocalView.current
-                                IconButton(
-                                    onClick = {
-                                        focusManager.clearFocus()
-                                        keyboardController?.hide()
-                                        HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)
-                                        openedFromDrawer = false
-                                        isHistoryOpen = true
-                                    },
-                                    interactionSource = historyBtnInteraction,
+                                Box(
                                     modifier = Modifier
-                                        .size(36.dp)
-                                        .padding(4.dp)
-                                        .testTag("btn_top_history")
+                                        .fillMaxHeight()
+                                        .padding(horizontal = 6.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.History,
-                                        contentDescription = stringResource(R.string.nav_history_show),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
+                                    IconButton(
+                                        onClick = {
+                                            focusManager.clearFocus()
+                                            keyboardController?.hide()
+                                            HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)
+                                            openedFromDrawer = false
+                                            isHistoryOpen = true
+                                        },
+                                        interactionSource = historyBtnInteraction,
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .testTag("btn_top_history")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.History,
+                                            contentDescription = stringResource(R.string.nav_history_show),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
