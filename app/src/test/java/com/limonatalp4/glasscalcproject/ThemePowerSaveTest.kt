@@ -426,7 +426,7 @@ class ThemePowerSaveTest {
         val pureBlackAccent = 0xFF000000.toInt()   // luminance == 0.0
 
         val accentTypes = listOf(ButtonType.ACTION_CLEAR, ButtonType.OPERATOR, ButtonType.EQUALS)
-        val capturedScenarios = mutableListOf<Triple<List<com.limonatalp4.glasscalcproject.ui.components.ButtonVisualColors>, Color, Color>>()
+        val capturedScenarios = mutableListOf<Triple<List<com.limonatalp4.glasscalcproject.ui.components.ButtonVisualColors>, Color, Boolean>>()
 
         composeTestRule.setContent {
             val themeCases = listOf(
@@ -451,7 +451,9 @@ class ThemePowerSaveTest {
                             onTertiaryContainerColor = cs.onTertiaryContainer,
                             surfaceVariantColor = cs.surfaceVariant,
                             screenBackgroundColor = cs.background,
-                            buttonBackgroundAlpha = props.buttonBackgroundAlpha
+                            buttonBackgroundAlpha = props.buttonBackgroundAlpha,
+                            isTiefschwarz = props.isTiefschwarz,
+                            isDark = props.isDark
                         )
                     }
                     val numberColors = resolveButtonVisualColors(
@@ -465,10 +467,13 @@ class ThemePowerSaveTest {
                         onTertiaryContainerColor = cs.onTertiaryContainer,
                         surfaceVariantColor = cs.surfaceVariant,
                         screenBackgroundColor = cs.background,
-                        buttonBackgroundAlpha = props.buttonBackgroundAlpha
+                        buttonBackgroundAlpha = props.buttonBackgroundAlpha,
+                        isTiefschwarz = props.isTiefschwarz,
+                        isDark = props.isDark
                     )
                     assertEquals(cs.primary, numberColors.contentColor)
-                    capturedScenarios += Triple(results, cs.primary, cs.onPrimary)
+                    val expectedFillBase = if (props.isTiefschwarz) cs.primaryContainer else cs.primary
+                    capturedScenarios += Triple(results, expectedFillBase, props.isTiefschwarz)
                     if (theme == AppTheme.DARK_MODE && accentArgb == lightYellowAccent) {
                         GlassCalculatorButton(text = "AC", type = ButtonType.ACTION_CLEAR, onClick = {})
                         GlassCalculatorButton(text = "+", type = ButtonType.OPERATOR, onClick = {})
@@ -479,18 +484,23 @@ class ThemePowerSaveTest {
         }
         composeTestRule.waitForIdle()
 
-        capturedScenarios.forEach { (results, expectedPrimary, expectedOnPrimary) ->
+        capturedScenarios.forEach { (results, expectedFillBase, _) ->
             val first = results.first()
             results.forEach { visual ->
-                // AC, DEL, operators and '=' must share the exact same inverted accent colors
+                // AC, DEL, operators and '=' must share the exact same glassy accent colors
                 assertEquals(first, visual)
-                assertEquals(expectedOnPrimary, visual.contentColor)
-                assertEquals(expectedPrimary.copy(alpha = 0.98f), visual.topColor)
+                assertEquals(expectedFillBase.red, visual.topColor.red, 0.001f)
+                assertEquals(expectedFillBase.green, visual.topColor.green, 0.001f)
+                assertEquals(expectedFillBase.blue, visual.topColor.blue, 0.001f)
+                assertTrue(
+                    "Accent keypad buttons should balance accent boldness with glass translucency (alpha=${visual.topColor.alpha})",
+                    visual.topColor.alpha in 0.50f..0.88f
+                )
                 assertTrue(
                     ColorUtils.calculateContrast(
                         visual.contentColor.toArgb(),
                         visual.effectiveBackground.toArgb()
-                    ) >= 4.0
+                    ) >= 4.5
                 )
             }
         }

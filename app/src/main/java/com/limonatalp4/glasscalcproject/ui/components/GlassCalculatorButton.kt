@@ -98,17 +98,20 @@ internal fun resolveButtonVisualColors(
     surfaceVariantColor: Color,
     screenBackgroundColor: Color,
     buttonBackgroundAlpha: Float,
-    isTiefschwarz: Boolean = false
+    isTiefschwarz: Boolean = false,
+    isDark: Boolean = screenBackgroundColor.luminance() < 0.45f
 ): ButtonVisualColors {
-    val (bgTopColor, bgBottomColor) = if (isTiefschwarz) {
-        when (type) {
+    val accentBase = customAccentColor ?: primaryColor
+
+    val (bgTopColor, bgBottomColor) = when {
+        isTiefschwarz -> when (type) {
             ButtonType.EQUALS,
             ButtonType.ACTION_CLEAR,
             ButtonType.OPERATOR -> {
-                primaryContainerColor.copy(alpha = 0.64f) to primaryContainerColor.copy(alpha = 0.46f)
+                primaryContainerColor.copy(alpha = 0.58f) to primaryContainerColor.copy(alpha = 0.38f)
             }
             ButtonType.FUNCTION -> {
-                tertiaryContainerColor.copy(alpha = 0.34f) to tertiaryContainerColor.copy(alpha = 0.20f)
+                tertiaryContainerColor.copy(alpha = 0.32f) to tertiaryContainerColor.copy(alpha = 0.18f)
             }
             ButtonType.NUMBER -> {
                 val amoledSurface = if (surfaceVariantColor.luminance() < 0.02f) {
@@ -116,22 +119,40 @@ internal fun resolveButtonVisualColors(
                 } else {
                     surfaceVariantColor
                 }
-                amoledSurface.copy(alpha = 0.22f) to amoledSurface.copy(alpha = 0.15f)
+                val amoledGlassBase = lerp(amoledSurface, accentBase, 0.08f)
+                amoledGlassBase.copy(alpha = 0.24f) to amoledGlassBase.copy(alpha = 0.15f)
             }
         }
-    } else {
-        when (type) {
+        isDark -> when (type) {
             ButtonType.EQUALS,
             ButtonType.ACTION_CLEAR,
             ButtonType.OPERATOR -> {
-                primaryColor.copy(alpha = 0.98f) to primaryColor.copy(alpha = 0.92f)
+                primaryColor.copy(alpha = 0.84f) to primaryColor.copy(alpha = 0.72f)
             }
             ButtonType.FUNCTION -> {
-                tertiaryContainerColor.copy(alpha = 0.52f) to tertiaryContainerColor.copy(alpha = 0.34f)
+                tertiaryContainerColor.copy(alpha = 0.44f) to tertiaryContainerColor.copy(alpha = 0.28f)
             }
             ButtonType.NUMBER -> {
-                surfaceVariantColor.copy(alpha = buttonBackgroundAlpha + 0.10f) to
-                    surfaceVariantColor.copy(alpha = buttonBackgroundAlpha)
+                val darkGlassBase = lerp(surfaceVariantColor, accentBase, 0.07f)
+                val topAlpha = (buttonBackgroundAlpha + 0.08f).coerceIn(0.18f, 0.30f)
+                val bottomAlpha = (buttonBackgroundAlpha * 0.85f).coerceIn(0.09f, 0.20f)
+                darkGlassBase.copy(alpha = topAlpha) to darkGlassBase.copy(alpha = bottomAlpha)
+            }
+        }
+        else -> when (type) {
+            ButtonType.EQUALS,
+            ButtonType.ACTION_CLEAR,
+            ButtonType.OPERATOR -> {
+                primaryColor.copy(alpha = 0.88f) to primaryColor.copy(alpha = 0.78f)
+            }
+            ButtonType.FUNCTION -> {
+                tertiaryContainerColor.copy(alpha = 0.46f) to tertiaryContainerColor.copy(alpha = 0.28f)
+            }
+            ButtonType.NUMBER -> {
+                val lightGlassBase = lerp(Color.White, accentBase, 0.05f)
+                val topAlpha = (buttonBackgroundAlpha * 0.82f + 0.06f).coerceIn(0.45f, 0.64f)
+                val bottomAlpha = (buttonBackgroundAlpha * 0.56f + 0.04f).coerceIn(0.28f, 0.44f)
+                lightGlassBase.copy(alpha = topAlpha) to lightGlassBase.copy(alpha = bottomAlpha)
             }
         }
     }
@@ -139,43 +160,43 @@ internal fun resolveButtonVisualColors(
     val effectiveBackgroundColor = lerp(bgTopColor, bgBottomColor, 0.5f)
         .compositeOver(screenBackgroundColor)
 
-    val contentColor = if (isTiefschwarz) {
-        when (type) {
-            ButtonType.EQUALS,
-            ButtonType.ACTION_CLEAR,
-            ButtonType.OPERATOR -> {
+    val contentColor = when (type) {
+        ButtonType.EQUALS,
+        ButtonType.ACTION_CLEAR,
+        ButtonType.OPERATOR -> {
+            if (isTiefschwarz) {
                 calculateContrastContentColor(
                     backgroundColor = effectiveBackgroundColor,
                     lightColor = onPrimaryContainerColor,
                     darkColor = onPrimaryColor,
                     preferredOnColor = onPrimaryContainerColor
                 )
-            }
-            ButtonType.FUNCTION -> {
+            } else if (isDark) {
                 calculateContrastContentColor(
                     backgroundColor = effectiveBackgroundColor,
-                    lightColor = onTertiaryContainerColor,
+                    lightColor = onPrimaryContainerColor,
+                    darkColor = lerp(onPrimaryColor, Color.Black, 0.25f),
+                    preferredOnColor = onPrimaryColor
+                )
+            } else {
+                calculateContrastContentColor(
+                    backgroundColor = effectiveBackgroundColor,
+                    lightColor = Color.White,
                     darkColor = Color.Black,
-                    preferredOnColor = onTertiaryContainerColor
+                    preferredOnColor = onPrimaryColor
                 )
             }
-            ButtonType.NUMBER -> {
-                primaryColor
-            }
         }
-    } else {
-        when (type) {
-            ButtonType.EQUALS,
-            ButtonType.ACTION_CLEAR,
-            ButtonType.OPERATOR -> {
-                onPrimaryColor
-            }
-            ButtonType.FUNCTION -> {
-                onTertiaryContainerColor
-            }
-            ButtonType.NUMBER -> {
-                primaryColor
-            }
+        ButtonType.FUNCTION -> {
+            calculateContrastContentColor(
+                backgroundColor = effectiveBackgroundColor,
+                lightColor = if (isDark || isTiefschwarz) onTertiaryContainerColor else Color.White,
+                darkColor = if (isDark || isTiefschwarz) Color.Black else onTertiaryContainerColor,
+                preferredOnColor = onTertiaryContainerColor
+            )
+        }
+        ButtonType.NUMBER -> {
+            primaryColor
         }
     }
 
@@ -268,7 +289,8 @@ fun GlassCalculatorButton(
         colorScheme.surfaceVariant,
         colorScheme.background,
         glassProps.buttonBackgroundAlpha,
-        glassProps.isTiefschwarz
+        glassProps.isTiefschwarz,
+        glassProps.isDark
     ) {
         resolveButtonVisualColors(
             type = type,
@@ -282,7 +304,8 @@ fun GlassCalculatorButton(
             surfaceVariantColor = colorScheme.surfaceVariant,
             screenBackgroundColor = colorScheme.background,
             buttonBackgroundAlpha = glassProps.buttonBackgroundAlpha,
-            isTiefschwarz = glassProps.isTiefschwarz
+            isTiefschwarz = glassProps.isTiefschwarz,
+            isDark = glassProps.isDark
         )
     }
     val effectiveTextColor = if (isLongPressTriggered) onErrorColor else visualColors.contentColor
@@ -296,45 +319,86 @@ fun GlassCalculatorButton(
         label = "flash_color"
     )
 
-    val unifiedBorderColor = remember(
+    val buttonBorderStroke = remember(
+        isLongPressTriggered,
+        colorScheme.error,
         colorScheme.primary,
-        colorScheme.outline,
         glassProps.isDark,
         glassProps.isTiefschwarz,
-        customAccentColor
+        customAccentColor,
+        isAccentFilledButton
     ) {
-        val accent = customAccentColor ?: colorScheme.primary
-        when {
-            glassProps.isTiefschwarz -> lerp(
-                colorScheme.outline.copy(alpha = 0.22f),
-                accent.copy(alpha = 0.30f),
-                0.22f
+        if (isLongPressTriggered) {
+            BorderStroke(width = 1.dp, color = colorScheme.error)
+        } else {
+            val rawAccent = customAccentColor ?: colorScheme.primary
+            val borderAccent = if (!glassProps.isDark && rawAccent.luminance() > 0.65f) {
+                lerp(rawAccent, Color.Black, 0.25f)
+            } else {
+                rawAccent
+            }
+            val topEdgeBase = if (glassProps.isDark) Color.White else borderAccent
+            val topAlpha = if (isAccentFilledButton) {
+                when {
+                    glassProps.isTiefschwarz -> 0.36f
+                    glassProps.isDark -> 0.40f
+                    else -> 0.36f
+                }
+            } else {
+                when {
+                    glassProps.isTiefschwarz -> 0.24f
+                    glassProps.isDark -> 0.26f
+                    else -> 0.26f
+                }
+            }
+            val midAlpha = if (isAccentFilledButton) {
+                if (glassProps.isDark) 0.24f else 0.24f
+            } else {
+                if (glassProps.isDark) 0.15f else 0.18f
+            }
+            val bottomAlpha = if (isAccentFilledButton) {
+                if (glassProps.isDark) 0.14f else 0.16f
+            } else {
+                if (glassProps.isDark) 0.08f else 0.12f
+            }
+            BorderStroke(
+                width = 0.75.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        lerp(topEdgeBase, borderAccent, if (isAccentFilledButton) 0.38f else 0.45f)
+                            .copy(alpha = topAlpha),
+                        borderAccent.copy(alpha = midAlpha),
+                        borderAccent.copy(alpha = bottomAlpha)
+                    )
+                )
             )
-            glassProps.isDark -> lerp(Color.White.copy(alpha = 0.15f), accent, 0.25f)
-            else -> lerp(Color.Black.copy(alpha = 0.10f), accent, 0.20f)
         }
-    }
-    val buttonBorderStroke = remember(isLongPressTriggered, colorScheme.error, unifiedBorderColor) {
-        BorderStroke(
-            width = 1.dp,
-            color = if (isLongPressTriggered) colorScheme.error else unifiedBorderColor
-        )
     }
 
     val bgBrush = remember(visualColors.topColor, visualColors.bottomColor) {
         Brush.verticalGradient(listOf(visualColors.topColor, visualColors.bottomColor))
     }
-    val highlightBrush = remember(colorScheme.onSurface, glassProps.isDark, glassProps.isTiefschwarz) {
-        Brush.verticalGradient(
+    val highlightBrush = remember(
+        glassProps.isDark,
+        glassProps.isTiefschwarz,
+        isAccentFilledButton,
+        activeAccentColor
+    ) {
+        val topAlpha = when {
+            glassProps.isTiefschwarz -> if (isAccentFilledButton) 0.05f else 0.035f
+            glassProps.isDark -> if (isAccentFilledButton) 0.09f else 0.06f
+            else -> if (isAccentFilledButton) 0.20f else 0.16f
+        }
+        val bottomAlpha = when {
+            glassProps.isTiefschwarz -> 0.015f
+            glassProps.isDark -> 0.025f
+            else -> 0.06f
+        }
+        Brush.linearGradient(
             colors = listOf(
-                colorScheme.onSurface.copy(
-                    alpha = when {
-                        glassProps.isTiefschwarz -> 0.03f
-                        glassProps.isDark -> 0.08f
-                        else -> 0.14f
-                    }
-                ),
-                Color.Transparent
+                Color.White.copy(alpha = topAlpha),
+                Color.Transparent,
+                lerp(Color.White, activeAccentColor, 0.35f).copy(alpha = bottomAlpha)
             )
         )
     }
@@ -515,9 +579,9 @@ fun GlassCalculatorButton(
                     y = h * (0.28f + tilt.y * 0.38f)
                 )
                 val tiltStrength = when {
-                    isTiefschwarz -> 0.06f
-                    isDark -> 0.14f
-                    else -> 0.24f
+                    isTiefschwarz -> 0.05f
+                    isDark -> 0.09f
+                    else -> 0.16f
                 }
                 drawRect(
                     brush = Brush.radialGradient(
