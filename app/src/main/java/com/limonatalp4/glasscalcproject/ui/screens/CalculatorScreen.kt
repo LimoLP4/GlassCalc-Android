@@ -1001,28 +1001,36 @@ fun CalculatorScreen(
                                         }
                                     }
 
-                                    // 3: Snug version pill aligned with GlassCalc pill's left edge
+                                    // 3: Compact version pill aligned left & right to the exact GlassCalc pill width
+                                    val versionTagText = stringResource(R.string.app_version_tag, BuildConfig.VERSION_NAME)
+                                    var versionFontSize by remember(versionTagText) { mutableStateOf(8.5.sp) }
                                     Surface(
                                         shape = GlassDialogDefaults.UnifiedPillShape,
                                         color = headerPillBg,
                                         border = headerPillBorder,
-                                        modifier = Modifier.wrapContentWidth()
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .padding(horizontal = 14.dp, vertical = 4.dp),
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 8.dp, vertical = 3.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
-                                                text = stringResource(R.string.app_version_tag, BuildConfig.VERSION_NAME),
-                                                fontSize = 10.5.sp,
-                                                fontFamily = FontFamily.Monospace,
+                                                text = versionTagText,
+                                                fontSize = versionFontSize,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = activeAccent,
+                                                letterSpacing = (-0.1).sp,
                                                 textAlign = TextAlign.Center,
                                                 maxLines = 1,
                                                 softWrap = false,
-                                                overflow = TextOverflow.Ellipsis
+                                                overflow = TextOverflow.Ellipsis,
+                                                onTextLayout = { layoutResult ->
+                                                    if (layoutResult.hasVisualOverflow && versionFontSize.value > 6.5f) {
+                                                        versionFontSize = (versionFontSize.value - 0.5f).sp
+                                                    }
+                                                }
                                             )
                                         }
                                     }
@@ -1043,8 +1051,12 @@ fun CalculatorScreen(
 
                                 val titleX = badgePlaceable.width + minTitleGapPx
 
-                                val availableForVersion = (width - titleX).coerceAtLeast(0)
-                                val versionPlaceable = measurables[3].measure(loose.copy(maxWidth = availableForVersion))
+                                val versionPlaceable = measurables[3].measure(
+                                    loose.copy(
+                                        minWidth = titlePlaceable.width,
+                                        maxWidth = titlePlaceable.width
+                                    )
+                                )
 
                                 val rowHeight = maxOf(titlePlaceable.height, closePlaceable.height)
                                 val titleY = (rowHeight - titlePlaceable.height) / 2
