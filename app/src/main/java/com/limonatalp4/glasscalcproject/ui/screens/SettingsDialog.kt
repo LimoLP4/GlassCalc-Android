@@ -109,8 +109,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
@@ -194,6 +192,7 @@ import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
 import com.limonatalp4.glasscalcproject.ui.components.GlassPillOptionContainer
 import com.limonatalp4.glasscalcproject.ui.components.GlassPillTabItem
 import com.limonatalp4.glasscalcproject.ui.components.GlassPrimaryActionPillButton
+import com.limonatalp4.glasscalcproject.ui.components.GlassSettingsSwitch
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
 import com.limonatalp4.glasscalcproject.ui.components.SettingsDevCard
 import com.limonatalp4.glasscalcproject.ui.components.SettingsInfoCard
@@ -1568,7 +1567,7 @@ private fun AppearanceSection(
                                     }
                                 )
                             }
-                            Switch(
+                            GlassSettingsSwitch(
                                 checked = isLiveWallpaperActive,
                                 onCheckedChange = if (canUseLiveWallpaper) {
                                     { checked ->
@@ -1579,16 +1578,7 @@ private fun AppearanceSection(
                                     null
                                 },
                                 enabled = canUseLiveWallpaper,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = colorScheme.onPrimary,
-                                    checkedTrackColor = colorScheme.primary,
-                                    uncheckedThumbColor = colorScheme.outline,
-                                    uncheckedTrackColor = colorScheme.surfaceVariant,
-                                    disabledCheckedThumbColor = colorScheme.onSurface.copy(alpha = 0.38f),
-                                    disabledCheckedTrackColor = colorScheme.surfaceVariant.copy(alpha = 0.38f),
-                                    disabledUncheckedThumbColor = colorScheme.outline.copy(alpha = 0.38f),
-                                    disabledUncheckedTrackColor = colorScheme.surfaceVariant.copy(alpha = 0.24f)
-                                ),
+                                glassProps = glassProps,
                                 modifier = Modifier.testTag("switch_system_live_wallpaper")
                             )
                         }
@@ -1669,18 +1659,13 @@ private fun AppearanceSection(
                                     )
                                 }
                             }
-                            Switch(
+                            GlassSettingsSwitch(
                                 checked = autoWallpaperAccentEnabled,
                                 onCheckedChange = { checked ->
                                     triggerHaptic()
                                     onToggleAutoWallpaperAccent(checked)
                                 },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = colorScheme.onPrimary,
-                                    checkedTrackColor = colorScheme.primary,
-                                    uncheckedThumbColor = colorScheme.outline,
-                                    uncheckedTrackColor = colorScheme.surfaceVariant
-                                ),
+                                glassProps = glassProps,
                                 modifier = Modifier.testTag("switch_auto_wallpaper_accent")
                             )
                         }
@@ -3036,18 +3021,13 @@ private fun DeveloperOptionsSection(
                                             fontWeight = FontWeight.Medium,
                                             color = MaterialTheme.colorScheme.primary
                                         )
-                                        Switch(
+                                        GlassSettingsSwitch(
                                             checked = simulatedApiEnabled,
                                             onCheckedChange = { checked ->
                                                 triggerHaptic()
                                                 onSetSimulatedApi(checked, currentSliderApi.toInt())
                                             },
-                                            colors = SwitchDefaults.colors(
-                                                checkedThumbColor = colorScheme.onPrimary,
-                                                checkedTrackColor = colorScheme.primary,
-                                                uncheckedThumbColor = colorScheme.outline,
-                                                uncheckedTrackColor = colorScheme.surfaceVariant
-                                            ),
+                                            glassProps = glassProps,
                                             modifier = Modifier.testTag("switch_simulate_api")
                                         )
                                     }
@@ -3249,18 +3229,13 @@ private fun DeveloperOptionsSection(
                                                 .weight(1f)
                                                 .padding(end = 12.dp)
                                         )
-                                        Switch(
+                                        GlassSettingsSwitch(
                                             checked = performanceProfile.isManualOverride,
                                             onCheckedChange = { checked ->
                                                 triggerHaptic()
                                                 onSetPerformanceProfile(checked, performanceProfile.manualTier)
                                             },
-                                            colors = SwitchDefaults.colors(
-                                                checkedThumbColor = colorScheme.onPrimary,
-                                                checkedTrackColor = colorScheme.primary,
-                                                uncheckedThumbColor = colorScheme.outline,
-                                                uncheckedTrackColor = colorScheme.surfaceVariant
-                                            ),
+                                            glassProps = glassProps,
                                             modifier = Modifier.testTag("switch_performance_override")
                                         )
                                     }
@@ -3380,7 +3355,7 @@ private fun DeveloperOptionsSection(
                                                 color = hapticTextColor
                                             )
                                         }
-                                        Switch(
+                                        GlassSettingsSwitch(
                                             checked = if (isHapticUsable) hapticFeedbackEnabled else false,
                                             onCheckedChange = if (isHapticUsable) {
                                                 { enabled ->
@@ -3396,16 +3371,7 @@ private fun DeveloperOptionsSection(
                                                 }
                                             } else null,
                                             enabled = isHapticUsable,
-                                            colors = SwitchDefaults.colors(
-                                                checkedThumbColor = colorScheme.onPrimary,
-                                                checkedTrackColor = colorScheme.primary,
-                                                uncheckedThumbColor = colorScheme.outline,
-                                                uncheckedTrackColor = colorScheme.surfaceVariant,
-                                                disabledCheckedThumbColor = colorScheme.onSurface.copy(alpha = 0.38f),
-                                                disabledCheckedTrackColor = colorScheme.surfaceVariant.copy(alpha = 0.38f),
-                                                disabledUncheckedThumbColor = colorScheme.outline.copy(alpha = 0.38f),
-                                                disabledUncheckedTrackColor = colorScheme.surfaceVariant.copy(alpha = 0.24f)
-                                            ),
+                                            glassProps = glassProps,
                                             modifier = Modifier.testTag("switch_haptic_feedback")
                                         )
                                     }
@@ -3554,7 +3520,7 @@ private fun DeveloperOptionsSection(
                                                 color = colorScheme.primary
                                             )
                                         }
-                                        Switch(
+                                        GlassSettingsSwitch(
                                             checked = currencySyncEnabled,
                                             onCheckedChange = { enabled ->
                                                 HapticUtil.performAppHaptic(
@@ -3565,12 +3531,7 @@ private fun DeveloperOptionsSection(
                                                 )
                                                 onToggleCurrencySync(enabled)
                                             },
-                                            colors = SwitchDefaults.colors(
-                                                checkedThumbColor = colorScheme.onPrimary,
-                                                checkedTrackColor = colorScheme.primary,
-                                                uncheckedThumbColor = colorScheme.outline,
-                                                uncheckedTrackColor = colorScheme.surfaceVariant
-                                            ),
+                                            glassProps = glassProps,
                                             modifier = Modifier.testTag("switch_currency_sync")
                                         )
                                     }
@@ -3712,12 +3673,13 @@ private fun DeveloperOptionsSection(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    Switch(
+                                    GlassSettingsSwitch(
                                         checked = autoResultEnabled,
                                         onCheckedChange = {
                                             triggerHaptic()
                                             onToggleAutoResult(it)
                                         },
+                                        glassProps = glassProps,
                                         modifier = Modifier.testTag("switch_auto_result")
                                     )
                                 }
@@ -3756,12 +3718,13 @@ private fun DeveloperOptionsSection(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    Switch(
+                                    GlassSettingsSwitch(
                                         checked = copyOnEqualsEnabled,
                                         onCheckedChange = {
                                             triggerHaptic()
                                             onToggleCopyOnEquals(it)
                                         },
+                                        glassProps = glassProps,
                                         modifier = Modifier.testTag("switch_copy_on_equals")
                                     )
                                 }

@@ -27,11 +27,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -665,6 +668,161 @@ fun GlassPrimaryActionPillButton(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Einheitlicher Liquid-Glass-Schalter für alle Einstellungen:
+ * - Im aktivierten Zustand kräftige Akzentfarbe mit klarem Daumenkontrast
+ * - Im deaktivierten/ausgeschalteten Zustand halbtransparentes, leicht akzentgetöntes Glas
+ *   mit feinem 0.75.dp-Verlaufsrand und Perlen-Thumb statt klobigem Standard-Graurahmen.
+ */
+@Composable
+fun GlassSettingsSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    glassProps: GlassThemeProperties = LocalGlassProperties.current
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val isInteractive = enabled && onCheckedChange != null
+    val interactionSource = remember { MutableInteractionSource() }
+    val rawAccent = glassProps.effectiveAccentColor
+    val borderAccent = GlassDialogDefaults.borderAccentColor(glassProps)
+    val accentTintBase = if (glassProps.isDark && rawAccent.luminance() < 0.05f) {
+        colorScheme.primary
+    } else {
+        rawAccent
+    }
+
+    val targetTrackColor = when {
+        !enabled && checked -> colorScheme.primary.copy(alpha = 0.28f)
+        !enabled -> accentTintBase.copy(alpha = 0.05f)
+        checked -> colorScheme.primary.copy(alpha = if (glassProps.isTiefschwarz) 0.74f else 0.88f)
+        glassProps.isTiefschwarz -> accentTintBase.copy(alpha = 0.10f)
+        glassProps.isDark -> lerp(colorScheme.surfaceVariant, accentTintBase, 0.24f).copy(alpha = 0.30f)
+        else -> lerp(Color.White, accentTintBase, 0.10f).copy(alpha = 0.56f)
+    }
+    val trackColor by animateColorAsState(
+        targetValue = targetTrackColor,
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        label = "glass_switch_track"
+    )
+
+    val targetThumbColor = when {
+        !enabled && checked -> colorScheme.onPrimary.copy(alpha = 0.45f)
+        !enabled -> colorScheme.primary.copy(alpha = 0.30f)
+        checked -> colorScheme.onPrimary
+        glassProps.isDark -> lerp(colorScheme.primary, Color.White, 0.24f).copy(alpha = 0.80f)
+        else -> colorScheme.primary.copy(alpha = 0.72f)
+    }
+    val thumbColor by animateColorAsState(
+        targetValue = targetThumbColor,
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        label = "glass_switch_thumb"
+    )
+
+    val borderTopColor by animateColorAsState(
+        targetValue = when {
+            !enabled -> borderAccent.copy(alpha = 0.14f)
+            checked -> lerp(Color.White, borderAccent, 0.35f).copy(alpha = 0.44f)
+            glassProps.isDark -> lerp(Color.White, borderAccent, 0.45f).copy(alpha = 0.30f)
+            else -> borderAccent.copy(alpha = 0.28f)
+        },
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        label = "glass_switch_border_top"
+    )
+    val borderBottomColor by animateColorAsState(
+        targetValue = when {
+            !enabled -> borderAccent.copy(alpha = 0.08f)
+            checked -> borderAccent.copy(alpha = 0.24f)
+            else -> borderAccent.copy(alpha = 0.15f)
+        },
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        label = "glass_switch_border_bottom"
+    )
+
+    val thumbSize by animateDpAsState(
+        targetValue = if (checked) 24.dp else 18.dp,
+        animationSpec = spring(
+            dampingRatio = 0.65f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "glass_switch_thumb_size"
+    )
+    val thumbOffsetX by animateDpAsState(
+        targetValue = if (checked) 24.dp else 7.dp,
+        animationSpec = spring(
+            dampingRatio = 0.65f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "glass_switch_thumb_offset"
+    )
+
+    val trackSheenBrush = remember(glassProps.isDark, glassProps.isTiefschwarz, checked, enabled) {
+        val topAlpha = when {
+            !enabled || glassProps.isTiefschwarz -> 0f
+            checked -> if (glassProps.isDark) 0.12f else 0.22f
+            glassProps.isDark -> 0.06f
+            else -> 0.24f
+        }
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = topAlpha),
+                Color.Transparent
+            )
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(CircleShape)
+            .toggleable(
+                value = checked,
+                enabled = isInteractive,
+                role = Role.Switch,
+                interactionSource = interactionSource,
+                indication = null,
+                onValueChange = { next -> onCheckedChange?.invoke(next) }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .width(52.dp)
+                .height(32.dp)
+                .clip(CircleShape)
+                .background(trackColor)
+                .background(trackSheenBrush)
+                .border(
+                    width = 0.75.dp,
+                    brush = Brush.verticalGradient(listOf(borderTopColor, borderBottomColor)),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(thumbOffsetX.roundToPx(), 0) }
+                    .size(thumbSize)
+                    .clip(CircleShape)
+                    .background(thumbColor)
+                    .border(
+                        width = 0.5.dp,
+                        color = Color.White.copy(
+                            alpha = when {
+                                !enabled -> 0.12f
+                                checked -> 0.36f
+                                glassProps.isDark -> 0.28f
+                                else -> 0.42f
+                            }
+                        ),
+                        shape = CircleShape
+                    )
+            )
         }
     }
 }
