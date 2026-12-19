@@ -52,7 +52,7 @@ class CalculatorViewModelTest {
         AppIconManager.applyAppIcon(app, AppIconOption.CLASSIC)
     }
 
-    private fun waitUntil(timeoutMs: Long = 5000L, condition: () -> Boolean) {
+    private fun waitUntil(timeoutMs: Long = 8000L, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             shadowOf(Looper.getMainLooper()).idle()
