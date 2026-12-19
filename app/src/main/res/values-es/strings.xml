@@ -273,6 +273,7 @@
     <string name="title_settings">Ajustes</string>
     <string name="title_appearance">Diseño</string>
     <string name="title_units">Unidades</string>
+    <string name="title_help">Ayuda</string>
     <string name="title_dev_options">Desarrollador</string>
     <string name="title_info">Info</string>
     <string name="tab_language">Idioma</string>
@@ -328,6 +329,31 @@
     <string name="units_systems_detail">• Métrico ↔ EE. UU./Imperial (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• Temperatura (°C, °F, K)\n• Volumen (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• Datos (B, KB, MB, GB, TB)\n• Tiempo (ms, s, min, h, d)\n• Tensión (mV, V, kV)\n• Corriente (µA, mA, A)\n• Potencia (mW, W, kW, MW)\n• Carga (mAh, Ah)\n• Ángulo (°, rad, gon)\n• Velocidad (m/s, km/h, mph, kn)\n• Resistencia (Ω, kΩ, MΩ)\n• Frecuencia (Hz, kHz, MHz, GHz)\n• Tasa de datos (bps, kbps, Mbps, Gbps)\n• Energía (J, kJ, cal, kcal, Wh, kWh)\n• Presión (Pa, bar, psi, atm)</string>
     <string name="converter_info_button_desc">Mostrar sistemas de conversión compatibles</string>
     <string name="converter_info_dialog_title">Sistemas de conversión compatibles</string>
+
+    <!-- Settings: Math Help Tab -->
+    <string name="help_math_examples_label">Ejemplos de fórmulas:</string>
+    <string name="help_math_note_deg_rad">Nota: El modo angular (DEG / RAD) se puede cambiar en cualquier momento directamente en la parte superior de la pantalla.</string>
+    <string name="help_accordion_arithmetic_title">Aritmética básica y Álgebra</string>
+    <string name="help_accordion_arithmetic_desc">Operaciones básicas (+, -, ×, ÷), porcentaje (%), cambio de signo (±), potencias (x^y), raíz cuadrada (√), raíz n-ésima (ⁿ√), factorial (!) y valor absoluto (abs). Los paréntesis () definen el orden de cálculo.</string>
+    <string name="help_accordion_arithmetic_examples">2 + 3 × 4 = 14 • (2 + 3) × 4 = 20 • 2^8 = 256 • √144 = 12 • 5! = 120 • abs(-42) = 42</string>
+    <string name="help_accordion_trig_title">Trigonometría y Funciones hiperbólicas</string>
+    <string name="help_accordion_trig_desc">Funciones trigonométricas (sin, cos, tan), inversas (asin, acos, atan) e hiperbólicas (sinh, cosh, tanh, asinh, acosh, atanh). El modo angular (DEG para grados 360° / RAD para radianes 2π) se cambia directamente en la pantalla de cálculo.</string>
+    <string name="help_accordion_trig_examples">sin(30) = 0.5 [DEG] • cos(pi) = -1 [RAD] • tan(45) = 1 [DEG] • asin(0.5) = 30° • sinh(1) ≈ 1.1752</string>
+    <string name="help_accordion_log_title">Logaritmos y Exponenciales</string>
+    <string name="help_accordion_log_desc">Logaritmo natural (ln base e ≈ 2,718), logaritmo decimal (log10), logaritmo binario (log2), función exponencial (exp(x) = e^x) y notación científica (ej. 1.2e5 = 120.000).</string>
+    <string name="help_accordion_log_examples">ln(e) = 1 • log10(1000) = 3 • log2(256) = 8 • exp(2) = e^2 ≈ 7.389 • 2.5e4 = 25000</string>
+    <string name="help_accordion_calculus_title">Cálculo: Derivadas e Integrales</string>
+    <string name="help_accordion_calculus_desc">Integración numérica mediante la regla de Simpson: ∫(f(x); límiteInferior; límiteSuperior). Derivada numérica en x0: der(f(x); x0). Funciones de redondeo: floor(x) (hacia abajo), ceil(x) (hacia arriba) y round(x) (más cercano).</string>
+    <string name="help_accordion_calculus_examples">∫(x^2; 0; 3) = 9 • ∫(sin(x); 0; pi) = 2 • der(x^3; 2) = 12 • floor(3.7) = 3 • ceil(3.2) = 4 • round(2.5) = 3</string>
+    <string name="help_accordion_constants_title">Constantes matemáticas y físicas</string>
+    <string name="help_accordion_constants_desc">GlassCalc admite constantes fundamentales directamente en fórmulas: pi (π ≈ 3,14159), e (número de Euler ≈ 2,71828) y phi (proporción áurea ≈ 1,61803). Abra el menú \'Constantes\' para insertar más de 20 constantes físicas (c, h, G, etc.) con un toque.</string>
+    <string name="help_accordion_constants_examples">2 × pi × 5 ≈ 31.4159 • e^2 ≈ 7.389 • phi = (1 + √5) / 2 ≈ 1.618 • c = 299,792,458 m/s • G ≈ 6.674e-11</string>
+    <string name="help_accordion_graph_title">Gráfica de funciones y Trazador 2D</string>
+    <string name="help_accordion_graph_desc">Visualice cualquier función matemática f(x) en un plano cartesiano interactivo. Admite gestos táctiles (pellizcar para zoom en ejes, deslizar para desplazar), trazado de puntos en la curva, máximos/mínimos, raíces y plantillas rápidas.</string>
+    <string name="help_accordion_graph_examples">f(x) = sin(x) • f(x) = x^2 - 4 • f(x) = 1 / x • f(x) = exp(-x^2) [Gauss] • f(x) = ln(x)</string>
+    <string name="help_accordion_converter_title">Conversión de unidades y divisas</string>
+    <string name="help_accordion_converter_desc">Conversor completo en el menú principal con 9 categorías físicas: longitud, masa, temperatura, área, volumen, velocidad, tiempo, almacenamiento y presión/energía. Incluye más de 30 divisas con tipos de cambio oficiales del BCE (Frankfurter API) y modo offline.</string>
+    <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
 
     <!-- Settings: Developer Tab -->
     <string name="dev_accordion_system_api">Sistema y API</string>

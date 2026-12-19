@@ -273,6 +273,7 @@
     <string name="title_settings">Einstellungen</string>
     <string name="title_appearance">Design</string>
     <string name="title_units">Einheiten</string>
+    <string name="title_help">Hilfe</string>
     <string name="title_dev_options">Entwickler</string>
     <string name="title_info">Infos</string>
     <string name="tab_language">Sprache</string>
@@ -351,6 +352,31 @@
     <string name="units_systems_detail">• Metrisch ↔ US/Imperial (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• Temperatur (°C, °F, K)\n• Volumen (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• Datenmengen (B, KB, MB, GB, TB)\n• Zeit (ms, s, min, h, d)\n• Spannung (mV, V, kV)\n• Stromstärke (µA, mA, A)\n• Leistung (mW, W, kW, MW)\n• Ladung (mAh, Ah)\n• Winkel (°, rad, gon)\n• Geschwindigkeit (m/s, km/h, mph, kn)\n• Widerstand (Ω, kΩ, MΩ)\n• Frequenz (Hz, kHz, MHz, GHz)\n• Datenrate (bps, kbps, Mbps, Gbps)\n• Energie (J, kJ, cal, kcal, Wh, kWh)\n• Druck (Pa, bar, psi, atm)</string>
     <string name="converter_info_button_desc">Unterstützte Umrechnungssysteme anzeigen</string>
     <string name="converter_info_dialog_title">Unterstützte Umrechnungssysteme</string>
+
+    <!-- Settings: Math Help Tab -->
+    <string name="help_math_examples_label">Formelbeispiele:</string>
+    <string name="help_math_note_deg_rad">Hinweis: Der Winkelmodus (DEG / RAD) kann jederzeit direkt oben im Rechendisplay umgeschaltet werden.</string>
+    <string name="help_accordion_arithmetic_title">Grundrechenarten &amp; Algebra</string>
+    <string name="help_accordion_arithmetic_desc">Grundoperationen (+, -, ×, ÷), Prozentrechnung (%), Vorzeichenwechsel (±), Potenzen (x^y), Quadratwurzel (√), n-te Wurzel (ⁿ√), Fakultät (!) und Betrag (abs). Klammern () bestimmen die Rechenreihenfolge.</string>
+    <string name="help_accordion_arithmetic_examples">2 + 3 × 4 = 14 • (2 + 3) × 4 = 20 • 2^8 = 256 • √144 = 12 • 5! = 120 • abs(-42) = 42</string>
+    <string name="help_accordion_trig_title">Trigonometrie &amp; Hyperbelfunktionen</string>
+    <string name="help_accordion_trig_desc">Winkelfunktionen (sin, cos, tan), Umkehrfunktionen (asin, acos, atan) sowie Hyperbelfunktionen (sinh, cosh, tanh, asinh, acosh, atanh). Das Winkelmaß (DEG für Grad, 360° / RAD für Bogenmaß, 2π) kann direkt im Rechendisplay umgeschaltet werden.</string>
+    <string name="help_accordion_trig_examples">sin(30) = 0.5 [DEG] • cos(pi) = -1 [RAD] • tan(45) = 1 [DEG] • asin(0.5) = 30° • sinh(1) ≈ 1.1752</string>
+    <string name="help_accordion_log_title">Logarithmen &amp; Exponentialfunktionen</string>
+    <string name="help_accordion_log_desc">Natürlicher Logarithmus (ln zur Basis e ≈ 2,718), dekadischer Zehnerlogarithmus (log10), binärer Logarithmus (log2), Exponentialfunktion (exp(x) = e^x) und wissenschaftliche Zehnerpotenz-Notation (z. B. 1.2e5 = 120.000).</string>
+    <string name="help_accordion_log_examples">ln(e) = 1 • log10(1000) = 3 • log2(256) = 8 • exp(2) = e^2 ≈ 7.389 • 2.5e4 = 25000</string>
+    <string name="help_accordion_calculus_title">Analysis: Ableitungen &amp; Integrale</string>
+    <string name="help_accordion_calculus_desc">Numerische Integration via Simpson-Verfahren: ∫(f(x); untereGrenze; obereGrenze). Numerische Ableitung an Stelle x0: der(f(x); x0). Zudem Rundungsfunktionen: floor(x) (Abrunden), ceil(x) (Aufrunden) und round(x) (Kaufmännisch).</string>
+    <string name="help_accordion_calculus_examples">∫(x^2; 0; 3) = 9 • ∫(sin(x); 0; pi) = 2 • der(x^3; 2) = 12 • floor(3.7) = 3 • ceil(3.2) = 4 • round(2.5) = 3</string>
+    <string name="help_accordion_constants_title">Mathematische &amp; Physikalische Konstanten</string>
+    <string name="help_accordion_constants_desc">GlassCalc unterstützt fundamentale Konstanten direkt in Formeln: pi (π ≈ 3,14159), e (Eulersche Zahl ≈ 2,71828) und phi (Goldener Schnitt ≈ 1,61803). Über das Seitenmenü \'Konstanten\' können über 20 physikalische Naturkonstanten (Lichtgeschwindigkeit c, Planck h, Gravitation G u.v.m.) eingefügt werden.</string>
+    <string name="help_accordion_constants_examples">2 × pi × 5 ≈ 31.4159 • e^2 ≈ 7.389 • phi = (1 + √5) / 2 ≈ 1.618 • c = 299,792,458 m/s • G ≈ 6.674e-11</string>
+    <string name="help_accordion_graph_title">Funktionsgraph &amp; 2D-Plotter</string>
+    <string name="help_accordion_graph_desc">Visualisiere mathematische Funktionen f(x) im Koordinatensystem. Unterstützt Touch-Gesten (Zwei-Finger-Pinch zum Zoomen der Achsen, Verschieben per Wischen), Punkt-Tracing entlang des Funktionsverlaufs, Nullstellen, Minima/Maxima und Vorlagen.</string>
+    <string name="help_accordion_graph_examples">f(x) = sin(x) • f(x) = x^2 - 4 • f(x) = 1 / x • f(x) = exp(-x^2) [Gauß-Glocke] • f(x) = ln(x)</string>
+    <string name="help_accordion_converter_title">Einheiten- &amp; Währungsumrechnung</string>
+    <string name="help_accordion_converter_desc">Umfassender Umrechner im Seitenmenü für 9 physikalische Kategorien (Länge, Masse, Temperatur, Fläche, Volumen, Geschwindigkeit, Zeit, Daten, Druck/Energie) sowie über 30 Weltwährungen mit Live-Kursen (Frankfurter API) und Offline-Cache.</string>
+    <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
 
     <!-- Settings: Developer Tab -->
     <string name="dev_accordion_system_api">System &amp; API</string>

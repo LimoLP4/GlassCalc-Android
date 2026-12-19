@@ -70,7 +70,7 @@ import com.limonatalp4.glasscalcproject.data.model.DisplayFont
 import com.limonatalp4.glasscalcproject.data.model.Language
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 
-enum class SettingsUnitCard { DEG, RAD }
+enum class SettingsHelpCard { ARITHMETIC, TRIG, LOG, CALCULUS, CONSTANTS, GRAPH, CONVERTER }
 
 enum class SettingsDevCard { SCREEN, API, PERFORMANCE, HAPTIC, CURRENCY_UPDATES, AUTO_RESULT, COPY_ON_EQUALS, LIFECYCLE, CLEAR_CACHE, RESET_STORAGE }
 
@@ -85,8 +85,13 @@ data class SettingsSearchVisibility(
     val showFontCard: Boolean = true,
     val showBackgroundImageCard: Boolean = true,
     val showQsTileCard: Boolean = true,
-    val showDegCard: Boolean,
-    val showRadCard: Boolean,
+    val showHelpArithmeticCard: Boolean,
+    val showHelpTrigCard: Boolean,
+    val showHelpLogCard: Boolean,
+    val showHelpCalculusCard: Boolean,
+    val showHelpConstantsCard: Boolean,
+    val showHelpGraphCard: Boolean,
+    val showHelpConverterCard: Boolean,
     val showDevScreenCard: Boolean,
     val showDevApiCard: Boolean,
     val showDevPerformanceCard: Boolean = true,
@@ -103,7 +108,7 @@ data class SettingsSearchVisibility(
     val showInfoOssCard: Boolean,
     val showInfoApacheCard: Boolean,
     val matchingLanguages: List<Language>,
-    val orderedUnitCards: List<SettingsUnitCard> = SettingsUnitCard.entries,
+    val orderedHelpCards: List<SettingsHelpCard> = SettingsHelpCard.entries,
     val orderedDevCards: List<SettingsDevCard> = SettingsDevCard.entries,
     val orderedInfoCards: List<SettingsInfoCard> = SettingsInfoCard.entries,
     val bestTabIndex: Int? = null
@@ -117,8 +122,8 @@ data class SettingsSearchVisibility(
             showBackgroundImageCard ||
             showQsTileCard
 
-    val hasAnyUnitsMatch: Boolean
-        get() = showDegCard || showRadCard
+    val hasAnyHelpMatch: Boolean
+        get() = showHelpArithmeticCard || showHelpTrigCard || showHelpLogCard || showHelpCalculusCard || showHelpConstantsCard || showHelpGraphCard || showHelpConverterCard
 
     val hasAnyDeveloperMatch: Boolean
         get() = showDevScreenCard ||
@@ -144,7 +149,7 @@ data class SettingsSearchVisibility(
 
     val hasAnyMatch: Boolean
         get() = hasAnyAppearanceMatch ||
-            hasAnyUnitsMatch ||
+            hasAnyHelpMatch ||
             hasAnyDeveloperMatch ||
             hasAnyInfoMatch ||
             hasAnyLanguageMatch
@@ -196,8 +201,13 @@ fun rememberSettingsSearchVisibility(
             showFontCard = true,
             showBackgroundImageCard = true,
             showQsTileCard = true,
-            showDegCard = true,
-            showRadCard = true,
+            showHelpArithmeticCard = true,
+            showHelpTrigCard = true,
+            showHelpLogCard = true,
+            showHelpCalculusCard = true,
+            showHelpConstantsCard = true,
+            showHelpGraphCard = true,
+            showHelpConverterCard = true,
             showDevScreenCard = true,
             showDevApiCard = true,
             showDevPerformanceCard = true,
@@ -214,7 +224,7 @@ fun rememberSettingsSearchVisibility(
             showInfoOssCard = true,
             showInfoApacheCard = true,
             matchingLanguages = Language.entries,
-            orderedUnitCards = SettingsUnitCard.entries,
+            orderedHelpCards = SettingsHelpCard.entries,
             orderedDevCards = SettingsDevCard.entries,
             orderedInfoCards = SettingsInfoCard.entries,
             bestTabIndex = null
@@ -397,39 +407,98 @@ fun rememberSettingsSearchVisibility(
         qsTileScore
     ).minOfOrNull { it }
 
-    val unitsTabTitle = stringResource(R.string.title_units)
-    val unitsHeading = stringResource(R.string.units_angle_heading)
-    val angleModeAccordionTitle = stringResource(R.string.angle_mode_accordion_title)
-    val unitsKeywords = stringResource(R.string.settings_keywords_units)
+    val helpTabTitle = stringResource(R.string.title_help)
+    val mathExamplesLabel = stringResource(R.string.help_math_examples_label)
 
-    val degScore = scoreSettingsEntry(
+    val arithmeticScore = scoreSettingsEntry(
         tokens = tokens,
-        primaryNames = listOf(stringResource(R.string.angle_deg_label)),
+        primaryNames = listOf(stringResource(R.string.help_accordion_arithmetic_title)),
         secondaryTexts = listOf(
-            stringResource(R.string.angle_deg_desc),
-            angleModeAccordionTitle,
-            unitsHeading,
-            unitsTabTitle
+            stringResource(R.string.help_accordion_arithmetic_desc),
+            stringResource(R.string.help_accordion_arithmetic_examples),
+            mathExamplesLabel,
+            helpTabTitle
         ),
-        keywordStrings = listOf(stringResource(R.string.settings_keywords_angle_deg), unitsKeywords)
+        keywordStrings = listOf("arithmetic,algebra,rechnen,grundrechenarten,plus,minus,mal,geteilt,prozent,wurzel,potenz,abs")
     )
-    val radScore = scoreSettingsEntry(
+    val trigScore = scoreSettingsEntry(
         tokens = tokens,
-        primaryNames = listOf(stringResource(R.string.angle_rad_label)),
+        primaryNames = listOf(stringResource(R.string.help_accordion_trig_title)),
         secondaryTexts = listOf(
-            stringResource(R.string.angle_rad_desc),
-            angleModeAccordionTitle,
-            unitsHeading,
-            unitsTabTitle
+            stringResource(R.string.help_accordion_trig_desc),
+            stringResource(R.string.help_accordion_trig_examples),
+            mathExamplesLabel,
+            helpTabTitle
         ),
-        keywordStrings = listOf(stringResource(R.string.settings_keywords_angle_rad), unitsKeywords)
+        keywordStrings = listOf("trigonometrie,sin,cos,tan,asin,acos,atan,sinh,cosh,tanh,grad,deg,rad,bogenmaß")
     )
-    val scoredUnitCards = listOfNotNull(
-        degScore?.let { Triple(SettingsUnitCard.DEG, it, 0) },
-        radScore?.let { Triple(SettingsUnitCard.RAD, it, 1) }
-    ).sortedWith(compareBy<Triple<SettingsUnitCard, Int, Int>> { it.second }.thenBy { it.third })
-    val orderedUnitCards = scoredUnitCards.map { it.first }
-    val bestUnitsScore = scoredUnitCards.minOfOrNull { it.second }
+    val logScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(stringResource(R.string.help_accordion_log_title)),
+        secondaryTexts = listOf(
+            stringResource(R.string.help_accordion_log_desc),
+            stringResource(R.string.help_accordion_log_examples),
+            mathExamplesLabel,
+            helpTabTitle
+        ),
+        keywordStrings = listOf("logarithmus,ln,log10,log2,exp,exponential,e,notation")
+    )
+    val calculusScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(stringResource(R.string.help_accordion_calculus_title)),
+        secondaryTexts = listOf(
+            stringResource(R.string.help_accordion_calculus_desc),
+            stringResource(R.string.help_accordion_calculus_examples),
+            mathExamplesLabel,
+            helpTabTitle
+        ),
+        keywordStrings = listOf("analysis,ableitung,integral,integration,simpson,der,floor,ceil,round")
+    )
+    val constantsScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(stringResource(R.string.help_accordion_constants_title)),
+        secondaryTexts = listOf(
+            stringResource(R.string.help_accordion_constants_desc),
+            stringResource(R.string.help_accordion_constants_examples),
+            mathExamplesLabel,
+            helpTabTitle
+        ),
+        keywordStrings = listOf("konstanten,constants,pi,e,phi,physikalische,c,h,g")
+    )
+    val graphScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(stringResource(R.string.help_accordion_graph_title)),
+        secondaryTexts = listOf(
+            stringResource(R.string.help_accordion_graph_desc),
+            stringResource(R.string.help_accordion_graph_examples),
+            mathExamplesLabel,
+            helpTabTitle
+        ),
+        keywordStrings = listOf("graph,plotter,funktion,2d,koordinatensystem,zoom,trace")
+    )
+    val converterScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(stringResource(R.string.help_accordion_converter_title)),
+        secondaryTexts = listOf(
+            stringResource(R.string.help_accordion_converter_desc),
+            stringResource(R.string.help_accordion_converter_examples),
+            mathExamplesLabel,
+            helpTabTitle
+        ),
+        keywordStrings = listOf("einheiten,converter,umrechnung,währung,currency,kategorien")
+    )
+
+    val scoredHelpCards = listOfNotNull(
+        arithmeticScore?.let { Triple(SettingsHelpCard.ARITHMETIC, it, 0) },
+        trigScore?.let { Triple(SettingsHelpCard.TRIG, it, 1) },
+        logScore?.let { Triple(SettingsHelpCard.LOG, it, 2) },
+        calculusScore?.let { Triple(SettingsHelpCard.CALCULUS, it, 3) },
+        constantsScore?.let { Triple(SettingsHelpCard.CONSTANTS, it, 4) },
+        graphScore?.let { Triple(SettingsHelpCard.GRAPH, it, 5) },
+        converterScore?.let { Triple(SettingsHelpCard.CONVERTER, it, 6) }
+    ).sortedWith(compareBy<Triple<SettingsHelpCard, Int, Int>> { it.second }.thenBy { it.third })
+    val orderedHelpCards = scoredHelpCards.map { it.first }
+    val bestHelpScore = scoredHelpCards.minOfOrNull { it.second }
 
     val devTabTitle = stringResource(R.string.title_dev_options)
     val devAccordionSystemApi = stringResource(R.string.dev_accordion_system_api)
@@ -654,7 +723,7 @@ fun rememberSettingsSearchVisibility(
 
     val bestTabIndex = listOfNotNull(
         bestAppearanceScore?.let { 0 to it },
-        bestUnitsScore?.let { 1 to it },
+        bestHelpScore?.let { 1 to it },
         bestLanguageScore?.let { 2 to it },
         bestInfoScore?.let { 3 to it },
         bestDevScore?.let { 4 to it }
@@ -668,8 +737,13 @@ fun rememberSettingsSearchVisibility(
         showFontCard = fontScore != null,
         showBackgroundImageCard = bgImageScore != null,
         showQsTileCard = qsTileScore != null,
-        showDegCard = degScore != null,
-        showRadCard = radScore != null,
+        showHelpArithmeticCard = arithmeticScore != null,
+        showHelpTrigCard = trigScore != null,
+        showHelpLogCard = logScore != null,
+        showHelpCalculusCard = calculusScore != null,
+        showHelpConstantsCard = constantsScore != null,
+        showHelpGraphCard = graphScore != null,
+        showHelpConverterCard = converterScore != null,
         showDevScreenCard = devScreenScore != null,
         showDevApiCard = devApiScore != null,
         showDevPerformanceCard = devPerformanceScore != null,
@@ -686,7 +760,7 @@ fun rememberSettingsSearchVisibility(
         showInfoOssCard = infoOssScore != null,
         showInfoApacheCard = infoApacheScore != null,
         matchingLanguages = matchingLanguages,
-        orderedUnitCards = orderedUnitCards,
+        orderedHelpCards = orderedHelpCards,
         orderedDevCards = orderedDevCards,
         orderedInfoCards = orderedInfoCards,
         bestTabIndex = bestTabIndex

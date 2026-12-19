@@ -199,7 +199,6 @@ import com.limonatalp4.glasscalcproject.ui.components.SettingsInfoCard
 import com.limonatalp4.glasscalcproject.ui.components.SettingsSearchBar
 import com.limonatalp4.glasscalcproject.ui.components.SettingsSearchEmptyState
 import com.limonatalp4.glasscalcproject.ui.components.SettingsSearchVisibility
-import com.limonatalp4.glasscalcproject.ui.components.SettingsUnitCard
 import com.limonatalp4.glasscalcproject.ui.components.pressScale
 import com.limonatalp4.glasscalcproject.ui.components.rememberDialogTransitionController
 import com.limonatalp4.glasscalcproject.ui.components.rememberSettingsSearchVisibility
@@ -321,6 +320,13 @@ fun SettingsDialog(
     var qsTileAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var angleModeAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var languageAccordionOpen by rememberSaveable { mutableStateOf(false) }
+    var helpArithmeticOpen by rememberSaveable { mutableStateOf(false) }
+    var helpTrigOpen by rememberSaveable { mutableStateOf(false) }
+    var helpLogOpen by rememberSaveable { mutableStateOf(false) }
+    var helpCalculusOpen by rememberSaveable { mutableStateOf(false) }
+    var helpConstantsOpen by rememberSaveable { mutableStateOf(false) }
+    var helpGraphOpen by rememberSaveable { mutableStateOf(false) }
+    var helpConverterOpen by rememberSaveable { mutableStateOf(false) }
     var selectedAppIconPreview by rememberSaveable(currentAppIcon) { mutableStateOf(currentAppIcon) }
 
     // Accordion expansion states for Info tab
@@ -673,16 +679,25 @@ fun SettingsDialog(
                                     showBackgroundImageCard = searchVisibility.showBackgroundImageCard,
                                     showQsTileCard = searchVisibility.showQsTileCard
                                 )
-                                1 -> UnitsSection(
-                                    currentAngleMode = currentAngleMode,
+                                1 -> HelpSection(
                                     isTiefschwarz = isTiefschwarz,
                                     colorScheme = colorScheme,
                                     glassProps = glassProps,
-                                    angleModeAccordionOpen = isSearchActive || angleModeAccordionOpen,
-                                    onToggleAngleModeAccordion = { angleModeAccordionOpen = !angleModeAccordionOpen },
-                                    onSelectAngleMode = onSelectAngleMode,
-                                    triggerHaptic = ::triggerHaptic,
-                                    orderedCards = searchVisibility.orderedUnitCards
+                                    arithmeticOpen = isSearchActive || helpArithmeticOpen,
+                                    trigOpen = isSearchActive || helpTrigOpen,
+                                    logOpen = isSearchActive || helpLogOpen,
+                                    calculusOpen = isSearchActive || helpCalculusOpen,
+                                    constantsOpen = isSearchActive || helpConstantsOpen,
+                                    graphOpen = isSearchActive || helpGraphOpen,
+                                    converterOpen = isSearchActive || helpConverterOpen,
+                                    onToggleArithmetic = { helpArithmeticOpen = !helpArithmeticOpen },
+                                    onToggleTrig = { helpTrigOpen = !helpTrigOpen },
+                                    onToggleLog = { helpLogOpen = !helpLogOpen },
+                                    onToggleCalculus = { helpCalculusOpen = !helpCalculusOpen },
+                                    onToggleConstants = { helpConstantsOpen = !helpConstantsOpen },
+                                    onToggleGraph = { helpGraphOpen = !helpGraphOpen },
+                                    onToggleConverter = { helpConverterOpen = !helpConverterOpen },
+                                    triggerHaptic = ::triggerHaptic
                                 )
                                 2 -> LanguageSection(
                                     currentLanguage = currentLanguage,
@@ -2729,65 +2744,291 @@ private fun AppIconPreviewBadge(
     }
 }
 
+enum class SettingsHelpCard { ARITHMETIC, TRIG, LOG, CALCULUS, CONSTANTS, GRAPH, CONVERTER }
+
 @Composable
-private fun UnitsSection(
-    currentAngleMode: AngleMode,
+private fun HelpSection(
     isTiefschwarz: Boolean,
     colorScheme: androidx.compose.material3.ColorScheme,
     glassProps: com.limonatalp4.glasscalcproject.ui.theme.GlassThemeProperties,
-    angleModeAccordionOpen: Boolean,
-    onToggleAngleModeAccordion: () -> Unit,
-    onSelectAngleMode: (AngleMode) -> Unit,
-    triggerHaptic: () -> Unit,
-    orderedCards: List<SettingsUnitCard> = SettingsUnitCard.entries
+    arithmeticOpen: Boolean,
+    trigOpen: Boolean,
+    logOpen: Boolean,
+    calculusOpen: Boolean,
+    constantsOpen: Boolean,
+    graphOpen: Boolean,
+    converterOpen: Boolean,
+    onToggleArithmetic: () -> Unit,
+    onToggleTrig: () -> Unit,
+    onToggleLog: () -> Unit,
+    onToggleCalculus: () -> Unit,
+    onToggleConstants: () -> Unit,
+    onToggleGraph: () -> Unit,
+    onToggleConverter: () -> Unit,
+    triggerHaptic: () -> Unit
 ) {
-    if (orderedCards.isEmpty()) return
-
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
+        // Note about angle mode in display
+        Text(
+            text = stringResource(id = R.string.help_math_note_deg_rad),
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+        )
+
+        // 1. Arithmetic & Algebra
         SettingsAccordionCard(
-            title = stringResource(id = R.string.angle_mode_accordion_title),
-            expanded = angleModeAccordionOpen,
-            onToggle = onToggleAngleModeAccordion,
+            title = stringResource(id = R.string.help_accordion_arithmetic_title),
+            expanded = arithmeticOpen,
+            onToggle = onToggleArithmetic,
             isTiefschwarz = isTiefschwarz,
             colorScheme = colorScheme,
             glassProps = glassProps,
             triggerHaptic = triggerHaptic,
-            cardTestTag = "card_angle_mode_accordion",
-            toggleButtonTestTag = "btn_toggle_angle_mode_accordion",
-            chevronLabel = "angle_mode_chevron_rotation"
+            cardTestTag = "card_help_arithmetic",
+            toggleButtonTestTag = "btn_toggle_help_arithmetic",
+            chevronLabel = "help_arithmetic_chevron"
         ) {
-            orderedCards.forEach { angleCard ->
-                when (angleCard) {
-                    SettingsUnitCard.DEG -> {
-                        SettingsPillOption(
-                            selected = currentAngleMode == AngleMode.DEG,
-                            onClick = {
-                                triggerHaptic()
-                                onSelectAngleMode(AngleMode.DEG)
-                            },
-                            title = stringResource(id = R.string.angle_deg_label),
-                            description = stringResource(id = R.string.angle_deg_desc),
-                            glassProps = glassProps,
-                            testTag = "radio_angle_deg"
-                        )
-                    }
-                    SettingsUnitCard.RAD -> {
-                        SettingsPillOption(
-                            selected = currentAngleMode == AngleMode.RAD,
-                            onClick = {
-                                triggerHaptic()
-                                onSelectAngleMode(AngleMode.RAD)
-                            },
-                            title = stringResource(id = R.string.angle_rad_label),
-                            description = stringResource(id = R.string.angle_rad_desc),
-                            glassProps = glassProps,
-                            testTag = "radio_angle_rad"
-                        )
-                    }
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(id = R.string.help_accordion_arithmetic_desc),
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(id = R.string.help_math_examples_label),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = stringResource(id = R.string.help_accordion_arithmetic_examples),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                )
+            }
+        }
+
+        // 2. Trigonometry
+        SettingsAccordionCard(
+            title = stringResource(id = R.string.help_accordion_trig_title),
+            expanded = trigOpen,
+            onToggle = onToggleTrig,
+            isTiefschwarz = isTiefschwarz,
+            colorScheme = colorScheme,
+            glassProps = glassProps,
+            triggerHaptic = triggerHaptic,
+            cardTestTag = "card_help_trig",
+            toggleButtonTestTag = "btn_toggle_help_trig",
+            chevronLabel = "help_trig_chevron"
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(id = R.string.help_accordion_trig_desc),
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(id = R.string.help_math_examples_label),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = stringResource(id = R.string.help_accordion_trig_examples),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                )
+            }
+        }
+
+        // 3. Logarithms
+        SettingsAccordionCard(
+            title = stringResource(id = R.string.help_accordion_log_title),
+            expanded = logOpen,
+            onToggle = onToggleLog,
+            isTiefschwarz = isTiefschwarz,
+            colorScheme = colorScheme,
+            glassProps = glassProps,
+            triggerHaptic = triggerHaptic,
+            cardTestTag = "card_help_log",
+            toggleButtonTestTag = "btn_toggle_help_log",
+            chevronLabel = "help_log_chevron"
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(id = R.string.help_accordion_log_desc),
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(id = R.string.help_math_examples_label),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = stringResource(id = R.string.help_accordion_log_examples),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                )
+            }
+        }
+
+        // 4. Calculus
+        SettingsAccordionCard(
+            title = stringResource(id = R.string.help_accordion_calculus_title),
+            expanded = calculusOpen,
+            onToggle = onToggleCalculus,
+            isTiefschwarz = isTiefschwarz,
+            colorScheme = colorScheme,
+            glassProps = glassProps,
+            triggerHaptic = triggerHaptic,
+            cardTestTag = "card_help_calculus",
+            toggleButtonTestTag = "btn_toggle_help_calculus",
+            chevronLabel = "help_calculus_chevron"
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(id = R.string.help_accordion_calculus_desc),
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(id = R.string.help_math_examples_label),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = stringResource(id = R.string.help_accordion_calculus_examples),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                )
+            }
+        }
+
+        // 5. Constants
+        SettingsAccordionCard(
+            title = stringResource(id = R.string.help_accordion_constants_title),
+            expanded = constantsOpen,
+            onToggle = onToggleConstants,
+            isTiefschwarz = isTiefschwarz,
+            colorScheme = colorScheme,
+            glassProps = glassProps,
+            triggerHaptic = triggerHaptic,
+            cardTestTag = "card_help_constants",
+            toggleButtonTestTag = "btn_toggle_help_constants",
+            chevronLabel = "help_constants_chevron"
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(id = R.string.help_accordion_constants_desc),
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(id = R.string.help_math_examples_label),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = stringResource(id = R.string.help_accordion_constants_examples),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                )
+            }
+        }
+
+        // 6. Graph
+        SettingsAccordionCard(
+            title = stringResource(id = R.string.help_accordion_graph_title),
+            expanded = graphOpen,
+            onToggle = onToggleGraph,
+            isTiefschwarz = isTiefschwarz,
+            colorScheme = colorScheme,
+            glassProps = glassProps,
+            triggerHaptic = triggerHaptic,
+            cardTestTag = "card_help_graph",
+            toggleButtonTestTag = "btn_toggle_help_graph",
+            chevronLabel = "help_graph_chevron"
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(id = R.string.help_accordion_graph_desc),
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(id = R.string.help_math_examples_label),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = stringResource(id = R.string.help_accordion_graph_examples),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                )
+            }
+        }
+
+        // 7. Converter
+        SettingsAccordionCard(
+            title = stringResource(id = R.string.help_accordion_converter_title),
+            expanded = converterOpen,
+            onToggle = onToggleConverter,
+            isTiefschwarz = isTiefschwarz,
+            colorScheme = colorScheme,
+            glassProps = glassProps,
+            triggerHaptic = triggerHaptic,
+            cardTestTag = "card_help_converter",
+            toggleButtonTestTag = "btn_toggle_help_converter",
+            chevronLabel = "help_converter_chevron"
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(id = R.string.help_accordion_converter_desc),
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(id = R.string.help_math_examples_label),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = stringResource(id = R.string.help_accordion_converter_examples),
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                )
             }
         }
     }
@@ -4501,7 +4742,7 @@ private fun SettingsTabBar(
 ) {
     val tabs = listOf(
         GlassPillTabItem(Icons.Default.Palette, stringResource(R.string.title_appearance), "tab_settings_0"),
-        GlassPillTabItem(Icons.Default.Straighten, stringResource(R.string.title_units), "tab_settings_1"),
+        GlassPillTabItem(Icons.Default.Description, stringResource(R.string.title_help), "tab_settings_1"),
         GlassPillTabItem(Icons.Default.Language, stringResource(R.string.tab_language), "tab_settings_2"),
         GlassPillTabItem(Icons.Default.Info, stringResource(R.string.title_info), "tab_settings_3"),
         GlassPillTabItem(Icons.Default.DeveloperMode, stringResource(R.string.title_dev_options), "tab_settings_4")

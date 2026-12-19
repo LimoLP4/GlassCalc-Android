@@ -273,6 +273,7 @@
     <string name="title_settings">Настройки</string>
     <string name="title_appearance">Оформление</string>
     <string name="title_units">Единицы</string>
+    <string name="title_help">Справка</string>
     <string name="title_dev_options">Разработчик</string>
     <string name="title_info">Инфо</string>
     <string name="tab_language">Язык</string>

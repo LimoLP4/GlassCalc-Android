@@ -273,6 +273,7 @@
     <string name="title_settings">Settings</string>
     <string name="title_appearance">Design</string>
     <string name="title_units">Units</string>
+    <string name="title_help">Help</string>
     <string name="title_dev_options">Developer</string>
     <string name="title_info">Info</string>
     <string name="tab_language">Language</string>
@@ -351,6 +352,31 @@
     <string name="units_systems_detail">• Metric ↔ US/Imperial (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• Temperature (°C, °F, K)\n• Volume (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• Data Storage (B, KB, MB, GB, TB)\n• Time (ms, s, min, h, d)\n• Voltage (mV, V, kV)\n• Current (µA, mA, A)\n• Power (mW, W, kW, MW)\n• Charge (mAh, Ah)\n• Angle (°, rad, gon)\n• Speed (m/s, km/h, mph, kn)\n• Resistance (Ω, kΩ, MΩ)\n• Frequency (Hz, kHz, MHz, GHz)\n• Data Rate (bps, kbps, Mbps, Gbps)\n• Energy (J, kJ, cal, kcal, Wh, kWh)\n• Pressure (Pa, bar, psi, atm)</string>
     <string name="converter_info_button_desc">Show supported conversion systems</string>
     <string name="converter_info_dialog_title">Supported conversion systems</string>
+
+    <!-- Settings: Math Help Tab -->
+    <string name="help_math_examples_label">Formula Examples:</string>
+    <string name="help_math_note_deg_rad">Note: Angle mode (DEG / RAD) can be changed anytime directly at the top of the calculator display.</string>
+    <string name="help_accordion_arithmetic_title">Basic Arithmetic &amp; Algebra</string>
+    <string name="help_accordion_arithmetic_desc">Basic operations (+, -, ×, ÷), percentage (%), sign change (±), powers (x^y), square root (√), nth root (ⁿ√), factorial (!), and absolute value (abs). Parentheses () control evaluation order.</string>
+    <string name="help_accordion_arithmetic_examples">2 + 3 × 4 = 14 • (2 + 3) × 4 = 20 • 2^8 = 256 • √144 = 12 • 5! = 120 • abs(-42) = 42</string>
+    <string name="help_accordion_trig_title">Trigonometry &amp; Hyperbolic</string>
+    <string name="help_accordion_trig_desc">Trigonometric functions (sin, cos, tan), inverse functions (asin, acos, atan), and hyperbolic functions (sinh, cosh, tanh, asinh, acosh, atanh). Angle mode (DEG for degrees 360° / RAD for radians 2π) can be toggled directly on the calculation display.</string>
+    <string name="help_accordion_trig_examples">sin(30) = 0.5 [DEG] • cos(pi) = -1 [RAD] • tan(45) = 1 [DEG] • asin(0.5) = 30° • sinh(1) ≈ 1.1752</string>
+    <string name="help_accordion_log_title">Logarithms &amp; Exponentials</string>
+    <string name="help_accordion_log_desc">Natural logarithm (ln base e ≈ 2.718), common logarithm (log10), binary logarithm (log2), exponential function (exp(x) = e^x), and scientific E-notation (e.g. 1.2e5 = 120,000).</string>
+    <string name="help_accordion_log_examples">ln(e) = 1 • log10(1000) = 3 • log2(256) = 8 • exp(2) = e^2 ≈ 7.389 • 2.5e4 = 25000</string>
+    <string name="help_accordion_calculus_title">Calculus: Derivatives &amp; Integrals</string>
+    <string name="help_accordion_calculus_desc">Numerical integration via Simpson\'s rule: ∫(f(x); lowerBound; upperBound). Numerical derivative at x0: der(f(x); x0). Rounding functions: floor(x) (floor), ceil(x) (ceiling), and round(x) (nearest integer).</string>
+    <string name="help_accordion_calculus_examples">∫(x^2; 0; 3) = 9 • ∫(sin(x); 0; pi) = 2 • der(x^3; 2) = 12 • floor(3.7) = 3 • ceil(3.2) = 4 • round(2.5) = 3</string>
+    <string name="help_accordion_constants_title">Mathematical &amp; Physical Constants</string>
+    <string name="help_accordion_constants_desc">GlassCalc supports fundamental constants directly in formulas: pi (π ≈ 3.14159), e (Euler\'s number ≈ 2.71828), and phi (golden ratio ≈ 1.61803). Open the \'Constants\' menu from the drawer to access 20+ physical constants (speed of light c, Planck h, gravity G, etc.) and insert them with a single tap.</string>
+    <string name="help_accordion_constants_examples">2 × pi × 5 ≈ 31.4159 • e^2 ≈ 7.389 • phi = (1 + √5) / 2 ≈ 1.618 • c = 299,792,458 m/s • G ≈ 6.674e-11</string>
+    <string name="help_accordion_graph_title">Function Graph &amp; 2D Plotter</string>
+    <string name="help_accordion_graph_desc">Visualize any mathematical function f(x) on an interactive Cartesian plane. Supports pinch-to-zoom on axes, swipe to pan, coordinate tracing along the curve, local minima/maxima detection, roots, and built-in function presets.</string>
+    <string name="help_accordion_graph_examples">f(x) = sin(x) • f(x) = x^2 - 4 • f(x) = 1 / x • f(x) = exp(-x^2) [Gauss Bell] • f(x) = ln(x)</string>
+    <string name="help_accordion_converter_title">Unit &amp; Currency Conversion</string>
+    <string name="help_accordion_converter_desc">Comprehensive converter in the main menu for 9 physical categories: length, mass, temperature, area, volume, speed, time, digital storage, and pressure/energy. Plus 30+ world currencies with live exchange rates from the ECB (Frankfurter API) and full offline caching.</string>
+    <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
 
     <!-- Settings: Developer Tab -->
     <string name="dev_accordion_system_api">System &amp; API</string>
