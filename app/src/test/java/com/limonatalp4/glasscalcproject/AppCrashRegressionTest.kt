@@ -397,7 +397,7 @@ class AppCrashRegressionTest {
         composeTestRule.onNodeWithTag("radio_angle_rad").performScrollTo().assertIsDisplayed()
 
         // Switch to Language tab: accordion initially collapsed
-        composeTestRule.onNodeWithTag("tab_settings_4").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("tab_settings_2").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 3000) {
             composeTestRule.onAllNodesWithTag("card_language_accordion").fetchSemanticsNodes().isNotEmpty()
         }
@@ -455,7 +455,7 @@ class AppCrashRegressionTest {
         )
 
         // Enable Simulated API (default level 30 < 33) in Developer Options
-        composeTestRule.onNodeWithTag("tab_settings_2").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("tab_settings_4").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 3000) {
             composeTestRule.onAllNodesWithTag("card_dev_system_api_accordion").fetchSemanticsNodes().isNotEmpty()
         }
@@ -522,7 +522,7 @@ class AppCrashRegressionTest {
         }
 
         // Open Developer tab
-        composeTestRule.onNodeWithTag("tab_settings_2").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("tab_settings_4").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 3000) {
             composeTestRule.onAllNodesWithTag("card_dev_system_api_accordion").fetchSemanticsNodes().isNotEmpty()
         }
@@ -852,7 +852,7 @@ class AppCrashRegressionTest {
         composeTestRule.waitForIdle()
 
         // Switch to Developer tab -> expand System & API accordion -> Quick Settings Tile is absent
-        composeTestRule.onNodeWithTag("tab_settings_2").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("tab_settings_4").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 3000) {
             composeTestRule.onAllNodesWithTag("card_dev_system_api_accordion").fetchSemanticsNodes().isNotEmpty()
         }
@@ -945,7 +945,7 @@ class AppCrashRegressionTest {
             composeTestRule.onAllNodesWithTag("dialog_settings").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeTestRule.onNodeWithTag("tab_settings_2").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("tab_settings_4").performScrollTo().performClick()
         composeTestRule.waitUntil(timeoutMillis = 3000) {
             composeTestRule.onAllNodesWithTag("card_dev_currency_updates_accordion").fetchSemanticsNodes().isNotEmpty()
         }

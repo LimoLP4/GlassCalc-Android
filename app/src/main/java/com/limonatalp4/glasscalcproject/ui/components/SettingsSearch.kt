@@ -655,9 +655,9 @@ fun rememberSettingsSearchVisibility(
     val bestTabIndex = listOfNotNull(
         bestAppearanceScore?.let { 0 to it },
         bestUnitsScore?.let { 1 to it },
-        bestDevScore?.let { 2 to it },
+        bestLanguageScore?.let { 2 to it },
         bestInfoScore?.let { 3 to it },
-        bestLanguageScore?.let { 4 to it }
+        bestDevScore?.let { 4 to it }
     ).minByOrNull { it.second }?.first
 
     return SettingsSearchVisibility(

@@ -684,7 +684,36 @@ fun SettingsDialog(
                                     triggerHaptic = ::triggerHaptic,
                                     orderedCards = searchVisibility.orderedUnitCards
                                 )
-                                2 -> DeveloperOptionsSection(
+                                2 -> LanguageSection(
+                                    currentLanguage = currentLanguage,
+                                    isTiefschwarz = isTiefschwarz,
+                                    colorScheme = colorScheme,
+                                    glassProps = glassProps,
+                                    languageAccordionOpen = isSearchActive || languageAccordionOpen,
+                                    onToggleLanguageAccordion = { languageAccordionOpen = !languageAccordionOpen },
+                                    onSelectLanguage = onSelectLanguage,
+                                    onDismiss = dialogTransition.dismiss,
+                                    triggerHaptic = ::triggerHaptic,
+                                    coroutineScope = coroutineScope,
+                                    onSetDismissing = { if (it) dialogTransition.dismiss() },
+                                    visibleLanguages = searchVisibility.matchingLanguages
+                                )
+                                3 -> InformationSection(
+                                    isTiefschwarz = isTiefschwarz,
+                                    colorScheme = colorScheme,
+                                    glassProps = glassProps,
+                                    legalNoticesAccordionOpen = isSearchActive || legalNoticesAccordionOpen,
+                                    apacheAccordionOpen = apacheAccordionOpen,
+                                    mxparserAccordionOpen = mxparserAccordionOpen,
+                                    onToggleLegalNotices = { legalNoticesAccordionOpen = !legalNoticesAccordionOpen },
+                                    onToggleApache = { apacheAccordionOpen = !apacheAccordionOpen },
+                                    onToggleMxparser = { mxparserAccordionOpen = !mxparserAccordionOpen },
+                                    triggerHaptic = ::triggerHaptic,
+                                    context = context,
+                                    searchVisibility = searchVisibility,
+                                    isSearchActive = isSearchActive
+                                )
+                                4 -> DeveloperOptionsSection(
                                     windowSizeClass = windowSizeClass,
                                     simulatedApiEnabled = simulatedApiEnabled,
                                     effectiveApi = effectiveApi,
@@ -730,35 +759,6 @@ fun SettingsDialog(
                                     context = context,
                                     onSliderValueChange = { currentSliderApi = it },
                                     searchVisibility = searchVisibility
-                                )
-                                3 -> InformationSection(
-                                    isTiefschwarz = isTiefschwarz,
-                                    colorScheme = colorScheme,
-                                    glassProps = glassProps,
-                                    legalNoticesAccordionOpen = isSearchActive || legalNoticesAccordionOpen,
-                                    apacheAccordionOpen = apacheAccordionOpen,
-                                    mxparserAccordionOpen = mxparserAccordionOpen,
-                                    onToggleLegalNotices = { legalNoticesAccordionOpen = !legalNoticesAccordionOpen },
-                                    onToggleApache = { apacheAccordionOpen = !apacheAccordionOpen },
-                                    onToggleMxparser = { mxparserAccordionOpen = !mxparserAccordionOpen },
-                                    triggerHaptic = ::triggerHaptic,
-                                    context = context,
-                                    searchVisibility = searchVisibility,
-                                    isSearchActive = isSearchActive
-                                )
-                                4 -> LanguageSection(
-                                    currentLanguage = currentLanguage,
-                                    isTiefschwarz = isTiefschwarz,
-                                    colorScheme = colorScheme,
-                                    glassProps = glassProps,
-                                    languageAccordionOpen = isSearchActive || languageAccordionOpen,
-                                    onToggleLanguageAccordion = { languageAccordionOpen = !languageAccordionOpen },
-                                    onSelectLanguage = onSelectLanguage,
-                                    onDismiss = dialogTransition.dismiss,
-                                    triggerHaptic = ::triggerHaptic,
-                                    coroutineScope = coroutineScope,
-                                    onSetDismissing = { if (it) dialogTransition.dismiss() },
-                                    visibleLanguages = searchVisibility.matchingLanguages
                                 )
                             }
                         }
@@ -4502,9 +4502,9 @@ private fun SettingsTabBar(
     val tabs = listOf(
         GlassPillTabItem(Icons.Default.Palette, stringResource(R.string.title_appearance), "tab_settings_0"),
         GlassPillTabItem(Icons.Default.Straighten, stringResource(R.string.title_units), "tab_settings_1"),
-        GlassPillTabItem(Icons.Default.DeveloperMode, stringResource(R.string.title_dev_options), "tab_settings_2"),
+        GlassPillTabItem(Icons.Default.Language, stringResource(R.string.tab_language), "tab_settings_2"),
         GlassPillTabItem(Icons.Default.Info, stringResource(R.string.title_info), "tab_settings_3"),
-        GlassPillTabItem(Icons.Default.Language, stringResource(R.string.tab_language), "tab_settings_4")
+        GlassPillTabItem(Icons.Default.DeveloperMode, stringResource(R.string.title_dev_options), "tab_settings_4")
     )
 
     GlassAutoCenterPillTabBar(
