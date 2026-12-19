@@ -59,6 +59,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -85,7 +86,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalContext
@@ -159,6 +163,120 @@ internal fun filterCalculatorExpression(
         }
     }
     return sb.toString() to newCursor
+}
+
+@Immutable
+internal data class DisplayVisualColors(
+    val surfaceBaseColor: Color,
+    val topColor: Color,
+    val bottomColor: Color,
+    val effectiveBackground: Color,
+    val sheenTopAlpha: Float,
+    val sheenBottomAlpha: Float,
+    val borderTopColor: Color,
+    val borderMidColor: Color,
+    val borderBottomColor: Color,
+    val pillBgColor: Color,
+    val keyboardActiveBgColor: Color,
+    val pillBorderColor: Color,
+    val keyboardActiveBorderColor: Color
+)
+
+internal fun resolveDisplayVisualColors(
+    effectiveAccentColor: Color,
+    primaryColor: Color,
+    surfaceVariantColor: Color,
+    screenBackgroundColor: Color,
+    buttonBackgroundAlpha: Float,
+    isDark: Boolean = screenBackgroundColor.luminance() < 0.45f,
+    isTiefschwarz: Boolean = false,
+    isMaterialYou: Boolean = false
+): DisplayVisualColors {
+    val accentBase = if (isMaterialYou) primaryColor else effectiveAccentColor
+    val borderAccent = if (!isDark && accentBase.luminance() > 0.65f) {
+        lerp(accentBase, Color.Black, 0.25f)
+    } else if (isDark && accentBase.luminance() < 0.05f) {
+        primaryColor
+    } else {
+        accentBase
+    }
+
+    val (bgTopColor, bgBottomColor) = when {
+        isTiefschwarz -> Color.Black to Color.Black
+        isMaterialYou && isDark -> {
+            val monetGlassBase = lerp(surfaceVariantColor, primaryColor, 0.09f)
+            monetGlassBase.copy(alpha = 0.34f) to monetGlassBase.copy(alpha = 0.20f)
+        }
+        isMaterialYou -> {
+            val monetLightBase = lerp(lerp(surfaceVariantColor, Color.White, 0.38f), primaryColor, 0.05f)
+            monetLightBase.copy(alpha = 0.58f) to monetLightBase.copy(alpha = 0.38f)
+        }
+        isDark -> {
+            val darkGlassBase = lerp(surfaceVariantColor, accentBase, 0.08f)
+            val topAlpha = (buttonBackgroundAlpha + 0.09f).coerceIn(0.19f, 0.30f)
+            val bottomAlpha = (buttonBackgroundAlpha * 0.85f).coerceIn(0.10f, 0.18f)
+            darkGlassBase.copy(alpha = topAlpha) to darkGlassBase.copy(alpha = bottomAlpha)
+        }
+        else -> {
+            val lightGlassBase = lerp(Color.White, accentBase, 0.05f)
+            val topAlpha = (buttonBackgroundAlpha * 0.78f + 0.04f).coerceIn(0.46f, 0.62f)
+            val bottomAlpha = (buttonBackgroundAlpha * 0.50f + 0.02f).coerceIn(0.28f, 0.40f)
+            lightGlassBase.copy(alpha = topAlpha) to lightGlassBase.copy(alpha = bottomAlpha)
+        }
+    }
+
+    val surfaceBaseColor = if (isTiefschwarz) Color.Black else Color.Transparent
+    val effectiveBackground = lerp(bgTopColor, bgBottomColor, 0.5f)
+        .compositeOver(screenBackgroundColor)
+
+    val (sheenTopAlpha, sheenBottomAlpha) = when {
+        isTiefschwarz -> 0f to 0f
+        isDark -> 0.065f to 0.02f
+        else -> 0.18f to 0.06f
+    }
+
+    val topEdgeBase = if (isDark) Color.White else borderAccent
+    val borderTopAlpha = when {
+        isTiefschwarz -> 0.28f
+        isDark -> 0.34f
+        else -> 0.34f
+    }
+    val borderMidAlpha = when {
+        isTiefschwarz -> 0.16f
+        isDark -> 0.19f
+        else -> 0.21f
+    }
+    val borderBottomAlpha = when {
+        isTiefschwarz -> 0.09f
+        isDark -> 0.10f
+        else -> 0.14f
+    }
+
+    val pillAccentBase = if (isDark && accentBase.luminance() < 0.05f) primaryColor else accentBase
+    val pillBgColor = when {
+        isTiefschwarz -> pillAccentBase.copy(alpha = 0.10f)
+        isDark -> lerp(surfaceVariantColor, pillAccentBase, 0.14f).copy(alpha = 0.32f)
+        else -> lerp(Color.White, pillAccentBase, 0.08f).copy(alpha = 0.46f)
+    }
+    val keyboardActiveBgColor = primaryColor.copy(alpha = if (isDark) 0.24f else 0.18f)
+    val pillBorderColor = borderAccent.copy(alpha = if (isDark) 0.22f else 0.24f)
+    val keyboardActiveBorderColor = borderAccent.copy(alpha = 0.48f)
+
+    return DisplayVisualColors(
+        surfaceBaseColor = surfaceBaseColor,
+        topColor = bgTopColor,
+        bottomColor = bgBottomColor,
+        effectiveBackground = effectiveBackground,
+        sheenTopAlpha = sheenTopAlpha,
+        sheenBottomAlpha = sheenBottomAlpha,
+        borderTopColor = lerp(topEdgeBase, borderAccent, 0.45f).copy(alpha = borderTopAlpha),
+        borderMidColor = borderAccent.copy(alpha = borderMidAlpha),
+        borderBottomColor = borderAccent.copy(alpha = borderBottomAlpha),
+        pillBgColor = pillBgColor,
+        keyboardActiveBgColor = keyboardActiveBgColor,
+        pillBorderColor = pillBorderColor,
+        keyboardActiveBorderColor = keyboardActiveBorderColor
+    )
 }
 
 /**
@@ -425,9 +543,59 @@ private fun GlassDisplayContent(
         label = "display_expr_color"
     )
     val resultColor = MaterialTheme.colorScheme.primary
-    val displayBorder = glassProps.containerBorderStroke
-    val displayBackgroundColor = remember(glassProps.isTiefschwarz) {
-        if (glassProps.isTiefschwarz) Color.Black else null
+    val displayVisuals = remember(
+        glassProps.effectiveAccentColor,
+        colorScheme.primary,
+        colorScheme.surfaceVariant,
+        colorScheme.background,
+        glassProps.buttonBackgroundAlpha,
+        glassProps.isDark,
+        glassProps.isTiefschwarz,
+        glassProps.isMaterialYou
+    ) {
+        resolveDisplayVisualColors(
+            effectiveAccentColor = glassProps.effectiveAccentColor,
+            primaryColor = colorScheme.primary,
+            surfaceVariantColor = colorScheme.surfaceVariant,
+            screenBackgroundColor = colorScheme.background,
+            buttonBackgroundAlpha = glassProps.buttonBackgroundAlpha,
+            isDark = glassProps.isDark,
+            isTiefschwarz = glassProps.isTiefschwarz,
+            isMaterialYou = glassProps.isMaterialYou
+        )
+    }
+    val displayBorder = remember(
+        displayVisuals.borderTopColor,
+        displayVisuals.borderMidColor,
+        displayVisuals.borderBottomColor
+    ) {
+        BorderStroke(
+            width = 0.75.dp,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    displayVisuals.borderTopColor,
+                    displayVisuals.borderMidColor,
+                    displayVisuals.borderBottomColor
+                )
+            )
+        )
+    }
+    val displayBgBrush = remember(displayVisuals.topColor, displayVisuals.bottomColor) {
+        Brush.verticalGradient(listOf(displayVisuals.topColor, displayVisuals.bottomColor))
+    }
+    val displaySheenBrush = remember(
+        displayVisuals.sheenTopAlpha,
+        displayVisuals.sheenBottomAlpha,
+        glassProps.effectiveAccentColor
+    ) {
+        Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = displayVisuals.sheenTopAlpha),
+                Color.Transparent,
+                lerp(Color.White, glassProps.effectiveAccentColor, 0.35f)
+                    .copy(alpha = displayVisuals.sheenBottomAlpha)
+            )
+        )
     }
 
     val onToggleKeyboard = remember<() -> Unit>(focusManager, keyboardController, focusRequester) {
@@ -483,8 +651,24 @@ private fun GlassDisplayContent(
         glassState = glassState,
         shape = displayShape,
         borderStroke = displayBorder,
-        customBgColor = displayBackgroundColor
+        customBgColor = displayVisuals.surfaceBaseColor,
+        enableSpecularOverlay = false
     ) {
+        if (!glassProps.isTiefschwarz) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(displayBgBrush, displayShape)
+            )
+            if (displayVisuals.sheenTopAlpha > 0f) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(displaySheenBrush, displayShape)
+                )
+            }
+        }
+
         val isIdleForShimmer = (expression.isEmpty() || !isTextFieldFocused) &&
             !isPowerSaveMode &&
             !isLowPerformanceMode
@@ -548,6 +732,7 @@ private fun GlassDisplayContent(
                     errorMessage = errorMessage,
                     isKeyboardOpen = isKeyboardOpen,
                     isCompact = isCompactStatusBar,
+                    displayVisuals = displayVisuals,
                     glassState = glassState,
                     onToggleAngleMode = onAngleModeClick,
                     onToggleKeyboard = onToggleKeyboard,
@@ -709,12 +894,12 @@ private fun DisplayStatusBar(
     errorMessage: String?,
     isKeyboardOpen: Boolean,
     isCompact: Boolean,
+    displayVisuals: DisplayVisualColors,
     glassState: LiquidGlassState?,
     onToggleAngleMode: () -> Unit,
     onToggleKeyboard: () -> Unit,
     onCopyClick: () -> Unit
 ) {
-    val glassProps = LocalGlassProperties.current
     val colorScheme = MaterialTheme.colorScheme
     val pillShape = GlassDialogDefaults.UnifiedPillShape
     val badgeFontSize = if (isCompact) 10.sp else 11.sp
@@ -737,22 +922,24 @@ private fun DisplayStatusBar(
         )
     }
 
-    val keyboardBtnBgColor = remember(isKeyboardOpen, colorScheme.primary, colorScheme.surfaceVariant) {
-        if (isKeyboardOpen) {
-            colorScheme.primary.copy(alpha = 0.22f)
-        } else {
-            colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        }
+    val pillBorder = remember(displayVisuals.pillBorderColor) {
+        BorderStroke(width = 0.75.dp, color = displayVisuals.pillBorderColor)
     }
-    val keyboardBtnBorder = remember(isKeyboardOpen, colorScheme.primary, glassProps.containerBorderStroke) {
-        if (isKeyboardOpen) {
-            BorderStroke(width = 1.dp, color = colorScheme.primary.copy(alpha = 0.6f))
-        } else {
-            glassProps.containerBorderStroke
-        }
+    val keyboardBtnBgColor = if (isKeyboardOpen) {
+        displayVisuals.keyboardActiveBgColor
+    } else {
+        displayVisuals.pillBgColor
     }
-    val copyBtnBgColor = remember(colorScheme.surfaceVariant) {
-        colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    val keyboardBtnBorder = remember(
+        isKeyboardOpen,
+        displayVisuals.keyboardActiveBorderColor,
+        pillBorder
+    ) {
+        if (isKeyboardOpen) {
+            BorderStroke(width = 0.75.dp, color = displayVisuals.keyboardActiveBorderColor)
+        } else {
+            pillBorder
+        }
     }
 
     Row(
@@ -770,13 +957,14 @@ private fun DisplayStatusBar(
             val angleToggleCd = stringResource(R.string.cd_toggle_angle_mode, angleMode.name)
             GlassSurface(
                 shape = CircleShape,
-                customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                borderStroke = glassProps.containerBorderStroke,
+                customBgColor = displayVisuals.pillBgColor,
+                borderStroke = pillBorder,
                 glassState = glassState,
                 onClick = onToggleAngleMode,
                 role = Role.Button,
                 interactionSource = angleBtnInteraction,
                 enableBorderGlow = false,
+                enableSpecularOverlay = false,
                 modifier = Modifier
                     .size(width = if (isCompact) 46.dp else 52.dp, height = 32.dp)
                     .pressScale(angleBtnInteraction)
@@ -870,6 +1058,7 @@ private fun DisplayStatusBar(
                 role = Role.Button,
                 interactionSource = keyboardBtnInteraction,
                 enableBorderGlow = false,
+                enableSpecularOverlay = false,
                 modifier = Modifier
                     .size(32.dp)
                     .pressScale(keyboardBtnInteraction)
@@ -893,13 +1082,14 @@ private fun DisplayStatusBar(
             val copyBtnInteraction = remember { MutableInteractionSource() }
             GlassSurface(
                 shape = pillShape,
-                customBgColor = copyBtnBgColor,
-                borderStroke = glassProps.containerBorderStroke,
+                customBgColor = displayVisuals.pillBgColor,
+                borderStroke = pillBorder,
                 glassState = glassState,
                 onClick = onCopyClick,
                 role = Role.Button,
                 interactionSource = copyBtnInteraction,
                 enableBorderGlow = false,
+                enableSpecularOverlay = false,
                 modifier = Modifier
                     .size(32.dp)
                     .pressScale(copyBtnInteraction)

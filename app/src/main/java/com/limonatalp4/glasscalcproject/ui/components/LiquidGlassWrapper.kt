@@ -121,6 +121,7 @@ fun GlassSurface(
     interactionSource: MutableInteractionSource? = null,
     enableBorderGlow: Boolean = true,
     glowScale: Float = 1f,
+    enableSpecularOverlay: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
     val glassProps = LocalGlassProperties.current
@@ -177,7 +178,7 @@ fun GlassSurface(
 
         val surfaceContent: @Composable () -> Unit = {
             Box(propagateMinConstraints = true) {
-                if (!isPureBlackSurface) {
+                if (!isPureBlackSurface && enableSpecularOverlay) {
                     GlassSpecularOverlay(isDark = glassProps.isDark)
                 }
                 content()
@@ -230,7 +231,7 @@ fun GlassSurface(
                 .background(effectiveBgColor, shape)
                 .border(effectiveBorder, shape)
         ) {
-            if (!isPureBlackSurface) {
+            if (!isPureBlackSurface && enableSpecularOverlay) {
                 GlassSpecularOverlay(isDark = glassProps.isDark)
             }
             content()

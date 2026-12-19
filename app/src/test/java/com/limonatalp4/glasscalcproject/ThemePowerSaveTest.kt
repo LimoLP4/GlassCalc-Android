@@ -12,8 +12,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.limonatalp4.glasscalcproject.data.model.AccentColorOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.ui.components.ButtonType
+import com.limonatalp4.glasscalcproject.ui.components.DisplayVisualColors
 import com.limonatalp4.glasscalcproject.ui.components.GlassCalculatorButton
 import com.limonatalp4.glasscalcproject.ui.components.resolveButtonVisualColors
+import com.limonatalp4.glasscalcproject.ui.components.resolveDisplayVisualColors
 import com.limonatalp4.glasscalcproject.ui.theme.DarkPrimaryBlue
 import com.limonatalp4.glasscalcproject.ui.theme.GlassCalcTheme
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
@@ -563,6 +565,155 @@ class ThemePowerSaveTest {
                 ) >= 4.5
             )
         }
+    }
+
+    @Test
+    fun displayGlassStyleRespectsAllThemeModesAndContrast() {
+        var amoledDisplay: DisplayVisualColors? = null
+        var standardDarkDisplay: DisplayVisualColors? = null
+        var lightDisplay: DisplayVisualColors? = null
+        var materialYouDisplay: DisplayVisualColors? = null
+        var materialYouWithCustomDisplay: DisplayVisualColors? = null
+        var lightBrightAccentDisplay: DisplayVisualColors? = null
+
+        var standardDarkPrimary = Color.Unspecified
+        var lightPrimary = Color.Unspecified
+        var materialYouPrimary = Color.Unspecified
+
+        composeTestRule.setContent {
+            GlassCalcTheme(selectedTheme = AppTheme.DARK_MODE) {
+                val props = LocalGlassProperties.current
+                val cs = MaterialTheme.colorScheme
+                amoledDisplay = resolveDisplayVisualColors(
+                    effectiveAccentColor = props.effectiveAccentColor,
+                    primaryColor = cs.primary,
+                    surfaceVariantColor = cs.surfaceVariant,
+                    screenBackgroundColor = cs.background,
+                    buttonBackgroundAlpha = props.buttonBackgroundAlpha,
+                    isDark = props.isDark,
+                    isTiefschwarz = props.isTiefschwarz,
+                    isMaterialYou = props.isMaterialYou
+                )
+            }
+            GlassCalcTheme(selectedTheme = AppTheme.STANDARD_DARK) {
+                val props = LocalGlassProperties.current
+                val cs = MaterialTheme.colorScheme
+                standardDarkPrimary = cs.primary
+                standardDarkDisplay = resolveDisplayVisualColors(
+                    effectiveAccentColor = props.effectiveAccentColor,
+                    primaryColor = cs.primary,
+                    surfaceVariantColor = cs.surfaceVariant,
+                    screenBackgroundColor = cs.background,
+                    buttonBackgroundAlpha = props.buttonBackgroundAlpha,
+                    isDark = props.isDark,
+                    isTiefschwarz = props.isTiefschwarz,
+                    isMaterialYou = props.isMaterialYou
+                )
+            }
+            GlassCalcTheme(selectedTheme = AppTheme.WHITE_MODE) {
+                val props = LocalGlassProperties.current
+                val cs = MaterialTheme.colorScheme
+                lightPrimary = cs.primary
+                lightDisplay = resolveDisplayVisualColors(
+                    effectiveAccentColor = props.effectiveAccentColor,
+                    primaryColor = cs.primary,
+                    surfaceVariantColor = cs.surfaceVariant,
+                    screenBackgroundColor = cs.background,
+                    buttonBackgroundAlpha = props.buttonBackgroundAlpha,
+                    isDark = props.isDark,
+                    isTiefschwarz = props.isTiefschwarz,
+                    isMaterialYou = props.isMaterialYou
+                )
+            }
+            GlassCalcTheme(selectedTheme = AppTheme.WHITE_MODE, customAccentColorArgb = 0xFFFFFFFF.toInt()) {
+                val props = LocalGlassProperties.current
+                val cs = MaterialTheme.colorScheme
+                lightBrightAccentDisplay = resolveDisplayVisualColors(
+                    effectiveAccentColor = props.effectiveAccentColor,
+                    primaryColor = cs.primary,
+                    surfaceVariantColor = cs.surfaceVariant,
+                    screenBackgroundColor = cs.background,
+                    buttonBackgroundAlpha = props.buttonBackgroundAlpha,
+                    isDark = props.isDark,
+                    isTiefschwarz = props.isTiefschwarz,
+                    isMaterialYou = props.isMaterialYou
+                )
+            }
+            GlassCalcTheme(selectedTheme = AppTheme.MATERIAL_YOU, simulatedApiLevel = 35) {
+                val props = LocalGlassProperties.current
+                val cs = MaterialTheme.colorScheme
+                materialYouPrimary = cs.primary
+                materialYouDisplay = resolveDisplayVisualColors(
+                    effectiveAccentColor = props.effectiveAccentColor,
+                    primaryColor = cs.primary,
+                    surfaceVariantColor = cs.surfaceVariant,
+                    screenBackgroundColor = cs.background,
+                    buttonBackgroundAlpha = props.buttonBackgroundAlpha,
+                    isDark = props.isDark,
+                    isTiefschwarz = props.isTiefschwarz,
+                    isMaterialYou = props.isMaterialYou
+                )
+            }
+            GlassCalcTheme(
+                selectedTheme = AppTheme.MATERIAL_YOU,
+                simulatedApiLevel = 35,
+                customAccentColorArgb = AccentColorOption.CORAL.colorArgb
+            ) {
+                val props = LocalGlassProperties.current
+                val cs = MaterialTheme.colorScheme
+                materialYouWithCustomDisplay = resolveDisplayVisualColors(
+                    effectiveAccentColor = props.effectiveAccentColor,
+                    primaryColor = cs.primary,
+                    surfaceVariantColor = cs.surfaceVariant,
+                    screenBackgroundColor = cs.background,
+                    buttonBackgroundAlpha = props.buttonBackgroundAlpha,
+                    isDark = props.isDark,
+                    isTiefschwarz = props.isTiefschwarz,
+                    isMaterialYou = props.isMaterialYou
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Tiefschwarz preserves pure OLED black and omits diagonal sheen
+        assertEquals(Color.Black, amoledDisplay!!.surfaceBaseColor)
+        assertEquals(Color.Black, amoledDisplay!!.effectiveBackground)
+        assertEquals(0f, amoledDisplay!!.sheenTopAlpha, 0.0001f)
+
+        // Standard Dark & Light remain genuinely translucent while keeping result contrast >= 4.5
+        assertEquals(Color.Transparent, standardDarkDisplay!!.surfaceBaseColor)
+        assertTrue(standardDarkDisplay!!.topColor.alpha in 0.15f..0.35f)
+        assertTrue(
+            ColorUtils.calculateContrast(
+                standardDarkPrimary.toArgb(),
+                standardDarkDisplay!!.effectiveBackground.toArgb()
+            ) >= 4.5
+        )
+
+        assertTrue(lightDisplay!!.topColor.alpha in 0.40f..0.65f)
+        assertTrue(
+            ColorUtils.calculateContrast(
+                lightPrimary.toArgb(),
+                lightDisplay!!.effectiveBackground.toArgb()
+            ) >= 4.5
+        )
+
+        // Pale custom accents on Light mode must still produce visible darkened borders
+        assertTrue(
+            ColorUtils.calculateContrast(
+                lightBrightAccentDisplay!!.borderMidColor.toArgb(),
+                lightBrightAccentDisplay!!.effectiveBackground.toArgb()
+            ) >= 1.15
+        )
+
+        // Material You uses Monet colors and ignores custom accent override
+        assertEquals(materialYouDisplay, materialYouWithCustomDisplay)
+        assertTrue(
+            ColorUtils.calculateContrast(
+                materialYouPrimary.toArgb(),
+                materialYouDisplay!!.effectiveBackground.toArgb()
+            ) >= 4.5
+        )
     }
 }
 
