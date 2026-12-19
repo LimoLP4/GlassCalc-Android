@@ -1338,8 +1338,8 @@ private fun AppearanceSection(
                         .height(126.dp)
                         .testTag("preview_background_card"),
                     shape = previewShape,
-                    customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                    borderStroke = glassProps.containerBorderStroke,
+                    customBgColor = GlassDialogDefaults.cardBackgroundColor(),
+                    borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
                     enableBorderGlow = false,
                     glowScale = 0f
                 ) {
@@ -1414,12 +1414,8 @@ private fun AppearanceSection(
                                     .align(Alignment.Center)
                                     .padding(bottom = 18.dp),
                                 shape = GlassDialogDefaults.UnifiedPillShape,
-                                customBgColor = if (glassProps.isDark) {
-                                    Color.Black.copy(alpha = 0.42f)
-                                } else {
-                                    Color.White.copy(alpha = 0.62f)
-                                },
-                                borderStroke = glassProps.containerBorderStroke,
+                                customBgColor = GlassDialogDefaults.dialogShellBackgroundColor(glassProps).copy(alpha = 0.72f),
+                                borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
                                 enableBorderGlow = true,
                                 glowScale = 1.0f
                             ) {
@@ -1748,7 +1744,7 @@ private fun AppearanceSection(
                                         onDismissSuggestedAccentColor()
                                     },
                                     shape = GlassDialogDefaults.UnifiedPillShape,
-                                    border = glassProps.containerBorderStroke,
+                                    border = GlassDialogDefaults.hairlineBorderStroke(glassProps),
                                     modifier = Modifier
                                         .weight(1f)
                                         .defaultMinSize(minHeight = 48.dp)
@@ -1904,7 +1900,7 @@ private fun AppearanceSection(
                                         shape = GlassDialogDefaults.UnifiedPillShape,
                                         customBgColor = GlassDialogDefaults.pillOptionBackgroundColor(isPresetActive),
                                         customBorderColor = GlassDialogDefaults.pillOptionBorderColor(isPresetActive, glassProps),
-                                        borderWidth = if (isPresetActive) 1.5.dp else 1.dp,
+                                        borderWidth = if (isPresetActive) 1.dp else 0.75.dp,
                                         onClick = {
                                             triggerHaptic()
                                             sliderScrim = preset
@@ -1968,11 +1964,11 @@ private fun AppearanceSection(
                         .testTag("btn_reset_background_image"),
                     shape = GlassDialogDefaults.PrimaryActionButtonShape,
                     customBgColor = if (hasActiveCustomLayer) {
-                        colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        GlassDialogDefaults.subtlePillBackgroundColor(glassProps)
                     } else {
-                        colorScheme.surfaceVariant.copy(alpha = 0.22f)
+                        GlassDialogDefaults.cardBackgroundColor().copy(alpha = 0.45f)
                     },
-                    borderStroke = glassProps.containerBorderStroke,
+                    borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
                     onClick = {
                         triggerHaptic()
                         onClearBackgroundImage()
@@ -1992,7 +1988,7 @@ private fun AppearanceSection(
                         val resetTint = if (hasActiveCustomLayer) {
                             colorScheme.primary
                         } else {
-                            colorScheme.onSurfaceVariant.copy(alpha = 0.40f)
+                            colorScheme.primary.copy(alpha = 0.42f)
                         }
                         Icon(
                             imageVector = Icons.Default.Restore,
@@ -2043,8 +2039,9 @@ private fun AppearanceSection(
                     )
                     GlassSurface(
                         shape = CircleShape,
-                        customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        borderStroke = glassProps.containerBorderStroke
+                        customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
+                        borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+                        enableBorderGlow = false
                     ) {
                         Box(
                             modifier = Modifier.padding(10.dp),
@@ -2464,9 +2461,9 @@ private fun AccentColorHexInput(
                 val clearInteraction = remember { MutableInteractionSource() }
                 val clearPillShape = GlassDialogDefaults.UnifiedPillShape
                 val clearPillBorder = if (isInvalid) {
-                    BorderStroke(width = 1.dp, color = colorScheme.error.copy(alpha = 0.45f))
+                    BorderStroke(width = 0.75.dp, color = colorScheme.error.copy(alpha = 0.45f))
                 } else {
-                    glassProps.containerBorderStroke
+                    GlassDialogDefaults.hairlineBorderStroke(glassProps)
                 }
                 IconButton(
                     onClick = {
@@ -2483,7 +2480,7 @@ private fun AccentColorHexInput(
                     Box(
                         modifier = Modifier
                             .clip(clearPillShape)
-                            .background(colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                            .background(GlassDialogDefaults.subtlePillBackgroundColor(glassProps))
                             .border(border = clearPillBorder, shape = clearPillShape)
                             .padding(6.dp),
                         contentAlignment = Alignment.Center
@@ -3058,7 +3055,7 @@ private fun DeveloperOptionsSection(
                                     if (simulatedApiEnabled) {
                                         val apiSliderPillShape = GlassDialogDefaults.NestedPanelShape
                                         val apiSliderPillBg = GlassDialogDefaults.cardBackgroundColor()
-                                        val apiSliderPillBorder = glassProps.containerBorderStroke
+                                        val apiSliderPillBorder = GlassDialogDefaults.hairlineBorderStroke(glassProps)
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -3140,8 +3137,12 @@ private fun DeveloperOptionsSection(
                                     ) {
                                         apiFeatures.forEach { (nameResId, minApi) ->
                                             val isAvailable = effectiveApi >= minApi
-                                            val pillBg = if (isAvailable) colorScheme.primaryContainer.copy(alpha = 0.85f) else colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                            val textColor = if (isAvailable) colorScheme.primary else colorScheme.primary.copy(alpha = 0.3f)
+                                            val pillBg = GlassDialogDefaults.pillOptionBackgroundColor(selected = isAvailable)
+                                            val pillBorder = BorderStroke(
+                                                0.75.dp,
+                                                GlassDialogDefaults.pillOptionBorderColor(isAvailable, glassProps)
+                                            )
+                                            val textColor = if (isAvailable) colorScheme.primary else colorScheme.primary.copy(alpha = 0.42f)
                                             val featureName = stringResource(nameResId)
                                             val apiSuffix = stringResource(R.string.dev_api_level_plus, minApi)
 
@@ -3150,7 +3151,7 @@ private fun DeveloperOptionsSection(
                                                     .clip(GlassDialogDefaults.UnifiedPillShape)
                                                     .background(pillBg)
                                                     .border(
-                                                        border = glassProps.containerBorderStroke,
+                                                        border = pillBorder,
                                                         shape = GlassDialogDefaults.UnifiedPillShape
                                                     )
                                                     .padding(horizontal = 12.dp, vertical = 6.dp)
@@ -3277,7 +3278,7 @@ private fun DeveloperOptionsSection(
                                                 .padding(top = 10.dp)
                                                 .clip(perfSliderPillShape)
                                                 .background(GlassDialogDefaults.cardBackgroundColor())
-                                                .border(glassProps.containerBorderStroke, shape = perfSliderPillShape)
+                                                .border(GlassDialogDefaults.hairlineBorderStroke(glassProps), shape = perfSliderPillShape)
                                                 .padding(horizontal = 20.dp, vertical = 16.dp)
                                         ) {
                                             Text(
@@ -3431,8 +3432,8 @@ private fun DeveloperOptionsSection(
                                     // Haptic Intensity Slider Pill (10 levels: 1..10, default 5)
                                     val currentLevel = sliderIntensity.roundToInt().coerceIn(1, 10)
                                     val sliderPillShape = GlassDialogDefaults.UnifiedPillShape
-                                    val sliderPillBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                                    val sliderPillBorder = glassProps.containerBorderStroke
+                                    val sliderPillBg = GlassDialogDefaults.cardBackgroundColor()
+                                    val sliderPillBorder = GlassDialogDefaults.hairlineBorderStroke(glassProps)
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -3577,8 +3578,8 @@ private fun DeveloperOptionsSection(
                                     // Currency Sync Interval Slider Pill (1..24 hours, styled identically to Haptic Intensity)
                                     val currentSyncHours = sliderCurrencySyncHours.roundToInt().coerceIn(1, 24)
                                     val syncSliderPillShape = GlassDialogDefaults.UnifiedPillShape
-                                    val syncSliderPillBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                                    val syncSliderPillBorder = glassProps.containerBorderStroke
+                                    val syncSliderPillBg = GlassDialogDefaults.cardBackgroundColor()
+                                    val syncSliderPillBorder = GlassDialogDefaults.hairlineBorderStroke(glassProps)
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -3682,7 +3683,6 @@ private fun DeveloperOptionsSection(
                             SettingsGlassCard(
                                 glassProps = glassProps,
                                 shape = GlassDialogDefaults.NestedPanelShape,
-                                backgroundColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                     horizontal = 20.dp,
                                     vertical = 16.dp
@@ -3727,7 +3727,6 @@ private fun DeveloperOptionsSection(
                             SettingsGlassCard(
                                 glassProps = glassProps,
                                 shape = GlassDialogDefaults.NestedPanelShape,
-                                backgroundColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                     horizontal = 20.dp,
                                     vertical = 16.dp
@@ -3773,7 +3772,6 @@ private fun DeveloperOptionsSection(
                             SettingsGlassCard(
                                 glassProps = glassProps,
                                 shape = GlassDialogDefaults.NestedPanelShape,
-                                backgroundColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                     horizontal = 20.dp,
                                     vertical = 16.dp
@@ -3809,7 +3807,7 @@ private fun DeveloperOptionsSection(
                                                 onSimulateBackground()
                                             },
                                             shape = GlassDialogDefaults.UnifiedPillShape,
-                                            border = glassProps.containerBorderStroke,
+                                            border = GlassDialogDefaults.hairlineBorderStroke(glassProps),
                                             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                                 horizontal = 10.dp,
                                                 vertical = 8.dp
@@ -3893,8 +3891,9 @@ private fun DeveloperOptionsSection(
                                             .fillMaxWidth()
                                             .testTag("btn_clear_cache"),
                                         shape = GlassDialogDefaults.UnifiedPillShape,
+                                        border = GlassDialogDefaults.hairlineBorderStroke(glassProps),
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = colorScheme.primaryContainer,
+                                            containerColor = GlassDialogDefaults.pillOptionBackgroundColor(selected = true),
                                             contentColor = colorScheme.primary
                                         )
                                     ) {
@@ -3976,12 +3975,9 @@ private fun InformationSection(
         defaultLegalOrder.filter { it in orderedInfoCards }
     }
 
-    val innerCardBg = if (isTiefschwarz) {
-        Color(0xFF101010)
-    } else {
-        colorScheme.surfaceVariant.copy(alpha = 0.52f)
-    }
-    val innerCardBorder = glassProps.containerBorderStroke
+    val innerCardBg = GlassDialogDefaults.cardBackgroundColor()
+    val innerCardBorder = GlassDialogDefaults.hairlineBorderStroke(glassProps)
+    val infoIconPillBg = GlassDialogDefaults.subtlePillBackgroundColor(glassProps)
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -4074,8 +4070,9 @@ private fun InformationSection(
                             }
                             GlassSurface(
                                 shape = CircleShape,
-                                customBgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                borderStroke = glassProps.containerBorderStroke,
+                                customBgColor = infoIconPillBg,
+                                borderStroke = innerCardBorder,
+                                enableBorderGlow = false,
                                 modifier = Modifier.testTag("github_repo_icon_pill")
                             ) {
                                 Box(
@@ -4166,8 +4163,9 @@ private fun InformationSection(
                                     }
                                     GlassSurface(
                                         shape = CircleShape,
-                                        customBgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                        borderStroke = glassProps.containerBorderStroke,
+                                        customBgColor = infoIconPillBg,
+                                        borderStroke = innerCardBorder,
+                                        enableBorderGlow = false,
                                         modifier = Modifier.testTag("oss_licenses_icon_pill")
                                     ) {
                                         Box(
@@ -4226,8 +4224,9 @@ private fun InformationSection(
                                         )
                                         GlassSurface(
                                             shape = CircleShape,
-                                            customBgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                            borderStroke = glassProps.containerBorderStroke,
+                                            customBgColor = infoIconPillBg,
+                                            borderStroke = innerCardBorder,
+                                            enableBorderGlow = false,
                                             modifier = Modifier
                                                 .size(36.dp)
                                                 .pressScale(apachePillInteraction)
@@ -4331,8 +4330,9 @@ private fun InformationSection(
                                     }
                                     GlassSurface(
                                         shape = CircleShape,
-                                        customBgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                        borderStroke = glassProps.containerBorderStroke,
+                                        customBgColor = infoIconPillBg,
+                                        borderStroke = innerCardBorder,
+                                        enableBorderGlow = false,
                                         modifier = Modifier.testTag("frankfurter_api_icon_pill")
                                     ) {
                                         Box(

@@ -115,25 +115,13 @@ fun HistorySheet(
     }
 
     val glassProps = LocalGlassProperties.current
-    val isPureBlack = glassProps.isTiefschwarz
-    val pillShape = GlassDialogDefaults.UnifiedPillShape
-    val pillBackgroundColor = if (isPureBlack) {
-        Color.Black.copy(alpha = 0.95f)
-    } else {
-        colorScheme.surface.copy(alpha = 0.92f)
-    }
-    val pillBorder = glassProps.containerBorderStroke
-    val titleBadgeBackground = if (isPureBlack) {
-        Color(0xFF141414).copy(alpha = 0.85f)
-    } else {
-        colorScheme.surfaceVariant.copy(alpha = 0.70f)
-    }
-    val itemCardBackground = if (isPureBlack) {
-        Color(0xFF141414).copy(alpha = 0.90f)
-    } else {
-        colorScheme.surfaceVariant.copy(alpha = 0.65f)
-    }
-    val itemCardBorder = glassProps.containerBorderStroke
+    val pillShape = GlassDialogDefaults.DialogShellShape
+    val pillBackgroundColor = GlassDialogDefaults.dialogShellBackgroundColor(glassProps)
+    val pillBorder = GlassDialogDefaults.dialogShellGlassBorder(glassProps)
+    val hairlineBorder = GlassDialogDefaults.hairlineBorderStroke(glassProps)
+    val subtlePillBg = GlassDialogDefaults.subtlePillBackgroundColor(glassProps)
+    val itemCardBackground = GlassDialogDefaults.cardBackgroundColor()
+    val itemCardBorder = hairlineBorder
 
     val transitionController = rememberDialogTransitionController(onDismiss)
 
@@ -235,8 +223,14 @@ fun HistorySheet(
                     shape = pillShape,
                     customBgColor = pillBackgroundColor,
                     borderStroke = pillBorder,
-                    shadowElevation = 20.dp
+                    shadowElevation = 20.dp,
+                    glowScale = 0.60f
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(GlassDialogDefaults.dialogShellSheenBrush(glassProps))
+                    )
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -263,8 +257,9 @@ fun HistorySheet(
                                     .weight(1f, fill = false)
                                     .padding(end = 8.dp),
                                 shape = GlassDialogDefaults.UnifiedPillShape,
-                                customBgColor = titleBadgeBackground,
-                                borderStroke = pillBorder
+                                customBgColor = subtlePillBg,
+                                borderStroke = hairlineBorder,
+                                enableBorderGlow = false
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -304,7 +299,7 @@ fun HistorySheet(
                                             contentColor = colorScheme.error
                                         ),
                                         shape = GlassDialogDefaults.UnifiedPillShape,
-                                        border = BorderStroke(1.dp, colorScheme.error.copy(alpha = 0.5f)),
+                                        border = BorderStroke(0.75.dp, colorScheme.error.copy(alpha = 0.45f)),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                         modifier = Modifier
                                             .pressScale(clearHistoryInteraction)
@@ -334,8 +329,9 @@ fun HistorySheet(
                                 val closeBtnInteraction = remember { MutableInteractionSource() }
                                 GlassSurface(
                                     shape = GlassDialogDefaults.UnifiedPillShape,
-                                    customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    borderStroke = pillBorder,
+                                    customBgColor = subtlePillBg,
+                                    borderStroke = hairlineBorder,
+                                    enableBorderGlow = false,
                                     modifier = Modifier.pressScale(closeBtnInteraction)
                                 ) {
                                     IconButton(
@@ -426,6 +422,7 @@ fun HistorySheet(
                                         shape = GlassDialogDefaults.UnifiedPillShape,
                                         borderStroke = itemCardBorder,
                                         customBgColor = itemCardBackground,
+                                        glowScale = 0.45f,
                                         role = Role.Button,
                                         onClick = {
                                             triggerHaptic()

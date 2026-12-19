@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,13 +84,8 @@ fun BorderGlowSettingsContent(
     val perfProfile = LocalPerformanceProfile.current
     val isGlowAllowed = activeGlowSettings.isAllowedByPerformance
     val isMidRangeOptimized = isGlowAllowed && perfProfile.effectiveTier == PerformanceTier.MID_RANGE
-    val previewBgColor = remember(glassProps.isDark, glassProps.isTiefschwarz, colorScheme.surfaceVariant) {
-        when {
-            glassProps.isTiefschwarz -> Color.Black
-            glassProps.isDark -> Color(0xFF0E1420)
-            else -> colorScheme.surfaceVariant.copy(alpha = 0.35f)
-        }
-    }
+    val previewStageBg = GlassDialogDefaults.cardBackgroundColor()
+    val previewStageBorder = GlassDialogDefaults.hairlineBorderStroke(glassProps)
 
     var sliderIntensity by remember(currentIntensity) {
         mutableFloatStateOf(currentIntensity.coerceIn(0f, 1f))
@@ -158,12 +154,11 @@ fun BorderGlowSettingsContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            previewBgColor.copy(alpha = 0.72f),
-                            previewBgColor.copy(alpha = 0.92f)
-                        )
-                    ),
+                    color = previewStageBg,
+                    shape = GlassDialogDefaults.NestedPanelShape
+                )
+                .border(
+                    border = previewStageBorder,
                     shape = GlassDialogDefaults.NestedPanelShape
                 )
                 .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -184,8 +179,10 @@ fun BorderGlowSettingsContent(
                         .height(42.dp)
                         .testTag("border_glow_live_preview"),
                     shape = CircleShape,
-                    customBgColor = if (glassProps.isTiefschwarz) Color.Black else glassProps.cardBackground,
-                    borderStroke = glassProps.containerBorderStroke,
+                    customBgColor = GlassDialogDefaults.pillOptionBackgroundColor(
+                        selected = currentMode != BorderGlowMode.OFF
+                    ),
+                    borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
                     glowScale = 1.0f
                 ) {
                     Row(
@@ -471,21 +468,17 @@ private fun BorderGlowModeChip(
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val activeChipBg = GlassDialogDefaults.pillOptionBackgroundColor(selected = selected)
+    val disabledChipBg = GlassDialogDefaults.cardBackgroundColor().copy(alpha = 0.45f)
+    val activeChipBorder = GlassDialogDefaults.pillOptionBorderColor(selected = selected, glassProps = glassProps)
+    val disabledChipBorder = GlassDialogDefaults.borderAccentColor(glassProps).copy(alpha = 0.12f)
     val bgColor by animateColorAsState(
-        targetValue = when {
-            !enabled -> colorScheme.surfaceVariant.copy(alpha = 0.24f)
-            selected -> colorScheme.primaryContainer.copy(alpha = 0.85f)
-            else -> colorScheme.surfaceVariant.copy(alpha = 0.42f)
-        },
+        targetValue = if (!enabled) disabledChipBg else activeChipBg,
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "glow_chip_bg"
     )
     val borderColor by animateColorAsState(
-        targetValue = when {
-            !enabled -> glassProps.buttonBorderColor.copy(alpha = 0.35f)
-            selected -> colorScheme.primary
-            else -> glassProps.buttonBorderColor
-        },
+        targetValue = if (!enabled) disabledChipBorder else activeChipBorder,
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "glow_chip_border"
     )
@@ -498,7 +491,7 @@ private fun BorderGlowModeChip(
             .testTag("radio_border_glow_${mode.name}"),
         shape = GlassDialogDefaults.PillShape,
         customBgColor = bgColor,
-        borderStroke = BorderStroke(if (selected && enabled) 1.5.dp else 1.dp, borderColor),
+        borderStroke = BorderStroke(if (selected && enabled) 1.dp else 0.75.dp, borderColor),
         onClick = onClick,
         selected = selected,
         enabled = enabled,
