@@ -3,11 +3,10 @@ package com.limonatalp4.glasscalcproject.domain.evaluator
 import androidx.compose.runtime.Immutable
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
+import com.limonatalp4.glasscalcproject.domain.concurrency.GlassCalcDispatchers
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 import org.mariuszgromada.math.mxparser.Argument
 import org.mariuszgromada.math.mxparser.Expression
 import org.mariuszgromada.math.mxparser.License
@@ -73,7 +72,7 @@ class ExpressionEvaluator {
     suspend fun evaluateCancellable(
         expression: String,
         angleMode: AngleMode = AngleMode.DEG
-    ): EvaluationResult = withContext(Dispatchers.Default) {
+    ): EvaluationResult = GlassCalcDispatchers.withInteractiveMathPriority {
         val ctx = currentCoroutineContext()
         evaluate(expression = expression, angleMode = angleMode, depth = 0) {
             ctx.ensureActive()

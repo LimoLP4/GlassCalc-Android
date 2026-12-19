@@ -762,6 +762,7 @@
     <string name="cd_display_error">Fehler: %s</string>
     <string name="cd_badge_angle_mode">Winkelmaß %s</string>
     <string name="cd_badge_scientific">Wissenschaftlicher Modus aktiv</string>
+    <string name="cd_calculating">Berechnung läuft…</string>
 
     <string name="widget_currency_name">GlassCalc Währungsrechner</string>
     <string name="widget_currency_desc">Interaktives Liquid-Glass Währungsrechner-Widget mit Frankfurter-Live-Kursen für deinen Startbildschirm.</string>

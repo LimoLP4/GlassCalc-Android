@@ -54,6 +54,7 @@ import com.limonatalp4.glasscalcproject.ui.util.AppIconManager
 import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
 import com.limonatalp4.glasscalcproject.ui.util.ShortcutDestination
+import com.limonatalp4.glasscalcproject.domain.concurrency.GlassCalcDispatchers
 import com.limonatalp4.glasscalcproject.domain.evaluator.EvaluationResult
 import com.limonatalp4.glasscalcproject.domain.evaluator.ExpressionEvaluator
 import com.limonatalp4.glasscalcproject.domain.formulas.FormulaCatalog
@@ -63,8 +64,11 @@ import com.limonatalp4.glasscalcproject.widget.CurrencyWidget
 import com.limonatalp4.glasscalcproject.widget.GlassCalcWidget
 import com.limonatalp4.glasscalcproject.widget.WidgetSyncHelper
 import com.limonatalp4.glasscalcproject.worker.CurrencySyncScheduler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -135,6 +139,13 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     private val displayStateLock = Any()
     private val inputRevision = AtomicLong(0L)
+    private val tempHistoryIdGenerator = AtomicLong(0L)
+    private val equalsTokenGenerator = AtomicLong(0L)
+    @Volatile
+    private var activeEqualsToken = 0L
+
+    private val _isCalculating = MutableStateFlow(false)
+    val isCalculating: StateFlow<Boolean> = _isCalculating.asStateFlow()
 
     private val initialExpression: String = savedStateHandle.get<String>(STATE_KEY_EXPRESSION).orEmpty()
     private val initialResult: String = savedStateHandle.get<String>(STATE_KEY_RESULT) ?: "0"
@@ -205,7 +216,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun onDirectExpressionChange(newExpression: String, newCursorPosition: Int) {
-        equalsJob?.cancel()
+        cancelPendingEquals()
         val (snapshot, rev) = updateDisplayState { current ->
             justCalculated = false
             val clampedCursor = if (newExpression.isEmpty()) 0 else newCursorPosition.coerceIn(0, newExpression.length)
@@ -236,7 +247,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun importConvertedValue(value: String) {
         val cleaned = value.trim()
         if (cleaned.isEmpty()) return
-        equalsJob?.cancel()
+        cancelPendingEquals()
         val (snapshot, rev) = updateDisplayState { current ->
             justCalculated = false
             current.copy(
@@ -257,7 +268,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             ?: "0"
 
         previewJob?.cancel()
-        equalsJob?.cancel()
+        cancelPendingEquals()
         val (snapshot, rev) = updateDisplayState {
             justCalculated = false
             CalculatorDisplayState(
@@ -268,7 +279,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             )
         }
         tryLivePreview(expr = snapshot.expression, targetRevision = rev)
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.saveCalculationState(snapshot.expression, snapshot.result)
         }
     }
@@ -282,7 +293,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         } else {
             "$xFormatted + $yFormatted"
         }
-        equalsJob?.cancel()
+        cancelPendingEquals()
         val (snapshot, rev) = updateDisplayState { current ->
             justCalculated = false
             current.copy(
@@ -308,7 +319,7 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     fun insertFormula(formulaExpression: String) {
         if (formulaExpression.isBlank()) return
-        equalsJob?.cancel()
+        cancelPendingEquals()
         val (snapshot, rev) = updateDisplayState { current ->
             val curr = current.expression
             val pos = current.cursorPosition.coerceIn(0, curr.length)
@@ -380,7 +391,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalPerformanceChange = true
         _performanceOverrideEnabled.value = overrideEnabled
         _performanceManualTier.value = manualTier
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setPerformanceProfile(overrideEnabled, manualTier)
             CurrencyWidget.requestUpdateAll(appContext, force = true)
         }
@@ -411,20 +422,22 @@ class CalculatorViewModel @JvmOverloads constructor(
         _language.value = normalizedTag
         _systemLocaleRefreshTrigger.value += 1
 
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             try {
                 preferences.setLanguage(normalizedTag)
             } catch (_: Exception) {
             }
 
-            try {
-                if (isSystem) {
-                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
-                } else {
-                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(normalizedTag))
+            withContext(Dispatchers.Main) {
+                try {
+                    if (isSystem) {
+                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
+                    } else {
+                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(normalizedTag))
+                    }
+                } catch (e: Throwable) {
+                    Log.e("GlassCalc", "Fehler beim Setzen von setApplicationLocales", e)
                 }
-            } catch (e: Throwable) {
-                Log.e("GlassCalc", "Fehler beim Setzen von setApplicationLocales", e)
             }
             AppShortcutManager.updateDynamicShortcuts(appContext, currentAppIcon.value)
             GlassCalcWidget.requestUpdateAll(appContext)
@@ -454,13 +467,18 @@ class CalculatorViewModel @JvmOverloads constructor(
     @Volatile
     private var pendingAppIconToApply: AppIconOption? = null
     @Volatile
+    private var lastAppliedAppIcon: AppIconOption? = null
+    @Volatile
     private var hasLocalAccentChange = false
     @Volatile
     private var hasLocalBackgroundUriChange = false
     @Volatile
     private var hasLocalBackgroundScrimChange = false
+    @Volatile
     private var hasLocalBorderGlowModeChange = false
+    @Volatile
     private var hasLocalBorderGlowIntensityChange = false
+    @Volatile
     private var hasLocalBorderGlowSpeedChange = false
     @Volatile
     private var hasLocalLiveWallpaperChange = false
@@ -581,7 +599,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun setDisplayFont(font: DisplayFont) {
         hasLocalDisplayFontChange = true
         _displayFont.value = font
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setDisplayFont(font)
         }
     }
@@ -589,7 +607,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun setCopyOnEqualsEnabled(enabled: Boolean) {
         hasLocalCopyOnEqualsChange = true
         _copyOnEqualsEnabled.value = enabled
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setCopyOnEqualsEnabled(enabled)
         }
     }
@@ -598,7 +616,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalCurrencySyncEnabledChange = true
         _currencySyncEnabled.value = enabled
         val interval = _currencySyncIntervalHours.value
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             CurrencySyncScheduler.schedule(appContext, enabled, interval)
             preferences.setCurrencySyncEnabled(enabled)
         }
@@ -612,20 +630,20 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalCurrencySyncIntervalChange = true
         _currencySyncIntervalHours.value = clamped
         val enabled = _currencySyncEnabled.value
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             CurrencySyncScheduler.schedule(appContext, enabled, clamped)
             preferences.setCurrencySyncIntervalHours(clamped)
         }
     }
 
     fun setAutoResultEnabled(enabled: Boolean) {
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setAutoResultEnabled(enabled)
         }
     }
 
     fun setHapticFeedbackEnabled(enabled: Boolean) {
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setHapticFeedbackEnabled(enabled)
         }
     }
@@ -633,12 +651,14 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun setHapticIntensity(intensity: Int) {
         val clamped = intensity.coerceIn(1, 10)
         HapticUtil.currentIntensityLevel = clamped
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setHapticIntensity(clamped)
         }
     }
 
+    @Volatile
     private var justCalculated = savedStateHandle.get<Boolean>(STATE_KEY_JUST_CALCULATED) ?: false
+    @Volatile
     private var isHistoryCleared = false
     private var previewJob: Job? = null
     private var equalsJob: Job? = null
@@ -647,10 +667,16 @@ class CalculatorViewModel @JvmOverloads constructor(
     private var borderGlowIntensityPersistJob: Job? = null
     private var borderGlowSpeedPersistJob: Job? = null
 
+    private fun cancelPendingEquals() {
+        activeEqualsToken = equalsTokenGenerator.incrementAndGet()
+        equalsJob?.cancel()
+        _isCalculating.value = false
+    }
+
     init {
         // Verify APK signing certificate integrity off the main thread in release builds only
         if (!BuildConfig.DEBUG) {
-            viewModelScope.launch(Dispatchers.IO) {
+            viewModelScope.launch(GlassCalcDispatchers.io) {
                 val integrity = ApkIntegrityChecker.verifyAppSignature(appContext)
                 _integrityCheckResult.value = integrity
                 if (integrity.isTampered) {
@@ -660,7 +686,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
 
         // Load and observe saved language from DataStore
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.languageFlow.collect { savedLang ->
                 val normalized = if (savedLang.isBlank() || savedLang.equals("SYSTEM", ignoreCase = true)) {
                     "SYSTEM"
@@ -673,7 +699,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
 
         // Load saved state once from DataStore crash-safe (skip if warm-start SavedStateHandle already restored it)
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val (savedExpr, savedRes) = preferences.savedStateFlow.first()
                 if (savedExpr.isNotEmpty() && !hasRestoredWarmStartState) {
@@ -694,8 +720,8 @@ class CalculatorViewModel @JvmOverloads constructor(
             }
         }
 
-        // Synchronize widget-compatible expressions and AC/clear to Glance widget (Variante A)
-        viewModelScope.launch {
+        // Synchronize widget-compatible expressions and AC/clear to Glance widget off the Main thread
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             var lastSyncedExpr: String? = null
             var lastSyncedResult: String? = null
             var lastSyncedError: Boolean? = null
@@ -741,7 +767,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
 
         // Migrate legacy DataStore history once into Room, then observe Room as single source of truth
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 historyRepository.migrateLegacyHistoryIfNeeded()
             }
@@ -766,14 +792,14 @@ class CalculatorViewModel @JvmOverloads constructor(
         registerPowerSaveListeners()
 
         // Keep HapticUtil intensity synced with persisted preference
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.hapticIntensityFlow.collect { intensity ->
                 HapticUtil.currentIntensityLevel = intensity
             }
         }
 
         // Load saved custom accent color from DataStore without overwriting immediate user selections
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedColor = preferences.customAccentColorFlow.first()
                 if (!hasLocalAccentChange) {
@@ -787,7 +813,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
 
         // Load saved recent accent colors from DataStore without overwriting immediate updates
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedRecent = preferences.recentAccentColorsFlow.first()
                 if (_recentAccentColors.value.isEmpty() && savedRecent.isNotEmpty()) {
@@ -797,7 +823,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
 
         // Load saved custom background image URI, dominant color, auto-accent flag, and scrim opacity from DataStore
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedBgUri = preferences.customBackgroundUriFlow.first()
                 if (!hasLocalBackgroundUriChange) {
@@ -808,14 +834,10 @@ class CalculatorViewModel @JvmOverloads constructor(
                         if (isMissingLocalFile) {
                             _customBackgroundUri.value = null
                             _backgroundDominantColor.value = null
-                            withContext(Dispatchers.IO) {
-                                preferences.setCustomBackgroundUri(null)
-                            }
+                            preferences.setCustomBackgroundUri(null)
                         } else {
                             _customBackgroundUri.value = savedBgUri
-                            val extracted = withContext(Dispatchers.IO) {
-                                extractDominantColorFromUri(parsedUri)
-                            }
+                            val extracted = extractDominantColorFromUri(parsedUri)
                             if (!hasLocalBackgroundUriChange && _customBackgroundUri.value == savedBgUri) {
                                 _backgroundDominantColor.value = extracted
                             }
@@ -826,7 +848,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 }
             }
         }
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedAutoAccent = preferences.autoWallpaperAccentEnabledFlow.first()
                 if (!hasLocalAutoWallpaperAccentChange) {
@@ -834,7 +856,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 }
             }
         }
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedScrim = preferences.backgroundScrimAlphaFlow.first()
                 if (!hasLocalBackgroundScrimChange) {
@@ -842,7 +864,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 }
             }
         }
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedGlowMode = preferences.borderGlowModeFlow.first()
                 if (!hasLocalBorderGlowModeChange) {
@@ -850,7 +872,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 }
             }
         }
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedGlowIntensity = preferences.borderGlowIntensityFlow.first()
                 if (!hasLocalBorderGlowIntensityChange) {
@@ -858,7 +880,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 }
             }
         }
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedGlowSpeed = preferences.borderGlowSpeedFlow.first()
                 if (!hasLocalBorderGlowSpeedChange) {
@@ -866,7 +888,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 }
             }
         }
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedLiveWallpaper = preferences.useSystemLiveWallpaperFlow.first()
                 if (!hasLocalLiveWallpaperChange) {
@@ -874,7 +896,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 }
             }
         }
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedDisplayFont = preferences.displayFontFlow.first()
                 if (!hasLocalDisplayFontChange) {
@@ -882,28 +904,30 @@ class CalculatorViewModel @JvmOverloads constructor(
                 }
             }
         }
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedCustomPath = preferences.customFontPathFlow.first()
                 val savedCustomName = preferences.customFontNameFlow.first()
                 if (!hasLocalCustomFontChange && !savedCustomPath.isNullOrBlank()) {
                     val fontFile = File(savedCustomPath)
                     val loaded = loadFontFamilyFromFile(fontFile)
-                    if (loaded != null) {
-                        _customFontPath.value = savedCustomPath
-                        _customFontName.value = savedCustomName ?: fontFile.nameWithoutExtension
-                        _customFontFamily.value = loaded
-                    } else {
-                        preferences.setCustomFont(null, null)
-                        if (_displayFont.value == DisplayFont.CUSTOM) {
-                            _displayFont.value = DisplayFont.SYSTEM_DEFAULT
-                            preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
+                    if (!hasLocalCustomFontChange) {
+                        if (loaded != null) {
+                            _customFontPath.value = savedCustomPath
+                            _customFontName.value = savedCustomName ?: fontFile.nameWithoutExtension
+                            _customFontFamily.value = loaded
+                        } else {
+                            preferences.setCustomFont(null, null)
+                            if (_displayFont.value == DisplayFont.CUSTOM) {
+                                _displayFont.value = DisplayFont.SYSTEM_DEFAULT
+                                preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
+                            }
                         }
                     }
                 }
             }
         }
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedCopyOnEquals = preferences.copyOnEqualsEnabledFlow.first()
                 if (!hasLocalCopyOnEqualsChange) {
@@ -911,7 +935,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 }
             }
         }
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedOverride = preferences.performanceOverrideEnabledFlow.first()
                 val savedTier = preferences.performanceManualTierFlow.first()
@@ -921,7 +945,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 }
             }
         }
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedSyncEnabled = preferences.currencySyncEnabledFlow.first()
                 val savedSyncInterval = preferences.currencySyncIntervalHoursFlow.first()
@@ -931,13 +955,11 @@ class CalculatorViewModel @JvmOverloads constructor(
                 if (!hasLocalCurrencySyncIntervalChange) {
                     _currencySyncIntervalHours.value = savedSyncInterval
                 }
-                withContext(Dispatchers.IO) {
-                    CurrencySyncScheduler.schedule(
-                        context = appContext,
-                        enabled = _currencySyncEnabled.value,
-                        intervalHours = _currencySyncIntervalHours.value
-                    )
-                }
+                CurrencySyncScheduler.schedule(
+                    context = appContext,
+                    enabled = _currencySyncEnabled.value,
+                    intervalHours = _currencySyncIntervalHours.value
+                )
             }
         }
 
@@ -1037,7 +1059,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun onAppStop() {
         // Save current calculation state crash-safely on ON_STOP
         val snapshot = synchronized(displayStateLock) { _displayState.value }
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.saveCalculationState(snapshot.expression, snapshot.result)
         }
         // Launcher-<activity-alias> erst im Hintergrund umschalten, damit die laufende Activity nicht zerstört wird
@@ -1045,8 +1067,12 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     private fun flushPendingAppIconChange() {
-        val iconToApply = pendingAppIconToApply ?: return
+        val currentResolved = currentAppIcon.value
+        val iconToApply = pendingAppIconToApply
+            ?: currentResolved.takeIf { lastAppliedAppIcon != null && lastAppliedAppIcon != it }
+            ?: return
         pendingAppIconToApply = null
+        lastAppliedAppIcon = iconToApply
         AppIconManager.applyAppIconAsync(appContext, iconToApply)
     }
 
@@ -1054,7 +1080,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         // Re-check device locale and power save mode in case system settings changed while in background
         _systemLocaleRefreshTrigger.value += 1
         refreshPowerSaveMode()
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val (savedExpr, savedRes) = preferences.savedStateFlow.first()
                 val currentExpr = synchronized(displayStateLock) { _displayState.value.expression.trim() }
@@ -1082,7 +1108,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         if (!BuildConfig.DEBUG) return
         // Save state immediately first so the test succeeds on restart
         val snapshot = synchronized(displayStateLock) { _displayState.value }
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.saveCalculationState(snapshot.expression, snapshot.result)
             throw RuntimeException("Künstlicher Test-Absturz zur Überprüfung des Zustandserhalts!")
         }
@@ -1097,7 +1123,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun onCharacterInput(char: String) {
-        equalsJob?.cancel()
+        cancelPendingEquals()
         val (snapshot, rev) = updateDisplayState { current ->
             var curr = current.expression
             var pos = current.cursorPosition.coerceIn(0, curr.length)
@@ -1125,7 +1151,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun onScientificFunction(fnName: String) {
-        equalsJob?.cancel()
+        cancelPendingEquals()
         val (snapshot, rev) = updateDisplayState { current ->
             var curr = current.expression
             var pos = current.cursorPosition.coerceIn(0, curr.length)
@@ -1159,7 +1185,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun onConstant(constant: String) {
-        equalsJob?.cancel()
+        cancelPendingEquals()
         val (snapshot, rev) = updateDisplayState { current ->
             var curr = current.expression
             var pos = current.cursorPosition.coerceIn(0, curr.length)
@@ -1181,7 +1207,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun onPower(exponent: String) {
-        equalsJob?.cancel()
+        cancelPendingEquals()
         val (snapshot, rev) = updateDisplayState { current ->
             var curr = current.expression
             var pos = current.cursorPosition.coerceIn(0, curr.length)
@@ -1214,7 +1240,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun onFractionSlash() {
-        equalsJob?.cancel()
+        cancelPendingEquals()
         val (snapshot, rev) = updateDisplayState { current ->
             var curr = current.expression
             var pos = current.cursorPosition.coerceIn(0, curr.length)
@@ -1242,7 +1268,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun onNthRoot() {
-        equalsJob?.cancel()
+        cancelPendingEquals()
         val (snapshot, rev) = updateDisplayState { current ->
             var curr = current.expression
             var pos = current.cursorPosition.coerceIn(0, curr.length)
@@ -1271,7 +1297,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun onToggleSign() {
-        equalsJob?.cancel()
+        cancelPendingEquals()
         val (snapshot, rev) = updateDisplayState { current ->
             justCalculated = false
             val curr = current.expression
@@ -1294,7 +1320,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun onDelete() {
-        equalsJob?.cancel()
+        cancelPendingEquals()
         val (snapshot, rev) = updateDisplayState { current ->
             justCalculated = false
             val curr = current.expression
@@ -1333,7 +1359,7 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     fun onClearAll() {
         previewJob?.cancel()
-        equalsJob?.cancel()
+        cancelPendingEquals()
         updateDisplayState {
             justCalculated = false
             CalculatorDisplayState(
@@ -1343,7 +1369,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 errorMessage = null
             )
         }
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.saveCalculationState("", "0")
             WidgetSyncHelper.syncAppToWidget(
                 context = appContext,
@@ -1363,68 +1389,84 @@ class CalculatorViewModel @JvmOverloads constructor(
         val mode = angleMode.value
 
         previewJob?.cancel()
-        equalsJob?.cancel()
-        equalsJob = viewModelScope.launch(Dispatchers.Default) {
-            val eval = evaluator.evaluateCancellable(expr, mode)
-            if (!isActive) return@launch
+        cancelPendingEquals()
+        val myToken = equalsTokenGenerator.incrementAndGet()
+        activeEqualsToken = myToken
+        equalsJob = viewModelScope.launch(GlassCalcDispatchers.mathCompute) {
+            val indicatorJob = launch(Dispatchers.Main.immediate) {
+                delay(120L)
+                if (activeEqualsToken == myToken && isActive) {
+                    _isCalculating.value = true
+                }
+            }
+            try {
+                val eval = evaluator.evaluateCancellable(expr, mode)
+                if (!isActive || activeEqualsToken != myToken) return@launch
 
-            when (eval) {
-                is EvaluationResult.Success -> {
-                    val formatted = eval.formatted
-                    var committed = false
-                    synchronized(displayStateLock) {
-                        if (inputRevision.get() == targetRev && _displayState.value.expression.trim() == expr) {
-                            justCalculated = true
-                            val currentExpr = _displayState.value.expression
-                            publishDisplayStateLocked(
-                                _displayState.value.copy(
-                                    result = formatted,
-                                    errorMessage = null,
-                                    cursorPosition = currentExpr.length
+                when (eval) {
+                    is EvaluationResult.Success -> {
+                        val formatted = eval.formatted
+                        var committed = false
+                        synchronized(displayStateLock) {
+                            if (inputRevision.get() == targetRev && _displayState.value.expression.trim() == expr) {
+                                justCalculated = true
+                                val currentExpr = _displayState.value.expression
+                                publishDisplayStateLocked(
+                                    _displayState.value.copy(
+                                        result = formatted,
+                                        errorMessage = null,
+                                        cursorPosition = currentExpr.length
+                                    )
                                 )
+                                committed = true
+                            }
+                        }
+                        if (!committed) return@launch
+
+                        if (_copyOnEqualsEnabled.value) {
+                            _copyOnEqualsEvents.tryEmit(formatted)
+                        }
+
+                        val currentList = _history.value
+                        val isDuplicateLatest = currentList.firstOrNull()?.let {
+                            it.expression.trim() == expr && it.result.trim() == formatted
+                        } ?: false
+                        if (!isDuplicateLatest) {
+                            val historyItem = CalculationHistoryItem(
+                                id = -tempHistoryIdGenerator.incrementAndGet(),
+                                expression = expr,
+                                result = formatted
                             )
-                            committed = true
+                            isHistoryCleared = false
+                            _history.value = (listOf(historyItem) + currentList).take(20)
+                        }
+                        withContext(GlassCalcDispatchers.io) {
+                            historyRepository.addEntry(
+                                expression = expr,
+                                result = formatted,
+                                timestamp = System.currentTimeMillis()
+                            )
+                            preferences.saveCalculationState(expr, formatted)
                         }
                     }
-                    if (!committed) return@launch
-
-                    if (_copyOnEqualsEnabled.value) {
-                        _copyOnEqualsEvents.tryEmit(formatted)
-                    }
-
-                    val currentList = _history.value
-                    val isDuplicateLatest = currentList.firstOrNull()?.let {
-                        it.expression.trim() == expr && it.result.trim() == formatted
-                    } ?: false
-                    if (!isDuplicateLatest) {
-                        val historyItem = CalculationHistoryItem(
-                            expression = expr,
-                            result = formatted
-                        )
-                        isHistoryCleared = false
-                        _history.value = (listOf(historyItem) + currentList).take(20)
-                    }
-                    withContext(Dispatchers.IO) {
-                        historyRepository.addEntry(
-                            expression = expr,
-                            result = formatted,
-                            timestamp = System.currentTimeMillis()
-                        )
-                        preferences.saveCalculationState(expr, formatted)
+                    is EvaluationResult.Error -> {
+                        val msg = appContext.getString(eval.messageResId)
+                        synchronized(displayStateLock) {
+                            if (inputRevision.get() == targetRev && _displayState.value.expression.trim() == expr) {
+                                publishDisplayStateLocked(
+                                    _displayState.value.copy(
+                                        result = "Error",
+                                        errorMessage = msg
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
-                is EvaluationResult.Error -> {
-                    val msg = appContext.getString(eval.messageResId)
-                    synchronized(displayStateLock) {
-                        if (inputRevision.get() == targetRev && _displayState.value.expression.trim() == expr) {
-                            publishDisplayStateLocked(
-                                _displayState.value.copy(
-                                    result = "Error",
-                                    errorMessage = msg
-                                )
-                            )
-                        }
-                    }
+            } finally {
+                indicatorJob.cancel()
+                if (activeEqualsToken == myToken) {
+                    _isCalculating.value = false
                 }
             }
         }
@@ -1445,10 +1487,10 @@ class CalculatorViewModel @JvmOverloads constructor(
             }
             return
         }
-        // Live preview only if expression has operators/functions/constants (evaluated asynchronously on Dispatchers.Default)
+        // Live preview only if expression has operators/functions/constants (evaluated asynchronously on Math worker pool)
         val hasOp = trimmedExpr.any { it in "+-−*÷×/⁄^%!scl∫√ⁿeπdat;²³" }
         if (hasOp && _isAutoResultEnabled.value) {
-            previewJob = viewModelScope.launch(Dispatchers.Default) {
+            previewJob = viewModelScope.launch(GlassCalcDispatchers.mathCompute) {
                 val eval = evaluator.evaluateCancellable(trimmedExpr, overrideAngleMode)
                 if (!isActive) return@launch
                 if (eval is EvaluationResult.Success) {
@@ -1474,7 +1516,7 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     fun toggleAngleMode() {
         val next = if (angleMode.value == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setAngleMode(next)
             GlassCalcWidget.requestUpdateAll(appContext)
         }
@@ -1485,7 +1527,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun setTheme(theme: AppTheme) {
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setTheme(theme)
             GlassCalcWidget.requestUpdateAll(appContext)
             CurrencyWidget.requestUpdateAll(appContext)
@@ -1505,7 +1547,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             recordRecentAccentColorLocal(colorArgb)
         }
         val currentRecent = _recentAccentColors.value
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setCustomAccentColor(colorArgb)
             if (colorArgb != null) {
                 preferences.saveRecentAccentColors(currentRecent)
@@ -1525,7 +1567,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             _customAccentColor.value = parsedArgb
             recordRecentAccentColorLocal(parsedArgb)
             val currentRecent = _recentAccentColors.value
-            viewModelScope.launch {
+            viewModelScope.launch(GlassCalcDispatchers.io) {
                 preferences.setCustomAccentColor(parsedArgb)
                 preferences.saveRecentAccentColors(currentRecent)
                 GlassCalcWidget.requestUpdateAll(appContext)
@@ -1548,7 +1590,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         when (action) {
             is ValidatedAssistantAction.Calculate -> {
                 previewJob?.cancel()
-                equalsJob?.cancel()
+                cancelPendingEquals()
                 updateDisplayState {
                     justCalculated = false
                     CalculatorDisplayState(
@@ -1585,7 +1627,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         _isBackgroundImageLoading.value = true
 
         backgroundImageJob?.cancel()
-        backgroundImageJob = viewModelScope.launch(Dispatchers.IO) {
+        backgroundImageJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             try {
                 runCatching {
                     appContext.contentResolver.takePersistableUriPermission(
@@ -1664,7 +1706,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
 
         backgroundImageJob?.cancel()
-        backgroundImageJob = viewModelScope.launch(Dispatchers.IO) {
+        backgroundImageJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             if (enabled) {
                 deleteCustomBackgroundFiles()
                 preferences.setCustomBackgroundUri(null)
@@ -1682,7 +1724,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         _suggestedBackgroundAccentColor.value = null
         _backgroundDominantColor.value = null
         backgroundImageJob?.cancel()
-        backgroundImageJob = viewModelScope.launch(Dispatchers.IO) {
+        backgroundImageJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             deleteCustomBackgroundFiles()
             preferences.setCustomBackgroundUri(null)
             preferences.setUseSystemLiveWallpaper(false)
@@ -1698,7 +1740,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             }
             _suggestedBackgroundAccentColor.value = null
         }
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setAutoWallpaperAccentEnabled(enabled)
         }
     }
@@ -1728,7 +1770,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     private fun isValidFontHeader(file: File): Boolean {
-        if (!file.exists() || file.length() < 12L || file.length() > 30L * 1024L * 1024L) return false
+        if (!file.exists() || file.length() < 12L || file.length() > MAX_FONT_BYTES) return false
         val header = ByteArray(4)
         val read = runCatching { file.inputStream().use { it.read(header) } }.getOrDefault(-1)
         if (read < 4) return false
@@ -1751,7 +1793,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalDisplayFontChange = true
         hasLocalCustomFontChange = true
         fontImportJob?.cancel()
-        fontImportJob = viewModelScope.launch(Dispatchers.IO) {
+        fontImportJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             var rawDisplayName: String? = null
             runCatching {
                 appContext.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
@@ -1763,11 +1805,21 @@ class CalculatorViewModel @JvmOverloads constructor(
                     }
                 }
             }
-            val originalName = rawDisplayName
-                ?: uri.lastPathSegment?.substringAfterLast('/')
-                ?: "custom_font.ttf"
-            val lowerName = originalName.lowercase(Locale.ROOT)
-            if (!lowerName.endsWith(".ttf") && !lowerName.endsWith(".otf")) {
+            ensureActive()
+
+            val mimeType = runCatching {
+                appContext.contentResolver.getType(uri).orEmpty().lowercase(Locale.ROOT)
+            }.getOrDefault("")
+            val isFontMime = mimeType.startsWith("font/") || mimeType in SUPPORTED_FONT_MIME_TYPES
+
+            val originalName = rawDisplayName?.trim()?.takeIf { it.isNotEmpty() }
+                ?: uri.lastPathSegment?.substringAfterLast('/')?.trim()?.takeIf { it.isNotEmpty() }
+                ?: if (mimeType.contains("otf") || mimeType.contains("opentype")) "custom_font.otf" else "custom_font.ttf"
+            val extensionInName = originalName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+            val hasSupportedExtension = extensionInName in setOf("ttf", "otf", "ttc")
+            val hasExplicitUnsupportedExtension = originalName.contains('.') && !hasSupportedExtension
+
+            if (hasExplicitUnsupportedExtension && !isFontMime) {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
                         appContext,
@@ -1783,19 +1835,58 @@ class CalculatorViewModel @JvmOverloads constructor(
                 fontsDir.mkdirs()
             }
 
-            val extension = if (lowerName.endsWith(".otf")) "otf" else "ttf"
-            val destFile = File(fontsDir, "custom_font_${System.currentTimeMillis()}.$extension")
+            val extension = if (extensionInName == "otf" || mimeType.contains("otf") || mimeType.contains("opentype")) {
+                "otf"
+            } else {
+                "ttf"
+            }
+            val destFile = File(fontsDir, "custom_font_${System.currentTimeMillis()}.${extension}")
 
-            val copySuccess = runCatching {
-                appContext.contentResolver.openInputStream(uri)?.use { input ->
-                    destFile.outputStream().use { output ->
-                        input.copyTo(output)
+            var exceededLimit = false
+            var copiedBytes = 0L
+            val copySuccess = try {
+                val inputStream = appContext.contentResolver.openInputStream(uri)
+                if (inputStream == null) {
+                    false
+                } else {
+                    inputStream.use { input ->
+                        destFile.outputStream().use { output ->
+                            val buffer = ByteArray(16 * 1024)
+                            while (true) {
+                                ensureActive()
+                                val read = input.read(buffer)
+                                if (read <= 0) break
+                                copiedBytes += read
+                                if (copiedBytes > MAX_FONT_BYTES) {
+                                    exceededLimit = true
+                                    return@use false
+                                }
+                                output.write(buffer, 0, read)
+                            }
+                            true
+                        }
                     }
                 }
-                true
-            }.getOrDefault(false)
+            } catch (ce: CancellationException) {
+                runCatching { destFile.delete() }
+                throw ce
+            } catch (_: Throwable) {
+                false
+            }
 
-            if (!copySuccess || !destFile.exists() || destFile.length() == 0L) {
+            if (exceededLimit) {
+                runCatching { destFile.delete() }
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        appContext,
+                        appContext.getString(R.string.font_import_error_invalid),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                return@launch
+            }
+
+            if (!copySuccess || !destFile.exists() || copiedBytes <= 0L || destFile.length() == 0L) {
                 runCatching { destFile.delete() }
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
@@ -1807,6 +1898,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 return@launch
             }
 
+            ensureActive()
             val isValidHeader = isValidFontHeader(destFile)
             val loadedFamily = if (isValidHeader) loadFontFamilyFromFile(destFile) else null
 
@@ -1828,11 +1920,18 @@ class CalculatorViewModel @JvmOverloads constructor(
                 }
             }
 
-            val fontTitle = originalName.substringBeforeLast('.').trim().ifBlank {
+            val fontTitle = if (originalName.contains('.')) {
+                originalName.substringBeforeLast('.').trim()
+            } else {
+                originalName.trim()
+            }.ifBlank {
                 appContext.getString(R.string.font_custom)
             }
 
-            if (!isActive) return@launch
+            if (!isActive) {
+                runCatching { destFile.delete() }
+                return@launch
+            }
 
             _customFontPath.value = destFile.absolutePath
             _customFontName.value = fontTitle
@@ -1860,7 +1959,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         _customFontName.value = null
         _customFontFamily.value = null
         _displayFont.value = DisplayFont.SYSTEM_DEFAULT
-        fontImportJob = viewModelScope.launch(Dispatchers.IO) {
+        fontImportJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             deleteCustomFontFiles()
             preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
             preferences.setCustomFont(null, null)
@@ -1872,8 +1971,8 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalBackgroundScrimChange = true
         _backgroundScrimAlpha.value = clamped
         scrimPersistJob?.cancel()
-        scrimPersistJob = viewModelScope.launch(Dispatchers.IO) {
-            kotlinx.coroutines.delay(40L)
+        scrimPersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
+            delay(40L)
             preferences.setBackgroundScrimAlpha(clamped)
         }
     }
@@ -1881,7 +1980,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun setBorderGlowMode(mode: BorderGlowMode) {
         hasLocalBorderGlowModeChange = true
         _borderGlowMode.value = mode
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setBorderGlowMode(mode)
         }
     }
@@ -1891,7 +1990,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalBorderGlowIntensityChange = true
         _borderGlowIntensity.value = clamped
         borderGlowIntensityPersistJob?.cancel()
-        borderGlowIntensityPersistJob = viewModelScope.launch(Dispatchers.IO) {
+        borderGlowIntensityPersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setBorderGlowIntensity(clamped)
         }
     }
@@ -1904,7 +2003,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalBorderGlowSpeedChange = true
         _borderGlowSpeed.value = clamped
         borderGlowSpeedPersistJob?.cancel()
-        borderGlowSpeedPersistJob = viewModelScope.launch(Dispatchers.IO) {
+        borderGlowSpeedPersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setBorderGlowSpeed(clamped)
         }
     }
@@ -2082,7 +2181,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun ensureCurrencyRatesLoaded(forceRefresh: Boolean = false) {
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             currencyRepository.loadRatesIfNeeded(forceRefresh = forceRefresh)
         }
     }
@@ -2097,14 +2196,14 @@ class CalculatorViewModel @JvmOverloads constructor(
         // UI-Vorschau & DataStore sofort aktualisieren; System-Icon wird beim Wechsel in den Hintergrund umgeschaltet
         _selectedAppIconOverride.value = safeIcon
         pendingAppIconToApply = safeIcon
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setAppIcon(safeIcon)
         }
     }
 
     fun restoreHistoryItem(item: CalculationHistoryItem) {
         previewJob?.cancel()
-        equalsJob?.cancel()
+        cancelPendingEquals()
         updateDisplayState {
             justCalculated = false
             CalculatorDisplayState(
@@ -2119,13 +2218,13 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun clearHistory() {
         isHistoryCleared = true
         _history.value = emptyList()
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             historyRepository.clearHistory()
         }
     }
 
     fun setSimulatedApi(enabled: Boolean, level: Int) {
-        viewModelScope.launch {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setSimulatedApi(enabled, level)
             GlassCalcWidget.requestUpdateAll(appContext)
             CurrencyWidget.requestUpdateAll(appContext)
@@ -2134,7 +2233,8 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     fun resetApp() {
         previewJob?.cancel()
-        equalsJob?.cancel()
+        cancelPendingEquals()
+        fontImportJob?.cancel()
         backgroundImageJob?.cancel()
         scrimPersistJob?.cancel()
         borderGlowIntensityPersistJob?.cancel()
@@ -2152,6 +2252,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalLiveWallpaperChange = true
         hasLocalAutoWallpaperAccentChange = true
         hasLocalDisplayFontChange = true
+        hasLocalCustomFontChange = true
         hasLocalCopyOnEqualsChange = true
         hasLocalPerformanceChange = true
         hasLocalCurrencySyncEnabledChange = true
@@ -2168,7 +2269,6 @@ class CalculatorViewModel @JvmOverloads constructor(
         _borderGlowIntensity.value = GlassCalcPreferences.DEFAULT_BORDER_GLOW_INTENSITY
         _borderGlowSpeed.value = GlassCalcPreferences.DEFAULT_BORDER_GLOW_SPEED
         _displayFont.value = DisplayFont.SYSTEM_DEFAULT
-        deleteCustomFontFiles()
         _customFontPath.value = null
         _customFontName.value = null
         _customFontFamily.value = null
@@ -2177,11 +2277,6 @@ class CalculatorViewModel @JvmOverloads constructor(
         _performanceManualTier.value = detectedHardwareTier
         _currencySyncEnabled.value = true
         _currencySyncIntervalHours.value = CurrencySyncScheduler.DEFAULT_INTERVAL_HOURS
-        CurrencySyncScheduler.schedule(
-            context = appContext,
-            enabled = true,
-            intervalHours = CurrencySyncScheduler.DEFAULT_INTERVAL_HOURS
-        )
         _recentAccentColors.value = emptyList()
         _accentHexInput.value = ""
         _isAccentHexInvalid.value = false
@@ -2201,10 +2296,16 @@ class CalculatorViewModel @JvmOverloads constructor(
         _isGraphLocked.value = false
         savedStateHandle[STATE_KEY_SCIENTIFIC_EXPANDED] = false
         savedStateHandle[STATE_KEY_GRAPH_LOCKED] = false
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(GlassCalcDispatchers.io) {
+            deleteCustomFontFiles()
             deleteCustomBackgroundFiles()
             historyRepository.clearHistory()
             preferences.resetAll()
+            CurrencySyncScheduler.schedule(
+                context = appContext,
+                enabled = true,
+                intervalHours = CurrencySyncScheduler.DEFAULT_INTERVAL_HOURS
+            )
             WidgetSyncHelper.syncAppToWidget(
                 context = appContext,
                 expression = "",
@@ -2221,6 +2322,18 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     companion object {
+        private const val MAX_FONT_BYTES = 30L * 1024L * 1024L
+        private val SUPPORTED_FONT_MIME_TYPES = setOf(
+            "font/ttf",
+            "font/otf",
+            "font/sfnt",
+            "application/x-font-ttf",
+            "application/x-font-otf",
+            "application/x-font-opentype",
+            "application/x-font-truetype",
+            "application/vnd.ms-opentype",
+            "application/font-sfnt"
+        )
         private const val STATE_KEY_EXPRESSION = "calc_expression"
         private const val STATE_KEY_CURSOR = "calc_cursor"
         private const val STATE_KEY_RESULT = "calc_result"

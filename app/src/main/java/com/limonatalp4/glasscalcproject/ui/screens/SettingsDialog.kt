@@ -1042,18 +1042,7 @@ private fun AppearanceSection(
                     icon = Icons.Default.Add,
                     onClick = {
                         triggerHaptic()
-                        fontPickerLauncher.launch(
-                            arrayOf(
-                                "font/ttf",
-                                "font/otf",
-                                "font/*",
-                                "application/x-font-ttf",
-                                "application/x-font-opentype",
-                                "application/x-font-truetype",
-                                "application/font-sfnt",
-                                "application/octet-stream"
-                            )
-                        )
+                        fontPickerLauncher.launch(arrayOf("*/*"))
                     },
                     testTag = "btn_import_custom_font"
                 )

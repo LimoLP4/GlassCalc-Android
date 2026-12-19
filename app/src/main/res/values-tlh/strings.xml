@@ -725,6 +725,7 @@
     <string name="cd_display_error">Qagh: %s</string>
     <string name="cd_badge_angle_mode">%s</string>
     <string name="cd_badge_scientific">QeD Qap</string>
+    <string name="cd_calculating">togh…</string>
 
     <string name="widget_currency_name">GlassCalc Huch choH</string>
     <string name="widget_currency_desc">Liquid-Glass Huch choH widget (Frankfurter API).</string>

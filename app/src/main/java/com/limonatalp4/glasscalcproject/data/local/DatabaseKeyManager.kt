@@ -51,7 +51,18 @@ object DatabaseKeyManager {
 
         // If no decryptable passphrase exists, purge any orphaned encrypted DB file
         // before generating a fresh CSPRNG passphrase to avoid SQLCipher open errors.
+        return regeneratePassphraseVault(appContext, prefs, masterKey)
+    }
+
+    private fun regeneratePassphraseVault(
+        appContext: Context,
+        prefs: android.content.SharedPreferences,
+        initialMasterKey: SecretKey
+    ): ByteArray {
         GlassCalcDatabase.purgeDatabaseFiles(appContext, GlassCalcDatabase.ENCRYPTED_DATABASE_NAME)
+        prefs.edit(commit = true) {
+            remove(KEY_WRAPPED_PASSPHRASE)
+        }
 
         // Generate a fresh 256-bit CSPRNG secret and convert to hex ASCII bytes
         // (avoids null bytes in native SQLCipher C-string passphrase binding).
@@ -60,11 +71,24 @@ object DatabaseKeyManager {
         val hexPassphrase = entropy.toHexBytes()
         entropy.fill(0)
 
-        val wrappedPayload = encryptPassphrase(hexPassphrase, masterKey)
+        val wrappedPayload = try {
+            encryptPassphrase(hexPassphrase, initialMasterKey)
+        } catch (_: Exception) {
+            // Master key may have been invalidated by OS lock-screen/security changes; recreate it.
+            val freshMasterKey = resetKeystoreSecretKey()
+            encryptPassphrase(hexPassphrase, freshMasterKey)
+        }
         prefs.edit(commit = true) {
             putString(KEY_WRAPPED_PASSPHRASE, wrappedPayload)
         }
         return hexPassphrase
+    }
+
+    internal fun clearKeyVault(context: Context) {
+        val appContext = context.applicationContext ?: context
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit(commit = true) {
+            clear()
+        }
     }
 
     internal fun encryptPassphrase(plainBytes: ByteArray, secretKey: SecretKey): String {
@@ -98,11 +122,33 @@ object DatabaseKeyManager {
         val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply {
             load(null)
         }
-        val existingKey = (keyStore.getEntry(KEYSTORE_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+        val existingKey = runCatching {
+            (keyStore.getEntry(KEYSTORE_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+        }.getOrNull()
         if (existingKey != null) {
             return existingKey
         }
+        runCatching {
+            if (keyStore.containsAlias(KEYSTORE_ALIAS)) {
+                keyStore.deleteEntry(KEYSTORE_ALIAS)
+            }
+        }
+        return createNewKeystoreSecretKey()
+    }
 
+    private fun resetKeystoreSecretKey(): SecretKey {
+        runCatching {
+            val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply {
+                load(null)
+            }
+            if (keyStore.containsAlias(KEYSTORE_ALIAS)) {
+                keyStore.deleteEntry(KEYSTORE_ALIAS)
+            }
+        }
+        return createNewKeystoreSecretKey()
+    }
+
+    private fun createNewKeystoreSecretKey(): SecretKey {
         val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER)
         val spec = KeyGenParameterSpec.Builder(
             KEYSTORE_ALIAS,

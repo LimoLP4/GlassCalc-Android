@@ -1,5 +1,8 @@
 package com.limonatalp4.glasscalcproject.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +36,7 @@ import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -85,6 +89,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
+import com.limonatalp4.glasscalcproject.domain.concurrency.GlassCalcDispatchers
 import com.limonatalp4.glasscalcproject.domain.evaluator.MxParserLock
 import com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
@@ -94,6 +99,8 @@ import io.github.nadeemiqbal.liquidglass.LiquidGlassState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -807,10 +814,14 @@ internal fun computeGraphCurvePoints(
         val hasTrig = lowerSanitized.contains("sin") || lowerSanitized.contains("cos") || lowerSanitized.contains("tan")
         val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig && !isDeriv) AngleMode.DEG else AngleMode.RAD
         val h = 1e-5
-        val batchSize = 30
+        val batchSize = 15
 
         for (startIdx in xSamples.indices step batchSize) {
             checkBudget()
+            if (GlassCalcDispatchers.hasPendingMathPriority()) {
+                runCatching { Thread.sleep(2L) }
+                checkBudget()
+            }
             val endIdx = minOf(startIdx + batchSize, xSamples.size)
             synchronized(MxParserLock) {
                 SafeMathEvaluator.applyAngleMode(effectiveAngleMode)
@@ -831,16 +842,16 @@ internal fun computeGraphCurvePoints(
                     }
 
                     argX.argumentValue = x
-                    var y = SafeMathEvaluator.safeCalculate(expr)
+                    var y = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false)
 
                     if (y == null && subExpr != null && subArg != null) {
                         subArg.argumentValue = x
-                        val yCenter = SafeMathEvaluator.safeCalculate(subExpr)
+                        val yCenter = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
                         if (yCenter != null) {
                             subArg.argumentValue = x + h
-                            val yPlus = SafeMathEvaluator.safeCalculate(subExpr)
+                            val yPlus = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
                             subArg.argumentValue = x - h
-                            val yMinus = SafeMathEvaluator.safeCalculate(subExpr)
+                            val yMinus = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
                             if (yPlus != null && yMinus != null) {
                                 val deriv = (yPlus - yMinus) / (2.0 * h)
                                 if (SafeMathEvaluator.isSafeValue(deriv)) {
@@ -903,9 +914,13 @@ private fun computeCumulativeIntegralCurve(
         var diverged = false
 
         val indexList = indices.toList()
-        val batchSize = 30
+        val batchSize = 15
         for (start in indexList.indices step batchSize) {
             checkActive()
+            if (GlassCalcDispatchers.hasPendingMathPriority()) {
+                runCatching { Thread.sleep(2L) }
+                checkActive()
+            }
             val end = minOf(start + batchSize, indexList.size)
             for (pos in start until end) {
                 checkActive()
@@ -951,12 +966,12 @@ private fun computeCumulativeIntegralCurve(
                     val expr = Expression(parsed.integrand, arg)
 
                     arg.argumentValue = prevX
-                    val y0 = SafeMathEvaluator.safeCalculate(expr) ?: return@synchronized false
+                    val y0 = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false) ?: return@synchronized false
                     val midX = 0.5 * (prevX + targetX)
                     arg.argumentValue = midX
-                    val yMid = SafeMathEvaluator.safeCalculate(expr) ?: return@synchronized false
+                    val yMid = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false) ?: return@synchronized false
                     arg.argumentValue = targetX
-                    val y1 = SafeMathEvaluator.safeCalculate(expr) ?: return@synchronized false
+                    val y1 = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false) ?: return@synchronized false
 
                     if (SafeMathEvaluator.hasPoleBetweenSamples(expr, arg, prevX, y0, midX, yMid) ||
                         SafeMathEvaluator.hasPoleBetweenSamples(expr, arg, midX, yMid, targetX, y1)
@@ -1061,11 +1076,14 @@ fun FunctionGraphView(
     val coroutineScope = rememberCoroutineScope()
     var tapEvalJob by remember { mutableStateOf<Job?>(null) }
     var curveEvalJob by remember { mutableStateOf<Job?>(null) }
+    var curveEvalToken by remember { mutableLongStateOf(0L) }
+    var isComputingCurve by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         onDispose {
             curveEvalJob?.cancel()
             tapEvalJob?.cancel()
+            isComputingCurve = false
         }
     }
 
@@ -1076,6 +1094,8 @@ fun FunctionGraphView(
             lastBoundsKey = currentKey
             tapEvalJob?.cancel()
             curveEvalJob?.cancel()
+            curveEvalToken++
+            isComputingCurve = false
             val bounds = defaultBoundsForPreset(selectedPreset, angleMode, expression)
             xMin = bounds.xMin
             xMax = bounds.xMax
@@ -1087,17 +1107,26 @@ fun FunctionGraphView(
         }
     }
 
-    // 4. CURVE DRAWING: Asynchronous sampling on Dispatchers.Default with explicit Job cancellation
+    // 4. CURVE DRAWING: Asynchronous sampling on GlassCalcDispatchers.graphCompute with explicit Job cancellation
     LaunchedEffect(selectedPreset, expression, angleMode, xMin, xMax) {
         val curveSource = Triple(selectedPreset, expression, angleMode)
         if (currentIsGraphLocked && cachedPoints.isNotEmpty() && lastCurveSource == curveSource) {
+            isComputingCurve = false
             return@LaunchedEffect
         }
 
         curveEvalJob?.cancel()
+        isComputingCurve = false
+        val myToken = ++curveEvalToken
         val capturedXMin = xMin
         val capturedXMax = xMax
-        val job = coroutineScope.launch(Dispatchers.Default) {
+        val job = coroutineScope.launch(GlassCalcDispatchers.graphCompute) {
+            val indicatorJob = launch(Dispatchers.Main.immediate) {
+                delay(100L)
+                if (curveEvalToken == myToken) {
+                    isComputingCurve = true
+                }
+            }
             try {
                 val computedPoints = computeGraphCurvePoints(
                     preset = selectedPreset,
@@ -1123,6 +1152,13 @@ fun FunctionGraphView(
                 throw ce
             } catch (_: Throwable) {
                 // Keep UI stable if evaluation fails
+            } finally {
+                indicatorJob.cancel()
+                withContext(Dispatchers.Main.immediate + NonCancellable) {
+                    if (curveEvalToken == myToken) {
+                        isComputingCurve = false
+                    }
+                }
             }
         }
         curveEvalJob = job
@@ -1132,6 +1168,8 @@ fun FunctionGraphView(
         if (currentIsGraphLocked) return
         tapEvalJob?.cancel()
         curveEvalJob?.cancel()
+        curveEvalToken++
+        isComputingCurve = false
         val bounds = defaultBoundsForPreset(selectedPreset, angleMode, expression)
         xMin = bounds.xMin
         xMax = bounds.xMax
@@ -1143,7 +1181,7 @@ fun FunctionGraphView(
         triggerClickHaptic()
     }
 
-    // 2. CORRECT CALCULATION OF POINTS (P1/P2): X from tap using screenToMath, Y strictly from function evaluation on Dispatchers.Default
+    // 2. CORRECT CALCULATION OF POINTS (P1/P2): X from tap using screenToMath, Y strictly from function evaluation on Graph worker pool
     fun tryPlacePointAtTap(tapOffset: Offset, canvasWidth: Float, canvasHeight: Float) {
         if (currentIsGraphLocked || canvasWidth <= 0f || canvasHeight <= 0f) return
 
@@ -1166,7 +1204,7 @@ fun FunctionGraphView(
         tapEvalJob?.cancel()
         tapEvalJob = coroutineScope.launch {
             try {
-                val evaluatedY = withContext(Dispatchers.Default) {
+                val evaluatedY = withContext(GlassCalcDispatchers.graphCompute) {
                     evaluateFormulaAtX(formula, tappedX, mode) {
                         ensureActive()
                     }
@@ -1789,6 +1827,33 @@ fun FunctionGraphView(
                             markerColor = point2Color,
                             badgeTextColor = point2BadgeTextColor,
                             preferBadgeBelow = p1 != null && abs(p1.x - it.x) < xSpan * 0.12
+                        )
+                    }
+                }
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = isComputingCurve,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(GlassDialogDefaults.UnifiedPillShape)
+                            .background(GlassDialogDefaults.dialogShellBackgroundColor(glassProps).copy(alpha = 0.82f))
+                            .border(
+                                GlassDialogDefaults.hairlineBorderStroke(glassProps),
+                                GlassDialogDefaults.UnifiedPillShape
+                            )
+                            .padding(horizontal = 8.dp, vertical = 5.dp)
+                            .testTag("graph_computing_indicator")
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(12.dp),
+                            strokeWidth = 1.6.dp,
+                            color = graphColor
                         )
                     }
                 }

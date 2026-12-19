@@ -6,8 +6,9 @@
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="sharedpref" path="glasscalc_db_key_vault.xml"/>
+    <exclude domain="database" path="glass_calc_history_encrypted.db"/>
+    <exclude domain="database" path="glass_calc_history_encrypted.db-wal"/>
+    <exclude domain="database" path="glass_calc_history_encrypted.db-shm"/>
+    <exclude domain="database" path="glass_calc_history_encrypted.db-journal"/>
 </full-backup-content>

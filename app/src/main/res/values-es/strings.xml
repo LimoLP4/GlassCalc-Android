@@ -725,6 +725,7 @@
     <string name="cd_display_error">Error: %s</string>
     <string name="cd_badge_angle_mode">Unidad angular %s</string>
     <string name="cd_badge_scientific">Modo científico activo</string>
+    <string name="cd_calculating">Calculando…</string>
 
     <string name="widget_currency_name">Conversor de divisas GlassCalc</string>
     <string name="widget_currency_desc">Widget interactivo Liquid-Glass de divisas con tasas en vivo de Frankfurter.</string>

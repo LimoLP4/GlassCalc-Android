@@ -57,6 +57,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -613,9 +614,11 @@ fun GlassDisplay(
     isPowerSaveMode: Boolean = false,
     isLowPerformanceMode: Boolean = false,
     displayFontFamily: FontFamily = FontFamily.Default,
-    glassState: LiquidGlassState? = null
+    glassState: LiquidGlassState? = null,
+    isCalculatingFlow: StateFlow<Boolean>? = null
 ) {
     val state by displayStateFlow.collectAsState()
+    val isCalculating = isCalculatingFlow?.collectAsState()?.value ?: false
 
     GlassDisplayContent(
         expression = state.expression,
@@ -633,7 +636,8 @@ fun GlassDisplay(
         isLowPerformanceMode = isLowPerformanceMode,
         displayFontFamily = displayFontFamily,
         modifier = modifier,
-        glassState = glassState
+        glassState = glassState,
+        isCalculating = isCalculating
     )
 }
 
@@ -658,12 +662,14 @@ fun GlassDisplay(
     isPowerSaveMode: Boolean = false,
     isLowPerformanceMode: Boolean = false,
     displayFontFamily: FontFamily = FontFamily.Default,
-    glassState: LiquidGlassState? = null
+    glassState: LiquidGlassState? = null,
+    isCalculatingFlow: StateFlow<Boolean>? = null
 ) {
     val expression by expressionFlow.collectAsState()
     val result by resultFlow.collectAsState()
     val cursorPosition by cursorPositionFlow.collectAsState()
     val errorMessage by errorMessageFlow.collectAsState()
+    val isCalculating = isCalculatingFlow?.collectAsState()?.value ?: false
 
     GlassDisplayContent(
         expression = expression,
@@ -681,7 +687,8 @@ fun GlassDisplay(
         isLowPerformanceMode = isLowPerformanceMode,
         displayFontFamily = displayFontFamily,
         modifier = modifier,
-        glassState = glassState
+        glassState = glassState,
+        isCalculating = isCalculating
     )
 }
 
@@ -702,7 +709,8 @@ fun GlassDisplay(
     isPowerSaveMode: Boolean = false,
     isLowPerformanceMode: Boolean = false,
     displayFontFamily: FontFamily = FontFamily.Default,
-    glassState: LiquidGlassState? = null
+    glassState: LiquidGlassState? = null,
+    isCalculating: Boolean = false
 ) {
     GlassDisplayContent(
         expression = expression,
@@ -720,7 +728,8 @@ fun GlassDisplay(
         isLowPerformanceMode = isLowPerformanceMode,
         displayFontFamily = displayFontFamily,
         modifier = modifier,
-        glassState = glassState
+        glassState = glassState,
+        isCalculating = isCalculating
     )
 }
 
@@ -742,7 +751,8 @@ private fun GlassDisplayContent(
     isPowerSaveMode: Boolean = false,
     isLowPerformanceMode: Boolean = false,
     displayFontFamily: FontFamily = FontFamily.Default,
-    glassState: LiquidGlassState? = null
+    glassState: LiquidGlassState? = null,
+    isCalculating: Boolean = false
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -1062,6 +1072,7 @@ private fun GlassDisplayContent(
                 DisplayStatusBar(
                     angleMode = angleMode,
                     isScientificExpanded = isScientificExpanded,
+                    isCalculating = isCalculating,
                     errorMessage = errorMessage,
                     isKeyboardOpen = isKeyboardOpen,
                     isCompact = isCompactStatusBar,
@@ -1225,6 +1236,7 @@ private fun DisplayIdleShimmerOverlay(
 private fun DisplayStatusBar(
     angleMode: AngleMode,
     isScientificExpanded: Boolean,
+    isCalculating: Boolean,
     errorMessage: String?,
     isKeyboardOpen: Boolean,
     isCompact: Boolean,
@@ -1345,6 +1357,24 @@ private fun DisplayStatusBar(
                     modifier = Modifier
                         .padding(horizontal = 4.dp, vertical = 2.dp)
                         .semantics { contentDescription = sciBadgeCd }
+                )
+            }
+
+            AnimatedVisibility(
+                visible = isCalculating,
+                enter = fadeIn(tween(durationMillis = 120, easing = FastOutSlowInEasing)) +
+                    scaleIn(initialScale = 0.88f, animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)) +
+                    scaleOut(targetScale = 0.88f, animationSpec = tween(durationMillis = 90, easing = FastOutLinearInEasing))
+            ) {
+                val calculatingCd = stringResource(R.string.cd_calculating)
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .semantics { contentDescription = calculatingCd }
+                        .testTag("display_calculating_indicator"),
+                    strokeWidth = 1.8.dp,
+                    color = colorScheme.primary
                 )
             }
         }

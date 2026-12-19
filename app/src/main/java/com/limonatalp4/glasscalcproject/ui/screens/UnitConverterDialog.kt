@@ -211,7 +211,11 @@ fun UnitConverterDialog(
     }
 
     val filteredUnitSuggestions = remember(searchQuery, localizedUnitSuggestions) {
-        filterUnitSuggestions(searchQuery, localizedUnitSuggestions)
+        if (searchQuery.trim().isEmpty()) {
+            emptyList()
+        } else {
+            filterUnitSuggestions(searchQuery, localizedUnitSuggestions)
+        }
     }
 
     var selectedPairKey by rememberSaveable {

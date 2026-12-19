@@ -690,7 +690,8 @@ fun CalculatorScreen(
                         performanceTier = performanceProfile.effectiveTier,
                         effectiveApiLevel = effectiveApiLevel,
                         displayFontFamily = displayFont.toFontFamily(customFontFamily),
-                        glassState = glassState
+                        glassState = glassState,
+                        isCalculatingFlow = viewModel.isCalculating
                     )
                 }
             }
@@ -1666,7 +1667,8 @@ private fun CalculatorVerticalLayout(
     performanceTier: PerformanceTier = PerformanceTier.HIGH_END,
     effectiveApiLevel: Int = android.os.Build.VERSION.SDK_INT,
     displayFontFamily: FontFamily = FontFamily.Default,
-    glassState: io.github.nadeemiqbal.liquidglass.LiquidGlassState? = null
+    glassState: io.github.nadeemiqbal.liquidglass.LiquidGlassState? = null,
+    isCalculatingFlow: StateFlow<Boolean>? = null
 ) {
     val configuration = LocalConfiguration.current
     val effectiveLandscape = isLandscape || configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -1719,7 +1721,8 @@ private fun CalculatorVerticalLayout(
                 isPowerSaveMode = isPowerSaveMode,
                 isLowPerformanceMode = isLowPerformanceMode || resolvedLayout.enableReducedAnimations,
                 displayFontFamily = displayFontFamily,
-                glassState = glassState
+                glassState = glassState,
+                isCalculatingFlow = isCalculatingFlow
             )
         } else {
             PortraitCalculatorLayout(
@@ -1733,7 +1736,8 @@ private fun CalculatorVerticalLayout(
                 isPowerSaveMode = isPowerSaveMode,
                 isLowPerformanceMode = isLowPerformanceMode || resolvedLayout.enableReducedAnimations,
                 displayFontFamily = displayFontFamily,
-                glassState = glassState
+                glassState = glassState,
+                isCalculatingFlow = isCalculatingFlow
             )
         }
     }
@@ -1751,7 +1755,8 @@ private fun PortraitCalculatorLayout(
     isPowerSaveMode: Boolean,
     isLowPerformanceMode: Boolean,
     displayFontFamily: FontFamily,
-    glassState: io.github.nadeemiqbal.liquidglass.LiquidGlassState?
+    glassState: io.github.nadeemiqbal.liquidglass.LiquidGlassState?,
+    isCalculatingFlow: StateFlow<Boolean>? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val scrollState = rememberScrollState()
@@ -1864,6 +1869,7 @@ private fun PortraitCalculatorLayout(
                     isLowPerformanceMode = isLowPerformanceMode,
                     displayFontFamily = displayFontFamily,
                     glassState = glassState,
+                    isCalculatingFlow = isCalculatingFlow,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(portraitDisplayHeight)
@@ -1940,7 +1946,8 @@ private fun LandscapeCalculatorLayout(
     isPowerSaveMode: Boolean,
     isLowPerformanceMode: Boolean,
     displayFontFamily: FontFamily,
-    glassState: io.github.nadeemiqbal.liquidglass.LiquidGlassState?
+    glassState: io.github.nadeemiqbal.liquidglass.LiquidGlassState?,
+    isCalculatingFlow: StateFlow<Boolean>? = null
 ) {
     val isExpandedTablet = layout.scenario == LayoutScenario.LANDSCAPE_EXPANDED
 
@@ -2028,6 +2035,7 @@ private fun LandscapeCalculatorLayout(
                 isLowPerformanceMode = isLowPerformanceMode,
                 displayFontFamily = displayFontFamily,
                 glassState = glassState,
+                isCalculatingFlow = isCalculatingFlow,
                 modifier = Modifier
                     .width(displayWidth)
                     .height(displayHeight)

@@ -30,7 +30,7 @@ object SafeMathEvaluator {
     const val MIN_INTEGRAL_STEPS: Int = 100
     const val CALCULATION_TIMEOUT_MS: Long = 2000L
     const val MAX_SAFE_FACTORIAL: Double = 170.0
-    private const val INTEGRATION_BATCH_SIZE: Int = 50
+    private const val INTEGRATION_BATCH_SIZE: Int = 25
 
     private val LITERAL_FACTORIAL_REGEX = Regex("""(\d+(?:\.\d+)?)\s*!""")
 
@@ -124,6 +124,33 @@ object SafeMathEvaluator {
         return try {
             val (raw, timedOut) = calculateWithTimeout(expression)
             if (!timedOut && isSafeValue(raw, maxAbs)) raw else null
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: ArithmeticException) {
+            null
+        } catch (_: StackOverflowError) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * Fast direct evaluation for tight bounded loops (e.g. Simpson integration, graph curve
+     * sampling) already protected by an outer timeout/deadline and [MxParserLock].
+     * Avoids allocating a ScheduledFuture + Executor Future on every sample point.
+     */
+    internal fun safeCalculateDirect(
+        expression: Expression,
+        maxAbs: Double = MAX_SAFE_VALUE,
+        checkPattern: Boolean = true
+    ): Double? {
+        if (checkPattern && hasUnsafeOperatorPattern(expression.expressionString)) return null
+        return try {
+            val raw = expression.calculate()
+            if (!mXparser.isCurrentCalculationCancelled() && isSafeValue(raw, maxAbs)) raw else null
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: ArithmeticException) {
@@ -239,7 +266,7 @@ object SafeMathEvaluator {
         checkActive: () -> Unit = {}
     ): Double? {
         checkActive()
-        if (integrandSanitized.isBlank()) return null
+        if (integrandSanitized.isBlank() || hasUnsafeOperatorPattern(integrandSanitized)) return null
         if (!isSafeValue(a, maxAbs) || !isSafeValue(b, maxAbs)) return null
         if (a == b) return 0.0
 
@@ -268,24 +295,38 @@ object SafeMathEvaluator {
         var prevX = lower
         var prevY = Double.NaN
 
-        val startNs = System.nanoTime()
+        val deadlineNs = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(CALCULATION_TIMEOUT_MS)
+        val timedOut = AtomicBoolean(false)
+        val timeoutTask = calculationTimeoutExecutor.schedule({
+            timedOut.set(true)
+            mXparser.cancelCurrentCalculation()
+        }, CALCULATION_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+
         try {
             var k = 0
             while (k <= n) {
                 checkActive()
-                if ((System.nanoTime() - startNs) / 1_000_000L > CALCULATION_TIMEOUT_MS) {
+                if (timedOut.get() || System.nanoTime() > deadlineNs) {
                     return null
                 }
                 val batchEnd = minOf(k + INTEGRATION_BATCH_SIZE - 1, n)
                 val aborted = synchronized(MxParserLock) {
+                    if (timedOut.get() || System.nanoTime() > deadlineNs) {
+                        return@synchronized true
+                    }
+                    mXparser.resetCancelCurrentCalculationFlag()
                     applyAngleMode(angleMode)
                     val arg = Argument("$varName = 0")
                     val expr = Expression(integrandSanitized, arg)
 
                     for (idx in k..batchEnd) {
+                        if (timedOut.get() || System.nanoTime() > deadlineNs) {
+                            return@synchronized true
+                        }
                         val xVal = if (idx == n) upper else lower + idx * h
                         arg.argumentValue = xVal
-                        val yVal = safeCalculate(expr, maxAbs) ?: return@synchronized true
+                        val yVal = safeCalculateDirect(expr, maxAbs, checkPattern = false)
+                            ?: return@synchronized true
 
                         if (idx > 0 && hasPoleBetweenSamples(expr, arg, prevX, prevY, xVal, yVal, maxAbs)) {
                             return@synchronized true
@@ -319,6 +360,11 @@ object SafeMathEvaluator {
             return null
         } catch (_: Throwable) {
             return null
+        } finally {
+            timeoutTask.cancel(false)
+            if (!timedOut.get()) {
+                mXparser.resetCancelCurrentCalculationFlag()
+            }
         }
 
         val result = sign * (h / 3.0) * sum
@@ -354,7 +400,7 @@ object SafeMathEvaluator {
             repeat(4) {
                 val midX = 0.5 * (leftX + rightX)
                 arg.argumentValue = midX
-                val midY = safeCalculate(expr, maxAbs) ?: return true
+                val midY = safeCalculateDirect(expr, maxAbs, checkPattern = false) ?: return true
                 val peak = max(abs(leftY), abs(rightY))
                 if (abs(midY) > peak * 1.5) return true
                 if ((leftY > 0.0 && midY < 0.0) || (leftY < 0.0 && midY > 0.0)) {
@@ -372,7 +418,7 @@ object SafeMathEvaluator {
         if (maxMag > 1e6 && jump > 1e5) {
             val midX = 0.5 * (x1 + x2)
             arg.argumentValue = midX
-            val midY = safeCalculate(expr, maxAbs) ?: return true
+            val midY = safeCalculateDirect(expr, maxAbs, checkPattern = false) ?: return true
             if (abs(midY) > maxMag * 2.0) return true
         }
 

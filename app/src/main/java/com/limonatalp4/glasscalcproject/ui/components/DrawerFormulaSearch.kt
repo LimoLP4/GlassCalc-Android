@@ -161,7 +161,11 @@ fun DrawerFormulaSearch(
 
     val trimmedQuery = query.trim()
     val filteredFormulas = remember(trimmedQuery, localizedFormulas) {
-        filterFormulas(trimmedQuery, localizedFormulas)
+        if (trimmedQuery.isEmpty()) {
+            emptyList()
+        } else {
+            filterFormulas(trimmedQuery, localizedFormulas)
+        }
     }
 
     val searchTextStyle = remember {
