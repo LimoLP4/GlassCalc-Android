@@ -52,6 +52,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Science
@@ -885,14 +886,52 @@ fun CalculatorScreen(
                                         border = glassProps.containerBorderStroke,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Text(
-                                            text = stringResource(R.string.app_name),
-                                            fontSize = 17.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (glassProps.isDark) Color.White else colorScheme.onSurface,
-                                            letterSpacing = 0.2.sp,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        )
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.app_name),
+                                                fontSize = 17.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (glassProps.isDark) Color.White else colorScheme.onSurface,
+                                                letterSpacing = 0.2.sp
+                                            )
+                                            val closeBtnInteraction = remember { MutableInteractionSource() }
+                                            GlassSurface(
+                                                shape = CircleShape,
+                                                customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                                borderStroke = glassProps.containerBorderStroke,
+                                                modifier = Modifier
+                                                    .size(28.dp)
+                                                    .pressScale(closeBtnInteraction),
+                                                onClick = {
+                                                    HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)
+                                                    focusManager.clearFocus()
+                                                    keyboardController?.hide()
+                                                    isDrawerOpen = false
+                                                    openedFromDrawer = false
+                                                    lastActiveScreenTag = "nav_item_calculator"
+                                                },
+                                                role = Role.Button,
+                                                interactionSource = closeBtnInteraction
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Close,
+                                                        contentDescription = stringResource(R.string.nav_close),
+                                                        tint = colorScheme.primary,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                     Spacer(modifier = Modifier.height(6.dp))
                                     Surface(
