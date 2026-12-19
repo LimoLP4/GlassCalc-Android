@@ -1,4 +1,74 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.io.File
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.util.Locale
+
+fun normalizeSha256Fingerprint(raw: String?): String? {
+  val cleaned = raw?.replace(":", "")?.replace(" ", "")?.trim()?.uppercase(Locale.ROOT)
+  return cleaned?.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'A'..'F' } }
+}
+
+fun extractKeystoreCertSha256(
+  keystoreFile: File,
+  storePassword: String?,
+  keyAlias: String?,
+  storeType: String? = null
+): String? {
+  if (!keystoreFile.exists() || !keystoreFile.isFile) return null
+  val passwordChars = (storePassword ?: "").toCharArray()
+  val ks = runCatching {
+    if (!storeType.isNullOrBlank()) {
+      KeyStore.getInstance(storeType).apply {
+        keystoreFile.inputStream().use { load(it, passwordChars) }
+      }
+    } else {
+      KeyStore.getInstance(keystoreFile, passwordChars)
+    }
+  }.getOrNull() ?: return null
+
+  val resolvedAlias = when {
+    !keyAlias.isNullOrBlank() && ks.containsAlias(keyAlias) -> keyAlias
+    !keyAlias.isNullOrBlank() -> ks.aliases().toList().firstOrNull { it.equals(keyAlias, ignoreCase = true) }
+    else -> ks.aliases().toList().firstOrNull()
+  } ?: return null
+
+  val cert = ks.getCertificate(resolvedAlias) ?: return null
+  val digest = MessageDigest.getInstance("SHA-256").digest(cert.encoded)
+  return digest.joinToString("") { "%02X".format(it) }
+}
+
+val defaultDebugCertSha256 = "8D3617F3520ADBEA7DC3C9A0C59B338361245CA8D7306B82570D20FB237E48A3"
+val injectedStorePathProp = providers.gradleProperty("android.injected.signing.store.file").orNull
+val injectedStorePasswordProp = providers.gradleProperty("android.injected.signing.store.password").orNull
+val injectedKeyAliasProp = providers.gradleProperty("android.injected.signing.key.alias").orNull
+val injectedStoreTypeProp = providers.gradleProperty("android.injected.signing.store.type").orNull
+val envKeystorePathProp = providers.environmentVariable("KEYSTORE_PATH").orNull
+val envStorePasswordProp = providers.environmentVariable("STORE_PASSWORD").orNull
+val envKeyAliasProp = providers.environmentVariable("KEY_ALIAS").orNull
+val explicitReleaseSha256 = normalizeSha256Fingerprint(
+  providers.gradleProperty("releaseCertSha256").orNull
+    ?: providers.environmentVariable("RELEASE_CERT_SHA256").orNull
+)
+
+val resolvedReleaseCertSha256: String = explicitReleaseSha256
+  ?: injectedStorePathProp?.let { path ->
+    extractKeystoreCertSha256(
+      keystoreFile = file(path),
+      storePassword = injectedStorePasswordProp,
+      keyAlias = injectedKeyAliasProp,
+      storeType = injectedStoreTypeProp
+    )
+  }
+  ?: run {
+    val fallbackPath = envKeystorePathProp ?: "${rootDir}/my-upload-key.jks"
+    extractKeystoreCertSha256(
+      keystoreFile = file(fallbackPath),
+      storePassword = envStorePasswordProp ?: "android",
+      keyAlias = envKeyAliasProp ?: "upload"
+    )
+  }
+  ?: defaultDebugCertSha256
 
 plugins {
   alias(libs.plugins.android.application)
@@ -20,6 +90,8 @@ android {
     targetSdk = 37
     versionCode = 25
     versionName = "1.4.2"
+
+    buildConfigField("String", "RELEASE_CERT_SHA256", "\"$defaultDebugCertSha256\"")
 
     ndk {
       abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -65,6 +137,7 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = true
       isShrinkResources = true
+      buildConfigField("String", "RELEASE_CERT_SHA256", "\"$resolvedReleaseCertSha256\"")
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
@@ -160,7 +233,8 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
 }
 
-val releaseKeystorePathForCheck = providers.environmentVariable("KEYSTORE_PATH").orNull
+val releaseKeystorePathForCheck = injectedStorePathProp
+    ?: envKeystorePathProp
     ?: "${rootDir}/my-upload-key.jks"
 val releaseKeystoreExistsForCheck = file(releaseKeystorePathForCheck).exists()
 val strictReleaseSigningForCheck =

@@ -29,10 +29,10 @@ object ApkIntegrityChecker {
 
     /**
      * Expected SHA-256 fingerprint (uppercase hex without colons) of the official release signing key.
-     * Obtained via: `apksigner verify --print-certs <apk>`.
+     * Automatically populated at build time from the release signing keystore via BuildConfig,
+     * and can also be verified externally via: `apksigner verify --print-certs <apk>`.
      */
-    const val EXPECTED_RELEASE_CERT_SHA256: String =
-        "8D3617F3520ADBEA7DC3C9A0C59B338361245CA8D7306B82570D20FB237E48A3"
+    val EXPECTED_RELEASE_CERT_SHA256: String = BuildConfig.RELEASE_CERT_SHA256
 
     fun verifyAppSignature(
         context: Context,
