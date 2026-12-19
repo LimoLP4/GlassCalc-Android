@@ -125,6 +125,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -140,6 +141,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -843,112 +845,177 @@ fun CalculatorScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(16.dp)
-                                .verticalScroll(drawerScrollState)
                         ) {
-                            // Premium Frosted Header with squircle badge and version pill
-                            Row(
+                            // Premium Frosted Header: badge, centered snug title pill, standalone X button, and left-aligned version pill
+                            val closeDrawerCd = stringResource(R.string.nav_close)
+                            val closeBtnInteraction = remember { MutableInteractionSource() }
+                            val closeDrawer: () -> Unit = {
+                                HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                                isDrawerOpen = false
+                                openedFromDrawer = false
+                                lastActiveScreenTag = "nav_item_calculator"
+                            }
+
+                            Layout(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 4.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(18.dp),
-                                    color = if (isPureBlack) Color(0xFF141414) else if (glassProps.isDark) Color(0xFF1A2232) else Color.White.copy(alpha = 0.85f),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (glassProps.isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.08f)
-                                    ),
-                                    shadowElevation = 4.dp,
-                                    modifier = Modifier.size(54.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentAlignment = Alignment.Center
+                                content = {
+                                    // 0: App icon badge sized and centered to match the stacked title + version pills
+                                    Surface(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = if (isPureBlack) Color(0xFF141414) else if (glassProps.isDark) Color(0xFF1A2232) else Color.White.copy(alpha = 0.85f),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (glassProps.isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.08f)
+                                        ),
+                                        shadowElevation = 4.dp,
+                                        modifier = Modifier.size(64.dp)
                                     ) {
-                                        appIconBitmap?.let { bitmap ->
-                                            Image(
-                                                bitmap = bitmap,
-                                                contentDescription = stringResource(R.string.app_name),
-                                                modifier = Modifier
-                                                    .size(44.dp)
-                                                    .clip(RoundedCornerShape(13.dp))
-                                            )
+                                        Box(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            appIconBitmap?.let { bitmap ->
+                                                Image(
+                                                    bitmap = bitmap,
+                                                    contentDescription = stringResource(R.string.app_name),
+                                                    modifier = Modifier
+                                                        .size(54.dp)
+                                                        .clip(RoundedCornerShape(16.dp))
+                                                )
+                                            }
                                         }
                                     }
-                                }
 
-                                Column(modifier = Modifier.weight(1f)) {
+                                    // 1: Snug GlassCalc pill
                                     Surface(
                                         shape = GlassDialogDefaults.UnifiedPillShape,
                                         color = if (isPureBlack) Color.White.copy(alpha = 0.05f) else if (glassProps.isDark) Color.White.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.70f),
                                         border = glassProps.containerBorderStroke,
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier
+                                            .wrapContentWidth()
+                                            .defaultMinSize(minHeight = 36.dp)
                                     ) {
-                                        Row(
+                                        Box(
                                             modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                                            contentAlignment = Alignment.Center
                                         ) {
                                             Text(
                                                 text = stringResource(R.string.app_name),
                                                 fontSize = 17.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (glassProps.isDark) Color.White else colorScheme.onSurface,
-                                                letterSpacing = 0.2.sp
+                                                letterSpacing = 0.2.sp,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
                                             )
-                                            val closeBtnInteraction = remember { MutableInteractionSource() }
-                                            GlassSurface(
-                                                shape = CircleShape,
-                                                customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                                borderStroke = glassProps.containerBorderStroke,
-                                                modifier = Modifier
-                                                    .size(28.dp)
-                                                    .pressScale(closeBtnInteraction),
-                                                onClick = {
-                                                    HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)
-                                                    focusManager.clearFocus()
-                                                    keyboardController?.hide()
-                                                    isDrawerOpen = false
-                                                    openedFromDrawer = false
-                                                    lastActiveScreenTag = "nav_item_calculator"
-                                                },
-                                                role = Role.Button,
-                                                interactionSource = closeBtnInteraction
+                                        }
+                                    }
+
+                                    // 2: Standalone floating close X button (36.dp visual, 48.dp touch target)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .pointerInput(context, view, hapticFeedbackEnabled, hapticIntensity) {
+                                                detectTapGestures(onTap = { closeDrawer() })
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        GlassSurface(
+                                            shape = GlassDialogDefaults.UnifiedPillShape,
+                                            customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                            borderStroke = glassProps.containerBorderStroke,
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .pressScale(closeBtnInteraction)
+                                                .semantics { contentDescription = closeDrawerCd }
+                                                .testTag("btn_close_drawer"),
+                                            onClick = closeDrawer,
+                                            role = Role.Button,
+                                            interactionSource = closeBtnInteraction
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentAlignment = Alignment.Center
                                             ) {
-                                                Box(
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Close,
-                                                        contentDescription = stringResource(R.string.nav_close),
-                                                        tint = colorScheme.primary,
-                                                        modifier = Modifier.size(15.dp)
-                                                    )
-                                                }
+                                                Icon(
+                                                    imageVector = Icons.Default.Close,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
                                             }
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(6.dp))
+
+                                    // 3: Snug version pill aligned with GlassCalc pill's left edge
                                     Surface(
                                         shape = GlassDialogDefaults.UnifiedPillShape,
                                         color = activeAccent.copy(alpha = if (glassProps.isDark) 0.15f else 0.10f),
-                                        border = BorderStroke(0.75.dp, activeAccent.copy(alpha = 0.32f))
+                                        border = BorderStroke(0.75.dp, activeAccent.copy(alpha = 0.32f)),
+                                        modifier = Modifier.wrapContentWidth()
                                     ) {
-                                        Text(
-                                            text = stringResource(R.string.app_version_tag, BuildConfig.VERSION_NAME),
-                                            fontSize = 10.5.sp,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = activeAccent,
-                                            maxLines = 1,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(horizontal = 14.dp, vertical = 4.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.app_version_tag, BuildConfig.VERSION_NAME),
+                                                fontSize = 10.5.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = activeAccent,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
+                                }
+                            ) { measurables, constraints ->
+                                val width = constraints.maxWidth
+                                val loose = constraints.copy(minWidth = 0, minHeight = 0)
+                                val closeVisualPx = 36.dp.roundToPx()
+                                val closeEndOffsetPx = 6.dp.roundToPx()
+                                val minTitleGapPx = 10.dp.roundToPx()
+                                val versionTopGapPx = 6.dp.roundToPx()
+
+                                val badgePlaceable = measurables[0].measure(loose)
+                                val closePlaceable = measurables[2].measure(loose)
+
+                                val availableForTitle = (width - badgePlaceable.width - closeVisualPx - minTitleGapPx * 2).coerceAtLeast(0)
+                                val titlePlaceable = measurables[1].measure(loose.copy(maxWidth = availableForTitle))
+
+                                val titleX = badgePlaceable.width + minTitleGapPx
+
+                                val availableForVersion = (width - titleX).coerceAtLeast(0)
+                                val versionPlaceable = measurables[3].measure(loose.copy(maxWidth = availableForVersion))
+
+                                val rowHeight = maxOf(titlePlaceable.height, closePlaceable.height)
+                                val titleY = (rowHeight - titlePlaceable.height) / 2
+                                val closeY = (rowHeight - closePlaceable.height) / 2
+                                val versionY = titleY + titlePlaceable.height + versionTopGapPx
+                                val visualTop = titleY
+                                val visualBottom = versionY + versionPlaceable.height
+                                val badgeY = ((visualTop + visualBottom - badgePlaceable.height) / 2).coerceAtLeast(0)
+                                val totalHeight = maxOf(rowHeight, visualBottom, badgeY + badgePlaceable.height)
+
+                                layout(width, totalHeight) {
+                                    badgePlaceable.placeRelative(0, badgeY)
+                                    titlePlaceable.placeRelative(titleX, titleY)
+                                    closePlaceable.placeRelative(
+                                        width - closePlaceable.width + closeEndOffsetPx,
+                                        closeY
+                                    )
+                                    versionPlaceable.placeRelative(titleX, versionY)
                                 }
                             }
 
@@ -1053,6 +1120,7 @@ fun CalculatorScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .weight(1f, fill = false)
                                     .clip(outerPillShape)
                                     .background(outerPillBg)
                                     .border(
@@ -1089,7 +1157,13 @@ fun CalculatorScreen(
 
                                     Spacer(modifier = Modifier.height(itemSpacing * 2))
 
-                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .weight(1f, fill = false)
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .verticalScroll(drawerScrollState)
+                                    ) {
                                         val activePillGradient = remember(activeAccent, colorScheme.tertiary, glassProps.isDark) {
                                             Brush.horizontalGradient(
                                                 colors = listOf(
