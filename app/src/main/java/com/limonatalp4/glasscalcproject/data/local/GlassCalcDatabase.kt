@@ -41,7 +41,7 @@ abstract class GlassCalcDatabase : RoomDatabase() {
             }
 
             SQLiteDatabase.loadLibs(appContext)
-            val legacyEntries = readAndPurgeLegacyPlaintextDatabase(appContext)
+            val legacyEntries = prepareLegacyEntriesForMigration(appContext)
             val passphrase = DatabaseKeyManager.getOrCreateDatabasePassphrase(appContext)
             val factory = SupportFactory(passphrase)
 
@@ -112,42 +112,83 @@ abstract class GlassCalcDatabase : RoomDatabase() {
                 GlassCalcDatabase::class.java
             ).allowMainThreadQueries().build()
 
-        internal fun readAndPurgeLegacyPlaintextDatabase(context: Context): MutableList<HistoryEntry> {
+        internal data class LegacyReadResult(
+            val entries: MutableList<HistoryEntry>,
+            val readSucceeded: Boolean,
+            val legacyFileExisted: Boolean = false
+        )
+
+        internal fun prepareLegacyEntriesForMigration(appContext: Context): MutableList<HistoryEntry> {
+            val readResult = readAndPurgeLegacyPlaintextDatabase(appContext)
+            if (readResult.legacyFileExisted && readResult.readSucceeded && readResult.entries.isEmpty()) {
+                purgeDatabaseFiles(appContext, LEGACY_UNENCRYPTED_DATABASE_NAME)
+            }
+            return readResult.entries
+        }
+
+        /**
+         * Reads legacy plaintext calculation history entries from [LEGACY_UNENCRYPTED_DATABASE_NAME]
+         * without deleting any database files.
+         *
+         * Deletion is intentionally deferred so callers can distinguish between:
+         * - a cleanly read legacy database with zero valid entries (purged immediately by
+         *   [prepareLegacyEntriesForMigration]),
+         * - non-empty legacy entries (migrated in [migrateLegacyEntriesOnOpen] and purged only
+         *   after the transaction commits), and
+         * - read failures (`readSucceeded == false`), where files remain preserved for a retry on
+         *   the next launch.
+         */
+        internal fun readAndPurgeLegacyPlaintextDatabase(context: Context): LegacyReadResult {
             val legacyDbFile = context.getDatabasePath(LEGACY_UNENCRYPTED_DATABASE_NAME)
             val extracted = mutableListOf<HistoryEntry>()
-            if (legacyDbFile.exists()) {
-                try {
-                    FrameworkSQLiteDatabase.openDatabase(
-                        legacyDbFile.absolutePath,
-                        null,
-                        FrameworkSQLiteDatabase.OPEN_READONLY
-                    ).use { legacyDb ->
-                        legacyDb.rawQuery(
-                            "SELECT expression, result, timestamp FROM history_entries ORDER BY timestamp ASC, id ASC LIMIT ${HistoryDao.MAX_HISTORY_ENTRIES}",
-                            null
-                        ).use { cursor ->
-                            while (cursor.moveToNext()) {
-                                val expr = cursor.getString(0)?.trim().orEmpty()
-                                val res = cursor.getString(1)?.trim().orEmpty()
-                                val ts = cursor.getLong(2)
-                                if (expr.isNotEmpty() && res.isNotEmpty()) {
-                                    extracted.add(
-                                        HistoryEntry(
-                                            id = 0L,
-                                            expression = expr,
-                                            result = res,
-                                            timestamp = ts
-                                        )
+            if (!legacyDbFile.exists()) {
+                return LegacyReadResult(
+                    entries = extracted,
+                    readSucceeded = true,
+                    legacyFileExisted = false
+                )
+            }
+
+            return try {
+                FrameworkSQLiteDatabase.openDatabase(
+                    legacyDbFile.absolutePath,
+                    null,
+                    FrameworkSQLiteDatabase.OPEN_READONLY
+                ).use { legacyDb ->
+                    legacyDb.rawQuery(
+                        "SELECT expression, result, timestamp FROM history_entries ORDER BY timestamp ASC, id ASC LIMIT ${HistoryDao.MAX_HISTORY_ENTRIES}",
+                        null
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            val expr = cursor.getString(0)?.trim().orEmpty()
+                            val res = cursor.getString(1)?.trim().orEmpty()
+                            val ts = cursor.getLong(2)
+                            if (expr.isNotEmpty() && res.isNotEmpty()) {
+                                extracted.add(
+                                    HistoryEntry(
+                                        id = 0L,
+                                        expression = expr,
+                                        result = res,
+                                        timestamp = ts
                                     )
-                                }
+                                )
                             }
                         }
                     }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to read legacy plaintext history database", e)
                 }
+                LegacyReadResult(
+                    entries = extracted,
+                    readSucceeded = true,
+                    legacyFileExisted = true
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to read legacy plaintext history database", e)
+                LegacyReadResult(
+                    entries = mutableListOf(),
+                    readSucceeded = false,
+                    legacyFileExisted = true
+                )
             }
-            return extracted
         }
 
         internal fun purgeDatabaseFiles(context: Context, dbName: String) {
