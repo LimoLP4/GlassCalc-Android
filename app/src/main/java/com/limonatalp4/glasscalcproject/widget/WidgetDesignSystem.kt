@@ -12,8 +12,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.graphics.ColorUtils
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -31,10 +35,15 @@ import androidx.glance.layout.ContentScale
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.material3.ColorProviders
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
+import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
@@ -64,6 +73,12 @@ internal enum class CurrencyKeyKind {
     CONVERT_ACTION
 }
 
+internal enum class WidgetPillSurfaceType {
+    NUMBER,
+    ACCENT,
+    PRIMARY_CTA
+}
+
 internal data class WidgetThemeStyle(
     val resolvedTheme: AppTheme,
     val colorProviders: ColorProviders?,
@@ -78,27 +93,46 @@ internal data class WidgetThemeStyle(
     val isTiefschwarz: Boolean,
     val isMaterialYou: Boolean,
     val containerFillColor: ColorProvider,
+    val containerTintOpaqueColor: ColorProvider,
     val containerBorderColor: ColorProvider,
+    val containerBorderTintOpaqueColor: ColorProvider,
     val displayFillColor: ColorProvider,
+    val displayTintOpaqueColor: ColorProvider,
     val displayBorderColor: ColorProvider,
+    val displayBorderTintOpaqueColor: ColorProvider,
     val activeCardFillColor: ColorProvider,
+    val activeCardTintOpaqueColor: ColorProvider,
     val activeCardBorderColor: ColorProvider,
+    val activeCardBorderTintOpaqueColor: ColorProvider,
     val numberKeyFillColor: ColorProvider,
+    val numberKeyTintOpaqueColor: ColorProvider,
     val numberKeyBorderColor: ColorProvider,
+    val numberKeyBorderTintOpaqueColor: ColorProvider,
     val numberKeyTextColor: ColorProvider,
     val accentKeyFillColor: ColorProvider,
+    val accentKeyTintOpaqueColor: ColorProvider,
     val accentKeyBorderColor: ColorProvider,
+    val accentKeyBorderTintOpaqueColor: ColorProvider,
     val accentKeyTextColor: ColorProvider,
     val equalsKeyTintColor: ColorProvider,
+    val equalsKeyTintOpaqueColor: ColorProvider,
     val equalsKeyBorderColor: ColorProvider,
+    val equalsKeyBorderTintOpaqueColor: ColorProvider,
     val equalsKeyTextColor: ColorProvider,
     val activeBadgeColor: ColorProvider,
+    val activeBadgeTintOpaqueColor: ColorProvider,
     val activeBadgeTextColor: ColorProvider,
     val inactiveBadgeColor: ColorProvider,
+    val inactiveBadgeTintOpaqueColor: ColorProvider,
+    val inactiveBadgeBorderTintOpaqueColor: ColorProvider,
     val inactiveBadgeTextColor: ColorProvider,
     val openAppPillFillColor: ColorProvider,
+    val openAppPillTintOpaqueColor: ColorProvider,
     val openAppPillBorderColor: ColorProvider,
+    val openAppPillBorderTintOpaqueColor: ColorProvider,
+    val openAppIconColor: ColorProvider,
     val headerTextColor: ColorProvider,
+    val inactiveAmountTextColor: ColorProvider,
     val primaryTextColor: ColorProvider,
     val errorTextColor: ColorProvider,
     val offlineTextColor: ColorProvider
@@ -106,28 +140,47 @@ internal data class WidgetThemeStyle(
 
 private data class ResolvedSchemeColors(
     val containerFill: Color,
+    val containerTintOpaque: Color,
     val containerBorder: Color,
+    val containerBorderTintOpaque: Color,
     val displayFill: Color,
+    val displayTintOpaque: Color,
     val displayBorder: Color,
+    val displayBorderTintOpaque: Color,
     val activeCardFill: Color,
+    val activeCardTintOpaque: Color,
     val activeCardBorder: Color,
+    val activeCardBorderTintOpaque: Color,
     val numberFill: Color,
+    val numberTintOpaque: Color,
     val numberBorder: Color,
+    val numberBorderTintOpaque: Color,
     val numberText: Color,
     val accentFill: Color,
+    val accentTintOpaque: Color,
     val accentBorder: Color,
+    val accentBorderTintOpaque: Color,
     val accentText: Color,
     val equalsFill: Color,
+    val equalsTintOpaque: Color,
     val equalsBorder: Color,
+    val equalsBorderTintOpaque: Color,
     val equalsText: Color,
     val activeBadgeFill: Color,
+    val activeBadgeTintOpaque: Color,
     val activeBadgeText: Color,
     val inactiveBadgeFill: Color,
+    val inactiveBadgeTintOpaque: Color,
+    val inactiveBadgeBorderTintOpaque: Color,
     val inactiveBadgeText: Color,
     val openAppPillFill: Color,
+    val openAppPillTintOpaque: Color,
     val openAppPillBorder: Color,
+    val openAppPillBorderTintOpaque: Color,
+    val openAppIconColor: Color,
     val mutedText: Color,
     val headerText: Color,
+    val inactiveAmountText: Color,
     val primaryText: Color,
     val errorText: Color,
     val offlineText: Color
@@ -143,6 +196,23 @@ private fun resolveWidgetBorderAccent(
     else -> accentBase
 }
 
+private fun ensureMultiBgContrast(
+    preferred: Color,
+    backgrounds: List<Color>,
+    lightFallback: Color,
+    darkFallback: Color
+): Color {
+    val prefArgb = preferred.toArgb()
+    if (backgrounds.all { ColorUtils.calculateContrast(prefArgb, it.toArgb()) >= 4.5 }) {
+        return preferred
+    }
+    val lightArgb = lightFallback.toArgb()
+    val darkArgb = darkFallback.toArgb()
+    val lightMin = backgrounds.minOf { ColorUtils.calculateContrast(lightArgb, it.toArgb()) }
+    val darkMin = backgrounds.minOf { ColorUtils.calculateContrast(darkArgb, it.toArgb()) }
+    return if (darkMin > lightMin) darkFallback else lightFallback
+}
+
 private fun buildSchemeColors(
     scheme: ColorScheme,
     customAccentArgb: Int?,
@@ -154,51 +224,83 @@ private fun buildSchemeColors(
     val effectiveAccent = customAccentColor ?: scheme.primary
     val borderAccent = resolveWidgetBorderAccent(effectiveAccent, scheme.primary, isDark)
     val buttonAlpha = when {
-        isMaterialYou -> if (isDark) 0.35f else 0.65f
-        isTiefschwarz -> 0.13f
-        isDark -> 0.12f
-        else -> 0.65f
+        isMaterialYou -> if (isDark) 0.26f else 0.62f
+        isTiefschwarz -> 0.14f
+        isDark -> 0.14f
+        else -> 0.62f
     }
 
-    val containerFill = when {
+    // Shell background aligns with GlassDialogDefaults.dialogShellBackgroundColor
+    val containerBase = when {
         isTiefschwarz -> Color.Black
-        isMaterialYou && isDark -> lerp(scheme.surface, scheme.surfaceVariant, 0.42f).copy(alpha = 0.91f)
-        isMaterialYou -> lerp(scheme.surface, scheme.primaryContainer, 0.20f).copy(alpha = 0.92f)
-        isDark -> lerp(Color(0xFF141820), effectiveAccent, 0.07f).copy(alpha = 0.90f)
-        else -> lerp(Color(0xFFF4F7FD), effectiveAccent, 0.05f).copy(alpha = 0.92f)
+        isMaterialYou && isDark -> lerp(scheme.surface, scheme.surfaceVariant, 0.42f)
+        isMaterialYou -> lerp(scheme.surface, scheme.primaryContainer, 0.18f)
+        isDark -> lerp(Color(0xFF0A0E16), effectiveAccent, 0.07f)
+        else -> lerp(Color(0xFFF6F8FC), effectiveAccent, 0.05f)
     }
-    val containerBorder = if (isTiefschwarz) {
-        borderAccent.copy(alpha = 0.28f)
-    } else if (isDark) {
-        lerp(Color.White, borderAccent, 0.45f).copy(alpha = 0.26f)
-    } else {
-        borderAccent.copy(alpha = 0.24f)
-    }
+    val containerFill = if (isTiefschwarz) Color.Black else containerBase.copy(alpha = 0.90f)
+    val containerTintOpaque = containerBase.copy(alpha = 1f)
+    val containerOpaqueRef = containerBase.copy(alpha = 1f)
 
+    // Container border aligns with GlassDialogDefaults.dialogShellGlassBorder
+    val containerBorderBase = if (isDark && !isTiefschwarz) {
+        lerp(Color.White, borderAccent, 0.50f)
+    } else {
+        borderAccent
+    }
+    val containerBorder = containerBorderBase.copy(alpha = 0.24f)
+    val containerBorderTintOpaque = containerBorderBase.copy(alpha = 1f)
+
+    // Display surface aligns directly with GlassDisplay.resolveDisplayVisualColors
     val displayVisuals = resolveDisplayVisualColors(
         effectiveAccentColor = effectiveAccent,
         primaryColor = scheme.primary,
         surfaceVariantColor = scheme.surfaceVariant,
-        screenBackgroundColor = scheme.background,
+        screenBackgroundColor = containerOpaqueRef,
         buttonBackgroundAlpha = buttonAlpha,
         isDark = isDark,
         isTiefschwarz = isTiefschwarz,
         isMaterialYou = isMaterialYou
     )
-    val displayFill = when {
+    val displayMidColor = lerp(displayVisuals.topColor, displayVisuals.bottomColor, 0.5f)
+    val displayFill = if (isTiefschwarz) Color.Black else displayMidColor
+    val displayTintOpaque = when {
         isTiefschwarz -> Color.Black
-        isDark -> lerp(displayVisuals.topColor, displayVisuals.bottomColor, 0.5f).copy(alpha = 0.44f)
-        else -> lerp(displayVisuals.topColor, displayVisuals.bottomColor, 0.5f).copy(alpha = 0.72f)
+        isDark -> lerp(scheme.surfaceVariant, effectiveAccent, 0.08f).copy(alpha = 1f)
+        isMaterialYou -> lerp(lerp(scheme.surfaceVariant, Color.White, 0.38f), scheme.primary, 0.05f).copy(alpha = 1f)
+        else -> lerp(Color.White, effectiveAccent, 0.05f).copy(alpha = 1f)
     }
-    val displayBorder = displayVisuals.borderTopColor
-
-    val activeCardFill = when {
-        isTiefschwarz -> lerp(Color.Black, effectiveAccent, 0.12f)
-        isDark -> lerp(scheme.surfaceVariant, effectiveAccent, 0.18f).copy(alpha = 0.54f)
-        else -> lerp(Color.White, effectiveAccent, 0.14f).copy(alpha = 0.82f)
+    val displayEffectiveBg = if (isTiefschwarz) {
+        Color.Black
+    } else {
+        displayVisuals.effectiveBackground
     }
-    val activeCardBorder = borderAccent.copy(alpha = if (isTiefschwarz) 0.52f else 0.48f)
+    val displayBorderBase = if (isDark && !isTiefschwarz) {
+        lerp(Color.White, borderAccent, 0.45f)
+    } else {
+        borderAccent
+    }
+    val displayBorder = displayBorderBase.copy(alpha = 0.24f)
+    val displayBorderTintOpaque = displayBorderBase.copy(alpha = 1f)
 
+    // Active currency card aligns with GlassDialogDefaults.pillOptionBackgroundColor(selected = true)
+    val activeCardBase = when {
+        isTiefschwarz -> lerp(Color(0xFF141821), effectiveAccent, 0.24f)
+        isDark -> lerp(scheme.surfaceVariant, effectiveAccent, 0.24f)
+        else -> lerp(Color.White, effectiveAccent, 0.14f)
+    }
+    val activeCardAlpha = if (isDark) 0.32f else 0.72f
+    val activeCardFill = activeCardBase.copy(alpha = activeCardAlpha)
+    val activeCardTintOpaque = activeCardBase.copy(alpha = 1f)
+    val activeCardBorder = borderAccent.copy(alpha = 0.44f)
+    val activeCardBorderTintOpaque = borderAccent.copy(alpha = 1f)
+
+    // Number keys align directly with GlassCalculatorButton.resolveButtonVisualColors(NUMBER)
+    val amoledOrDarkSurface = if (scheme.surfaceVariant.luminance() < 0.03f) {
+        Color(0xFF3E424A)
+    } else {
+        scheme.surfaceVariant
+    }
     val numberVisuals = resolveButtonVisualColors(
         type = ButtonType.NUMBER,
         customAccentColor = customAccentColor,
@@ -208,12 +310,35 @@ private fun buildSchemeColors(
         onPrimaryContainerColor = scheme.onPrimaryContainer,
         tertiaryContainerColor = scheme.tertiaryContainer,
         onTertiaryContainerColor = scheme.onTertiaryContainer,
-        surfaceVariantColor = scheme.surfaceVariant,
-        screenBackgroundColor = containerFill.copy(alpha = 1f),
+        surfaceVariantColor = amoledOrDarkSurface,
+        screenBackgroundColor = containerOpaqueRef,
         buttonBackgroundAlpha = buttonAlpha,
         isTiefschwarz = isTiefschwarz,
         isDark = isDark
     )
+    val numberBase = when {
+        isDark -> lerp(amoledOrDarkSurface, effectiveAccent, 0.08f)
+        else -> lerp(Color.White, effectiveAccent, 0.05f)
+    }
+    val numberFill = lerp(numberVisuals.topColor, numberVisuals.bottomColor, 0.5f)
+    val numberTintOpaque = numberBase.copy(alpha = 1f)
+    val numberEffectiveBg = numberFill.compositeOver(containerOpaqueRef)
+
+    val numberBorderBase = if (isDark) {
+        lerp(Color.White, borderAccent, 0.45f)
+    } else {
+        borderAccent
+    }
+    val numberBorder = numberBorderBase.copy(alpha = 0.22f)
+    val numberBorderTintOpaque = numberBorderBase.copy(alpha = 1f)
+    val numberText = calculateContrastContentColor(
+        backgroundColor = numberEffectiveBg,
+        lightColor = Color.White,
+        darkColor = Color(0xFF0F172A),
+        preferredOnColor = numberVisuals.contentColor
+    )
+
+    // Operator & Clear keys align with GlassCalculatorButton.resolveButtonVisualColors(OPERATOR)
     val operatorVisuals = resolveButtonVisualColors(
         type = ButtonType.OPERATOR,
         customAccentColor = customAccentColor,
@@ -224,114 +349,159 @@ private fun buildSchemeColors(
         tertiaryContainerColor = scheme.tertiaryContainer,
         onTertiaryContainerColor = scheme.onTertiaryContainer,
         surfaceVariantColor = scheme.surfaceVariant,
-        screenBackgroundColor = containerFill.copy(alpha = 1f),
+        screenBackgroundColor = containerOpaqueRef,
         buttonBackgroundAlpha = buttonAlpha,
         isTiefschwarz = isTiefschwarz,
         isDark = isDark
     )
+    val accentBase = if (isTiefschwarz) scheme.primaryContainer else scheme.primary
+    val accentFill = lerp(operatorVisuals.topColor, operatorVisuals.bottomColor, 0.5f)
+    val accentTintOpaque = accentBase.copy(alpha = 1f)
+    val accentEffectiveBg = accentFill.compositeOver(containerOpaqueRef)
+    val accentText = calculateContrastContentColor(
+        backgroundColor = accentEffectiveBg,
+        lightColor = if (isTiefschwarz) scheme.onPrimaryContainer else Color.White,
+        darkColor = if (isTiefschwarz) scheme.onPrimary else Color(0xFF0A1220),
+        preferredOnColor = operatorVisuals.contentColor
+    )
+    val accentBorderBase = if (isDark && !isTiefschwarz) {
+        lerp(Color.White, borderAccent, 0.38f)
+    } else {
+        borderAccent
+    }
+    val accentBorder = accentBorderBase.copy(alpha = 0.28f)
+    val accentBorderTintOpaque = accentBorderBase.copy(alpha = 1f)
 
-    val numberFill = when {
-        isTiefschwarz -> {
-            val amoledBase = if (scheme.surfaceVariant.luminance() < 0.02f) {
-                Color(0xFF3E424A)
-            } else {
-                scheme.surfaceVariant
-            }
-            lerp(amoledBase, effectiveAccent, 0.08f).copy(alpha = 0.28f)
-        }
-        isDark -> lerp(numberVisuals.topColor, numberVisuals.bottomColor, 0.5f).copy(alpha = 0.34f)
-        else -> lerp(numberVisuals.topColor, numberVisuals.bottomColor, 0.5f).copy(alpha = 0.72f)
-    }
-    val numberBorder = if (isTiefschwarz) {
-        borderAccent.copy(alpha = 0.24f)
-    } else if (isDark) {
-        lerp(Color.White, borderAccent, 0.45f).copy(alpha = 0.24f)
+    // Equals / Convert primary CTA pill aligns with GlassPrimaryActionPillButton
+    val equalsBase = if (isTiefschwarz) {
+        lerp(scheme.primaryContainer, effectiveAccent, 0.42f)
     } else {
-        borderAccent.copy(alpha = 0.24f)
+        scheme.primary
     }
+    val equalsAlpha = if (isTiefschwarz) 0.87f else 0.90f
+    val equalsFill = equalsBase.copy(alpha = equalsAlpha)
+    val equalsTintOpaque = equalsBase.copy(alpha = 1f)
+    val equalsEffectiveBg = equalsFill.compositeOver(containerOpaqueRef)
+    val equalsText = calculateContrastContentColor(
+        backgroundColor = equalsEffectiveBg,
+        lightColor = Color.White,
+        darkColor = Color.Black,
+        preferredOnColor = if (isTiefschwarz) scheme.onPrimaryContainer else scheme.onPrimary
+    )
+    val equalsBorderBase = if (isDark && !isTiefschwarz) {
+        lerp(Color.White, borderAccent, 0.25f)
+    } else {
+        borderAccent
+    }
+    val equalsBorder = equalsBorderBase.copy(alpha = 0.42f)
+    val equalsBorderTintOpaque = equalsBorderBase.copy(alpha = 1f)
 
-    val accentFill = when {
-        isTiefschwarz -> scheme.primaryContainer.copy(alpha = 0.62f)
-        isDark -> scheme.primary.copy(alpha = 0.84f)
-        else -> scheme.primary.copy(alpha = 0.88f)
-    }
-    val accentEffectiveBg = accentFill.compositeOver(containerFill.copy(alpha = 1f))
-    val accentText = if (isTiefschwarz) {
-        calculateContrastContentColor(
-            backgroundColor = accentEffectiveBg,
-            lightColor = scheme.onPrimaryContainer,
-            darkColor = scheme.onPrimary,
-            preferredOnColor = scheme.onPrimaryContainer
-        )
-    } else {
-        operatorVisuals.contentColor
-    }
-    val accentBorder = if (isTiefschwarz) {
-        borderAccent.copy(alpha = 0.38f)
-    } else if (isDark) {
-        lerp(Color.White, borderAccent, 0.38f).copy(alpha = 0.38f)
-    } else {
-        borderAccent.copy(alpha = 0.34f)
-    }
+    // Active currency badge shares CTA styling
+    val activeBadgeFill = equalsFill
+    val activeBadgeTintOpaque = equalsTintOpaque
+    val activeBadgeText = equalsText
 
-    val equalsFill = when {
-        isTiefschwarz -> lerp(scheme.primaryContainer, effectiveAccent, 0.32f).copy(alpha = 0.80f)
-        else -> scheme.primary.copy(alpha = 0.96f)
-    }
-    val equalsEffectiveBg = equalsFill.compositeOver(containerFill.copy(alpha = 1f))
-    val equalsText = if (isTiefschwarz) {
-        calculateContrastContentColor(
-            backgroundColor = equalsEffectiveBg,
-            lightColor = Color.White,
-            darkColor = Color.Black,
-            preferredOnColor = scheme.onPrimaryContainer
-        )
+    // Inactive currency badge matches GlassDisplay.displayVisuals.pillBgColor so it stays crisp across all themes
+    val inactiveBadgeBase = if (isDark) {
+        lerp(amoledOrDarkSurface, effectiveAccent, 0.22f)
     } else {
-        calculateContrastContentColor(
-            backgroundColor = equalsEffectiveBg,
-            lightColor = Color.White,
-            darkColor = Color.Black,
-            preferredOnColor = scheme.onPrimary
-        )
+        lerp(Color.White, effectiveAccent, 0.14f)
     }
-    val equalsBorder = if (isTiefschwarz) {
-        borderAccent.copy(alpha = 0.52f)
-    } else if (isDark) {
-        lerp(Color.White, borderAccent, 0.28f).copy(alpha = 0.48f)
-    } else {
-        borderAccent.copy(alpha = 0.46f)
+    val inactiveBadgeAlpha = when {
+        isTiefschwarz -> 0.22f
+        isDark -> 0.32f
+        else -> 0.62f
     }
+    val inactiveBadgeFill = inactiveBadgeBase.copy(alpha = inactiveBadgeAlpha)
+    val inactiveBadgeTintOpaque = inactiveBadgeBase.copy(alpha = 1f)
+    val inactiveBadgeEffectiveBg = inactiveBadgeFill.compositeOver(displayEffectiveBg)
+    val inactiveBadgeBorderTintOpaque = displayBorderBase.copy(alpha = 1f)
+    val inactiveBadgeText = ensureMultiBgContrast(
+        preferred = scheme.primary,
+        backgrounds = listOf(inactiveBadgeEffectiveBg, numberEffectiveBg),
+        lightFallback = Color.White,
+        darkFallback = Color(0xFF0F172A)
+    )
 
-    val activeBadgeFill = if (isTiefschwarz) equalsFill else scheme.primary
-    val activeBadgeText = if (isTiefschwarz) equalsText else scheme.onPrimary
-    val inactiveBadgeFill = numberFill
-    val inactiveBadgeText = scheme.primary
+    // Open-App pill aligns with GlassDisplay status pill
+    val openAppPillBase = inactiveBadgeBase
+    val openAppPillFill = openAppPillBase.copy(alpha = if (isDark) 0.28f else 0.62f)
+    val openAppPillTintOpaque = openAppPillBase.copy(alpha = 1f)
+    val openAppPillBorder = displayBorderBase.copy(alpha = 0.32f)
+    val openAppPillBorderTintOpaque = displayBorderBase.copy(alpha = 1f)
+    val openAppEffectiveBg = openAppPillFill.compositeOver(displayEffectiveBg)
+    val openAppIconColor = calculateContrastContentColor(
+        backgroundColor = openAppEffectiveBg,
+        lightColor = Color.White,
+        darkColor = Color(0xFF0F172A),
+        preferredOnColor = scheme.primary
+    ).copy(alpha = 1f)
+
+    // Display & header text hierarchy matches GlassDisplay (primary for result & expr, muted primary when empty)
+    val primaryText = calculateContrastContentColor(
+        backgroundColor = displayEffectiveBg,
+        lightColor = Color.White,
+        darkColor = Color(0xFF0F172A),
+        preferredOnColor = scheme.primary
+    )
+    val headerText = calculateContrastContentColor(
+        backgroundColor = containerOpaqueRef,
+        lightColor = Color(0xFFE2E8F0),
+        darkColor = Color(0xFF334155),
+        preferredOnColor = scheme.onSurfaceVariant
+    )
+    val inactiveAmountText = calculateContrastContentColor(
+        backgroundColor = displayEffectiveBg,
+        lightColor = Color(0xFFE2E8F0),
+        darkColor = Color(0xFF334155),
+        preferredOnColor = scheme.onSurface.copy(alpha = 0.88f)
+    )
+    val mutedText = primaryText.copy(alpha = 0.48f)
 
     return ResolvedSchemeColors(
         containerFill = containerFill,
+        containerTintOpaque = containerTintOpaque,
         containerBorder = containerBorder,
+        containerBorderTintOpaque = containerBorderTintOpaque,
         displayFill = displayFill,
+        displayTintOpaque = displayTintOpaque,
         displayBorder = displayBorder,
+        displayBorderTintOpaque = displayBorderTintOpaque,
         activeCardFill = activeCardFill,
+        activeCardTintOpaque = activeCardTintOpaque,
         activeCardBorder = activeCardBorder,
+        activeCardBorderTintOpaque = activeCardBorderTintOpaque,
         numberFill = numberFill,
+        numberTintOpaque = numberTintOpaque,
         numberBorder = numberBorder,
-        numberText = scheme.primary,
+        numberBorderTintOpaque = numberBorderTintOpaque,
+        numberText = numberText,
         accentFill = accentFill,
+        accentTintOpaque = accentTintOpaque,
         accentBorder = accentBorder,
+        accentBorderTintOpaque = accentBorderTintOpaque,
         accentText = accentText,
         equalsFill = equalsFill,
+        equalsTintOpaque = equalsTintOpaque,
         equalsBorder = equalsBorder,
+        equalsBorderTintOpaque = equalsBorderTintOpaque,
         equalsText = equalsText,
         activeBadgeFill = activeBadgeFill,
+        activeBadgeTintOpaque = activeBadgeTintOpaque,
         activeBadgeText = activeBadgeText,
         inactiveBadgeFill = inactiveBadgeFill,
+        inactiveBadgeTintOpaque = inactiveBadgeTintOpaque,
+        inactiveBadgeBorderTintOpaque = inactiveBadgeBorderTintOpaque,
         inactiveBadgeText = inactiveBadgeText,
-        openAppPillFill = displayVisuals.pillBgColor,
-        openAppPillBorder = displayVisuals.pillBorderColor,
-        mutedText = scheme.onSurfaceVariant.copy(alpha = 0.55f),
-        headerText = scheme.onSurfaceVariant,
-        primaryText = scheme.primary,
+        openAppPillFill = openAppPillFill,
+        openAppPillTintOpaque = openAppPillTintOpaque,
+        openAppPillBorder = openAppPillBorder,
+        openAppPillBorderTintOpaque = openAppPillBorderTintOpaque,
+        openAppIconColor = openAppIconColor,
+        mutedText = mutedText,
+        headerText = headerText,
+        inactiveAmountText = inactiveAmountText,
+        primaryText = primaryText,
         errorText = scheme.error,
         offlineText = scheme.secondary
     )
@@ -342,8 +512,6 @@ private fun pairProvider(
     night: ResolvedSchemeColors,
     selector: (ResolvedSchemeColors) -> Color
 ): ColorProvider = ColorProvider(day = selector(day), night = selector(night))
-
-private fun singleProvider(color: Color): ColorProvider = ColorProvider(day = color, night = color)
 
 private fun buildWidgetThemeStyle(
     resolvedTheme: AppTheme,
@@ -376,35 +544,51 @@ private fun buildWidgetThemeStyle(
         day = dayScheme.primary.copy(alpha = 1f),
         night = nightScheme.primary.copy(alpha = 1f)
     ),
-    mutedExpressionColor = ColorProvider(
-        day = dayScheme.onSurfaceVariant.copy(alpha = 0.45f),
-        night = nightScheme.onSurfaceVariant.copy(alpha = 0.45f)
-    ),
+    mutedExpressionColor = pairProvider(day, night) { it.mutedText },
     isDark = isDark,
     isTiefschwarz = isTiefschwarz,
     isMaterialYou = isMaterialYou,
     containerFillColor = pairProvider(day, night) { it.containerFill },
+    containerTintOpaqueColor = pairProvider(day, night) { it.containerTintOpaque },
     containerBorderColor = pairProvider(day, night) { it.containerBorder },
+    containerBorderTintOpaqueColor = pairProvider(day, night) { it.containerBorderTintOpaque },
     displayFillColor = pairProvider(day, night) { it.displayFill },
+    displayTintOpaqueColor = pairProvider(day, night) { it.displayTintOpaque },
     displayBorderColor = pairProvider(day, night) { it.displayBorder },
+    displayBorderTintOpaqueColor = pairProvider(day, night) { it.displayBorderTintOpaque },
     activeCardFillColor = pairProvider(day, night) { it.activeCardFill },
+    activeCardTintOpaqueColor = pairProvider(day, night) { it.activeCardTintOpaque },
     activeCardBorderColor = pairProvider(day, night) { it.activeCardBorder },
+    activeCardBorderTintOpaqueColor = pairProvider(day, night) { it.activeCardBorderTintOpaque },
     numberKeyFillColor = pairProvider(day, night) { it.numberFill },
+    numberKeyTintOpaqueColor = pairProvider(day, night) { it.numberTintOpaque },
     numberKeyBorderColor = pairProvider(day, night) { it.numberBorder },
+    numberKeyBorderTintOpaqueColor = pairProvider(day, night) { it.numberBorderTintOpaque },
     numberKeyTextColor = pairProvider(day, night) { it.numberText },
     accentKeyFillColor = pairProvider(day, night) { it.accentFill },
+    accentKeyTintOpaqueColor = pairProvider(day, night) { it.accentTintOpaque },
     accentKeyBorderColor = pairProvider(day, night) { it.accentBorder },
+    accentKeyBorderTintOpaqueColor = pairProvider(day, night) { it.accentBorderTintOpaque },
     accentKeyTextColor = pairProvider(day, night) { it.accentText },
     equalsKeyTintColor = pairProvider(day, night) { it.equalsFill },
+    equalsKeyTintOpaqueColor = pairProvider(day, night) { it.equalsTintOpaque },
     equalsKeyBorderColor = pairProvider(day, night) { it.equalsBorder },
+    equalsKeyBorderTintOpaqueColor = pairProvider(day, night) { it.equalsBorderTintOpaque },
     equalsKeyTextColor = pairProvider(day, night) { it.equalsText },
     activeBadgeColor = pairProvider(day, night) { it.activeBadgeFill },
+    activeBadgeTintOpaqueColor = pairProvider(day, night) { it.activeBadgeTintOpaque },
     activeBadgeTextColor = pairProvider(day, night) { it.activeBadgeText },
     inactiveBadgeColor = pairProvider(day, night) { it.inactiveBadgeFill },
+    inactiveBadgeTintOpaqueColor = pairProvider(day, night) { it.inactiveBadgeTintOpaque },
+    inactiveBadgeBorderTintOpaqueColor = pairProvider(day, night) { it.inactiveBadgeBorderTintOpaque },
     inactiveBadgeTextColor = pairProvider(day, night) { it.inactiveBadgeText },
     openAppPillFillColor = pairProvider(day, night) { it.openAppPillFill },
+    openAppPillTintOpaqueColor = pairProvider(day, night) { it.openAppPillTintOpaque },
     openAppPillBorderColor = pairProvider(day, night) { it.openAppPillBorder },
+    openAppPillBorderTintOpaqueColor = pairProvider(day, night) { it.openAppPillBorderTintOpaque },
+    openAppIconColor = pairProvider(day, night) { it.openAppIconColor },
     headerTextColor = pairProvider(day, night) { it.headerText },
+    inactiveAmountTextColor = pairProvider(day, night) { it.inactiveAmountText },
     primaryTextColor = pairProvider(day, night) { it.primaryText },
     errorTextColor = pairProvider(day, night) { it.errorText },
     offlineTextColor = pairProvider(day, night) { it.offlineText }
@@ -508,35 +692,51 @@ internal fun resolveWidgetThemeStyle(
             numberKeyTintColor = null,
             accentKeyTintColor = null,
             keyBorderTintColor = null,
-            mutedExpressionColor = ColorProvider(
-                day = lightScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                night = darkScheme.onSurfaceVariant.copy(alpha = 0.45f)
-            ),
+            mutedExpressionColor = pairProvider(dayResolved, nightResolved) { it.mutedText },
             isDark = systemDark,
             isTiefschwarz = false,
             isMaterialYou = true,
             containerFillColor = pairProvider(dayResolved, nightResolved) { it.containerFill },
+            containerTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.containerTintOpaque },
             containerBorderColor = pairProvider(dayResolved, nightResolved) { it.containerBorder },
+            containerBorderTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.containerBorderTintOpaque },
             displayFillColor = pairProvider(dayResolved, nightResolved) { it.displayFill },
+            displayTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.displayTintOpaque },
             displayBorderColor = pairProvider(dayResolved, nightResolved) { it.displayBorder },
+            displayBorderTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.displayBorderTintOpaque },
             activeCardFillColor = pairProvider(dayResolved, nightResolved) { it.activeCardFill },
+            activeCardTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.activeCardTintOpaque },
             activeCardBorderColor = pairProvider(dayResolved, nightResolved) { it.activeCardBorder },
+            activeCardBorderTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.activeCardBorderTintOpaque },
             numberKeyFillColor = pairProvider(dayResolved, nightResolved) { it.numberFill },
+            numberKeyTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.numberTintOpaque },
             numberKeyBorderColor = pairProvider(dayResolved, nightResolved) { it.numberBorder },
+            numberKeyBorderTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.numberBorderTintOpaque },
             numberKeyTextColor = pairProvider(dayResolved, nightResolved) { it.numberText },
             accentKeyFillColor = pairProvider(dayResolved, nightResolved) { it.accentFill },
+            accentKeyTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.accentTintOpaque },
             accentKeyBorderColor = pairProvider(dayResolved, nightResolved) { it.accentBorder },
+            accentKeyBorderTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.accentBorderTintOpaque },
             accentKeyTextColor = pairProvider(dayResolved, nightResolved) { it.accentText },
             equalsKeyTintColor = pairProvider(dayResolved, nightResolved) { it.equalsFill },
+            equalsKeyTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.equalsTintOpaque },
             equalsKeyBorderColor = pairProvider(dayResolved, nightResolved) { it.equalsBorder },
+            equalsKeyBorderTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.equalsBorderTintOpaque },
             equalsKeyTextColor = pairProvider(dayResolved, nightResolved) { it.equalsText },
             activeBadgeColor = pairProvider(dayResolved, nightResolved) { it.activeBadgeFill },
+            activeBadgeTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.activeBadgeTintOpaque },
             activeBadgeTextColor = pairProvider(dayResolved, nightResolved) { it.activeBadgeText },
             inactiveBadgeColor = pairProvider(dayResolved, nightResolved) { it.inactiveBadgeFill },
+            inactiveBadgeTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.inactiveBadgeTintOpaque },
+            inactiveBadgeBorderTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.inactiveBadgeBorderTintOpaque },
             inactiveBadgeTextColor = pairProvider(dayResolved, nightResolved) { it.inactiveBadgeText },
             openAppPillFillColor = pairProvider(dayResolved, nightResolved) { it.openAppPillFill },
+            openAppPillTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.openAppPillTintOpaque },
             openAppPillBorderColor = pairProvider(dayResolved, nightResolved) { it.openAppPillBorder },
+            openAppPillBorderTintOpaqueColor = pairProvider(dayResolved, nightResolved) { it.openAppPillBorderTintOpaque },
+            openAppIconColor = pairProvider(dayResolved, nightResolved) { it.openAppIconColor },
             headerTextColor = pairProvider(dayResolved, nightResolved) { it.headerText },
+            inactiveAmountTextColor = pairProvider(dayResolved, nightResolved) { it.inactiveAmountText },
             primaryTextColor = pairProvider(dayResolved, nightResolved) { it.primaryText },
             errorTextColor = pairProvider(dayResolved, nightResolved) { it.errorText },
             offlineTextColor = pairProvider(dayResolved, nightResolved) { it.offlineText }
@@ -707,8 +907,6 @@ internal fun resolveWidgetThemeStyle(
 
 @Composable
 internal fun WidgetGlassContainer(
-    width: Dp,
-    height: Dp,
     cornerRadius: Dp,
     paddingHorizontal: Dp,
     paddingVertical: Dp,
@@ -717,6 +915,11 @@ internal fun WidgetGlassContainer(
     content: @Composable () -> Unit
 ) {
     val simplifyGlass = CurrencyWidgetPerformancePolicy.shouldSimplifyGlass(performanceProfile)
+    val fillResId = if (themeStyle.isTiefschwarz) {
+        R.drawable.widget_glass_container_fill_solid
+    } else {
+        R.drawable.widget_glass_container_fill
+    }
     val sheenResId = if (themeStyle.isDark) {
         R.drawable.widget_glass_container_sheen_dark
     } else {
@@ -725,13 +928,12 @@ internal fun WidgetGlassContainer(
 
     Box(
         modifier = GlanceModifier
-            .width(width)
-            .height(height)
+            .fillMaxSize()
             .appWidgetBackground()
             .cornerRadius(cornerRadius)
             .background(
-                imageProvider = ImageProvider(R.drawable.widget_glass_container_fill),
-                colorFilter = ColorFilter.tint(themeStyle.containerFillColor)
+                imageProvider = ImageProvider(fillResId),
+                colorFilter = ColorFilter.tint(themeStyle.containerTintOpaqueColor)
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -747,7 +949,7 @@ internal fun WidgetGlassContainer(
             provider = ImageProvider(R.drawable.widget_glass_container_border),
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
-            colorFilter = ColorFilter.tint(themeStyle.containerBorderColor),
+            colorFilter = ColorFilter.tint(themeStyle.containerBorderTintOpaqueColor),
             modifier = GlanceModifier.fillMaxSize()
         )
         Box(
@@ -763,8 +965,7 @@ internal fun WidgetGlassContainer(
 
 @Composable
 internal fun WidgetGlassSurfaceCard(
-    width: Dp,
-    height: Dp,
+    modifier: GlanceModifier,
     cornerRadius: Dp,
     themeStyle: WidgetThemeStyle,
     performanceProfile: PerformanceProfileState,
@@ -776,21 +977,39 @@ internal fun WidgetGlassSurfaceCard(
     content: @Composable () -> Unit
 ) {
     val simplifyGlass = CurrencyWidgetPerformancePolicy.shouldSimplifyGlass(performanceProfile)
-    val fillColor = if (isActive) themeStyle.activeCardFillColor else themeStyle.displayFillColor
-    val borderColor = if (isActive) themeStyle.activeCardBorderColor else themeStyle.displayBorderColor
+    val fillResId = when {
+        isActive && themeStyle.isDark -> R.drawable.widget_glass_card_fill_active
+        isActive -> R.drawable.widget_glass_card_fill_light
+        themeStyle.isTiefschwarz -> R.drawable.widget_glass_card_fill_solid
+        themeStyle.isDark -> R.drawable.widget_glass_card_fill
+        else -> R.drawable.widget_glass_card_fill_light
+    }
+    val fillTint = if (isActive) {
+        themeStyle.activeCardTintOpaqueColor
+    } else {
+        themeStyle.displayTintOpaqueColor
+    }
+    val borderResId = if (isActive) {
+        R.drawable.widget_glass_card_border_active
+    } else {
+        R.drawable.widget_glass_card_border
+    }
+    val borderTint = if (isActive) {
+        themeStyle.activeCardBorderTintOpaqueColor
+    } else {
+        themeStyle.displayBorderTintOpaqueColor
+    }
     val sheenResId = if (themeStyle.isDark) {
         R.drawable.widget_glass_card_sheen_dark
     } else {
         R.drawable.widget_glass_card_sheen_light
     }
 
-    val modifier = GlanceModifier
-        .width(width)
-        .height(height)
+    val boxModifier = modifier
         .cornerRadius(cornerRadius)
         .background(
-            imageProvider = ImageProvider(R.drawable.widget_glass_card_fill),
-            colorFilter = ColorFilter.tint(fillColor)
+            imageProvider = ImageProvider(fillResId),
+            colorFilter = ColorFilter.tint(fillTint)
         )
         .let { mod ->
             if (!contentDescriptionText.isNullOrBlank()) {
@@ -804,7 +1023,7 @@ internal fun WidgetGlassSurfaceCard(
         }
 
     Box(
-        modifier = modifier,
+        modifier = boxModifier,
         contentAlignment = Alignment.Center
     ) {
         if (!themeStyle.isTiefschwarz && !simplifyGlass) {
@@ -816,10 +1035,10 @@ internal fun WidgetGlassSurfaceCard(
             )
         }
         Image(
-            provider = ImageProvider(R.drawable.widget_glass_card_border),
+            provider = ImageProvider(borderResId),
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
-            colorFilter = ColorFilter.tint(borderColor),
+            colorFilter = ColorFilter.tint(borderTint),
             modifier = GlanceModifier.fillMaxSize()
         )
         Box(
@@ -834,12 +1053,132 @@ internal fun WidgetGlassSurfaceCard(
 }
 
 @Composable
-internal fun WidgetGlassKeyButton(
+internal fun WidgetOpenAppPill(
+    context: Context,
+    badgeSize: Dp,
+    iconSize: Dp,
+    themeStyle: WidgetThemeStyle,
+    action: Action? = null
+) {
+    val pillFillResId = if (themeStyle.isDark) {
+        R.drawable.widget_glass_pill_fill
+    } else {
+        R.drawable.widget_glass_pill_fill_light
+    }
+    val baseModifier = GlanceModifier
+        .size(badgeSize)
+        .cornerRadius(badgeSize / 2)
+        .background(
+            imageProvider = ImageProvider(pillFillResId),
+            colorFilter = ColorFilter.tint(themeStyle.openAppPillTintOpaqueColor)
+        )
+    val effectiveModifier = if (action != null) baseModifier.clickable(action) else baseModifier
+
+    Box(
+        modifier = effectiveModifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            provider = ImageProvider(R.drawable.widget_glass_pill_border),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            colorFilter = ColorFilter.tint(themeStyle.openAppPillBorderTintOpaqueColor),
+            modifier = GlanceModifier.fillMaxSize()
+        )
+        Image(
+            provider = ImageProvider(R.drawable.ic_widget_open_app),
+            contentDescription = resolveWidgetString(context, R.string.widget_open_app_desc),
+            colorFilter = ColorFilter.tint(themeStyle.openAppIconColor),
+            modifier = GlanceModifier.size(iconSize)
+        )
+    }
+}
+
+@Composable
+internal fun WidgetStatusBadgePill(
+    text: String,
     width: Dp,
     height: Dp,
     cornerRadius: Dp,
-    fillColor: ColorProvider,
-    borderColor: ColorProvider,
+    fontSize: TextUnit,
+    isActive: Boolean,
+    themeStyle: WidgetThemeStyle,
+    action: Action? = null,
+    contentDescriptionText: String? = null
+) {
+    val fillResId = when {
+        isActive && themeStyle.isTiefschwarz -> R.drawable.widget_glass_pill_fill_accent
+        isActive -> R.drawable.widget_glass_pill_fill_solid
+        themeStyle.isDark -> R.drawable.widget_glass_pill_fill
+        else -> R.drawable.widget_glass_pill_fill_light
+    }
+    val borderResId = if (isActive) {
+        R.drawable.widget_glass_pill_border_active
+    } else {
+        R.drawable.widget_glass_pill_border
+    }
+    val fillTint = if (isActive) {
+        themeStyle.activeBadgeTintOpaqueColor
+    } else {
+        themeStyle.inactiveBadgeTintOpaqueColor
+    }
+    val borderTint = if (isActive) {
+        themeStyle.equalsKeyBorderTintOpaqueColor
+    } else {
+        themeStyle.inactiveBadgeBorderTintOpaqueColor
+    }
+    val textColor = if (isActive) themeStyle.activeBadgeTextColor else themeStyle.inactiveBadgeTextColor
+
+    val baseModifier = GlanceModifier
+        .width(width)
+        .height(height)
+        .cornerRadius(cornerRadius)
+        .background(
+            imageProvider = ImageProvider(fillResId),
+            colorFilter = ColorFilter.tint(fillTint)
+        )
+        .let { mod ->
+            if (!contentDescriptionText.isNullOrBlank()) {
+                mod.semantics { contentDescription = contentDescriptionText }
+            } else {
+                mod
+            }
+        }
+        .let { mod ->
+            if (action != null) mod.clickable(action) else mod
+        }
+
+    Box(
+        modifier = baseModifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            provider = ImageProvider(borderResId),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            colorFilter = ColorFilter.tint(borderTint),
+            modifier = GlanceModifier.fillMaxSize()
+        )
+        Text(
+            text = text,
+            style = TextStyle(
+                color = textColor,
+                fontSize = fontSize,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            ),
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+internal fun WidgetGlassKeyButton(
+    modifier: GlanceModifier,
+    cornerRadius: Dp,
+    surfaceType: WidgetPillSurfaceType,
+    fillTintOpaqueColor: ColorProvider,
+    borderTintOpaqueColor: ColorProvider,
     themeStyle: WidgetThemeStyle,
     performanceProfile: PerformanceProfileState,
     action: Action,
@@ -847,19 +1186,39 @@ internal fun WidgetGlassKeyButton(
     content: @Composable () -> Unit
 ) {
     val simplifyGlass = CurrencyWidgetPerformancePolicy.shouldSimplifyGlass(performanceProfile)
+    val fillResId = when (surfaceType) {
+        WidgetPillSurfaceType.PRIMARY_CTA -> if (themeStyle.isTiefschwarz) {
+            R.drawable.widget_glass_pill_fill_accent
+        } else {
+            R.drawable.widget_glass_pill_fill_solid
+        }
+        WidgetPillSurfaceType.ACCENT -> if (themeStyle.isTiefschwarz) {
+            R.drawable.widget_glass_pill_fill_amoled_accent
+        } else {
+            R.drawable.widget_glass_pill_fill_accent
+        }
+        WidgetPillSurfaceType.NUMBER -> if (themeStyle.isDark) {
+            R.drawable.widget_glass_pill_fill
+        } else {
+            R.drawable.widget_glass_pill_fill_light
+        }
+    }
+    val borderResId = if (surfaceType == WidgetPillSurfaceType.PRIMARY_CTA) {
+        R.drawable.widget_glass_pill_border_active
+    } else {
+        R.drawable.widget_glass_pill_border
+    }
     val sheenResId = if (themeStyle.isDark) {
         R.drawable.widget_glass_pill_sheen_dark
     } else {
         R.drawable.widget_glass_pill_sheen_light
     }
 
-    val modifier = GlanceModifier
-        .width(width)
-        .height(height)
+    val boxModifier = modifier
         .cornerRadius(cornerRadius)
         .background(
-            imageProvider = ImageProvider(R.drawable.widget_glass_pill_fill),
-            colorFilter = ColorFilter.tint(fillColor)
+            imageProvider = ImageProvider(fillResId),
+            colorFilter = ColorFilter.tint(fillTintOpaqueColor)
         )
         .let { mod ->
             if (!contentDescriptionText.isNullOrBlank()) {
@@ -871,7 +1230,7 @@ internal fun WidgetGlassKeyButton(
         .clickable(action)
 
     Box(
-        modifier = modifier,
+        modifier = boxModifier,
         contentAlignment = Alignment.Center
     ) {
         if (!themeStyle.isTiefschwarz && !simplifyGlass) {
@@ -883,10 +1242,10 @@ internal fun WidgetGlassKeyButton(
             )
         }
         Image(
-            provider = ImageProvider(R.drawable.widget_glass_pill_border),
+            provider = ImageProvider(borderResId),
             contentDescription = null,
             contentScale = ContentScale.FillBounds,
-            colorFilter = ColorFilter.tint(borderColor),
+            colorFilter = ColorFilter.tint(borderTintOpaqueColor),
             modifier = GlanceModifier.fillMaxSize()
         )
         content()

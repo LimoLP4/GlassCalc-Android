@@ -3,17 +3,18 @@ package com.limonatalp4.glasscalcproject.widget
 import android.content.Context
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
-import com.limonatalp4.glasscalcproject.data.model.CalculationHistoryItem
+import com.limonatalp4.glasscalcproject.data.local.GlassCalcDatabase
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.data.repository.HistoryRepository
+import com.limonatalp4.glasscalcproject.domain.concurrency.GlassCalcDispatchers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
  * Shared synchronization helper between the main GlassCalc application and Glance homescreen widgets
- * (Single Source of Truth / Variante A) with strict filter for complex formulas and automatic history archiving
- * before complex formulas are overwritten by widget actions.
+ * (Single Source of Truth) with strict filtering for complex formulas and full SQLCipher Room
+ * persistence for both overwritten complex formulas and completed widget calculations.
  */
 object WidgetSyncHelper {
 
@@ -97,8 +98,8 @@ object WidgetSyncHelper {
 
     /**
      * Checks if the previous expression in shared state is a complex formula and archives it into
-     * Room history before it gets overwritten by a widget action. Deduplication prevents multiple identical
-     * entries in history during continuous typing on the widget.
+     * the SQLCipher-encrypted Room history database before it gets overwritten by a widget action.
+     * Deduplication prevents multiple identical entries in history during continuous widget typing.
      */
     suspend fun archiveComplexExpressionBeforeWidgetOverwriteIfNeeded(
         prefs: GlassCalcPreferences,
@@ -120,18 +121,50 @@ object WidgetSyncHelper {
     }
 
     /**
+     * Ensures the SQLCipher-encrypted [GlassCalcDatabase] is initialized and records a completed
+     * calculation into encrypted Room history (matching [CalculatorViewModel.onEquals]).
+     * Safe for background widget receivers (runs on IO, recovers gracefully on Keystore errors).
+     */
+    suspend fun recordWidgetCalculationToEncryptedHistory(
+        context: Context,
+        expression: String,
+        result: String,
+        historyRepository: HistoryRepository? = null
+    ): Boolean {
+        val trimmedExpr = expression.trim()
+        val trimmedResult = result.trim()
+        if (trimmedExpr.isEmpty() || trimmedResult.isEmpty()) return false
+
+        val appContext = context.applicationContext ?: context
+        return withContext(GlassCalcDispatchers.io) {
+            runCatching {
+                GlassCalcDatabase.getInstance(appContext)
+                val repo = historyRepository ?: HistoryRepository(appContext, GlassCalcPreferences(appContext))
+                repo.addEntry(
+                    expression = trimmedExpr,
+                    result = trimmedResult,
+                    timestamp = System.currentTimeMillis()
+                )
+            }.getOrDefault(false)
+        }
+    }
+
+    /**
      * Synchronizes a widget-originated calculation action into all widget instances
-     * and persists it to the shared GlassCalcPreferences data store.
+     * and persists it to the shared [GlassCalcPreferences] data store.
      *
-     * Before overwriting the shared state, any existing complex formula in DataStore
-     * is automatically archived into Room History.
+     * Before overwriting the shared state, any existing complex formula in DataStore is
+     * automatically archived into the SQLCipher-encrypted Room history database.
+     * When [recordToHistory] is true (e.g. `=` evaluated cleanly), the calculation itself is
+     * also saved to the SQLCipher-encrypted history database so it immediately appears in the app.
      */
     suspend fun syncWidgetAction(
         context: Context,
         expression: String,
         result: String,
         hasError: Boolean = false,
-        justCalculated: Boolean = false
+        justCalculated: Boolean = false,
+        recordToHistory: Boolean = false
     ) {
         val appContext = context.applicationContext ?: context
         withContext(Dispatchers.IO) {
@@ -139,17 +172,28 @@ object WidgetSyncHelper {
                 val prefs = GlassCalcPreferences(appContext)
                 val historyRepository = HistoryRepository(appContext, prefs)
 
-                // Archive complex formula into Room history before overwriting with widget action
+                // Archive complex formula into SQLCipher Room history before overwriting with widget action
                 archiveComplexExpressionBeforeWidgetOverwriteIfNeeded(prefs, historyRepository)
 
                 val effectiveResult = if (expression.isEmpty()) "0" else result.trim()
+                if (recordToHistory && !hasError && expression.isNotBlank()) {
+                    runCatching {
+                        GlassCalcDatabase.getInstance(appContext)
+                        historyRepository.addEntry(
+                            expression = expression.trim(),
+                            result = effectiveResult,
+                            timestamp = System.currentTimeMillis()
+                        )
+                    }
+                }
+
                 val validGlanceIds = GlassCalcWidget.getValidGlanceIds(appContext)
                 if (validGlanceIds.isNotEmpty()) {
                     val widget = GlassCalcWidget()
                     validGlanceIds.forEach { glanceId ->
                         runCatching {
-                            updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
-                                prefs.toMutablePreferences().apply {
+                            updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { widgetPrefs ->
+                                widgetPrefs.toMutablePreferences().apply {
                                     this[GlassCalcWidget.KEY_EXPRESSION] = expression
                                     this[GlassCalcWidget.KEY_RESULT] = effectiveResult
                                     this[GlassCalcWidget.KEY_HAS_ERROR] = hasError

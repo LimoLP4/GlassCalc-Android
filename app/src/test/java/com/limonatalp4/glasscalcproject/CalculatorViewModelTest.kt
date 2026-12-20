@@ -425,9 +425,7 @@ class CalculatorViewModelTest {
         assertEquals(listOf(purple, customHex, amber, green, coral), vm.recentAccentColors.value)
 
         waitUntil {
-            runBlocking {
-                prefs.recentAccentColorsFlow.first() == listOf(purple, customHex, amber, green, coral)
-            }
+            runBlocking { prefs.recentAccentColorsFlow.first() } == listOf(purple, customHex, amber, green, coral)
         }
 
         // Fresh ViewModel restores persisted recent colors

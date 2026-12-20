@@ -195,8 +195,10 @@ class GlassCalcWidgetTest {
             GlassCalcWidget.SIZE_140X165,
             GlassCalcWidget.SIZE_150X200,
             GlassCalcWidget.SIZE_200X250,
+            GlassCalcWidget.SIZE_210X305,
             GlassCalcWidget.SIZE_260X260,
             GlassCalcWidget.SIZE_320X480,
+            GlassCalcWidget.SIZE_295X160,
             GlassCalcWidget.SIZE_340X220,
             GlassCalcWidget.SIZE_480X320
         )
@@ -302,6 +304,10 @@ class GlassCalcWidgetTest {
                         "Row $rowIndex col $col ($label) height (${keyView.height}) must match scaled $expectedButtonH for $dpSize",
                         kotlin.math.abs(keyView.height - expectedButtonH) <= 2
                     )
+                    assertTrue(
+                        "Row $rowIndex col $col ($label) must stay 1:1 circular (${keyView.width}x${keyView.height}) for $dpSize",
+                        kotlin.math.abs(keyView.width - keyView.height) <= 2
+                    )
 
                     assertTrue(
                         "Row $rowIndex col $col ($label) left=${keyView.left} must match row 0 col $col left=${expectedColumnLefts[col]} for $dpSize",
@@ -338,6 +344,46 @@ class GlassCalcWidgetTest {
                     }
                 }
             }
+
+            // Verify zero clipping inside the display surface for open-app icon, expression, and bold result
+            fun findTextViewByText(v: android.view.View, target: String): android.widget.TextView? {
+                if (v is android.widget.TextView && v.text?.toString() == target) return v
+                if (v is android.view.ViewGroup) {
+                    for (i in 0 until v.childCount) {
+                        findTextViewByText(v.getChildAt(i), target)?.let { return it }
+                    }
+                }
+                return null
+            }
+
+            val openAppDesc = context.getString(R.string.widget_open_app_desc)
+            fun findByContentDesc(v: android.view.View, desc: String): android.view.View? {
+                if (v.contentDescription?.toString() == desc) return v
+                if (v is android.view.ViewGroup) {
+                    for (i in 0 until v.childCount) {
+                        findByContentDesc(v.getChildAt(i), desc)?.let { return it }
+                    }
+                }
+                return null
+            }
+
+            val exprTv = findTextViewByText(view, "12+8")
+            val resTv = findTextViewByText(view, "20")
+            val openIconView = findByContentDesc(view, openAppDesc)
+            assertNotNull("Expression TextView must exist for $dpSize", exprTv)
+            assertNotNull("Result TextView must exist for $dpSize", resTv)
+            assertNotNull("Open-app icon must exist for $dpSize", openIconView)
+
+            val resTop = relativeTop(resTv!!, view)
+            val resBottom = resTop + resTv.height
+            val exprTop = relativeTop(exprTv!!, view)
+            val openTop = relativeTop(openIconView!!, view)
+            val displayMaxBottom = expectedPaddingVPx + expectedDisplayHeightPx + 2
+            assertTrue("Open icon must not clip at top for $dpSize", openTop >= expectedPaddingVPx - 1)
+            assertTrue("Expression must not clip at top for $dpSize", exprTop >= expectedPaddingVPx - 1)
+            assertTrue("Result height (${resTv.height}) must be positive for $dpSize", resTv.height > 0)
+            assertTrue("Result bottom ($resBottom) must fit inside display ($displayMaxBottom) for $dpSize", resBottom <= displayMaxBottom)
+            assertTrue("Result must sit below or clear of open icon for $dpSize", resTop >= openTop)
         }
     }
 
@@ -851,6 +897,63 @@ class GlassCalcWidgetTest {
     }
 
     @Test
+    fun widgetEqualsPersistsCompletedCalculationToEncryptedSqlCipherHistoryAndSkipsErrors() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = GlassCalcPreferences(context)
+        val historyRepo = com.limonatalp4.glasscalcproject.data.repository.HistoryRepository(context, prefs)
+        historyRepo.clearHistory()
+
+        // 1. Completed widget equals syncs straight into SQLCipher encrypted Room history
+        WidgetSyncHelper.syncWidgetAction(
+            context = context,
+            expression = "12×8",
+            result = "96",
+            hasError = false,
+            justCalculated = true,
+            recordToHistory = true
+        )
+        val afterEquals = historyRepo.getRecentSnapshot()
+        assertEquals(1, afterEquals.size)
+        assertEquals("12×8", afterEquals[0].expression)
+        assertEquals("96", afterEquals[0].result)
+
+        // 2. Repeated equals on identical state deduplicates cleanly
+        WidgetSyncHelper.syncWidgetAction(
+            context = context,
+            expression = "12×8",
+            result = "96",
+            hasError = false,
+            justCalculated = true,
+            recordToHistory = true
+        )
+        assertEquals(1, historyRepo.getRecentSnapshot().size)
+
+        // 3. Error state never pollutes encrypted history even if recordToHistory is requested
+        WidgetSyncHelper.syncWidgetAction(
+            context = context,
+            expression = "5÷0",
+            result = "Fehler",
+            hasError = true,
+            justCalculated = false,
+            recordToHistory = true
+        )
+        assertEquals(1, historyRepo.getRecentSnapshot().size)
+
+        // 4. Direct helper records another valid calculation and updates encrypted DB
+        val recorded = WidgetSyncHelper.recordWidgetCalculationToEncryptedHistory(
+            context = context,
+            expression = "25+17",
+            result = "42",
+            historyRepository = historyRepo
+        )
+        assertTrue(recorded)
+        val finalHistory = historyRepo.getRecentSnapshot()
+        assertEquals(2, finalHistory.size)
+        assertEquals("25+17", finalHistory[0].expression)
+        assertEquals("42", finalHistory[0].result)
+    }
+
+    @Test
     fun manifestDisablesBackupAndExportsOnlyLauncherAliases() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val pm = context.packageManager
@@ -1076,12 +1179,65 @@ class GlassCalcWidgetTest {
                         "Row $rowIndex col $colIndex height (${keyView.height}) must match $expectedButtonH for $dpSize",
                         kotlin.math.abs(keyView.height - expectedButtonH) <= 2
                     )
+                    assertTrue(
+                        "Row $rowIndex col $colIndex currency key must stay 1:1 circular (${keyView.width}x${keyView.height}) for $dpSize",
+                        kotlin.math.abs(keyView.width - keyView.height) <= 2
+                    )
                 }
             }
 
             val bottomLabels = keypadRows.last().take(3).map { findFirstTextView(it)?.text?.toString() }
             assertEquals(listOf("0", ",", "00"), bottomLabels)
         }
+
+        // Verify Pixel 4x2 wide split activates at 295x165 and 3x4 portrait stays proportional at 212x305
+        val pixel4x2Spec = com.limonatalp4.glasscalcproject.widget.resolveScaledCurrencyWidgetSpec(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.SIZE_295X165
+        )
+        assertTrue("295x165 (4x2) must use horizontal split layout", pixel4x2Spec.isHorizontalSplit)
+
+        val pixel3x4Spec = com.limonatalp4.glasscalcproject.widget.resolveScaledCurrencyWidgetSpec(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.SIZE_212X305
+        )
+        assertFalse("212x305 (3x4) must use vertical portrait layout", pixel3x4Spec.isHorizontalSplit)
+        assertTrue(
+            "3x4 portrait keypad buttons must remain balanced (height >= 0.75 * width)",
+            pixel3x4Spec.buttonHeight.value >= pixel3x4Spec.buttonWidth.value * 0.75f
+        )
+
+        // Verify flex container fills full Pixel launcher cell bounds (240x320) without floating margin
+        val flexSize = androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(240f), androidx.compose.ui.unit.Dp(320f))
+        val flexViews = androidx.glance.appwidget.GlanceRemoteViews().compose(
+            context = context,
+            size = flexSize
+        ) {
+            androidx.glance.GlanceTheme(colors = themeStyle.colorProviders!!) {
+                com.limonatalp4.glasscalcproject.widget.CurrencyWidgetRoot(
+                    context = context,
+                    sourceCurrency = "EUR",
+                    targetCurrency = "USD",
+                    sourceAmount = "100",
+                    targetAmount = "107,59",
+                    activeField = com.limonatalp4.glasscalcproject.widget.CurrencyWidget.FIELD_SOURCE,
+                    rateInfo = "1 EUR = 1,0759 USD",
+                    isOffline = false,
+                    isError = false,
+                    themeStyle = themeStyle,
+                    performanceProfile = highEndProfile
+                )
+            }
+        }.remoteViews
+        val density = context.resources.displayMetrics.density
+        val cellW = (240f * density).toInt()
+        val cellH = (320f * density).toInt()
+        val flexView = flexViews.apply(context, android.widget.FrameLayout(context))
+        flexView.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(cellW, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(cellH, android.view.View.MeasureSpec.EXACTLY)
+        )
+        flexView.layout(0, 0, cellW, cellH)
+        assertEquals("Currency widget root must fill full launcher cell width", cellW, flexView.width)
+        assertEquals("Currency widget root must fill full launcher cell height", cellH, flexView.height)
     }
 
     @OptIn(androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi::class)
@@ -1193,6 +1349,79 @@ class GlassCalcWidgetTest {
             "LOW_END widget must render fewer glass sheen layers than HIGH_END",
             countImageViews(lowEndViews) < countImageViews(highEndViews)
         )
+
+        // 5. All ColorFilter.tint providers must be opaque (alpha == 1f) to prevent PorterDuff.SRC_ATOP white-wash,
+        // and all foreground text/icon colors must meet >= 4.5:1 WCAG contrast on composited glass backgrounds.
+        val auditedThemes = listOf(
+            resolveWidgetThemeStyle(context, WidgetAppSettings(savedTheme = AppTheme.STANDARD_DARK), powerSaveOverride = false, systemDarkOverride = true),
+            resolveWidgetThemeStyle(context, WidgetAppSettings(savedTheme = AppTheme.WHITE_MODE), powerSaveOverride = false, systemDarkOverride = false),
+            resolveWidgetThemeStyle(context, WidgetAppSettings(savedTheme = AppTheme.DARK_MODE), powerSaveOverride = false, systemDarkOverride = true),
+            resolveWidgetThemeStyle(context, WidgetAppSettings(savedTheme = AppTheme.MATERIAL_YOU), powerSaveOverride = false, systemDarkOverride = true),
+            resolveWidgetThemeStyle(context, WidgetAppSettings(savedTheme = AppTheme.MATERIAL_YOU), powerSaveOverride = false, systemDarkOverride = false)
+        )
+        auditedThemes.forEach { style ->
+            val opaqueTintProviders = listOf(
+                style.containerTintOpaqueColor,
+                style.containerBorderTintOpaqueColor,
+                style.displayTintOpaqueColor,
+                style.displayBorderTintOpaqueColor,
+                style.activeCardTintOpaqueColor,
+                style.activeCardBorderTintOpaqueColor,
+                style.numberKeyTintOpaqueColor,
+                style.numberKeyBorderTintOpaqueColor,
+                style.accentKeyTintOpaqueColor,
+                style.accentKeyBorderTintOpaqueColor,
+                style.equalsKeyTintOpaqueColor,
+                style.equalsKeyBorderTintOpaqueColor,
+                style.activeBadgeTintOpaqueColor,
+                style.inactiveBadgeTintOpaqueColor,
+                style.inactiveBadgeBorderTintOpaqueColor,
+                style.openAppPillTintOpaqueColor,
+                style.openAppPillBorderTintOpaqueColor,
+                style.openAppIconColor
+            )
+            opaqueTintProviders.forEach { provider ->
+                assertEquals(
+                    "Opaque tint color for ${style.resolvedTheme} must have alpha == 1f to avoid SRC_ATOP white-wash",
+                    1f,
+                    provider.getColor(context).alpha,
+                    0.001f
+                )
+            }
+
+            val containerOpaque = style.containerFillColor.getColor(context).copy(alpha = 1f)
+            val displayBg = style.displayFillColor.getColor(context).compositeOver(containerOpaque)
+            val numberBg = style.numberKeyFillColor.getColor(context).compositeOver(containerOpaque)
+            val accentBg = style.accentKeyFillColor.getColor(context).compositeOver(containerOpaque)
+            val equalsBg = style.equalsKeyTintColor.getColor(context).compositeOver(containerOpaque)
+            val inactiveBadgeBg = style.inactiveBadgeColor.getColor(context).compositeOver(displayBg)
+            val openPillBg = style.openAppPillFillColor.getColor(context).compositeOver(displayBg)
+
+            assertTrue(
+                "Number key contrast < 4.5 for ${style.resolvedTheme}",
+                androidx.core.graphics.ColorUtils.calculateContrast(style.numberKeyTextColor.getColor(context).toArgb(), numberBg.toArgb()) >= 4.5
+            )
+            assertTrue(
+                "Accent key contrast < 4.5 for ${style.resolvedTheme}",
+                androidx.core.graphics.ColorUtils.calculateContrast(style.accentKeyTextColor.getColor(context).toArgb(), accentBg.toArgb()) >= 4.5
+            )
+            assertTrue(
+                "Equals key contrast < 4.5 for ${style.resolvedTheme}",
+                androidx.core.graphics.ColorUtils.calculateContrast(style.equalsKeyTextColor.getColor(context).toArgb(), equalsBg.toArgb()) >= 4.5
+            )
+            assertTrue(
+                "Inactive badge contrast on pill bg < 4.5 for ${style.resolvedTheme}",
+                androidx.core.graphics.ColorUtils.calculateContrast(style.inactiveBadgeTextColor.getColor(context).toArgb(), inactiveBadgeBg.toArgb()) >= 4.5
+            )
+            assertTrue(
+                "Inactive badge contrast < 4.5 for ${style.resolvedTheme}",
+                androidx.core.graphics.ColorUtils.calculateContrast(style.inactiveBadgeTextColor.getColor(context).toArgb(), numberBg.toArgb()) >= 4.5
+            )
+            assertTrue(
+                "Open-App icon contrast < 4.5 for ${style.resolvedTheme}",
+                androidx.core.graphics.ColorUtils.calculateContrast(style.openAppIconColor.getColor(context).toArgb(), openPillBg.toArgb()) >= 4.5
+            )
+        }
     }
 
     @Test

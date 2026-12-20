@@ -669,6 +669,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     private var scrimPersistJob: Job? = null
     private var borderGlowIntensityPersistJob: Job? = null
     private var borderGlowSpeedPersistJob: Job? = null
+    private var accentPersistJob: Job? = null
 
     private fun cancelPendingEquals() {
         activeEqualsToken = equalsTokenGenerator.incrementAndGet()
@@ -1052,6 +1053,7 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     override fun onCleared() {
         flushPendingAppIconChange()
+        accentPersistJob?.cancel()
         super.onCleared()
         powerSaveReceiver?.let { receiver ->
             runCatching { appContext.unregisterReceiver(receiver) }
@@ -1554,7 +1556,8 @@ class CalculatorViewModel @JvmOverloads constructor(
             recordRecentAccentColorLocal(colorArgb)
         }
         val currentRecent = _recentAccentColors.value
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        accentPersistJob?.cancel()
+        accentPersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setCustomAccentColor(colorArgb)
             if (colorArgb != null) {
                 preferences.saveRecentAccentColors(currentRecent)
@@ -1574,7 +1577,8 @@ class CalculatorViewModel @JvmOverloads constructor(
             _customAccentColor.value = parsedArgb
             recordRecentAccentColorLocal(parsedArgb)
             val currentRecent = _recentAccentColors.value
-            viewModelScope.launch(GlassCalcDispatchers.io) {
+            accentPersistJob?.cancel()
+            accentPersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
                 preferences.setCustomAccentColor(parsedArgb)
                 preferences.saveRecentAccentColors(currentRecent)
                 GlassCalcWidget.requestUpdateAll(appContext)
@@ -2246,6 +2250,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         scrimPersistJob?.cancel()
         borderGlowIntensityPersistJob?.cancel()
         borderGlowSpeedPersistJob?.cancel()
+        accentPersistJob?.cancel()
         isHistoryCleared = true
         _history.value = emptyList()
         _isGraphLocked.value = false
