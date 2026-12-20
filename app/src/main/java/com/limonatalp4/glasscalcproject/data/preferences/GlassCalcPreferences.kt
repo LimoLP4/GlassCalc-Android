@@ -2,6 +2,7 @@ package com.limonatalp4.glasscalcproject.data.preferences
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -24,14 +25,17 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 
-val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "glass_calc_preferences")
+val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "glass_calc_preferences",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
+)
 
 class GlassCalcPreferences(private val context: Context) {
 
     internal val appContext: Context
         get() = context.applicationContext ?: context
 
-    private object PreferencesKeys {
+    internal object PreferencesKeys {
         val APP_THEME = stringPreferencesKey("app_theme")
         val ANGLE_MODE = stringPreferencesKey("angle_mode")
         val SAVED_EXPRESSION = stringPreferencesKey("saved_expression")
@@ -65,6 +69,8 @@ class GlassCalcPreferences(private val context: Context) {
         val BORDER_GLOW_INTENSITY = floatPreferencesKey("border_glow_intensity")
         val BORDER_GLOW_SPEED = floatPreferencesKey("border_glow_speed")
         val AUTO_WALLPAPER_ACCENT_ENABLED = booleanPreferencesKey("auto_wallpaper_accent_enabled")
+        val STORAGE_SCHEMA_VERSION = intPreferencesKey("storage_schema_version")
+        val LAST_SANITIZED_VERSION_CODE = intPreferencesKey("last_sanitized_version_code")
     }
 
     private val safeDataFlow: Flow<Preferences> = context.dataStore.data
@@ -77,217 +83,182 @@ class GlassCalcPreferences(private val context: Context) {
         }
 
     val themeFlow: Flow<AppTheme?> = safeDataFlow.map { prefs ->
-        val name = prefs[PreferencesKeys.APP_THEME] ?: return@map null
-        try {
-            if (name == "AMOLED_DARK") {
-                AppTheme.DARK_MODE
-            } else {
-                AppTheme.valueOf(name)
-            }
-        } catch (_: Exception) {
-            null
-        }
+        StorageSanitizer.filterThemeName(prefs.safeGet(PreferencesKeys.APP_THEME))
     }
 
     val angleModeFlow: Flow<AngleMode> = safeDataFlow.map { prefs ->
-        val name = prefs[PreferencesKeys.ANGLE_MODE] ?: AngleMode.DEG.name
-        try {
-            AngleMode.valueOf(name)
-        } catch (_: Exception) {
-            AngleMode.DEG
-        }
+        val name = prefs.safeGet(PreferencesKeys.ANGLE_MODE) ?: return@map AngleMode.DEG
+        AngleMode.entries.firstOrNull { it.name == name } ?: AngleMode.DEG
     }
 
     val savedStateFlow: Flow<Pair<String, String>> = safeDataFlow.map { prefs ->
-        val expr = prefs[PreferencesKeys.SAVED_EXPRESSION] ?: ""
-        val res = prefs[PreferencesKeys.SAVED_RESULT] ?: "0"
+        val expr = (prefs.safeGet(PreferencesKeys.SAVED_EXPRESSION) ?: "")
+            .replace("\u0000", "")
+            .take(512)
+        val res = (prefs.safeGet(PreferencesKeys.SAVED_RESULT) ?: "0")
+            .replace("\u0000", "")
+            .take(128)
         Pair(expr, res)
     }
 
     val historyFlow: Flow<List<CalculationHistoryItem>> = safeDataFlow.map { prefs ->
-        val raw = prefs[PreferencesKeys.CALCULATION_HISTORY] ?: "[]"
+        if (prefs.safeGet(PreferencesKeys.LEGACY_HISTORY_MIGRATED) == true) {
+            return@map emptyList()
+        }
+        val raw = prefs.safeGet(PreferencesKeys.CALCULATION_HISTORY) ?: "[]"
         parseHistoryJson(raw)
     }
 
     val simulatedApiEnabledFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.SIMULATED_API_ENABLED] ?: false
+        prefs.safeGet(PreferencesKeys.SIMULATED_API_ENABLED) ?: false
     }
 
     val simulatedApiLevelFlow: Flow<Int> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.SIMULATED_API_LEVEL] ?: 30
+        prefs.safeGet(PreferencesKeys.SIMULATED_API_LEVEL)?.takeIf { it in 21..40 } ?: 30
     }
 
     val defaultLengthUnitFlow: Flow<String> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.DEFAULT_LENGTH_UNIT] ?: "m"
+        StorageSanitizer.filterLengthUnit(prefs.safeGet(PreferencesKeys.DEFAULT_LENGTH_UNIT))
     }
 
     val defaultMassUnitFlow: Flow<String> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.DEFAULT_MASS_UNIT] ?: "kg"
+        StorageSanitizer.filterMassUnit(prefs.safeGet(PreferencesKeys.DEFAULT_MASS_UNIT))
     }
 
     val hapticFeedbackEnabledFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.HAPTIC_FEEDBACK_ENABLED] ?: true
+        prefs.safeGet(PreferencesKeys.HAPTIC_FEEDBACK_ENABLED) ?: true
     }
 
     val hapticIntensityFlow: Flow<Int> = safeDataFlow.map { prefs ->
-        (prefs[PreferencesKeys.HAPTIC_INTENSITY] ?: 5).coerceIn(1, 10)
+        (prefs.safeGet(PreferencesKeys.HAPTIC_INTENSITY) ?: 5).coerceIn(1, 10)
     }
 
     val autoResultEnabledFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.AUTO_RESULT_ENABLED] ?: true
+        prefs.safeGet(PreferencesKeys.AUTO_RESULT_ENABLED) ?: true
     }
 
     val languageFlow: Flow<String> = safeDataFlow.map { prefs ->
-        val saved = prefs[PreferencesKeys.LANGUAGE]
-        if (saved == null || saved.isBlank() || saved.equals("SYSTEM", ignoreCase = true)) {
-            "SYSTEM"
-        } else {
-            saved
-        }
+        val saved = prefs.safeGet(PreferencesKeys.LANGUAGE)
+        if (saved == null) "SYSTEM" else (StorageSanitizer.filterLanguageTag(saved) ?: "SYSTEM")
     }
 
     val appIconFlow: Flow<AppIconOption> = safeDataFlow.map { prefs ->
-        val name = prefs[PreferencesKeys.APP_ICON] ?: return@map AppIconOption.CLASSIC
-        try {
-            AppIconOption.valueOf(name)
-        } catch (_: Exception) {
-            AppIconOption.CLASSIC
-        }
+        val name = prefs.safeGet(PreferencesKeys.APP_ICON) ?: return@map AppIconOption.CLASSIC
+        AppIconOption.entries.firstOrNull { it.name == name } ?: AppIconOption.CLASSIC
     }
 
     val customAccentColorFlow: Flow<Int?> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.CUSTOM_ACCENT_COLOR]
+        prefs.safeGet(PreferencesKeys.CUSTOM_ACCENT_COLOR)
+            ?.takeIf { StorageSanitizer.isValidColorArgb(it) }
     }
 
     val recentAccentColorsFlow: Flow<List<Int>> = safeDataFlow.map { prefs ->
-        val raw = prefs[PreferencesKeys.RECENT_ACCENT_COLORS] ?: "[]"
+        val raw = prefs.safeGet(PreferencesKeys.RECENT_ACCENT_COLORS) ?: "[]"
         parseRecentColorsJson(raw)
     }
 
     val cachedCurrencyRatesFlow: Flow<CachedCurrencyRates?> = safeDataFlow.map { prefs ->
-        val raw = prefs[PreferencesKeys.CACHED_CURRENCY_RATES] ?: return@map null
+        val raw = prefs.safeGet(PreferencesKeys.CACHED_CURRENCY_RATES) ?: return@map null
         parseCurrencyRatesJson(raw)
     }
 
     val customBackgroundUriFlow: Flow<String?> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.CUSTOM_BACKGROUND_URI]?.takeIf { it.isNotBlank() }
+        prefs.safeGet(PreferencesKeys.CUSTOM_BACKGROUND_URI)?.takeIf { it.isNotBlank() }
     }
 
     val backgroundScrimAlphaFlow: Flow<Float> = safeDataFlow.map { prefs ->
-        (prefs[PreferencesKeys.BACKGROUND_SCRIM_ALPHA] ?: DEFAULT_BACKGROUND_SCRIM_ALPHA)
-            .coerceIn(0f, MAX_BACKGROUND_SCRIM_ALPHA)
+        val raw = prefs.safeGet(PreferencesKeys.BACKGROUND_SCRIM_ALPHA) ?: DEFAULT_BACKGROUND_SCRIM_ALPHA
+        if (raw.isFinite()) raw.coerceIn(0f, MAX_BACKGROUND_SCRIM_ALPHA) else DEFAULT_BACKGROUND_SCRIM_ALPHA
     }
 
     val useSystemLiveWallpaperFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.USE_SYSTEM_LIVE_WALLPAPER] ?: false
+        prefs.safeGet(PreferencesKeys.USE_SYSTEM_LIVE_WALLPAPER) ?: false
     }
 
     val autoWallpaperAccentEnabledFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.AUTO_WALLPAPER_ACCENT_ENABLED] ?: false
+        prefs.safeGet(PreferencesKeys.AUTO_WALLPAPER_ACCENT_ENABLED) ?: false
     }
 
     val displayFontFlow: Flow<DisplayFont> = safeDataFlow.map { prefs ->
-        val raw = prefs[PreferencesKeys.DISPLAY_FONT] ?: DisplayFont.SYSTEM_DEFAULT.name
-        try {
-            DisplayFont.valueOf(raw)
-        } catch (_: Exception) {
-            DisplayFont.SYSTEM_DEFAULT
-        }
+        val raw = prefs.safeGet(PreferencesKeys.DISPLAY_FONT) ?: return@map DisplayFont.SYSTEM_DEFAULT
+        DisplayFont.entries.firstOrNull { it.name == raw } ?: DisplayFont.SYSTEM_DEFAULT
     }
 
     val customFontPathFlow: Flow<String?> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.CUSTOM_FONT_PATH]?.takeIf { it.isNotBlank() }
+        prefs.safeGet(PreferencesKeys.CUSTOM_FONT_PATH)?.takeIf { it.isNotBlank() }
     }
 
     val customFontNameFlow: Flow<String?> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.CUSTOM_FONT_NAME]?.takeIf { it.isNotBlank() }
+        prefs.safeGet(PreferencesKeys.CUSTOM_FONT_NAME)?.takeIf { it.isNotBlank() }
     }
 
     val copyOnEqualsEnabledFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.COPY_ON_EQUALS_ENABLED] ?: false
+        prefs.safeGet(PreferencesKeys.COPY_ON_EQUALS_ENABLED) ?: false
     }
 
     val legacyHistoryMigratedFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.LEGACY_HISTORY_MIGRATED] ?: false
+        prefs.safeGet(PreferencesKeys.LEGACY_HISTORY_MIGRATED) ?: false
     }
 
     val performanceOverrideEnabledFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.PERFORMANCE_OVERRIDE_ENABLED] ?: false
+        prefs.safeGet(PreferencesKeys.PERFORMANCE_OVERRIDE_ENABLED) ?: false
     }
 
     val performanceManualTierFlow: Flow<PerformanceTier?> = safeDataFlow.map { prefs ->
-        val raw = prefs[PreferencesKeys.PERFORMANCE_MANUAL_TIER] ?: return@map null
-        try {
-            PerformanceTier.valueOf(raw)
-        } catch (_: Exception) {
-            null
-        }
+        val raw = prefs.safeGet(PreferencesKeys.PERFORMANCE_MANUAL_TIER) ?: return@map null
+        PerformanceTier.entries.firstOrNull { it.name == raw }
     }
 
     val currencySyncEnabledFlow: Flow<Boolean> = safeDataFlow.map { prefs ->
-        prefs[PreferencesKeys.CURRENCY_SYNC_ENABLED] ?: true
+        prefs.safeGet(PreferencesKeys.CURRENCY_SYNC_ENABLED) ?: true
     }
 
     val currencySyncIntervalHoursFlow: Flow<Int> = safeDataFlow.map { prefs ->
-        (prefs[PreferencesKeys.CURRENCY_SYNC_INTERVAL_HOURS] ?: DEFAULT_CURRENCY_SYNC_INTERVAL_HOURS)
+        (prefs.safeGet(PreferencesKeys.CURRENCY_SYNC_INTERVAL_HOURS) ?: DEFAULT_CURRENCY_SYNC_INTERVAL_HOURS)
             .coerceIn(MIN_CURRENCY_SYNC_INTERVAL_HOURS, MAX_CURRENCY_SYNC_INTERVAL_HOURS)
     }
 
     val borderGlowModeFlow: Flow<BorderGlowMode> = safeDataFlow.map { prefs ->
-        BorderGlowMode.fromName(prefs[PreferencesKeys.BORDER_GLOW_MODE])
+        BorderGlowMode.fromName(prefs.safeGet(PreferencesKeys.BORDER_GLOW_MODE))
     }
 
     val borderGlowIntensityFlow: Flow<Float> = safeDataFlow.map { prefs ->
-        (prefs[PreferencesKeys.BORDER_GLOW_INTENSITY] ?: DEFAULT_BORDER_GLOW_INTENSITY)
-            .coerceIn(0f, 1f)
+        val raw = prefs.safeGet(PreferencesKeys.BORDER_GLOW_INTENSITY) ?: DEFAULT_BORDER_GLOW_INTENSITY
+        if (raw.isFinite()) raw.coerceIn(0f, 1f) else DEFAULT_BORDER_GLOW_INTENSITY
     }
 
     val borderGlowSpeedFlow: Flow<Float> = safeDataFlow.map { prefs ->
-        (prefs[PreferencesKeys.BORDER_GLOW_SPEED] ?: DEFAULT_BORDER_GLOW_SPEED)
-            .coerceIn(MIN_BORDER_GLOW_SPEED, MAX_BORDER_GLOW_SPEED)
+        val raw = prefs.safeGet(PreferencesKeys.BORDER_GLOW_SPEED) ?: DEFAULT_BORDER_GLOW_SPEED
+        if (raw.isFinite()) raw.coerceIn(MIN_BORDER_GLOW_SPEED, MAX_BORDER_GLOW_SPEED) else DEFAULT_BORDER_GLOW_SPEED
     }
 
     val widgetAppSettingsFlow: Flow<WidgetAppSettings> = safeDataFlow.map { prefs ->
-        val themeName = prefs[PreferencesKeys.APP_THEME]
-        val savedTheme = if (themeName != null) {
-            try {
-                if (themeName == "AMOLED_DARK") AppTheme.DARK_MODE else AppTheme.valueOf(themeName)
-            } catch (_: Exception) {
-                null
-            }
+        val savedTheme = StorageSanitizer.filterThemeName(prefs.safeGet(PreferencesKeys.APP_THEME))
+        val angleName = prefs.safeGet(PreferencesKeys.ANGLE_MODE)
+        val angleMode = if (angleName != null) {
+            AngleMode.entries.firstOrNull { it.name == angleName } ?: AngleMode.DEG
         } else {
-            null
-        }
-        val angleName = prefs[PreferencesKeys.ANGLE_MODE] ?: AngleMode.DEG.name
-        val angleMode = try {
-            AngleMode.valueOf(angleName)
-        } catch (_: Exception) {
             AngleMode.DEG
         }
-        val rawLang = prefs[PreferencesKeys.LANGUAGE]
-        val language = if (rawLang.isNullOrBlank() || rawLang.equals("SYSTEM", ignoreCase = true)) {
-            "SYSTEM"
-        } else {
-            rawLang
-        }
-        val rawTier = prefs[PreferencesKeys.PERFORMANCE_MANUAL_TIER]
+        val rawLang = prefs.safeGet(PreferencesKeys.LANGUAGE)
+        val language = if (rawLang == null) "SYSTEM" else (StorageSanitizer.filterLanguageTag(rawLang) ?: "SYSTEM")
+        val rawTier = prefs.safeGet(PreferencesKeys.PERFORMANCE_MANUAL_TIER)
         val manualTier = if (rawTier != null) {
-            try {
-                PerformanceTier.valueOf(rawTier)
-            } catch (_: Exception) {
-                null
-            }
+            PerformanceTier.entries.firstOrNull { it.name == rawTier }
         } else {
             null
         }
+        val customAccent = prefs.safeGet(PreferencesKeys.CUSTOM_ACCENT_COLOR)
+            ?.takeIf { StorageSanitizer.isValidColorArgb(it) }
+        val simulatedApi = prefs.safeGet(PreferencesKeys.SIMULATED_API_LEVEL)?.takeIf { it in 21..40 } ?: 30
         WidgetAppSettings(
             savedTheme = savedTheme,
-            customAccentColorArgb = prefs[PreferencesKeys.CUSTOM_ACCENT_COLOR],
-            simulatedApiEnabled = prefs[PreferencesKeys.SIMULATED_API_ENABLED] ?: false,
-            simulatedApiLevel = prefs[PreferencesKeys.SIMULATED_API_LEVEL] ?: 30,
+            customAccentColorArgb = customAccent,
+            simulatedApiEnabled = prefs.safeGet(PreferencesKeys.SIMULATED_API_ENABLED) ?: false,
+            simulatedApiLevel = simulatedApi,
             languageTag = language,
             angleMode = angleMode,
-            performanceOverrideEnabled = prefs[PreferencesKeys.PERFORMANCE_OVERRIDE_ENABLED] ?: false,
+            performanceOverrideEnabled = prefs.safeGet(PreferencesKeys.PERFORMANCE_OVERRIDE_ENABLED) ?: false,
             performanceManualTier = manualTier
         )
     }
@@ -672,6 +643,8 @@ class GlassCalcPreferences(private val context: Context) {
                 prefs[PreferencesKeys.BORDER_GLOW_INTENSITY] = DEFAULT_BORDER_GLOW_INTENSITY
                 prefs[PreferencesKeys.BORDER_GLOW_SPEED] = DEFAULT_BORDER_GLOW_SPEED
                 prefs[PreferencesKeys.AUTO_WALLPAPER_ACCENT_ENABLED] = false
+                prefs[PreferencesKeys.STORAGE_SCHEMA_VERSION] = StorageSanitizer.STORAGE_SCHEMA_VERSION
+                prefs[PreferencesKeys.LAST_SANITIZED_VERSION_CODE] = com.limonatalp4.glasscalcproject.BuildConfig.VERSION_CODE
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -747,33 +720,8 @@ class GlassCalcPreferences(private val context: Context) {
         return array.toString()
     }
 
-    private fun parseCurrencyRatesJson(jsonStr: String): CachedCurrencyRates? {
-        return try {
-            val obj = JSONObject(jsonStr)
-            val base = obj.optString("base", "EUR")
-            val date = obj.optString("date", "")
-            val fetchedAtMillis = obj.optLong("fetchedAtMillis", 0L)
-            val ratesObj = obj.optJSONObject("rates") ?: return null
-            val rates = mutableMapOf<String, Double>()
-            val keys = ratesObj.keys()
-            while (keys.hasNext()) {
-                val code = keys.next()
-                val value = ratesObj.optDouble(code, Double.NaN)
-                if (value.isFinite() && value > 0.0) {
-                    rates[code] = value
-                }
-            }
-            if (rates.isEmpty()) return null
-            CachedCurrencyRates(
-                base = base,
-                date = date,
-                rates = rates,
-                fetchedAtMillis = fetchedAtMillis
-            )
-        } catch (_: Exception) {
-            null
-        }
-    }
+    private fun parseCurrencyRatesJson(jsonStr: String): CachedCurrencyRates? =
+        StorageSanitizer.parseValidatedCurrencyRatesJson(jsonStr)
 
     private fun serializeCurrencyRatesJson(data: CachedCurrencyRates): String {
         val obj = JSONObject()

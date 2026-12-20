@@ -46,8 +46,8 @@ class MainActivity : AppCompatActivity() {
     private var appliedWallpaperTheme: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val storedWallpaperMode = getSharedPreferences(WALLPAPER_WINDOW_PREFS, Context.MODE_PRIVATE)
-            .getBoolean(KEY_LIVE_WALLPAPER_ENABLED, false)
+        val storedWallpaperMode = com.limonatalp4.glasscalcproject.data.preferences.StorageSanitizer
+            .readSafeLiveWallpaperFlag(this)
         appliedWallpaperTheme = storedWallpaperMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         if (appliedWallpaperTheme) {
             setTheme(R.style.Theme_MyApplication_Wallpaper)

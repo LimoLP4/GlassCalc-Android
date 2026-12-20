@@ -4058,7 +4058,8 @@ private fun DeveloperOptionsSection(
                                             coroutineScope.launch {
                                                 val success = withContext(Dispatchers.IO) {
                                                     runCatching {
-                                                        context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                                                        com.limonatalp4.glasscalcproject.data.preferences.StorageSanitizer
+                                                            .clearDisposableCaches(context)
                                                     }.isSuccess
                                                 }
                                                 val msgRes = if (success) R.string.toast_cache_cleared else R.string.toast_cache_error
