@@ -824,4 +824,44 @@
     <string name="bg_auto_accent_active_hex">सक्रिय छवि रंग: %s</string>
     <string name="bg_dynamic_scrim_hint">पर्दा वॉलपेपर के रंग से गतिशील रूप से रंगा गया है</string>
     <string name="bg_scrim_presets_cd">पर्दे की अपारदर्शिता %d प्रतिशत पर सेट करें</string>
+
+    <string name="help_math_examples_label">सूत्र उदाहरण:</string>
+    <string name="help_math_note_deg_rad">नोट: कोण मोड (DEG / RAD) को कैलकुलेटर डिस्प्ले के ऊपर सीधे किसी भी समय बदला जा सकता है।</string>
+    <string name="help_accordion_arithmetic_title">मूल गणित और बीजगणित</string>
+    <string name="help_accordion_arithmetic_desc">मूल संक्रियाएँ (+, -, ×, ÷), प्रतिशत (%), चिह्न परिवर्तन (±), घात (x^y), वर्गमूल (√), n-वाँ मूल (ⁿ√), फैक्टोरियल (!), और निरपेक्ष मान (abs)। कोष्ठक () गणना का क्रम तय करते हैं।</string>
+    <string name="help_accordion_arithmetic_examples">2 + 3 × 4 = 14 • (2 + 3) × 4 = 20 • 2^8 = 256 • √144 = 12 • 5! = 120 • abs(-42) = 42</string>
+    <string name="help_accordion_trig_title">त्रिकोणमिति और हाइपरबोलिक</string>
+    <string name="help_accordion_trig_desc">त्रिकोणमितीय फलन (sin, cos, tan), व्युत्क्रम फलन (asin, acos, atan), और हाइपरबोलिक फलन (sinh, cosh, tanh, asinh, acosh, atanh)। कोण मोड (डिग्री 360° के लिए DEG / रेडियन 2π के लिए RAD) सीधे गणना डिस्प्ले पर बदला जा सकता है।</string>
+    <string name="help_accordion_trig_examples">sin(30) = 0.5 [DEG] • cos(pi) = -1 [RAD] • tan(45) = 1 [DEG] • asin(0.5) = 30° • sinh(1) ≈ 1.1752</string>
+    <string name="help_accordion_log_title">लघुगणक और घातांकीय</string>
+    <string name="help_accordion_log_desc">प्राकृतिक लघुगणक (ln आधार e ≈ 2.718), सामान्य लघुगणक (log10), द्विआधारी लघुगणक (log2), घातांकीय फलन (exp(x) = e^x), और वैज्ञानिक E-नोटेशन (जैसे 1.2e5 = 120,000)।</string>
+    <string name="help_accordion_log_examples">ln(e) = 1 • log10(1000) = 3 • log2(256) = 8 • exp(2) = e^2 ≈ 7.389 • 2.5e4 = 25000</string>
+    <string name="help_accordion_calculus_title">कलन: अवकलज और समाकलन</string>
+    <string name="help_accordion_calculus_desc">सिम्पसन नियम द्वारा संख्यात्मक समाकलन: ∫(f(x); निचली सीमा; ऊपरी सीमा)। x0 पर संख्यात्मक अवकलज: der(f(x); x0)। पूर्णांकन फलन: floor(x) (नीचे), ceil(x) (ऊपर), और round(x) (निकटतम पूर्णांक)।</string>
+    <string name="help_accordion_calculus_examples">∫(x^2; 0; 3) = 9 • ∫(sin(x); 0; pi) = 2 • der(x^3; 2) = 12 • floor(3.7) = 3 • ceil(3.2) = 4 • round(2.5) = 3</string>
+    <string name="help_accordion_constants_title">गणितीय और भौतिक स्थिरांक</string>
+    <string name="help_accordion_constants_desc">GlassCalc सूत्रों में सीधे मूल स्थिरांकों का समर्थन करता है: pi (π ≈ 3.14159), e (ऑयलर संख्या ≈ 2.71828), और phi (स्वर्ण अनुपात ≈ 1.61803)। 20+ भौतिक स्थिरांकों (प्रकाश की गति c, प्लांक h, गुरुत्वाकर्षण G आदि) को एक टैप में जोड़ने के लिए साइड मेनू से \'स्थिरांक\' खोलें।</string>
+    <string name="help_accordion_constants_examples">2 × pi × 5 ≈ 31.4159 • e^2 ≈ 7.389 • phi = (1 + √5) / 2 ≈ 1.618 • c = 299,792,458 m/s • G ≈ 6.674e-11</string>
+    <string name="help_accordion_graph_title">फलन ग्राफ़ और 2D प्लॉटर</string>
+    <string name="help_accordion_graph_desc">इंटरैक्टिव कार्टेशियन तल पर किसी भी गणितीय फलन f(x) का दृश्य चित्रण करें। अक्षों पर पिंच-टू-ज़ूम, स्वाइप से पैन, वक्र पर निर्देशांक ट्रेसिंग, स्थानीय न्यूनतम/अधिकतम पहचान, मूल, और अंतर्निर्मित प्रीसेट समर्थित हैं।</string>
+    <string name="help_accordion_graph_examples">f(x) = sin(x) • f(x) = x^2 - 4 • f(x) = 1 / x • f(x) = exp(-x^2) [गॉस घंटी] • f(x) = ln(x)</string>
+    <string name="help_accordion_converter_title">इकाई और मुद्रा रूपांतरण</string>
+    <string name="help_accordion_converter_desc">मुख्य मेनू में 9 भौतिक श्रेणियों के लिए विस्तृत कनवर्टर: लंबाई, द्रव्यमान, तापमान, क्षेत्रफल, आयतन, गति, समय, डिजिटल स्टोरेज, और दाब/ऊर्जा। साथ ही ECB (Frankfurter API) से लाइव विनिमय दरों और पूर्ण ऑफ़लाइन कैशिंग के साथ 30+ विश्व मुद्राएँ।</string>
+    <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
+    <string name="help_app_tips_label">सुझाव और उपयोग:</string>
+    <string name="help_accordion_history_title">इतिहास और पुनः उपयोग</string>
+    <string name="help_accordion_history_desc">ऊपर दाएँ कोने में घड़ी आइकन या साइड मेनू से इतिहास खोलें। GlassCalc आपकी पिछली 20 गणनाएँ समय-मुहर के साथ स्वतः सहेजता है। किसी भी प्रविष्टि को डिस्प्ले में वापस लोड करने के लिए उस पर टैप करें, या सभी हटाने के लिए साफ़ करें चुनें।</string>
+    <string name="help_accordion_history_examples">घड़ी आइकन पर टैप करें • आगे गणना करने के लिए प्रविष्टि चुनें • सभी 20 प्रविष्टियाँ हटाने के लिए साफ़ करें पर टैप करें</string>
+    <string name="help_accordion_input_title">कीबोर्ड, सूत्र खोज और ऑटोमेशन</string>
+    <string name="help_accordion_input_desc">कर्सर ले जाने या सिस्टम कीबोर्ड से सीधे टाइप करने के लिए डिस्प्ले पर टैप करें (लैंडस्केप में कॉम्पैक्ट इनपुट पॉपअप खुलता है)। अतिरिक्त फ़ंक्शन देखने के लिए वैज्ञानिक मोड चालू करें। सूत्र जल्दी जोड़ने के लिए साइड मेनू में सूत्र खोज का उपयोग करें। डेवलपर विकल्पों में लाइव ऑटो-परिणाम और \"=\" पर स्वतः कॉपी शामिल है।</string>
+    <string name="help_accordion_input_examples">डिस्प्ले टैप = कर्सर/कीबोर्ड • साइड मेनू → \"सूत्र खोजें…\" • परिणाम कॉपी करने के लिए कॉपी आइकन दबाएँ</string>
+    <string name="help_accordion_widgets_title">विजेट, क्विक टाइल और शॉर्टकट</string>
+    <string name="help_accordion_widgets_desc">अपनी होम स्क्रीन पर क्विक कैलकुलेटर या मुद्रा कनवर्टर विजेट जोड़ें (समायोज्य बैकग्राउंड सिंक के साथ)। नोटिफिकेशन शेड में GlassCalc क्विक सेटिंग्स टाइल जोड़ें। इकाई कनवर्टर, मुद्रा कनवर्टर या ग्राफ़ के सीधे शॉर्टकट के लिए ऐप आइकन को दबाकर रखें।</string>
+    <string name="help_accordion_widgets_examples">होम स्क्रीन दबाकर रखें → विजेट • क्विक सेटिंग्स → संपादित करें → GlassCalc • ऐप आइकन दबाकर रखें</string>
+    <string name="help_accordion_design_title">डिज़ाइन, प्रभाव और निजीकरण</string>
+    <string name="help_accordion_design_desc">रूप-रंग टैब में 5 Liquid Glass थीम (Material You, स्वचालित, लाइट, मानक डार्क, डीप ब्लैक), कलर व्हील या हेक्स कोड से कस्टम एक्सेंट रंग, बॉर्डर ग्लो प्रभाव (ऑरोरा, पल्स, स्थिर, बंद), डायनामिक पर्दे के साथ कस्टम पृष्ठभूमि छवि या सिस्टम लाइव वॉलपेपर (Android 12+), कस्टम फ़ॉन्ट (.ttf/.otf), और वैकल्पिक ऐप आइकन चुनें।</string>
+    <string name="help_accordion_design_examples">डीप ब्लैक OLED स्क्रीन पर बैटरी बचाता है • पर्दे की अपारदर्शिता कॉन्ट्रास्ट बढ़ाती है • फ़ाइल चयनकर्ता से कस्टम फ़ॉन्ट जोड़ें</string>
+    <string name="help_accordion_tips_title">सुझाव और समस्या निवारण</string>
+    <string name="help_accordion_tips_desc">अप्रत्याशित परिणामों के लिए पहले कोण मोड (DEG बनाम RAD) और सही कोष्ठक जाँचें। DEL एक अक्षर हटाता है, जबकि AC सब कुछ साफ़ करता है। घनमूल के लिए cbrt(x) या ⁿ√ का उपयोग करें। यदि विनिमय दरें या सेटिंग्स अटक जाएँ, तो डेवलपर विकल्पों में कैश साफ़ करें या स्टोरेज रीसेट करें।</string>
+    <string name="help_accordion_tips_examples">cbrt(27) = 3 • sin(90) = 1 [DEG] • DEL = 1 अक्षर, AC = सब साफ़ • डेवलपर विकल्प → कैश साफ़ करें</string>
 </resources>

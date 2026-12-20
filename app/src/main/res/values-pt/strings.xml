@@ -354,6 +354,22 @@
     <string name="help_accordion_converter_title">Conversão de unidades e moedas</string>
     <string name="help_accordion_converter_desc">Conversor completo no menu principal com 9 categorias físicas: comprimento, massa, temperatura, área, volume, velocidade, tempo, dados e pressão/energia. Inclui mais de 30 moedas com taxas em tempo real do BCE (Frankfurter API) e suporte offline.</string>
     <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
+    <string name="help_app_tips_label">Dicas e uso:</string>
+    <string name="help_accordion_history_title">Histórico e reutilização</string>
+    <string name="help_accordion_history_desc">Abra o histórico pelo ícone de relógio no canto superior direito ou pelo menu lateral. O GlassCalc salva automaticamente os últimos 20 cálculos com horário. Toque em uma entrada para carregá-la de volta no visor ou use Limpar para remover tudo.</string>
+    <string name="help_accordion_history_examples">Toque no relógio • Escolha uma entrada para continuar • Limpar apaga os 20 registros</string>
+    <string name="help_accordion_input_title">Teclado, busca de fórmulas e automação</string>
+    <string name="help_accordion_input_desc">Toque no visor para posicionar o cursor ou digitar com o teclado do sistema (em paisagem surge um popup compacto). Ative Científ. para funções extras. A busca do menu lateral insere fórmulas rápido. Nas Opções do desenvolvedor há Resultado automático e Copiar ao tocar em \"=\".</string>
+    <string name="help_accordion_input_examples">Tocar no visor = cursor/teclado • Menu → \"Buscar fórmula…\" • Ícone de copiar para o resultado</string>
+    <string name="help_accordion_widgets_title">Widgets, bloco rápido e atalhos</string>
+    <string name="help_accordion_widgets_desc">Adicione à tela inicial os widgets de Calculadora rápida ou Conversor de moedas (com sincronização ajustável). Inclua o bloco GlassCalc nas Configurações rápidas. Pressione e segure o ícone do app para abrir diretamente Unidades, Moedas ou Gráfico.</string>
+    <string name="help_accordion_widgets_examples">Segurar na tela inicial → Widgets • Config. rápidas → Editar → GlassCalc • Segurar o ícone do app</string>
+    <string name="help_accordion_design_title">Design, efeitos e personalização</string>
+    <string name="help_accordion_design_desc">Na aba Aparência escolha entre 5 temas Liquid Glass (Material You, Automático, Claro, Escuro padrão, Preto profundo), cor de destaque por seletor ou hex, brilho de borda (Aurora, Pulso, Estático, Desativado), imagem de fundo com véu dinâmico ou papel de parede animado do sistema (Android 12+), fontes (.ttf/.otf) e ícones alternativos.</string>
+    <string name="help_accordion_design_examples">Preto profundo economiza bateria em OLED • Opacidade do véu melhora o contraste • Importe fontes por arquivo</string>
+    <string name="help_accordion_tips_title">Dicas e solução de problemas</string>
+    <string name="help_accordion_tips_desc">Se um resultado parecer incorreto, verifique o modo angular (DEG/RAD) e os parênteses. DEL apaga um caractere e AC limpa tudo. Use cbrt(x) ou ⁿ√ para raiz cúbica. Se moedas ou opções travarem, limpe o cache ou redefina o armazenamento nas Opções do desenvolvedor.</string>
+    <string name="help_accordion_tips_examples">cbrt(27) = 3 • sin(90) = 1 [DEG] • DEL = 1 caractere, AC = limpar tudo • Desenvolvedor → Limpar cache</string>
 
     <!-- Settings: Developer Tab -->
     <string name="dev_accordion_system_api">Sistema e API</string>

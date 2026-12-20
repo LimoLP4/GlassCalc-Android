@@ -377,6 +377,22 @@
     <string name="help_accordion_converter_title">Unit &amp; Currency Conversion</string>
     <string name="help_accordion_converter_desc">Comprehensive converter in the main menu for 9 physical categories: length, mass, temperature, area, volume, speed, time, digital storage, and pressure/energy. Plus 30+ world currencies with live exchange rates from the ECB (Frankfurter API) and full offline caching.</string>
     <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
+    <string name="help_app_tips_label">Tips &amp; usage:</string>
+    <string name="help_accordion_history_title">History &amp; Reuse</string>
+    <string name="help_accordion_history_desc">Open History from the clock icon in the top-right corner or the side menu. GlassCalc automatically saves your last 20 calculations with timestamps. Tap any entry to load it back into the display, or tap Clear to remove all entries.</string>
+    <string name="help_accordion_history_examples">Tap clock icon • Select an entry to continue calculating • Tap Clear to delete all 20 entries</string>
+    <string name="help_accordion_input_title">Keyboard, Formula Search &amp; Automation</string>
+    <string name="help_accordion_input_desc">Tap the display to move the cursor or type directly with the system keyboard (a compact input popup appears in landscape). Toggle Scientific to expand extra functions. Use Formula Search in the side menu to insert expressions quickly. Developer options include live Auto-Result and automatic Copy on \"=\".</string>
+    <string name="help_accordion_input_examples">Tap display = cursor/keyboard • Side menu → \"Search formula…\" • Use copy icon to copy the result</string>
+    <string name="help_accordion_widgets_title">Widgets, Quick Tile &amp; Shortcuts</string>
+    <string name="help_accordion_widgets_desc">Add the Quick Calculator or Currency Converter widget to your home screen (with configurable background sync). Add the GlassCalc Quick Settings tile to your notification shade. Long-press the app icon for direct shortcuts to Unit Converter, Currency Converter, or Graph.</string>
+    <string name="help_accordion_widgets_examples">Long-press home screen → Widgets • Quick Settings → Edit → GlassCalc • Long-press app icon</string>
+    <string name="help_accordion_design_title">Design, Effects &amp; Personalization</string>
+    <string name="help_accordion_design_desc">In the Appearance tab, choose from 5 Liquid Glass themes (Material You, Automatic, Light, Standard Dark, Deep Black), custom accent colors via color wheel or hex code, border glow effects (Aurora, Pulse, Static, Off), a custom background image with dynamic scrim or system live wallpaper (Android 12+), custom fonts (.ttf/.otf), and alternate app icons.</string>
+    <string name="help_accordion_design_examples">Deep Black saves battery on OLED screens • Scrim opacity improves contrast • Import custom fonts via file picker</string>
+    <string name="help_accordion_tips_title">Tips &amp; Troubleshooting</string>
+    <string name="help_accordion_tips_desc">For unexpected results, check the angle mode (DEG vs. RAD) and matching parentheses first. DEL removes one character, while AC clears everything. Use cbrt(x) or ⁿ√ for cube roots. If exchange rates or settings ever get stuck, clear the cache or reset storage in Developer options.</string>
+    <string name="help_accordion_tips_examples">cbrt(27) = 3 • sin(90) = 1 [DEG] • DEL = 1 char, AC = clear all • Developer options → Clear cache</string>
 
     <!-- Settings: Developer Tab -->
     <string name="dev_accordion_system_api">System &amp; API</string>

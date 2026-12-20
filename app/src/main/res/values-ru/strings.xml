@@ -825,4 +825,44 @@
     <string name="bg_auto_accent_active_hex">Активный цвет фона: %s</string>
     <string name="bg_dynamic_scrim_hint">Вуаль динамически тонируется в цвет обоев</string>
     <string name="bg_scrim_presets_cd">Установить плотность вуали на %d процентов</string>
+
+    <string name="help_math_examples_label">Примеры формул:</string>
+    <string name="help_math_note_deg_rad">Примечание: режим углов (DEG / RAD) можно в любой момент переключить прямо в верхней части дисплея калькулятора.</string>
+    <string name="help_accordion_arithmetic_title">Базовая арифметика и алгебра</string>
+    <string name="help_accordion_arithmetic_desc">Основные операции (+, -, ×, ÷), проценты (%), смена знака (±), степени (x^y), квадратный корень (√), корень n-й степени (ⁿ√), факториал (!) и модуль (abs). Скобки () задают порядок вычислений.</string>
+    <string name="help_accordion_arithmetic_examples">2 + 3 × 4 = 14 • (2 + 3) × 4 = 20 • 2^8 = 256 • √144 = 12 • 5! = 120 • abs(-42) = 42</string>
+    <string name="help_accordion_trig_title">Тригонометрия и гиперболические функции</string>
+    <string name="help_accordion_trig_desc">Тригонометрические функции (sin, cos, tan), обратные функции (asin, acos, atan) и гиперболические функции (sinh, cosh, tanh, asinh, acosh, atanh). Режим углов (DEG для градусов 360° / RAD для радиан 2π) переключается прямо на дисплее.</string>
+    <string name="help_accordion_trig_examples">sin(30) = 0.5 [DEG] • cos(pi) = -1 [RAD] • tan(45) = 1 [DEG] • asin(0.5) = 30° • sinh(1) ≈ 1.1752</string>
+    <string name="help_accordion_log_title">Логарифмы и экспоненты</string>
+    <string name="help_accordion_log_desc">Натуральный логарифм (ln по основанию e ≈ 2.718), десятичный логарифм (log10), двоичный логарифм (log2), экспоненциальная функция (exp(x) = e^x) и научная E-нотация (например, 1.2e5 = 120 000).</string>
+    <string name="help_accordion_log_examples">ln(e) = 1 • log10(1000) = 3 • log2(256) = 8 • exp(2) = e^2 ≈ 7.389 • 2.5e4 = 25000</string>
+    <string name="help_accordion_calculus_title">Анализ: производные и интегралы</string>
+    <string name="help_accordion_calculus_desc">Численное интегрирование по правилу Симпсона: ∫(f(x); нижнийПредел; верхнийПредел). Численная производная в точке x0: der(f(x); x0). Функции округления: floor(x) (вниз), ceil(x) (вверх) и round(x) (к ближайшему целому).</string>
+    <string name="help_accordion_calculus_examples">∫(x^2; 0; 3) = 9 • ∫(sin(x); 0; pi) = 2 • der(x^3; 2) = 12 • floor(3.7) = 3 • ceil(3.2) = 4 • round(2.5) = 3</string>
+    <string name="help_accordion_constants_title">Математические и физические константы</string>
+    <string name="help_accordion_constants_desc">GlassCalc поддерживает основные константы прямо в формулах: pi (π ≈ 3.14159), e (число Эйлера ≈ 2.71828) и phi (золотое сечение ≈ 1.61803). Откройте меню «Константы» в боковой панели, чтобы вставлять более 20 физических констант (скорость света c, постоянную Планка h, гравитационную постоянную G и др.) одним касанием.</string>
+    <string name="help_accordion_constants_examples">2 × pi × 5 ≈ 31.4159 • e^2 ≈ 7.389 • phi = (1 + √5) / 2 ≈ 1.618 • c = 299 792 458 m/s • G ≈ 6.674e-11</string>
+    <string name="help_accordion_graph_title">График функций и 2D-плоттер</string>
+    <string name="help_accordion_graph_desc">Отображайте любую математическую функцию f(x) на интерактивной декартовой плоскости. Поддерживается масштабирование осей жестом, сдвиг свайпом, трассировка координат по кривой, поиск локальных минимумов/максимумов, корней и встроенные пресеты функций.</string>
+    <string name="help_accordion_graph_examples">f(x) = sin(x) • f(x) = x^2 - 4 • f(x) = 1 / x • f(x) = exp(-x^2) [Гаусс] • f(x) = ln(x)</string>
+    <string name="help_accordion_converter_title">Конвертер единиц и валют</string>
+    <string name="help_accordion_converter_desc">Универсальный конвертер в главном меню для 9 физических категорий: длина, масса, температура, площадь, объём, скорость, время, объём данных и давление/энергия. Плюс более 30 мировых валют с актуальными курсами ЕЦБ (Frankfurter API) и полным офлайн-кэшем.</string>
+    <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
+    <string name="help_app_tips_label">Советы и использование:</string>
+    <string name="help_accordion_history_title">История и повторное использование</string>
+    <string name="help_accordion_history_desc">Откройте историю через значок часов в правом верхнем углу или в боковом меню. GlassCalc автоматически сохраняет последние 20 вычислений с отметками времени. Нажмите на запись, чтобы вернуть её на дисплей, или выберите «Очистить», чтобы удалить все записи.</string>
+    <string name="help_accordion_history_examples">Нажмите на часы • Выберите запись для продолжения расчёта • «Очистить» удаляет все 20 записей</string>
+    <string name="help_accordion_input_title">Клавиатура, поиск формул и автоматизация</string>
+    <string name="help_accordion_input_desc">Нажмите на дисплей, чтобы переместить курсор или вводить текст с системной клавиатуры (в альбомной ориентации открывается компактное окно ввода). Включите «Научный» для дополнительных функций. Используйте поиск формул в боковом меню для быстрой вставки. В параметрах разработчика доступны живой авторезультат и автокопирование при нажатии \"=\".</string>
+    <string name="help_accordion_input_examples">Касание дисплея = курсор/клавиатура • Боковое меню → «Поиск формулы…» • Значок копирования для результата</string>
+    <string name="help_accordion_widgets_title">Виджеты, плитка и ярлыки</string>
+    <string name="help_accordion_widgets_desc">Добавьте виджет быстрого калькулятора или конвертера валют на главный экран (с настраиваемым фоновым обновлением). Добавьте плитку GlassCalc в шторку быстрых настроек. Удерживайте значок приложения для быстрого доступа к конвертеру единиц, валют или графику.</string>
+    <string name="help_accordion_widgets_examples">Удерживайте рабочий стол → Виджеты • Быстрые настройки → Изменить → GlassCalc • Удерживайте значок приложения</string>
+    <string name="help_accordion_design_title">Дизайн, эффекты и персонализация</string>
+    <string name="help_accordion_design_desc">Во вкладке «Оформление» выберите одну из 5 тем Liquid Glass (Material You, Автоматически, Светлая, Стандартная тёмная, Глубокий чёрный), собственный цвет акцента через цветовой круг или HEX-код, свечение границ (Аврора, Пульс, Статично, Выкл.), фоновое изображение с динамической вуалью или живые обои системы (Android 12+), свои шрифты (.ttf/.otf) и альтернативные значки приложения.</string>
+    <string name="help_accordion_design_examples">Глубокий чёрный экономит заряд на OLED • Плотность вуали повышает контраст • Импорт шрифтов через выбор файлов</string>
+    <string name="help_accordion_tips_title">Советы и устранение неполадок</string>
+    <string name="help_accordion_tips_desc">При неожиданных результатах сначала проверьте режим углов (DEG или RAD) и парность скобок. DEL удаляет один символ, а AC очищает всё. Для кубических корней используйте cbrt(x) или ⁿ√. Если курсы валют или настройки зависли, очистите кэш или сбросьте хранилище в параметрах разработчика.</string>
+    <string name="help_accordion_tips_examples">cbrt(27) = 3 • sin(90) = 1 [DEG] • DEL = 1 символ, AC = очистить всё • Разработчикам → Очистить кэш</string>
 </resources>

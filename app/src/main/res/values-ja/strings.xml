@@ -354,6 +354,22 @@
     <string name="help_accordion_converter_title">単位変換と為替レート換算</string>
     <string name="help_accordion_converter_desc">メインメニューから利用できる9つのカテゴリ（長さ、質量、温度、面積、体積、速度、時間、データ容量、圧力/エネルギー）の単位変換器。欧州中央銀行（Frankfurter API）のライブ為替レートによる30以上の主要通貨換算、自動同期、オフライン対応も備えています。</string>
     <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
+    <string name="help_app_tips_label">ヒントと使い方：</string>
+    <string name="help_accordion_history_title">履歴と再利用</string>
+    <string name="help_accordion_history_desc">右上の時計アイコンまたはサイドメニューから履歴を開きます。GlassCalc は直近20件の計算を時刻付きで自動保存します。項目をタップすると画面に再読み込みでき、消去ボタンで一括削除できます。</string>
+    <string name="help_accordion_history_examples">時計アイコンをタップ • 項目を選んで再計算 • 消去で全20件を削除</string>
+    <string name="help_accordion_input_title">キーボード・数式検索・自動化</string>
+    <string name="help_accordion_input_desc">表示欄をタップしてカーソル移動やシステムキーボード入力ができます（横向きではコンパクトな入力ポップアップ表示）。関数パネルは「科学」から開閉できます。サイドメニューの数式検索で素早く挿入可能。開発者オプションで自動結果表示や「=」時の自動コピーも設定できます。</string>
+    <string name="help_accordion_input_examples">表示欄タップ＝カーソル/入力 • サイドメニュー →「数式を検索…」• コピーアイコンで結果をコピー</string>
+    <string name="help_accordion_widgets_title">ウィジェット・クイックタイル・ショートカット</string>
+    <string name="help_accordion_widgets_desc">ホーム画面にクイック電卓ウィジェットや通貨換算ウィジェットを追加できます（同期設定可能）。クイック設定パネルに GlassCalc タイルを追加でき、アプリアイコン長押しで単位換算・通貨換算・グラフを直接開けます。</string>
+    <string name="help_accordion_widgets_examples">ホーム画面長押し → ウィジェット • クイック設定 → 編集 → GlassCalc • アプリアイコン長押し</string>
+    <string name="help_accordion_design_title">デザイン・エフェクト・カスタマイズ</string>
+    <string name="help_accordion_design_desc">「外観」タブで5種類の Liquid Glass テーマ（Material You、自動、ライト、標準ダーク、ディープブラック）、アクセントカラー（カラーホイール／HEX指定）、ボーダーグロー（オーロラ／パルス／固定／オフ）、カスタム背景画像と動的ベールまたはライブ壁紙（Android 12以降）、カスタムフォント（.ttf/.otf）、代替アイコンを選べます。</string>
+    <string name="help_accordion_design_examples">ディープブラックはOLEDで省電力 • ベール濃度で視認性向上 • ファイル選択でフォント追加</string>
+    <string name="help_accordion_tips_title">ヒントとトラブルシューティング</string>
+    <string name="help_accordion_tips_desc">結果が意図と異なる場合は、角度モード（DEG / RAD）と括弧の閉じ忘れを確認してください。DELは1文字削除、ACは全消去です。立方根は cbrt(x) または ⁿ√ を使用します。為替レートや設定が不安定な場合は開発者オプションからキャッシュ削除やリセットを行えます。</string>
+    <string name="help_accordion_tips_examples">cbrt(27) = 3 • sin(90) = 1 [DEG] • DEL＝1文字、AC＝全消去 • 開発者オプション → キャッシュ消去</string>
 
     <!-- Settings: Developer Tab -->
     <string name="dev_accordion_system_api">システムと API</string>

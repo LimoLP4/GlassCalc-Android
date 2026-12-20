@@ -354,6 +354,22 @@
     <string name="help_accordion_converter_title">单位与实时汇率换算</string>
     <string name="help_accordion_converter_desc">主菜单内置全面的单位换算器，涵盖9大类别：长度、质量、温度、面积、体积、速度、时间、数据存储和压力/能量。此外支持30多种世界主流货币的实时汇率换算（欧洲央行Frankfurter API），支持自动同步与离线使用。</string>
     <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
+    <string name="help_app_tips_label">提示与用法：</string>
+    <string name="help_accordion_history_title">历史记录与复用</string>
+    <string name="help_accordion_history_desc">点击右上角时钟图标或侧边菜单即可打开历史记录。GlassCalc 会自动保存最近 20 条计算及时间。点击任意记录可重新载入显示屏继续计算，点击清除可删除全部记录。</string>
+    <string name="help_accordion_history_examples">点击时钟图标 • 选择记录继续计算 • 点击清除删除全部 20 条记录</string>
+    <string name="help_accordion_input_title">键盘、公式搜索与自动化</string>
+    <string name="help_accordion_input_desc">点击显示屏可移动光标或使用系统键盘直接输入（横屏时会显示紧凑输入弹窗）。点击“科学”展开进阶函数，侧边菜单的公式搜索可快速插入常用公式。开发者选项中还可开启自动出结果和按“=”自动复制。</string>
+    <string name="help_accordion_input_examples">点击屏幕 = 光标/键盘 • 侧边菜单 → “搜索公式…” • 点击复制图标复制结果</string>
+    <string name="help_accordion_widgets_title">小组件、快捷磁贴与快捷方式</string>
+    <string name="help_accordion_widgets_desc">可在主屏幕添加快捷计算器或汇率换算小组件（支持自定义后台同步间隔）。可在控制中心添加 GlassCalc 快捷磁贴。长按应用图标可直接打开单位换算、汇率换算或函数图像。</string>
+    <string name="help_accordion_widgets_examples">长按主屏幕 → 小组件 • 快捷设置 → 编辑 → GlassCalc • 长按应用图标</string>
+    <string name="help_accordion_design_title">外观、光效与个性化</string>
+    <string name="help_accordion_design_desc">在“外观”标签中可选择 5 套 Liquid Glass 主题（Material You、自动、浅色、标准深色、深黑）、色轮或 Hex 强调色、边框光效（极光、脉冲、静态、关闭）、带动态蒙版的自定义背景或系统动态壁纸（Android 12+）、自定义字体（.ttf/.otf）以及备用应用图标。</string>
+    <string name="help_accordion_design_examples">深黑在 OLED 屏更省电 • 调整蒙版透明度提升可读性 • 通过文件选择器导入字体</string>
+    <string name="help_accordion_tips_title">技巧与故障排除</string>
+    <string name="help_accordion_tips_desc">结果异常时请先检查角度模式（DEG / RAD）与括号是否闭合。DEL 删除单个字符，AC 清空全部。立方根可使用 cbrt(x) 或 ⁿ√。若汇率或设置异常，可在开发者选项中清除缓存或重置存储。</string>
+    <string name="help_accordion_tips_examples">cbrt(27) = 3 • sin(90) = 1 [DEG] • DEL = 1 个字符，AC = 清空 • 开发者选项 → 清除缓存</string>
 
     <!-- Settings: Developer Tab -->
     <string name="dev_accordion_system_api">系统与 API</string>

@@ -377,6 +377,22 @@
     <string name="help_accordion_converter_title">Einheiten- &amp; Währungsumrechnung</string>
     <string name="help_accordion_converter_desc">Umfassender Umrechner im Seitenmenü für 9 physikalische Kategorien (Länge, Masse, Temperatur, Fläche, Volumen, Geschwindigkeit, Zeit, Daten, Druck/Energie) sowie über 30 Weltwährungen mit Live-Kursen (Frankfurter API) und Offline-Cache.</string>
     <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
+    <string name="help_app_tips_label">Tipps &amp; Nutzung:</string>
+    <string name="help_accordion_history_title">Verlauf &amp; Wiederverwenden</string>
+    <string name="help_accordion_history_desc">Öffne den Verlauf über das Uhr-Symbol oben rechts oder das Seitenmenü. GlassCalc speichert automatisch die letzten 20 Berechnungen samt Uhrzeit. Tippe auf einen Eintrag, um ihn direkt wieder ins Display zu laden, oder leere die Liste mit dem Löschen-Button.</string>
+    <string name="help_accordion_history_examples">Uhr-Symbol tippen • Eintrag wählen zum Weiterrechnen • Mit „Löschen“ alle 20 Einträge entfernen</string>
+    <string name="help_accordion_input_title">Tastatur, Formelsuche &amp; Automatik</string>
+    <string name="help_accordion_input_desc">Tippe ins Rechendisplay, um den Cursor beliebig zu setzen oder direkt per Systemtastatur zu tippen (im Querformat erscheint ein kompaktes Eingabe-Popup). Über „Wissensch.“ klappst du die Zusatzfunktionen auf. Die Formelsuche im Seitenmenü fügt Funktionen schnell ein. In den Entwickleroptionen findest du Live-Auto-Ergebnis und automatisches Kopieren bei „=“.</string>
+    <string name="help_accordion_input_examples">Display antippen = Cursor/Tastatur • Seitenmenü → „Formel suchen…“ • Ergebnis kopieren per Kopier-Symbol</string>
+    <string name="help_accordion_widgets_title">Widgets, Schnellkachel &amp; Shortcuts</string>
+    <string name="help_accordion_widgets_desc">Füge auf deinem Startbildschirm das Schnellrechner- oder das Währungsumrechner-Widget hinzu (mit einstellbarer Hintergrund-Synchronisierung). In den Schnelleinstellungen kannst du die GlassCalc-Kachel ergänzen. Halte das App-Icon lange gedrückt für Direktzugriffe auf Einheiten, Währungen oder den Graphen.</string>
+    <string name="help_accordion_widgets_examples">Startbildschirm gedrückt halten → Widgets • Schnelleinstellungen → Bearbeiten → GlassCalc • App-Icon gedrückt halten</string>
+    <string name="help_accordion_design_title">Design, Effekte &amp; Personalisierung</string>
+    <string name="help_accordion_design_desc">Im Tab „Aussehen“ wählst du zwischen 5 Liquid-Glass-Themes (Material You, Automatisch, Hell, Standard-Dunkel, Tiefschwarz), eigener Akzentfarbe per Farbkreis oder Hex-Code, Randleuchten-Effekten (Aurora, Pulse, Statisch, Aus), eigenem Hintergrundbild mit dynamischem Schleier oder System-Live-Wallpaper (ab Android 12), eigenen Schriftarten (.ttf/.otf) und alternativen App-Icons.</string>
+    <string name="help_accordion_design_examples">Tiefschwarz spart Akku auf OLED-Displays • Schleier-Deckkraft erhöht Lesbarkeit • Eigene Schrift per Dateiauswahl importieren</string>
+    <string name="help_accordion_tips_title">Tipps &amp; Fehlerbehebung</string>
+    <string name="help_accordion_tips_desc">Prüfe bei unerwarteten Ergebnissen zuerst den Winkelmodus (DEG vs. RAD) und geschlossene Klammern. „DEL“ löscht ein einzelnes Zeichen, „AC“ leert die gesamte Eingabe. Für Kubikwurzeln nutze cbrt(x) oder ⁿ√. Falls Wechselkurse oder Einstellungen einmal hängen, kannst du in den Entwickleroptionen den Cache leeren oder den Speicher zurücksetzen.</string>
+    <string name="help_accordion_tips_examples">cbrt(27) = 3 • sin(90) = 1 [DEG] • DEL = 1 Zeichen, AC = alles löschen • Entwickleroptionen → Cache leeren</string>
 
     <!-- Settings: Developer Tab -->
     <string name="dev_accordion_system_api">System &amp; API</string>

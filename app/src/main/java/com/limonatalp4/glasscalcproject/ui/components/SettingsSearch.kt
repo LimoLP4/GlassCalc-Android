@@ -70,7 +70,20 @@ import com.limonatalp4.glasscalcproject.data.model.DisplayFont
 import com.limonatalp4.glasscalcproject.data.model.Language
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 
-enum class SettingsHelpCard { ARITHMETIC, TRIG, LOG, CALCULUS, CONSTANTS, GRAPH, CONVERTER }
+enum class SettingsHelpCard {
+    ARITHMETIC,
+    TRIG,
+    LOG,
+    CALCULUS,
+    CONSTANTS,
+    GRAPH,
+    CONVERTER,
+    HISTORY,
+    INPUT,
+    WIDGETS,
+    DESIGN,
+    TIPS
+}
 
 enum class SettingsDevCard { SCREEN, API, PERFORMANCE, HAPTIC, CURRENCY_UPDATES, AUTO_RESULT, COPY_ON_EQUALS, LIFECYCLE, CLEAR_CACHE, RESET_STORAGE }
 
@@ -92,6 +105,11 @@ data class SettingsSearchVisibility(
     val showHelpConstantsCard: Boolean,
     val showHelpGraphCard: Boolean,
     val showHelpConverterCard: Boolean,
+    val showHelpHistoryCard: Boolean = true,
+    val showHelpInputCard: Boolean = true,
+    val showHelpWidgetsCard: Boolean = true,
+    val showHelpDesignCard: Boolean = true,
+    val showHelpTipsCard: Boolean = true,
     val showDevScreenCard: Boolean,
     val showDevApiCard: Boolean,
     val showDevPerformanceCard: Boolean = true,
@@ -123,7 +141,18 @@ data class SettingsSearchVisibility(
             showQsTileCard
 
     val hasAnyHelpMatch: Boolean
-        get() = showHelpArithmeticCard || showHelpTrigCard || showHelpLogCard || showHelpCalculusCard || showHelpConstantsCard || showHelpGraphCard || showHelpConverterCard
+        get() = showHelpArithmeticCard ||
+            showHelpTrigCard ||
+            showHelpLogCard ||
+            showHelpCalculusCard ||
+            showHelpConstantsCard ||
+            showHelpGraphCard ||
+            showHelpConverterCard ||
+            showHelpHistoryCard ||
+            showHelpInputCard ||
+            showHelpWidgetsCard ||
+            showHelpDesignCard ||
+            showHelpTipsCard
 
     val hasAnyDeveloperMatch: Boolean
         get() = showDevScreenCard ||
@@ -208,6 +237,11 @@ fun rememberSettingsSearchVisibility(
             showHelpConstantsCard = true,
             showHelpGraphCard = true,
             showHelpConverterCard = true,
+            showHelpHistoryCard = true,
+            showHelpInputCard = true,
+            showHelpWidgetsCard = true,
+            showHelpDesignCard = true,
+            showHelpTipsCard = true,
             showDevScreenCard = true,
             showDevApiCard = true,
             showDevPerformanceCard = true,
@@ -487,6 +521,61 @@ fun rememberSettingsSearchVisibility(
         ),
         keywordStrings = listOf("einheiten,converter,umrechnung,währung,currency,kategorien")
     )
+    val historyScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(stringResource(R.string.help_accordion_history_title)),
+        secondaryTexts = listOf(
+            stringResource(R.string.help_accordion_history_desc),
+            stringResource(R.string.help_accordion_history_examples),
+            mathExamplesLabel,
+            helpTabTitle
+        ),
+        keywordStrings = listOf("verlauf,history,speichern,löschen,clear,wiederverwenden,zeitstempel,letzte 20")
+    )
+    val inputScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(stringResource(R.string.help_accordion_input_title)),
+        secondaryTexts = listOf(
+            stringResource(R.string.help_accordion_input_desc),
+            stringResource(R.string.help_accordion_input_examples),
+            mathExamplesLabel,
+            helpTabTitle
+        ),
+        keywordStrings = listOf("tastatur,keyboard,cursor,formelsuche,formula,search,popup,ime,auto-ergebnis,kopieren,copy")
+    )
+    val widgetsScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(stringResource(R.string.help_accordion_widgets_title)),
+        secondaryTexts = listOf(
+            stringResource(R.string.help_accordion_widgets_desc),
+            stringResource(R.string.help_accordion_widgets_examples),
+            mathExamplesLabel,
+            helpTabTitle
+        ),
+        keywordStrings = listOf("widget,widgets,schnellkachel,tile,quick settings,shortcut,verknüpfung,homescreen,sync")
+    )
+    val designScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(stringResource(R.string.help_accordion_design_title)),
+        secondaryTexts = listOf(
+            stringResource(R.string.help_accordion_design_desc),
+            stringResource(R.string.help_accordion_design_examples),
+            mathExamplesLabel,
+            helpTabTitle
+        ),
+        keywordStrings = listOf("design,theme,akzent,accent,glow,aurora,pulse,wallpaper,hintergrund,schleier,scrim,schriftart,font,icon")
+    )
+    val tipsScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf(stringResource(R.string.help_accordion_tips_title)),
+        secondaryTexts = listOf(
+            stringResource(R.string.help_accordion_tips_desc),
+            stringResource(R.string.help_accordion_tips_examples),
+            mathExamplesLabel,
+            helpTabTitle
+        ),
+        keywordStrings = listOf("tipps,tips,fehler,error,hilfe,del,ac,klammer,komma,punkt,deg,rad,cache,reset")
+    )
 
     val scoredHelpCards = listOfNotNull(
         arithmeticScore?.let { Triple(SettingsHelpCard.ARITHMETIC, it, 0) },
@@ -495,7 +584,12 @@ fun rememberSettingsSearchVisibility(
         calculusScore?.let { Triple(SettingsHelpCard.CALCULUS, it, 3) },
         constantsScore?.let { Triple(SettingsHelpCard.CONSTANTS, it, 4) },
         graphScore?.let { Triple(SettingsHelpCard.GRAPH, it, 5) },
-        converterScore?.let { Triple(SettingsHelpCard.CONVERTER, it, 6) }
+        converterScore?.let { Triple(SettingsHelpCard.CONVERTER, it, 6) },
+        historyScore?.let { Triple(SettingsHelpCard.HISTORY, it, 7) },
+        inputScore?.let { Triple(SettingsHelpCard.INPUT, it, 8) },
+        widgetsScore?.let { Triple(SettingsHelpCard.WIDGETS, it, 9) },
+        designScore?.let { Triple(SettingsHelpCard.DESIGN, it, 10) },
+        tipsScore?.let { Triple(SettingsHelpCard.TIPS, it, 11) }
     ).sortedWith(compareBy<Triple<SettingsHelpCard, Int, Int>> { it.second }.thenBy { it.third })
     val orderedHelpCards = scoredHelpCards.map { it.first }
     val bestHelpScore = scoredHelpCards.minOfOrNull { it.second }
@@ -744,6 +838,11 @@ fun rememberSettingsSearchVisibility(
         showHelpConstantsCard = constantsScore != null,
         showHelpGraphCard = graphScore != null,
         showHelpConverterCard = converterScore != null,
+        showHelpHistoryCard = historyScore != null,
+        showHelpInputCard = inputScore != null,
+        showHelpWidgetsCard = widgetsScore != null,
+        showHelpDesignCard = designScore != null,
+        showHelpTipsCard = tipsScore != null,
         showDevScreenCard = devScreenScore != null,
         showDevApiCard = devApiScore != null,
         showDevPerformanceCard = devPerformanceScore != null,

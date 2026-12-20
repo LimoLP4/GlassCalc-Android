@@ -354,6 +354,22 @@
     <string name="help_accordion_converter_title">Conversión de unidades y divisas</string>
     <string name="help_accordion_converter_desc">Conversor completo en el menú principal con 9 categorías físicas: longitud, masa, temperatura, área, volumen, velocidad, tiempo, almacenamiento y presión/energía. Incluye más de 30 divisas con tipos de cambio oficiales del BCE (Frankfurter API) y modo offline.</string>
     <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
+    <string name="help_app_tips_label">Consejos y uso:</string>
+    <string name="help_accordion_history_title">Historial y reutilización</string>
+    <string name="help_accordion_history_desc">Abre el historial desde el icono del reloj arriba a la derecha o el menú lateral. GlassCalc guarda automáticamente los últimos 20 cálculos con hora. Toca cualquier entrada para volver a cargarla en la pantalla o pulsa Borrar para vaciar la lista.</string>
+    <string name="help_accordion_history_examples">Toca el reloj • Selecciona una entrada para seguir calculando • Pulsa Borrar para eliminar los 20 registros</string>
+    <string name="help_accordion_input_title">Teclado, búsqueda de fórmulas y automatización</string>
+    <string name="help_accordion_input_desc">Toca la pantalla para mover el cursor o escribir con el teclado del sistema (en horizontal aparece una ventana compacta). Pulsa Científ. para mostrar funciones extra. El buscador del menú lateral inserta fórmulas rápido. En Opciones de desarrollador puedes activar Resultado automático y Copiar al pulsar \"=\".</string>
+    <string name="help_accordion_input_examples">Tocar pantalla = cursor/teclado • Menú lateral → \"Buscar fórmula…\" • Icono de copiar para guardar el resultado</string>
+    <string name="help_accordion_widgets_title">Widgets, ajuste rápido y accesos directos</string>
+    <string name="help_accordion_widgets_desc">Añade a tu pantalla de inicio los widgets de Calculadora rápida o Conversor de divisas (con sincronización configurable). Agrega el icono de GlassCalc en los Ajustes rápidos. Mantén pulsado el icono de la app para abrir directamente Unidades, Divisas o Gráfico.</string>
+    <string name="help_accordion_widgets_examples">Mantén pulsada la pantalla → Widgets • Ajustes rápidos → Editar → GlassCalc • Mantén pulsado el icono de la app</string>
+    <string name="help_accordion_design_title">Diseño, efectos y personalización</string>
+    <string name="help_accordion_design_desc">En Apariencia elige entre 5 temas Liquid Glass (Material You, Automático, Claro, Oscuro estándar, Negro profundo), color de acento personalizado por rueda o código hex, brillo de borde (Aurora, Pulso, Estático, Desactivado), imagen de fondo con velo dinámico o fondo animado del sistema (Android 12+), fuentes personalizadas (.ttf/.otf) e iconos alternativos.</string>
+    <string name="help_accordion_design_examples">Negro profundo ahorra batería en OLED • La opacidad del velo mejora el contraste • Importa fuentes desde archivos</string>
+    <string name="help_accordion_tips_title">Consejos y solución de problemas</string>
+    <string name="help_accordion_tips_desc">Si un resultado parece extraño, revisa el modo angular (DEG/RAD) y los paréntesis. DEL borra un carácter y AC limpia todo. Usa cbrt(x) o ⁿ√ para raíces cúbicas. Si las divisas o ajustes se bloquean, borra la caché o restablece el almacenamiento en Opciones de desarrollador.</string>
+    <string name="help_accordion_tips_examples">cbrt(27) = 3 • sin(90) = 1 [DEG] • DEL = 1 carácter, AC = borrar todo • Desarrollador → Borrar caché</string>
 
     <!-- Settings: Developer Tab -->
     <string name="dev_accordion_system_api">Sistema y API</string>

@@ -195,6 +195,7 @@ import com.limonatalp4.glasscalcproject.ui.components.GlassPrimaryActionPillButt
 import com.limonatalp4.glasscalcproject.ui.components.GlassSettingsSwitch
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
 import com.limonatalp4.glasscalcproject.ui.components.SettingsDevCard
+import com.limonatalp4.glasscalcproject.ui.components.SettingsHelpCard
 import com.limonatalp4.glasscalcproject.ui.components.SettingsInfoCard
 import com.limonatalp4.glasscalcproject.ui.components.SettingsSearchBar
 import com.limonatalp4.glasscalcproject.ui.components.SettingsSearchEmptyState
@@ -327,6 +328,11 @@ fun SettingsDialog(
     var helpConstantsOpen by rememberSaveable { mutableStateOf(false) }
     var helpGraphOpen by rememberSaveable { mutableStateOf(false) }
     var helpConverterOpen by rememberSaveable { mutableStateOf(false) }
+    var helpHistoryOpen by rememberSaveable { mutableStateOf(false) }
+    var helpInputOpen by rememberSaveable { mutableStateOf(false) }
+    var helpWidgetsOpen by rememberSaveable { mutableStateOf(false) }
+    var helpDesignOpen by rememberSaveable { mutableStateOf(false) }
+    var helpTipsOpen by rememberSaveable { mutableStateOf(false) }
     var selectedAppIconPreview by rememberSaveable(currentAppIcon) { mutableStateOf(currentAppIcon) }
 
     // Accordion expansion states for Info tab
@@ -683,6 +689,7 @@ fun SettingsDialog(
                                     isTiefschwarz = isTiefschwarz,
                                     colorScheme = colorScheme,
                                     glassProps = glassProps,
+                                    orderedHelpCards = searchVisibility.orderedHelpCards,
                                     arithmeticOpen = isSearchActive || helpArithmeticOpen,
                                     trigOpen = isSearchActive || helpTrigOpen,
                                     logOpen = isSearchActive || helpLogOpen,
@@ -690,6 +697,11 @@ fun SettingsDialog(
                                     constantsOpen = isSearchActive || helpConstantsOpen,
                                     graphOpen = isSearchActive || helpGraphOpen,
                                     converterOpen = isSearchActive || helpConverterOpen,
+                                    historyOpen = isSearchActive || helpHistoryOpen,
+                                    inputOpen = isSearchActive || helpInputOpen,
+                                    widgetsOpen = isSearchActive || helpWidgetsOpen,
+                                    designOpen = isSearchActive || helpDesignOpen,
+                                    tipsOpen = isSearchActive || helpTipsOpen,
                                     onToggleArithmetic = { helpArithmeticOpen = !helpArithmeticOpen },
                                     onToggleTrig = { helpTrigOpen = !helpTrigOpen },
                                     onToggleLog = { helpLogOpen = !helpLogOpen },
@@ -697,6 +709,11 @@ fun SettingsDialog(
                                     onToggleConstants = { helpConstantsOpen = !helpConstantsOpen },
                                     onToggleGraph = { helpGraphOpen = !helpGraphOpen },
                                     onToggleConverter = { helpConverterOpen = !helpConverterOpen },
+                                    onToggleHistory = { helpHistoryOpen = !helpHistoryOpen },
+                                    onToggleInput = { helpInputOpen = !helpInputOpen },
+                                    onToggleWidgets = { helpWidgetsOpen = !helpWidgetsOpen },
+                                    onToggleDesign = { helpDesignOpen = !helpDesignOpen },
+                                    onToggleTips = { helpTipsOpen = !helpTipsOpen },
                                     triggerHaptic = ::triggerHaptic
                                 )
                                 2 -> LanguageSection(
@@ -2754,13 +2771,62 @@ private fun AppIconPreviewBadge(
     }
 }
 
-enum class SettingsHelpCard { ARITHMETIC, TRIG, LOG, CALCULUS, CONSTANTS, GRAPH, CONVERTER }
+@Composable
+private fun HelpAccordionItem(
+    titleRes: Int,
+    descRes: Int,
+    examplesRes: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    isTiefschwarz: Boolean,
+    colorScheme: androidx.compose.material3.ColorScheme,
+    glassProps: com.limonatalp4.glasscalcproject.ui.theme.GlassThemeProperties,
+    triggerHaptic: () -> Unit,
+    testTagKey: String,
+    labelRes: Int = R.string.help_math_examples_label
+) {
+    SettingsAccordionCard(
+        title = stringResource(id = titleRes),
+        expanded = expanded,
+        onToggle = onToggle,
+        isTiefschwarz = isTiefschwarz,
+        colorScheme = colorScheme,
+        glassProps = glassProps,
+        triggerHaptic = triggerHaptic,
+        cardTestTag = "card_help_$testTagKey",
+        toggleButtonTestTag = "btn_toggle_help_$testTagKey",
+        chevronLabel = "help_${testTagKey}_chevron"
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(id = descRes),
+                fontSize = 13.5.sp,
+                lineHeight = 18.sp,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = stringResource(id = labelRes),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = stringResource(id = examplesRes),
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+            )
+        }
+    }
+}
 
 @Composable
 private fun HelpSection(
     isTiefschwarz: Boolean,
     colorScheme: androidx.compose.material3.ColorScheme,
     glassProps: com.limonatalp4.glasscalcproject.ui.theme.GlassThemeProperties,
+    orderedHelpCards: List<SettingsHelpCard>,
     arithmeticOpen: Boolean,
     trigOpen: Boolean,
     logOpen: Boolean,
@@ -2768,6 +2834,11 @@ private fun HelpSection(
     constantsOpen: Boolean,
     graphOpen: Boolean,
     converterOpen: Boolean,
+    historyOpen: Boolean,
+    inputOpen: Boolean,
+    widgetsOpen: Boolean,
+    designOpen: Boolean,
+    tipsOpen: Boolean,
     onToggleArithmetic: () -> Unit,
     onToggleTrig: () -> Unit,
     onToggleLog: () -> Unit,
@@ -2775,6 +2846,11 @@ private fun HelpSection(
     onToggleConstants: () -> Unit,
     onToggleGraph: () -> Unit,
     onToggleConverter: () -> Unit,
+    onToggleHistory: () -> Unit,
+    onToggleInput: () -> Unit,
+    onToggleWidgets: () -> Unit,
+    onToggleDesign: () -> Unit,
+    onToggleTips: () -> Unit,
     triggerHaptic: () -> Unit
 ) {
     Column(
@@ -2790,254 +2866,156 @@ private fun HelpSection(
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
         )
 
-        // 1. Arithmetic & Algebra
-        SettingsAccordionCard(
-            title = stringResource(id = R.string.help_accordion_arithmetic_title),
-            expanded = arithmeticOpen,
-            onToggle = onToggleArithmetic,
-            isTiefschwarz = isTiefschwarz,
-            colorScheme = colorScheme,
-            glassProps = glassProps,
-            triggerHaptic = triggerHaptic,
-            cardTestTag = "card_help_arithmetic",
-            toggleButtonTestTag = "btn_toggle_help_arithmetic",
-            chevronLabel = "help_arithmetic_chevron"
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(id = R.string.help_accordion_arithmetic_desc),
-                    fontSize = 13.5.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.primary
+        orderedHelpCards.forEach { card ->
+            when (card) {
+                SettingsHelpCard.ARITHMETIC -> HelpAccordionItem(
+                    titleRes = R.string.help_accordion_arithmetic_title,
+                    descRes = R.string.help_accordion_arithmetic_desc,
+                    examplesRes = R.string.help_accordion_arithmetic_examples,
+                    expanded = arithmeticOpen,
+                    onToggle = onToggleArithmetic,
+                    isTiefschwarz = isTiefschwarz,
+                    colorScheme = colorScheme,
+                    glassProps = glassProps,
+                    triggerHaptic = triggerHaptic,
+                    testTagKey = "arithmetic"
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(id = R.string.help_math_examples_label),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                SettingsHelpCard.TRIG -> HelpAccordionItem(
+                    titleRes = R.string.help_accordion_trig_title,
+                    descRes = R.string.help_accordion_trig_desc,
+                    examplesRes = R.string.help_accordion_trig_examples,
+                    expanded = trigOpen,
+                    onToggle = onToggleTrig,
+                    isTiefschwarz = isTiefschwarz,
+                    colorScheme = colorScheme,
+                    glassProps = glassProps,
+                    triggerHaptic = triggerHaptic,
+                    testTagKey = "trig"
                 )
-                Text(
-                    text = stringResource(id = R.string.help_accordion_arithmetic_examples),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                SettingsHelpCard.LOG -> HelpAccordionItem(
+                    titleRes = R.string.help_accordion_log_title,
+                    descRes = R.string.help_accordion_log_desc,
+                    examplesRes = R.string.help_accordion_log_examples,
+                    expanded = logOpen,
+                    onToggle = onToggleLog,
+                    isTiefschwarz = isTiefschwarz,
+                    colorScheme = colorScheme,
+                    glassProps = glassProps,
+                    triggerHaptic = triggerHaptic,
+                    testTagKey = "log"
                 )
-            }
-        }
-
-        // 2. Trigonometry
-        SettingsAccordionCard(
-            title = stringResource(id = R.string.help_accordion_trig_title),
-            expanded = trigOpen,
-            onToggle = onToggleTrig,
-            isTiefschwarz = isTiefschwarz,
-            colorScheme = colorScheme,
-            glassProps = glassProps,
-            triggerHaptic = triggerHaptic,
-            cardTestTag = "card_help_trig",
-            toggleButtonTestTag = "btn_toggle_help_trig",
-            chevronLabel = "help_trig_chevron"
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(id = R.string.help_accordion_trig_desc),
-                    fontSize = 13.5.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.primary
+                SettingsHelpCard.CALCULUS -> HelpAccordionItem(
+                    titleRes = R.string.help_accordion_calculus_title,
+                    descRes = R.string.help_accordion_calculus_desc,
+                    examplesRes = R.string.help_accordion_calculus_examples,
+                    expanded = calculusOpen,
+                    onToggle = onToggleCalculus,
+                    isTiefschwarz = isTiefschwarz,
+                    colorScheme = colorScheme,
+                    glassProps = glassProps,
+                    triggerHaptic = triggerHaptic,
+                    testTagKey = "calculus"
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(id = R.string.help_math_examples_label),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                SettingsHelpCard.CONSTANTS -> HelpAccordionItem(
+                    titleRes = R.string.help_accordion_constants_title,
+                    descRes = R.string.help_accordion_constants_desc,
+                    examplesRes = R.string.help_accordion_constants_examples,
+                    expanded = constantsOpen,
+                    onToggle = onToggleConstants,
+                    isTiefschwarz = isTiefschwarz,
+                    colorScheme = colorScheme,
+                    glassProps = glassProps,
+                    triggerHaptic = triggerHaptic,
+                    testTagKey = "constants"
                 )
-                Text(
-                    text = stringResource(id = R.string.help_accordion_trig_examples),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                SettingsHelpCard.GRAPH -> HelpAccordionItem(
+                    titleRes = R.string.help_accordion_graph_title,
+                    descRes = R.string.help_accordion_graph_desc,
+                    examplesRes = R.string.help_accordion_graph_examples,
+                    expanded = graphOpen,
+                    onToggle = onToggleGraph,
+                    isTiefschwarz = isTiefschwarz,
+                    colorScheme = colorScheme,
+                    glassProps = glassProps,
+                    triggerHaptic = triggerHaptic,
+                    testTagKey = "graph"
                 )
-            }
-        }
-
-        // 3. Logarithms
-        SettingsAccordionCard(
-            title = stringResource(id = R.string.help_accordion_log_title),
-            expanded = logOpen,
-            onToggle = onToggleLog,
-            isTiefschwarz = isTiefschwarz,
-            colorScheme = colorScheme,
-            glassProps = glassProps,
-            triggerHaptic = triggerHaptic,
-            cardTestTag = "card_help_log",
-            toggleButtonTestTag = "btn_toggle_help_log",
-            chevronLabel = "help_log_chevron"
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(id = R.string.help_accordion_log_desc),
-                    fontSize = 13.5.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.primary
+                SettingsHelpCard.CONVERTER -> HelpAccordionItem(
+                    titleRes = R.string.help_accordion_converter_title,
+                    descRes = R.string.help_accordion_converter_desc,
+                    examplesRes = R.string.help_accordion_converter_examples,
+                    expanded = converterOpen,
+                    onToggle = onToggleConverter,
+                    isTiefschwarz = isTiefschwarz,
+                    colorScheme = colorScheme,
+                    glassProps = glassProps,
+                    triggerHaptic = triggerHaptic,
+                    testTagKey = "converter"
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(id = R.string.help_math_examples_label),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                SettingsHelpCard.HISTORY -> HelpAccordionItem(
+                    titleRes = R.string.help_accordion_history_title,
+                    descRes = R.string.help_accordion_history_desc,
+                    examplesRes = R.string.help_accordion_history_examples,
+                    expanded = historyOpen,
+                    onToggle = onToggleHistory,
+                    isTiefschwarz = isTiefschwarz,
+                    colorScheme = colorScheme,
+                    glassProps = glassProps,
+                    triggerHaptic = triggerHaptic,
+                    testTagKey = "history",
+                    labelRes = R.string.help_app_tips_label
                 )
-                Text(
-                    text = stringResource(id = R.string.help_accordion_log_examples),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                SettingsHelpCard.INPUT -> HelpAccordionItem(
+                    titleRes = R.string.help_accordion_input_title,
+                    descRes = R.string.help_accordion_input_desc,
+                    examplesRes = R.string.help_accordion_input_examples,
+                    expanded = inputOpen,
+                    onToggle = onToggleInput,
+                    isTiefschwarz = isTiefschwarz,
+                    colorScheme = colorScheme,
+                    glassProps = glassProps,
+                    triggerHaptic = triggerHaptic,
+                    testTagKey = "input",
+                    labelRes = R.string.help_app_tips_label
                 )
-            }
-        }
-
-        // 4. Calculus
-        SettingsAccordionCard(
-            title = stringResource(id = R.string.help_accordion_calculus_title),
-            expanded = calculusOpen,
-            onToggle = onToggleCalculus,
-            isTiefschwarz = isTiefschwarz,
-            colorScheme = colorScheme,
-            glassProps = glassProps,
-            triggerHaptic = triggerHaptic,
-            cardTestTag = "card_help_calculus",
-            toggleButtonTestTag = "btn_toggle_help_calculus",
-            chevronLabel = "help_calculus_chevron"
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(id = R.string.help_accordion_calculus_desc),
-                    fontSize = 13.5.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.primary
+                SettingsHelpCard.WIDGETS -> HelpAccordionItem(
+                    titleRes = R.string.help_accordion_widgets_title,
+                    descRes = R.string.help_accordion_widgets_desc,
+                    examplesRes = R.string.help_accordion_widgets_examples,
+                    expanded = widgetsOpen,
+                    onToggle = onToggleWidgets,
+                    isTiefschwarz = isTiefschwarz,
+                    colorScheme = colorScheme,
+                    glassProps = glassProps,
+                    triggerHaptic = triggerHaptic,
+                    testTagKey = "widgets",
+                    labelRes = R.string.help_app_tips_label
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(id = R.string.help_math_examples_label),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                SettingsHelpCard.DESIGN -> HelpAccordionItem(
+                    titleRes = R.string.help_accordion_design_title,
+                    descRes = R.string.help_accordion_design_desc,
+                    examplesRes = R.string.help_accordion_design_examples,
+                    expanded = designOpen,
+                    onToggle = onToggleDesign,
+                    isTiefschwarz = isTiefschwarz,
+                    colorScheme = colorScheme,
+                    glassProps = glassProps,
+                    triggerHaptic = triggerHaptic,
+                    testTagKey = "design",
+                    labelRes = R.string.help_app_tips_label
                 )
-                Text(
-                    text = stringResource(id = R.string.help_accordion_calculus_examples),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-                )
-            }
-        }
-
-        // 5. Constants
-        SettingsAccordionCard(
-            title = stringResource(id = R.string.help_accordion_constants_title),
-            expanded = constantsOpen,
-            onToggle = onToggleConstants,
-            isTiefschwarz = isTiefschwarz,
-            colorScheme = colorScheme,
-            glassProps = glassProps,
-            triggerHaptic = triggerHaptic,
-            cardTestTag = "card_help_constants",
-            toggleButtonTestTag = "btn_toggle_help_constants",
-            chevronLabel = "help_constants_chevron"
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(id = R.string.help_accordion_constants_desc),
-                    fontSize = 13.5.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(id = R.string.help_math_examples_label),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = stringResource(id = R.string.help_accordion_constants_examples),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-                )
-            }
-        }
-
-        // 6. Graph
-        SettingsAccordionCard(
-            title = stringResource(id = R.string.help_accordion_graph_title),
-            expanded = graphOpen,
-            onToggle = onToggleGraph,
-            isTiefschwarz = isTiefschwarz,
-            colorScheme = colorScheme,
-            glassProps = glassProps,
-            triggerHaptic = triggerHaptic,
-            cardTestTag = "card_help_graph",
-            toggleButtonTestTag = "btn_toggle_help_graph",
-            chevronLabel = "help_graph_chevron"
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(id = R.string.help_accordion_graph_desc),
-                    fontSize = 13.5.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(id = R.string.help_math_examples_label),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = stringResource(id = R.string.help_accordion_graph_examples),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-                )
-            }
-        }
-
-        // 7. Converter
-        SettingsAccordionCard(
-            title = stringResource(id = R.string.help_accordion_converter_title),
-            expanded = converterOpen,
-            onToggle = onToggleConverter,
-            isTiefschwarz = isTiefschwarz,
-            colorScheme = colorScheme,
-            glassProps = glassProps,
-            triggerHaptic = triggerHaptic,
-            cardTestTag = "card_help_converter",
-            toggleButtonTestTag = "btn_toggle_help_converter",
-            chevronLabel = "help_converter_chevron"
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(id = R.string.help_accordion_converter_desc),
-                    fontSize = 13.5.sp,
-                    lineHeight = 18.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(id = R.string.help_math_examples_label),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = stringResource(id = R.string.help_accordion_converter_examples),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                SettingsHelpCard.TIPS -> HelpAccordionItem(
+                    titleRes = R.string.help_accordion_tips_title,
+                    descRes = R.string.help_accordion_tips_desc,
+                    examplesRes = R.string.help_accordion_tips_examples,
+                    expanded = tipsOpen,
+                    onToggle = onToggleTips,
+                    isTiefschwarz = isTiefschwarz,
+                    colorScheme = colorScheme,
+                    glassProps = glassProps,
+                    triggerHaptic = triggerHaptic,
+                    testTagKey = "tips",
+                    labelRes = R.string.help_app_tips_label
                 )
             }
         }
