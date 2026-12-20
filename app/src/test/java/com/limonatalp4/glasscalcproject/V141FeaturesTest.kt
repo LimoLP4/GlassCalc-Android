@@ -408,7 +408,15 @@ class V141FeaturesTest {
         assertEquals("7", extracted[0].result)
         assertEquals("8×5", extracted[1].expression)
         assertEquals("40", extracted[1].result)
-        assertFalse("Plaintext legacy DB must be deleted after migration", legacyFile.exists())
+        assertTrue("Plaintext legacy DB must remain until target insert commits", legacyFile.exists())
+
+        val targetDb = GlassCalcDatabase.createInMemory(context)
+        try {
+            GlassCalcDatabase.migrateLegacyEntriesOnOpen(context, targetDb.openHelper.writableDatabase, extracted)
+            assertFalse("Plaintext legacy DB must be deleted after migration", legacyFile.exists())
+        } finally {
+            targetDb.close()
+        }
     }
 
     @Test

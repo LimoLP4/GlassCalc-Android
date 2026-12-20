@@ -2,6 +2,7 @@ package com.limonatalp4.glasscalcproject
 
 import android.app.Application
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase as FrameworkSQLiteDatabase
 import android.net.Uri
 import androidx.core.content.edit
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -9,6 +10,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.limonatalp4.glasscalcproject.data.local.GlassCalcDatabase
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
@@ -229,5 +231,184 @@ class StorageSanitizerTest {
         assertEquals("EUR", rates?.base)
         assertEquals(1.08, rates?.rates?.get("USD") ?: 0.0, 1e-6)
         assertEquals(1, rates?.rates?.size)
+    }
+
+    @Test
+    fun legacyMigrationInsertsEntriesAndDeletesLegacyFilesOnlyAfterCommitSuccess() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        legacyFile.parentFile?.mkdirs()
+        GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+
+        try {
+            createLegacyPlaintextDb(
+                legacyFile = legacyFile,
+                rows = listOf(
+                    Triple("3+4", "7", 1000L),
+                    Triple("8×5", "40", 2000L)
+                )
+            )
+
+            val extracted = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(app)
+            assertEquals(2, extracted.size)
+            assertTrue("Legacy DB must not be deleted while only read into memory", legacyFile.exists())
+
+            val walFile = File("${legacyFile.absolutePath}-wal").apply { writeBytes(byteArrayOf(1, 2)) }
+            val shmFile = File("${legacyFile.absolutePath}-shm").apply { writeBytes(byteArrayOf(3, 4)) }
+            val journalFile = File("${legacyFile.absolutePath}-journal").apply { writeBytes(byteArrayOf(5, 6)) }
+
+            val db = Room.inMemoryDatabaseBuilder(app, GlassCalcDatabase::class.java)
+                .allowMainThreadQueries()
+                .addCallback(GlassCalcDatabase.createLegacyMigrationCallback(app, extracted))
+                .build()
+            try {
+                db.openHelper.writableDatabase
+                val entries = db.historyDao().getRecentSnapshot(20)
+                assertEquals(2, entries.size)
+                assertEquals("8×5", entries[0].expression)
+                assertEquals("40", entries[0].result)
+                assertEquals("3+4", entries[1].expression)
+                assertEquals("7", entries[1].result)
+
+                assertFalse("Legacy DB must be removed after onOpen transaction commits", legacyFile.exists())
+                assertFalse(walFile.exists())
+                assertFalse(shmFile.exists())
+                assertFalse(journalFile.exists())
+                assertTrue(extracted.isEmpty())
+            } finally {
+                db.close()
+            }
+        } finally {
+            GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        }
+    }
+
+    @Test
+    fun legacyMigrationPreservesLegacyFileWhenInsertFails() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        legacyFile.parentFile?.mkdirs()
+        GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+
+        try {
+            createLegacyPlaintextDb(
+                legacyFile = legacyFile,
+                rows = listOf(
+                    Triple("3+4", "7", 1000L),
+                    Triple("8×5", "40", 2000L)
+                )
+            )
+            val walFile = File("${legacyFile.absolutePath}-wal").apply { writeBytes(byteArrayOf(1, 2)) }
+            val extracted = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(app)
+            assertEquals(2, extracted.size)
+
+            val db = GlassCalcDatabase.createInMemory(app)
+            try {
+                val sqliteDb = db.openHelper.writableDatabase
+                sqliteDb.execSQL(
+                    """
+                    CREATE TRIGGER fail_second_legacy_insert
+                    BEFORE INSERT ON history_entries
+                    WHEN NEW.expression = '8×5'
+                    BEGIN
+                        SELECT RAISE(ABORT, 'Simulated insert failure');
+                    END
+                    """.trimIndent()
+                )
+
+                GlassCalcDatabase.migrateLegacyEntriesOnOpen(app, sqliteDb, extracted)
+
+                // Transaction rolled back completely, legacy files remain for retry on next start
+                assertTrue(db.historyDao().getRecentSnapshot(20).isEmpty())
+                assertTrue("Legacy DB must survive insert failure", legacyFile.exists())
+                assertTrue(walFile.exists())
+                assertEquals(2, extracted.size)
+
+                // Once the failure cause disappears on the next start, migration succeeds and cleans up
+                sqliteDb.execSQL("DROP TRIGGER fail_second_legacy_insert")
+                GlassCalcDatabase.migrateLegacyEntriesOnOpen(app, sqliteDb, extracted)
+
+                val recovered = db.historyDao().getRecentSnapshot(20)
+                assertEquals(2, recovered.size)
+                assertFalse(legacyFile.exists())
+                assertFalse(walFile.exists())
+            } finally {
+                db.close()
+            }
+        } finally {
+            GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        }
+    }
+
+    @Test
+    fun legacyMigrationIsIdempotentAcrossRepeatedRunsWithoutDuplicates() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        legacyFile.parentFile?.mkdirs()
+        GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+
+        try {
+            createLegacyPlaintextDb(
+                legacyFile = legacyFile,
+                rows = listOf(
+                    Triple("3+4", "7", 1000L),
+                    Triple("8×5", "40", 2000L)
+                )
+            )
+            val firstRead = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(app)
+            val secondRead = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(app)
+            assertEquals(2, firstRead.size)
+            assertEquals(2, secondRead.size)
+
+            val db = GlassCalcDatabase.createInMemory(app)
+            try {
+                val sqliteDb = db.openHelper.writableDatabase
+                // First migration run
+                GlassCalcDatabase.migrateLegacyEntriesOnOpen(app, sqliteDb, firstRead)
+                assertEquals(2, db.historyDao().getRecentSnapshot(20).size)
+                assertFalse(legacyFile.exists())
+
+                // Simulate crash before legacy cleanup by re-running migration with previously read entries
+                createLegacyPlaintextDb(
+                    legacyFile = legacyFile,
+                    rows = listOf(
+                        Triple("3+4", "7", 1000L),
+                        Triple("8×5", "40", 2000L)
+                    )
+                )
+                GlassCalcDatabase.migrateLegacyEntriesOnOpen(app, sqliteDb, secondRead)
+
+                val entries = db.historyDao().getRecentSnapshot(20)
+                assertEquals(2, entries.size)
+                assertEquals("8×5", entries[0].expression)
+                assertEquals("3+4", entries[1].expression)
+                assertFalse(legacyFile.exists())
+            } finally {
+                db.close()
+            }
+        } finally {
+            GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        }
+    }
+
+    private fun createLegacyPlaintextDb(
+        legacyFile: File,
+        rows: List<Triple<String, String, Long>>
+    ) {
+        FrameworkSQLiteDatabase.openOrCreateDatabase(legacyFile, null).use { legacyDb ->
+            legacyDb.execSQL(
+                "CREATE TABLE IF NOT EXISTS history_entries (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "expression TEXT NOT NULL, " +
+                    "result TEXT NOT NULL, " +
+                    "timestamp INTEGER NOT NULL)"
+            )
+            rows.forEach { (expr, res, ts) ->
+                legacyDb.execSQL(
+                    "INSERT INTO history_entries (expression, result, timestamp) VALUES (?, ?, ?)",
+                    arrayOf<Any>(expr, res, ts)
+                )
+            }
+        }
     }
 }

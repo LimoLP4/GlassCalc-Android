@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import androidx.core.content.edit
 import java.security.KeyStore
 import java.security.SecureRandom
@@ -22,6 +23,7 @@ import javax.crypto.spec.GCMParameterSpec
  */
 object DatabaseKeyManager {
 
+    private const val TAG = "DatabaseKeyManager"
     internal const val KEYSTORE_PROVIDER = "AndroidKeyStore"
     internal const val KEYSTORE_ALIAS = "glasscalc_room_db_key_v1"
     private const val PREFS_NAME = "glasscalc_db_key_vault"
@@ -54,11 +56,30 @@ object DatabaseKeyManager {
         return regeneratePassphraseVault(appContext, prefs, masterKey)
     }
 
+    /**
+     * Deletes the existing encrypted history database ([GlassCalcDatabase.ENCRYPTED_DATABASE_NAME]
+     * along with its `-wal`, `-shm`, and `-journal` files) and generates a fresh 256-bit passphrase
+     * wrapped by the Android Keystore master key.
+     *
+     * This runs whenever [getOrCreateDatabasePassphrase] cannot recover a valid non-empty
+     * passphrase, specifically when:
+     * 1. `wrapped_db_passphrase_v1` in `glasscalc_db_key_vault` is missing or blank (for example
+     *    after a partial backup/restore that restored database files without SharedPreferences, or
+     *    when vault preferences were cleared).
+     * 2. Decrypting `wrapped_db_passphrase_v1` fails (for example because the Android Keystore key
+     *    `glasscalc_room_db_key_v1` was not transferred during a device restore, was invalidated by
+     *    system security/lock-screen changes, or the Base64/AES-GCM payload was corrupted) or yields
+     *    an empty byte array.
+     */
     private fun regeneratePassphraseVault(
         appContext: Context,
         prefs: android.content.SharedPreferences,
         initialMasterKey: SecretKey
     ): ByteArray {
+        Log.w(
+            TAG,
+            "Purging encrypted history database '${GlassCalcDatabase.ENCRYPTED_DATABASE_NAME}' before regenerating passphrase vault (missing or undecryptable Keystore-wrapped passphrase)."
+        )
         GlassCalcDatabase.purgeDatabaseFiles(appContext, GlassCalcDatabase.ENCRYPTED_DATABASE_NAME)
         prefs.edit(commit = true) {
             remove(KEY_WRAPPED_PASSPHRASE)

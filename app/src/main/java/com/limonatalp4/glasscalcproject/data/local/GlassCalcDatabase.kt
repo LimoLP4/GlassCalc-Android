@@ -3,6 +3,7 @@ package com.limonatalp4.glasscalcproject.data.local
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase as FrameworkSQLiteDatabase
 import android.os.Build
+import android.util.Log
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -21,6 +22,7 @@ abstract class GlassCalcDatabase : RoomDatabase() {
     abstract fun historyDao(): HistoryDao
 
     companion object {
+        private const val TAG = "GlassCalcDatabase"
         internal const val LEGACY_UNENCRYPTED_DATABASE_NAME = "glass_calc_database"
         internal const val ENCRYPTED_DATABASE_NAME = "glass_calc_history_encrypted.db"
 
@@ -49,27 +51,52 @@ abstract class GlassCalcDatabase : RoomDatabase() {
                 ENCRYPTED_DATABASE_NAME
             )
                 .openHelperFactory(factory)
-                .addCallback(object : Callback() {
-                    override fun onOpen(db: SupportSQLiteDatabase) {
-                        super.onOpen(db)
-                        if (legacyEntries.isNotEmpty()) {
-                            db.beginTransaction()
-                            try {
-                                legacyEntries.forEach { entry ->
-                                    db.execSQL(
-                                        "INSERT INTO history_entries (expression, result, timestamp) VALUES (?, ?, ?)",
-                                        arrayOf<Any>(entry.expression, entry.result, entry.timestamp)
-                                    )
-                                }
-                                db.setTransactionSuccessful()
-                            } finally {
-                                db.endTransaction()
-                            }
-                            legacyEntries.clear()
+                .addCallback(createLegacyMigrationCallback(appContext, legacyEntries))
+                .build()
+        }
+
+        internal fun createLegacyMigrationCallback(
+            appContext: Context,
+            legacyEntries: MutableList<HistoryEntry>
+        ): Callback = object : Callback() {
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                super.onOpen(db)
+                migrateLegacyEntriesOnOpen(appContext, db, legacyEntries)
+            }
+        }
+
+        internal fun migrateLegacyEntriesOnOpen(
+            appContext: Context,
+            db: SupportSQLiteDatabase,
+            legacyEntries: MutableList<HistoryEntry>
+        ) {
+            if (legacyEntries.isEmpty()) {
+                return
+            }
+
+            try {
+                db.beginTransaction()
+                try {
+                    val isTargetEmpty = db.query("SELECT 1 FROM history_entries LIMIT 1").use { cursor ->
+                        !cursor.moveToFirst()
+                    }
+                    if (isTargetEmpty) {
+                        legacyEntries.forEach { entry ->
+                            db.execSQL(
+                                "INSERT INTO history_entries (expression, result, timestamp) VALUES (?, ?, ?)",
+                                arrayOf<Any>(entry.expression, entry.result, entry.timestamp)
+                            )
                         }
                     }
-                })
-                .build()
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+                purgeDatabaseFiles(appContext, LEGACY_UNENCRYPTED_DATABASE_NAME)
+                legacyEntries.clear()
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to migrate legacy history entries into encrypted database", e)
+            }
         }
 
         internal fun createInMemory(context: Context): GlassCalcDatabase =
@@ -82,7 +109,7 @@ abstract class GlassCalcDatabase : RoomDatabase() {
             val legacyDbFile = context.getDatabasePath(LEGACY_UNENCRYPTED_DATABASE_NAME)
             val extracted = mutableListOf<HistoryEntry>()
             if (legacyDbFile.exists()) {
-                runCatching {
+                try {
                     FrameworkSQLiteDatabase.openDatabase(
                         legacyDbFile.absolutePath,
                         null,
@@ -109,9 +136,10 @@ abstract class GlassCalcDatabase : RoomDatabase() {
                             }
                         }
                     }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to read legacy plaintext history database", e)
                 }
             }
-            purgeDatabaseFiles(context, LEGACY_UNENCRYPTED_DATABASE_NAME)
             return extracted
         }
 

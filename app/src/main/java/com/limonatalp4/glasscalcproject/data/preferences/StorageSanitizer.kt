@@ -2,6 +2,7 @@ package com.limonatalp4.glasscalcproject.data.preferences
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.core.content.edit
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -28,11 +29,17 @@ import java.io.File
  *
  * Eliminates stale, removed, renamed, type-mismatched, or corrupted entries left behind by older
  * APK releases across DataStore preferences, wallpaper SharedPreferences, disposable caches, and
- * orphaned internal asset files — while strictly preserving the SQLCipher-encrypted Room database
- * (`glass_calc_history_encrypted.db`) and its Android Keystore passphrase vault
- * (`glasscalc_db_key_vault`).
+ * orphaned internal asset files.
+ *
+ * This sanitizer itself does not read, modify, or delete the SQLCipher-encrypted Room database
+ * (`glass_calc_history_encrypted.db`) or its Android Keystore passphrase vault
+ * (`glasscalc_db_key_vault`). Note, however, that the encrypted database may still be purged
+ * independently by [com.limonatalp4.glasscalcproject.data.local.DatabaseKeyManager] if the stored
+ * passphrase cannot be decrypted from the vault/Keystore.
  */
 object StorageSanitizer {
+
+    private const val TAG = "StorageSanitizer"
 
     /**
      * Bump whenever persisted preference keys or serialized formats change incompatibly.
@@ -136,7 +143,9 @@ object StorageSanitizer {
 
     /**
      * Runs once per APK versionCode or storage schema version change (safe to invoke on every
-     * app startup). Never touches SQLCipher database files or its Keystore vault.
+     * app startup). Only filters preferences, disposable caches, and orphaned files; SQLCipher
+     * database lifecycle and key recovery are handled separately by
+     * [com.limonatalp4.glasscalcproject.data.local.DatabaseKeyManager].
      */
     suspend fun sanitizeIfNeeded(
         context: Context,
@@ -186,6 +195,11 @@ object StorageSanitizer {
             }
         } catch (e: Exception) {
             if (e is CancellationException) throw e
+            Log.e(
+                TAG,
+                "Failed to sanitize DataStore preferences on upgrade (message=${e.message})",
+                e
+            )
         }
 
         // Always keep wallpaper SharedPreferences filtered so cold launch reads stay crash-free.
@@ -517,9 +531,9 @@ object StorageSanitizer {
     }
 
     /**
-     * Clears disposable caches (`cacheDir`, `codeCacheDir`, `externalCacheDir`) and removes
-     * orphaned internal temp/background/font files. Strictly leaves `databases/` (SQLCipher),
-     * `shared_prefs/glasscalc_db_key_vault.xml`, and `datastore/` untouched.
+     * Clears disposable caches (`cacheDir`, `codeCacheDir`, `externalCacheDir`) and optionally
+     * removes orphaned internal temp/background/font files. Does not access `databases/` (SQLCipher),
+     * `shared_prefs/glasscalc_db_key_vault.xml`, or `datastore/`.
      */
     fun clearDisposableCaches(
         context: Context,
