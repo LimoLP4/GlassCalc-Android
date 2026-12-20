@@ -402,7 +402,7 @@ class V141FeaturesTest {
         }
         assertTrue(legacyFile.exists())
 
-        val readResult = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(context)
+        val readResult = GlassCalcDatabase.readLegacyPlaintextDatabase(context)
         assertTrue(readResult.readSucceeded)
         val extracted = readResult.entries
         assertEquals(2, extracted.size)

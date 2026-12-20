@@ -1,9 +1,11 @@
 package com.limonatalp4.glasscalcproject.data.local
 
 import android.content.Context
+import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase as FrameworkSQLiteDatabase
 import android.os.Build
 import android.util.Log
+import androidx.core.content.edit
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -112,6 +114,10 @@ abstract class GlassCalcDatabase : RoomDatabase() {
                 GlassCalcDatabase::class.java
             ).allowMainThreadQueries().build()
 
+        internal const val LEGACY_MIGRATION_STATE_PREFS = "legacy_history_migration_state"
+        internal const val KEY_FAILED_READ_ATTEMPTS = "failed_read_attempts"
+        internal const val MAX_LEGACY_READ_FAILURES = 3
+
         internal data class LegacyReadResult(
             val entries: MutableList<HistoryEntry>,
             val readSucceeded: Boolean,
@@ -119,8 +125,40 @@ abstract class GlassCalcDatabase : RoomDatabase() {
         )
 
         internal fun prepareLegacyEntriesForMigration(appContext: Context): MutableList<HistoryEntry> {
-            val readResult = readAndPurgeLegacyPlaintextDatabase(appContext)
-            if (readResult.legacyFileExisted && readResult.readSucceeded && readResult.entries.isEmpty()) {
+            val statePrefs = appContext.getSharedPreferences(
+                LEGACY_MIGRATION_STATE_PREFS,
+                Context.MODE_PRIVATE
+            )
+            val readResult = readLegacyPlaintextDatabase(appContext)
+            if (!readResult.readSucceeded) {
+                val previousAttempts = runCatching {
+                    statePrefs.getInt(KEY_FAILED_READ_ATTEMPTS, 0)
+                }.getOrDefault(0)
+                val attempts = previousAttempts + 1
+                if (attempts >= MAX_LEGACY_READ_FAILURES) {
+                    Log.w(
+                        TAG,
+                        "Purging unreadable legacy plaintext database '$LEGACY_UNENCRYPTED_DATABASE_NAME' after $attempts consecutive failed read attempts."
+                    )
+                    purgeDatabaseFiles(appContext, LEGACY_UNENCRYPTED_DATABASE_NAME)
+                    statePrefs.edit(commit = true) {
+                        remove(KEY_FAILED_READ_ATTEMPTS)
+                    }
+                } else {
+                    statePrefs.edit(commit = true) {
+                        putInt(KEY_FAILED_READ_ATTEMPTS, attempts)
+                    }
+                }
+                return mutableListOf()
+            }
+
+            if (statePrefs.contains(KEY_FAILED_READ_ATTEMPTS)) {
+                statePrefs.edit(commit = true) {
+                    remove(KEY_FAILED_READ_ATTEMPTS)
+                }
+            }
+
+            if (!readResult.legacyFileExisted || readResult.entries.isEmpty()) {
                 purgeDatabaseFiles(appContext, LEGACY_UNENCRYPTED_DATABASE_NAME)
             }
             return readResult.entries
@@ -130,15 +168,20 @@ abstract class GlassCalcDatabase : RoomDatabase() {
          * Reads legacy plaintext calculation history entries from [LEGACY_UNENCRYPTED_DATABASE_NAME]
          * without deleting any database files.
          *
-         * Deletion is intentionally deferred so callers can distinguish between:
+         * Opens the database with an empty [DatabaseErrorHandler] so the Android framework does
+         * not delete corrupt files behind the scenes before [prepareLegacyEntriesForMigration] can
+         * apply the retry counter policy. Deletion is intentionally deferred so callers can
+         * distinguish between:
+         * - a missing legacy main file (orphaned `-wal`, `-shm`, and `-journal` sidecars are still
+         *   purged by [prepareLegacyEntriesForMigration]),
          * - a cleanly read legacy database with zero valid entries (purged immediately by
          *   [prepareLegacyEntriesForMigration]),
          * - non-empty legacy entries (migrated in [migrateLegacyEntriesOnOpen] and purged only
          *   after the transaction commits), and
-         * - read failures (`readSucceeded == false`), where files remain preserved for a retry on
-         *   the next launch.
+         * - read failures (`readSucceeded == false`), where files remain preserved up to
+         *   [MAX_LEGACY_READ_FAILURES] consecutive failed launches before purging.
          */
-        internal fun readAndPurgeLegacyPlaintextDatabase(context: Context): LegacyReadResult {
+        internal fun readLegacyPlaintextDatabase(context: Context): LegacyReadResult {
             val legacyDbFile = context.getDatabasePath(LEGACY_UNENCRYPTED_DATABASE_NAME)
             val extracted = mutableListOf<HistoryEntry>()
             if (!legacyDbFile.exists()) {
@@ -153,7 +196,8 @@ abstract class GlassCalcDatabase : RoomDatabase() {
                 FrameworkSQLiteDatabase.openDatabase(
                     legacyDbFile.absolutePath,
                     null,
-                    FrameworkSQLiteDatabase.OPEN_READONLY
+                    FrameworkSQLiteDatabase.OPEN_READONLY,
+                    DatabaseErrorHandler { }
                 ).use { legacyDb ->
                     legacyDb.rawQuery(
                         "SELECT expression, result, timestamp FROM history_entries ORDER BY timestamp ASC, id ASC LIMIT ${HistoryDao.MAX_HISTORY_ENTRIES}",

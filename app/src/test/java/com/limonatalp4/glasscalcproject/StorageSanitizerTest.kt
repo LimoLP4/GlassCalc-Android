@@ -250,7 +250,7 @@ class StorageSanitizerTest {
                 )
             )
 
-            val readResult = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(app)
+            val readResult = GlassCalcDatabase.readLegacyPlaintextDatabase(app)
             assertTrue(readResult.readSucceeded)
             assertTrue(readResult.legacyFileExisted)
             val extracted = readResult.entries
@@ -303,7 +303,7 @@ class StorageSanitizerTest {
                 )
             )
             val walFile = File("${legacyFile.absolutePath}-wal").apply { writeBytes(byteArrayOf(1, 2)) }
-            val readResult = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(app)
+            val readResult = GlassCalcDatabase.readLegacyPlaintextDatabase(app)
             assertTrue(readResult.readSucceeded)
             val extracted = readResult.entries
             assertEquals(2, extracted.size)
@@ -361,8 +361,8 @@ class StorageSanitizerTest {
                     Triple("8×5", "40", 2000L)
                 )
             )
-            val firstRead = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(app).entries
-            val secondRead = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(app).entries
+            val firstRead = GlassCalcDatabase.readLegacyPlaintextDatabase(app).entries
+            val secondRead = GlassCalcDatabase.readLegacyPlaintextDatabase(app).entries
             assertEquals(2, firstRead.size)
             assertEquals(2, secondRead.size)
 
@@ -412,7 +412,7 @@ class StorageSanitizerTest {
                     Triple("8×5", "40", 2000L)
                 )
             )
-            val extracted = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(app).entries
+            val extracted = GlassCalcDatabase.readLegacyPlaintextDatabase(app).entries
             assertEquals(2, extracted.size)
 
             val db = GlassCalcDatabase.createInMemory(app)
@@ -462,7 +462,7 @@ class StorageSanitizerTest {
                     Triple("8×5", "40", 2000L)
                 )
             )
-            val extracted = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(app).entries
+            val extracted = GlassCalcDatabase.readLegacyPlaintextDatabase(app).entries
             assertEquals(2, extracted.size)
 
             val db = GlassCalcDatabase.createInMemory(app)
@@ -499,6 +499,7 @@ class StorageSanitizerTest {
         val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
         legacyFile.parentFile?.mkdirs()
         GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        clearLegacyMigrationState(app)
 
         try {
             createLegacyPlaintextDb(
@@ -507,12 +508,12 @@ class StorageSanitizerTest {
             )
             assertTrue(legacyFile.exists())
 
-            // readAndPurgeLegacyPlaintextDatabase alone does NOT delete the file
-            val readResult = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(app)
+            // readLegacyPlaintextDatabase alone does NOT delete the file
+            val readResult = GlassCalcDatabase.readLegacyPlaintextDatabase(app)
             assertTrue(readResult.legacyFileExisted)
             assertTrue(readResult.readSucceeded)
             assertTrue(readResult.entries.isEmpty())
-            assertTrue("readAndPurgeLegacyPlaintextDatabase must not delete the file itself", legacyFile.exists())
+            assertTrue("readLegacyPlaintextDatabase must not delete the file itself", legacyFile.exists())
 
             // buildDatabase's actual path (prepareLegacyEntriesForMigration + migrateLegacyEntriesOnOpen) purges it
             val preparedEntries = GlassCalcDatabase.prepareLegacyEntriesForMigration(app)
@@ -532,6 +533,7 @@ class StorageSanitizerTest {
             }
         } finally {
             GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+            clearLegacyMigrationState(app)
         }
     }
 
@@ -541,20 +543,23 @@ class StorageSanitizerTest {
         val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
         legacyFile.parentFile?.mkdirs()
         GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        clearLegacyMigrationState(app)
 
         try {
             legacyFile.writeBytes("not-a-valid-sqlite-database-file-random-bytes".toByteArray(Charsets.UTF_8))
             assertTrue(legacyFile.exists())
 
-            val readResult = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(app)
+            val readResult = GlassCalcDatabase.readLegacyPlaintextDatabase(app)
             assertTrue(readResult.legacyFileExisted)
             assertFalse("Corrupt legacy DB must report readSucceeded=false", readResult.readSucceeded)
             assertTrue(readResult.entries.isEmpty())
-            assertTrue(legacyFile.exists())
+            assertTrue("readLegacyPlaintextDatabase must not let framework delete corrupt file", legacyFile.exists())
 
+            // Single failed start preserves the legacy file and records failure attempt 1
             val preparedEntries = GlassCalcDatabase.prepareLegacyEntriesForMigration(app)
             assertTrue(preparedEntries.isEmpty())
-            assertTrue("Corrupt legacy DB must NOT be deleted when read fails", legacyFile.exists())
+            assertTrue("Corrupt legacy DB must remain preserved after 1 failed start", legacyFile.exists())
+            assertEquals(1, getLegacyFailedReadAttempts(app))
 
             val db = GlassCalcDatabase.createInMemory(app)
             try {
@@ -566,6 +571,92 @@ class StorageSanitizerTest {
             }
         } finally {
             GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+            clearLegacyMigrationState(app)
+        }
+    }
+
+    @Test
+    fun legacyMigrationPurgesCorruptLegacyDatabaseAfterThreeConsecutiveFailedReads() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        legacyFile.parentFile?.mkdirs()
+        GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        clearLegacyMigrationState(app)
+
+        try {
+            legacyFile.writeBytes("corrupt-legacy-sqlite-bytes".toByteArray(Charsets.UTF_8))
+            val walFile = File("${legacyFile.absolutePath}-wal").apply { writeBytes(byteArrayOf(1, 2)) }
+            val shmFile = File("${legacyFile.absolutePath}-shm").apply { writeBytes(byteArrayOf(3, 4)) }
+            val journalFile = File("${legacyFile.absolutePath}-journal").apply { writeBytes(byteArrayOf(5, 6)) }
+
+            // Attempt 1 -> file remains, counter = 1
+            assertTrue(GlassCalcDatabase.prepareLegacyEntriesForMigration(app).isEmpty())
+            assertEquals(1, getLegacyFailedReadAttempts(app))
+            assertTrue(legacyFile.exists())
+            assertTrue(walFile.exists())
+
+            // Attempt 2 -> file remains, counter = 2
+            assertTrue(GlassCalcDatabase.prepareLegacyEntriesForMigration(app).isEmpty())
+            assertEquals(2, getLegacyFailedReadAttempts(app))
+            assertTrue(legacyFile.exists())
+            assertTrue(walFile.exists())
+
+            // Attempt 3 -> legacy file and all sidecars are purged, counter is reset
+            assertTrue(GlassCalcDatabase.prepareLegacyEntriesForMigration(app).isEmpty())
+            assertFalse("Legacy DB must be purged on 3rd consecutive failed read", legacyFile.exists())
+            assertFalse(walFile.exists())
+            assertFalse(shmFile.exists())
+            assertFalse(journalFile.exists())
+            assertFalse(hasLegacyFailedReadAttempts(app))
+        } finally {
+            GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+            clearLegacyMigrationState(app)
+        }
+    }
+
+    @Test
+    fun legacyMigrationResetsFailureCounterAfterSuccessfulRead() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        legacyFile.parentFile?.mkdirs()
+        GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        clearLegacyMigrationState(app)
+
+        try {
+            // Two consecutive failures
+            legacyFile.writeBytes("corrupt-legacy-sqlite-bytes".toByteArray(Charsets.UTF_8))
+            assertTrue(GlassCalcDatabase.prepareLegacyEntriesForMigration(app).isEmpty())
+            assertTrue(GlassCalcDatabase.prepareLegacyEntriesForMigration(app).isEmpty())
+            assertEquals(2, getLegacyFailedReadAttempts(app))
+            assertTrue(legacyFile.exists())
+
+            // Next start succeeds -> counter must be cleared
+            GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+            createLegacyPlaintextDb(
+                legacyFile = legacyFile,
+                rows = listOf(Triple("5+5", "10", 1500L))
+            )
+            val entries = GlassCalcDatabase.prepareLegacyEntriesForMigration(app)
+            assertEquals(1, entries.size)
+            assertFalse("Successful read must remove failed_read_attempts counter", hasLegacyFailedReadAttempts(app))
+
+            val db = GlassCalcDatabase.createInMemory(app)
+            try {
+                GlassCalcDatabase.migrateLegacyEntriesOnOpen(app, db.openHelper.writableDatabase, entries)
+                assertFalse(legacyFile.exists())
+                assertEquals(1, db.historyDao().getRecentSnapshot(20).size)
+            } finally {
+                db.close()
+            }
+
+            // A subsequent single failure starts back at attempt 1 and must NOT delete the file
+            legacyFile.writeBytes("newly-corrupt-bytes".toByteArray(Charsets.UTF_8))
+            assertTrue(GlassCalcDatabase.prepareLegacyEntriesForMigration(app).isEmpty())
+            assertEquals(1, getLegacyFailedReadAttempts(app))
+            assertTrue("File must not be deleted on first failure after counter reset", legacyFile.exists())
+        } finally {
+            GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+            clearLegacyMigrationState(app)
         }
     }
 
@@ -575,34 +666,53 @@ class StorageSanitizerTest {
         val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
         legacyFile.parentFile?.mkdirs()
         GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        clearLegacyMigrationState(app)
 
         try {
             assertFalse(legacyFile.exists())
-            // Marker sidecar without main DB proves purgeDatabaseFiles is not invoked when main DB is absent
-            val unrelatedSidecar = File("${legacyFile.absolutePath}-wal").apply { writeBytes(byteArrayOf(7, 8)) }
+            // Orphaned sidecar files without main DB may still hold plaintext history and must be purged
+            val orphanWal = File("${legacyFile.absolutePath}-wal").apply { writeBytes(byteArrayOf(7, 8)) }
+            val orphanShm = File("${legacyFile.absolutePath}-shm").apply { writeBytes(byteArrayOf(9, 10)) }
+            val orphanJournal = File("${legacyFile.absolutePath}-journal").apply { writeBytes(byteArrayOf(11, 12)) }
 
-            val readResult = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(app)
+            val readResult = GlassCalcDatabase.readLegacyPlaintextDatabase(app)
             assertFalse(readResult.legacyFileExisted)
             assertTrue(readResult.readSucceeded)
             assertTrue(readResult.entries.isEmpty())
 
             val preparedEntries = GlassCalcDatabase.prepareLegacyEntriesForMigration(app)
             assertTrue(preparedEntries.isEmpty())
-            assertTrue("No purge must happen when legacy DB does not exist", unrelatedSidecar.exists())
+            assertFalse("Orphaned -wal must be purged when main legacy DB is missing", orphanWal.exists())
+            assertFalse("Orphaned -shm must be purged when main legacy DB is missing", orphanShm.exists())
+            assertFalse("Orphaned -journal must be purged when main legacy DB is missing", orphanJournal.exists())
+            assertFalse(hasLegacyFailedReadAttempts(app))
 
             val db = GlassCalcDatabase.createInMemory(app)
             try {
                 GlassCalcDatabase.migrateLegacyEntriesOnOpen(app, db.openHelper.writableDatabase, preparedEntries)
                 assertFalse(legacyFile.exists())
-                assertTrue(unrelatedSidecar.exists())
                 assertTrue(db.historyDao().getRecentSnapshot(20).isEmpty())
             } finally {
                 db.close()
             }
         } finally {
             GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+            clearLegacyMigrationState(app)
         }
     }
+
+    private fun clearLegacyMigrationState(context: Context) {
+        context.getSharedPreferences(GlassCalcDatabase.LEGACY_MIGRATION_STATE_PREFS, Context.MODE_PRIVATE)
+            .edit(commit = true) { clear() }
+    }
+
+    private fun getLegacyFailedReadAttempts(context: Context): Int =
+        context.getSharedPreferences(GlassCalcDatabase.LEGACY_MIGRATION_STATE_PREFS, Context.MODE_PRIVATE)
+            .getInt(GlassCalcDatabase.KEY_FAILED_READ_ATTEMPTS, 0)
+
+    private fun hasLegacyFailedReadAttempts(context: Context): Boolean =
+        context.getSharedPreferences(GlassCalcDatabase.LEGACY_MIGRATION_STATE_PREFS, Context.MODE_PRIVATE)
+            .contains(GlassCalcDatabase.KEY_FAILED_READ_ATTEMPTS)
 
     private fun createLegacyPlaintextDb(
         legacyFile: File,
