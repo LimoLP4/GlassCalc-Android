@@ -798,7 +798,7 @@
     <string name="dev_perf_effective_label">当前生效：%s</string>
     <string name="dev_perf_override_switch">手动覆盖性能配置文件</string>
     <string name="dev_perf_manual_slider_label">目标配置：%s</string>
-    <string name="dev_perf_warning_api_forced_low">检测到或模拟 API &lt; 31（低于 Android 12）：已强制启用无模糊与无待机动画的低端回退模式。</string>
+    <string name="dev_perf_warning_api_forced_low">检测到或模拟 API &lt; 30（低于 Android 11）：已强制启用无模糊与无待机动画的低端回退模式。</string>
     <string name="dev_perf_warning_above_hardware">提示：所选配置高于检测到的硬件等级，可能会导致掉帧。</string>
     <string name="settings_keywords_dev_performance">性能 配置 低端 中端 高端 内存 ram cpu fps 模糊 硬件</string>
 
@@ -845,7 +845,7 @@
     <string name="border_glow_speed_label">动画速度</string>
     <string name="border_glow_speed_value">%.1f×</string>
     <string name="border_glow_paused_hint">省电模式下动画已暂停（当前为静态光晕）。</string>
-    <string name="border_glow_disabled_api_hint">边框光晕需要 Android 12+（API 31）。当前：API %d。</string>
+    <string name="border_glow_disabled_api_hint">边框光晕需要 Android 11+（API 30）。当前：API %d。</string>
     <string name="border_glow_disabled_low_perf_hint">已在低性能配置下禁用以节省电量和 GPU。</string>
     <string name="border_glow_mid_range_hint">中性能配置：已优化光晕强度以保证流畅显示。</string>
     <string name="dev_feature_border_glow">边框光晕</string>

@@ -334,7 +334,7 @@
     <string name="border_glow_speed_label">Animationsgeschwindigkeit</string>
     <string name="border_glow_speed_value">%.1f×</string>
     <string name="border_glow_paused_hint">Animation pausiert im Energiesparmodus (statischer Glow aktiv).</string>
-    <string name="border_glow_disabled_api_hint">Rahmen-Glow erfordert Android 12+ (API 31). Aktuell: API %d.</string>
+    <string name="border_glow_disabled_api_hint">Rahmen-Glow erfordert Android 11+ (API 30). Aktuell: API %d.</string>
     <string name="border_glow_disabled_low_perf_hint">Im Leistungsprofil „Niedrig“ deaktiviert, um Akku und GPU zu schonen.</string>
     <string name="border_glow_mid_range_hint">Leistungsprofil „Mittel“: optimierte Leuchtstärke für flüssige Darstellung.</string>
     <string name="dev_feature_border_glow">Rahmen-Glow</string>
@@ -835,7 +835,7 @@
     <string name="dev_perf_effective_label">Aktives Profil: %s</string>
     <string name="dev_perf_override_switch">Profil manuell überschreiben</string>
     <string name="dev_perf_manual_slider_label">Ziel-Profil: %s</string>
-    <string name="dev_perf_warning_api_forced_low">API &lt; 31 (unter Android 12) erkannt oder simuliert: Low-End-Fallback ohne Blur und Idle-Animationen ist erzwungen.</string>
+    <string name="dev_perf_warning_api_forced_low">API &lt; 30 (unter Android 11) erkannt oder simuliert: Low-End-Fallback ohne Blur und Idle-Animationen ist erzwungen.</string>
     <string name="dev_perf_warning_above_hardware">Hinweis: Das gewählte Profil liegt über der erkannten Hardware-Klasse und kann zu Rucklern führen.</string>
     <string name="settings_keywords_dev_performance">performance profil low end mid range high ram cpu fps blur drosselung hardware</string>
 

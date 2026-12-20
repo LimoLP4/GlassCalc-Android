@@ -44,13 +44,17 @@ data class PerformanceProfileState(
  * Analyzes device hardware characteristics (RAM, CPU core count, OS API level) and resolves the
  * active [PerformanceProfileState], strictly coupled to the real or simulated API level.
  *
- * Whenever [effectiveApiLevel] < 31 (Android 12), the profile is forcibly clamped to
- * [PerformanceTier.LOW_END] (disabling hardware RenderEffect blur, idle animations, parallax,
- * colored shadows, specular highlights, accent glow ripples, button bounce, and odometer rolling)
- * regardless of any manual Developer Options override.
+ * Devices on Android 11 (API 30) and above retain their hardware/manual [PerformanceTier] so
+ * high-end Android 11 devices benefit from full animations, parallax, colored shadows, specular
+ * highlights, glow ripples, button bounce, odometer rolling, and border glow — while hardware
+ * RenderEffect / AGSL RuntimeShader blur remains strictly gated to API 33..35.
+ *
+ * Whenever [effectiveApiLevel] < 30 (Android 10 and older), the profile is forcibly clamped to
+ * [PerformanceTier.LOW_END] regardless of any manual Developer Options override.
  */
 object PerformanceManager {
 
+    const val MIN_HIGH_PERFORMANCE_API_LEVEL = 30
     const val MIN_BLUR_API_LEVEL = 31
     const val MIN_RUNTIME_SHADER_BLUR_API_LEVEL = 33
     const val MAX_SAFE_BLUR_API_LEVEL = 35
@@ -90,7 +94,7 @@ object PerformanceManager {
         if (specs.totalRamMb in 1L..3584L || specs.cpuCores <= 4) {
             return PerformanceTier.LOW_END
         }
-        if (specs.sdkInt >= Build.VERSION_CODES.S &&
+        if (specs.sdkInt >= Build.VERSION_CODES.R &&
             specs.totalRamMb >= 7168L &&
             specs.cpuCores >= 8
         ) {
@@ -105,7 +109,7 @@ object PerformanceManager {
         manualTier: PerformanceTier,
         effectiveApiLevel: Int
     ): PerformanceProfileState {
-        val isForcedLowEndByApi = effectiveApiLevel < MIN_BLUR_API_LEVEL
+        val isForcedLowEndByApi = effectiveApiLevel < MIN_HIGH_PERFORMANCE_API_LEVEL
         val requestedTier = if (isManualOverride) manualTier else hardwareTier
         val effectiveTier = if (isForcedLowEndByApi) {
             PerformanceTier.LOW_END

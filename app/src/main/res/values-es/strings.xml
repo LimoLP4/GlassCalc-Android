@@ -798,7 +798,7 @@
     <string name="dev_perf_effective_label">Perfil activo: %s</string>
     <string name="dev_perf_override_switch">Anular perfil manualmente</string>
     <string name="dev_perf_manual_slider_label">Perfil objetivo: %s</string>
-    <string name="dev_perf_warning_api_forced_low">API &lt; 31 (inferior a Android 12) detectada o simulada: se fuerza el modo Low-End sin desenfoque ni animaciones.</string>
+    <string name="dev_perf_warning_api_forced_low">API &lt; 30 (inferior a Android 11) detectada o simulada: se fuerza el modo Low-End sin desenfoque ni animaciones.</string>
     <string name="dev_perf_warning_above_hardware">Aviso: El perfil elegido supera al hardware detectado y puede causar tirones.</string>
     <string name="settings_keywords_dev_performance">rendimiento perfil hardware ram cpu fps blur desenfoque</string>
 
@@ -845,7 +845,7 @@
     <string name="border_glow_speed_label">Velocidad de animación</string>
     <string name="border_glow_speed_value">%.1f×</string>
     <string name="border_glow_paused_hint">Animación pausada en modo de ahorro de energía (brillo estático activo).</string>
-    <string name="border_glow_disabled_api_hint">El brillo de bordes requiere Android 12+ (API 31). Actual: API %d.</string>
+    <string name="border_glow_disabled_api_hint">El brillo de bordes requiere Android 11+ (API 30). Actual: API %d.</string>
     <string name="border_glow_disabled_low_perf_hint">Desactivado en el perfil de rendimiento Bajo para ahorrar batería y GPU.</string>
     <string name="border_glow_mid_range_hint">Perfil de rendimiento Medio: intensidad optimizada para una visualización fluida.</string>
     <string name="dev_feature_border_glow">Brillo de bordes</string>

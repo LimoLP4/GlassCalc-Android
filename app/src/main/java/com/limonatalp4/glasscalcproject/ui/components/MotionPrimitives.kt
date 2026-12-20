@@ -74,14 +74,14 @@ import kotlin.math.max
  *
  * - HIGH_END: full fluid springs, subtle liquid compression, specular sheen, scale+slide+size morph.
  * - MID_RANGE: crisp non-bouncy springs/tweens, reduced slide travel, no extra scale layers or sheen.
- * - LOW_END / API < 31: instant snaps or minimal fades with zero per-frame relayout or physics frames.
+ * - LOW_END / API < 30: instant snaps or minimal fades with zero per-frame relayout or physics frames.
  */
 object LiquidGlassMotion {
     val FluidEaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     val FluidExitEase = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 
     fun effectiveTier(perfProfile: PerformanceProfileState): PerformanceTier =
-        if (perfProfile.isForcedLowEndByApi || perfProfile.effectiveApiLevel < PerformanceManager.MIN_BLUR_API_LEVEL) {
+        if (perfProfile.isForcedLowEndByApi || perfProfile.effectiveApiLevel < PerformanceManager.MIN_HIGH_PERFORMANCE_API_LEVEL) {
             PerformanceTier.LOW_END
         } else {
             perfProfile.effectiveTier
@@ -257,7 +257,7 @@ object LiquidGlassMotion {
 
 /**
  * Returns a [PerformanceProfileState] strictly synchronized with the active
- * simulated/effective API level from [LocalGlassProperties], clamping API < 31 to LOW_END.
+ * simulated/effective API level from [LocalGlassProperties], clamping API < 30 to LOW_END.
  */
 @Composable
 fun rememberEffectivePerformanceProfile(): PerformanceProfileState {
@@ -265,7 +265,7 @@ fun rememberEffectivePerformanceProfile(): PerformanceProfileState {
     val effectiveApi = LocalGlassProperties.current.effectiveApiLevel
     return remember(perfProfile, effectiveApi) {
         if (perfProfile.effectiveApiLevel == effectiveApi &&
-            (effectiveApi >= PerformanceManager.MIN_BLUR_API_LEVEL || perfProfile.isForcedLowEndByApi)
+            (effectiveApi >= PerformanceManager.MIN_HIGH_PERFORMANCE_API_LEVEL || perfProfile.isForcedLowEndByApi)
         ) {
             perfProfile
         } else {
@@ -281,7 +281,7 @@ fun rememberEffectivePerformanceProfile(): PerformanceProfileState {
 
 /**
  * GPU-effizienter Press- und Spring-Bounce-Effekt (0.95f -> 1.0f über spring) über graphicsLayer,
- * ohne Layout-Passes auszulösen. Auf LOW_END / API < 31 deaktiviert.
+ * ohne Layout-Passes auszulösen. Auf LOW_END / API < 30 deaktiviert.
  */
 @Composable
 fun Modifier.pressScale(
@@ -315,7 +315,7 @@ fun Modifier.pressScale(
 
 /**
  * Weicher, farbiger Elevation-Schatten, der sich dynamisch an die aktive Akzentfarbe anpasst.
- * Auf LOW_END / API < 31 für maximale Performance vollständig deaktiviert.
+ * Auf LOW_END / API < 30 für maximale Performance vollständig deaktiviert.
  */
 @Composable
 fun Modifier.glassAccentShadow(
@@ -495,7 +495,7 @@ private data class AccentGlowRippleIndication(
 
 /**
  * Liefert auf MID_RANGE/HIGH_END einen kurzen akzentfarbenen Gradient-Glow-Ripple und
- * reduziert ihn auf LOW_END / API < 31 auf einen minimalen Standard-Ripple.
+ * reduziert ihn auf LOW_END / API < 30 auf einen minimalen Standard-Ripple.
  */
 @Composable
 fun rememberGlassRippleIndication(

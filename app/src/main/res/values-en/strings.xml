@@ -334,7 +334,7 @@
     <string name="border_glow_speed_label">Animation speed</string>
     <string name="border_glow_speed_value">%.1f×</string>
     <string name="border_glow_paused_hint">Animation paused in power-save mode (static glow active).</string>
-    <string name="border_glow_disabled_api_hint">Border Glow requires Android 12+ (API 31). Current: API %d.</string>
+    <string name="border_glow_disabled_api_hint">Border Glow requires Android 11+ (API 30). Current: API %d.</string>
     <string name="border_glow_disabled_low_perf_hint">Disabled in Low performance profile to save battery and GPU.</string>
     <string name="border_glow_mid_range_hint">Medium performance profile: tuned intensity for smooth rendering.</string>
     <string name="dev_feature_border_glow">Border Glow</string>
@@ -835,7 +835,7 @@
     <string name="dev_perf_effective_label">Active profile: %s</string>
     <string name="dev_perf_override_switch">Override profile manually</string>
     <string name="dev_perf_manual_slider_label">Target profile: %s</string>
-    <string name="dev_perf_warning_api_forced_low">API &lt; 31 (below Android 12) detected or simulated: Low-End fallback without blur or idle animations is enforced.</string>
+    <string name="dev_perf_warning_api_forced_low">API &lt; 30 (below Android 11) detected or simulated: Low-End fallback without blur or idle animations is enforced.</string>
     <string name="dev_perf_warning_above_hardware">Note: The selected profile exceeds detected hardware capabilities and may cause frame drops.</string>
     <string name="settings_keywords_dev_performance">performance profile low end mid range high ram cpu fps blur throttling hardware</string>
 

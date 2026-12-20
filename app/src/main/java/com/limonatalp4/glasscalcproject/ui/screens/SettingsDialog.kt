@@ -3222,7 +3222,7 @@ private fun DeveloperOptionsSection(
                                         fontSize = 13.sp,
                                         fontFamily = FontFamily.Monospace,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (effectiveApi < 31) colorScheme.error else colorScheme.primary
+                                        color = if (effectiveApi < PerformanceManager.MIN_HIGH_PERFORMANCE_API_LEVEL) colorScheme.error else colorScheme.primary
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Row(

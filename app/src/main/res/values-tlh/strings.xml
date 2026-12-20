@@ -756,7 +756,7 @@
     <string name="dev_perf_effective_label">Qap: %s</string>
     <string name="dev_perf_override_switch">choH</string>
     <string name="dev_perf_manual_slider_label">wIv: %s</string>
-    <string name="dev_perf_warning_api_forced_low">API &lt; 31: Low-End neH QaplaH.</string>
+    <string name="dev_perf_warning_api_forced_low">API &lt; 30: Low-End neH QaplaH.</string>
     <string name="dev_perf_warning_above_hardware">ghuH: janwI\' HoS nIv.</string>
     <string name="settings_keywords_dev_performance">performance profile low mid high ram cpu fps blur</string>
 
@@ -803,7 +803,7 @@
     <string name="border_glow_speed_label">Do</string>
     <string name="border_glow_speed_value">%.1f×</string>
     <string name="border_glow_paused_hint">HoS polmeH vIHHa\'moH (tam wov Qap).</string>
-    <string name="border_glow_disabled_api_hint">HeH wovmoHmeH Android 12+ (API 31) poQ. DaH: API %d.</string>
+    <string name="border_glow_disabled_api_hint">HeH wovmoHmeH Android 11+ (API 30) poQ. DaH: API %d.</string>
     <string name="border_glow_disabled_low_perf_hint">HoS SeH Low-End Daq Qotlh, GPU polmeH.</string>
     <string name="border_glow_mid_range_hint">HoS SeH Mid-Range: wov HoS lISpu\'.</string>
     <string name="dev_feature_border_glow">HeH wovmoH</string>

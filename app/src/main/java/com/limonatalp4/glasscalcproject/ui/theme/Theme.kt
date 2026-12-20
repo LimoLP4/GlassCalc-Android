@@ -630,7 +630,7 @@ fun GlassCalcTheme(
         when {
             performanceProfile != null &&
                 performanceProfile.effectiveApiLevel == effectiveApi &&
-                (effectiveApi >= PerformanceManager.MIN_BLUR_API_LEVEL || performanceProfile.isForcedLowEndByApi) ->
+                (effectiveApi >= PerformanceManager.MIN_HIGH_PERFORMANCE_API_LEVEL || performanceProfile.isForcedLowEndByApi) ->
                 performanceProfile
             performanceProfile != null ->
                 PerformanceManager.resolveProfile(
@@ -641,7 +641,7 @@ fun GlassCalcTheme(
                 )
             else -> {
                 val fallbackTier = when {
-                    effectiveApi < PerformanceManager.MIN_BLUR_API_LEVEL -> PerformanceTier.LOW_END
+                    effectiveApi < PerformanceManager.MIN_HIGH_PERFORMANCE_API_LEVEL -> PerformanceTier.LOW_END
                     allowBlurOverride == false -> PerformanceTier.LOW_END
                     else -> PerformanceTier.MID_RANGE
                 }

@@ -757,7 +757,7 @@
     <string name="dev_perf_effective_label">Активный профиль: %s</string>
     <string name="dev_perf_override_switch">Задать профиль вручную</string>
     <string name="dev_perf_manual_slider_label">Целевой профиль: %s</string>
-    <string name="dev_perf_warning_api_forced_low">Обнаружен или симулирован API &lt; 31 (ниже Android 12): принудительно включён режим Low-End без размытия и фоновых анимаций.</string>
+    <string name="dev_perf_warning_api_forced_low">Обнаружен или симулирован API &lt; 30 (ниже Android 11): принудительно включён режим Low-End без размытия и фоновых анимаций.</string>
     <string name="dev_perf_warning_above_hardware">Внимание: выбранный профиль выше возможностей устройства и может вызывать лаги.</string>
     <string name="settings_keywords_dev_performance">производительность профиль озу ram cpu fps размытие</string>
 
@@ -804,7 +804,7 @@
     <string name="border_glow_speed_label">Скорость анимации</string>
     <string name="border_glow_speed_value">%.1f×</string>
     <string name="border_glow_paused_hint">Анимация приостановлена в режиме энергосбережения (активно статичное свечение).</string>
-    <string name="border_glow_disabled_api_hint">Свечение границ требует Android 12+ (API 31). Текущий: API %d.</string>
+    <string name="border_glow_disabled_api_hint">Свечение границ требует Android 11+ (API 30). Текущий: API %d.</string>
     <string name="border_glow_disabled_low_perf_hint">Отключено в низком профиле производительности для экономии батареи и GPU.</string>
     <string name="border_glow_mid_range_hint">Средний профиль производительности: яркость оптимизирована для плавности.</string>
     <string name="dev_feature_border_glow">Свечение границ</string>

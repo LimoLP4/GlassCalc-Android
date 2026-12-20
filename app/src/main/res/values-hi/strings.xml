@@ -756,7 +756,7 @@
     <string name="dev_perf_effective_label">सक्रिय प्रोफ़ाइल: %s</string>
     <string name="dev_perf_override_switch">प्रोफ़ाइल मैन्युअल रूप से बदलें</string>
     <string name="dev_perf_manual_slider_label">लक्ष्य प्रोफ़ाइल: %s</string>
-    <string name="dev_perf_warning_api_forced_low">API &lt; 31 (Android 12 से कम) मिला या सिमुलेटेड है: बिना ब्लर और आइडल एनीमेशन वाला Low-End मोड लागू है।</string>
+    <string name="dev_perf_warning_api_forced_low">API &lt; 30 (Android 11 से कम) मिला या सिमुलेटेड है: बिना ब्लर और आइडल एनीमेशन वाला Low-End मोड लागू है।</string>
     <string name="dev_perf_warning_above_hardware">चेतावनी: चुना गया प्रोफ़ाइल हार्डवेयर क्षमता से अधिक है और फ्रेम ड्रॉप हो सकते हैं।</string>
     <string name="settings_keywords_dev_performance">performance profile low mid high ram cpu fps blur hardware</string>
 
@@ -803,7 +803,7 @@
     <string name="border_glow_speed_label">एनीमेशन गति</string>
     <string name="border_glow_speed_value">%.1f×</string>
     <string name="border_glow_paused_hint">पावर-सेव मोड में एनीमेशन रुका हुआ है (स्थिर चमक सक्रिय)।</string>
-    <string name="border_glow_disabled_api_hint">बॉर्डर ग्लो के लिए Android 12+ (API 31) आवश्यक है। वर्तमान: API %d।</string>
+    <string name="border_glow_disabled_api_hint">बॉर्डर ग्लो के लिए Android 11+ (API 30) आवश्यक है। वर्तमान: API %d।</string>
     <string name="border_glow_disabled_low_perf_hint">बैटरी और GPU बचाने के लिए लो परफ़ॉर्मेंस प्रोफ़ाइल में अक्षम।</string>
     <string name="border_glow_mid_range_hint">मीडियम परफ़ॉर्मेंस प्रोफ़ाइल: सुचारू रेंडरिंग के लिए अनुकूलित तीव्रता।</string>
     <string name="dev_feature_border_glow">बॉर्डर ग्लो</string>

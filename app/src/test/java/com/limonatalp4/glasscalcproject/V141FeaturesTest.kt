@@ -581,6 +581,31 @@ class V141FeaturesTest {
         )
         assertEquals(PerformanceTier.MID_RANGE, unknownRamTier)
 
+        // API 30 (Android 11) high-end hardware must be detected as HIGH_END and retain all non-blur effects
+        val android11HighTier = PerformanceManager.detectHardwareTierFromSpecs(
+            HardwareDeviceSpecs(isLowRamDevice = false, totalRamMb = 8192L, cpuCores = 8, sdkInt = 30)
+        )
+        assertEquals(PerformanceTier.HIGH_END, android11HighTier)
+        val android11HighProfile = PerformanceManager.resolveProfile(
+            hardwareTier = android11HighTier,
+            isManualOverride = false,
+            manualTier = PerformanceTier.HIGH_END,
+            effectiveApiLevel = 30
+        )
+        assertEquals(PerformanceTier.HIGH_END, android11HighProfile.effectiveTier)
+        assertFalse(android11HighProfile.isForcedLowEndByApi)
+        assertFalse(android11HighProfile.supportsBlur)
+        assertTrue(android11HighProfile.allowIdleAnimations)
+        assertTrue(android11HighProfile.allowParallax)
+        assertTrue(android11HighProfile.allowColoredShadows)
+        assertTrue(android11HighProfile.allowSpecularHighlights)
+        assertTrue(android11HighProfile.allowAccentRippleGlow)
+        assertTrue(android11HighProfile.allowButtonBounce)
+        assertTrue(android11HighProfile.allowOdometerResult)
+        assertTrue(android11HighProfile.allowBorderGlow)
+        assertTrue(android11HighProfile.allowAnimatedBorderGlow)
+        assertEquals(1.0f, android11HighProfile.borderGlowQualityScale)
+
         // API 31-32 and API 36+ keep HIGH_END/MID_RANGE effects while matching hardware blur guard (33..35)
         listOf(31, 32, 36).forEach { api ->
             val profile = PerformanceManager.resolveProfile(

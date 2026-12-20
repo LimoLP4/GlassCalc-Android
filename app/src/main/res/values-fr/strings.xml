@@ -798,7 +798,7 @@
     <string name="dev_perf_effective_label">Profil actif : %s</string>
     <string name="dev_perf_override_switch">Remplacer le profil manuellement</string>
     <string name="dev_perf_manual_slider_label">Profil cible : %s</string>
-    <string name="dev_perf_warning_api_forced_low">API &lt; 31 (sous Android 12) détectée ou simulée : mode Low-End sans flou ni animations imposé.</string>
+    <string name="dev_perf_warning_api_forced_low">API &lt; 30 (sous Android 11) détectée ou simulée : mode Low-End sans flou ni animations imposé.</string>
     <string name="dev_perf_warning_above_hardware">Attention : ce profil dépasse le matériel détecté et peut provoquer des ralentissements.</string>
     <string name="settings_keywords_dev_performance">performance profil materiel ram cpu fps flou blur</string>
 
@@ -845,7 +845,7 @@
     <string name="border_glow_speed_label">Vitesse d\'animation</string>
     <string name="border_glow_speed_value">%.1f×</string>
     <string name="border_glow_paused_hint">Animation en pause en mode économie d\'énergie (lueur statique active).</string>
-    <string name="border_glow_disabled_api_hint">La lueur des bordures nécessite Android 12+ (API 31). Actuel : API %d.</string>
+    <string name="border_glow_disabled_api_hint">La lueur des bordures nécessite Android 11+ (API 30). Actuel : API %d.</string>
     <string name="border_glow_disabled_low_perf_hint">Désactivé dans le profil de performance Faible pour préserver la batterie et le GPU.</string>
     <string name="border_glow_mid_range_hint">Profil de performance Moyen : intensité optimisée pour un rendu fluide.</string>
     <string name="dev_feature_border_glow">Lueur des bordures</string>

@@ -121,7 +121,7 @@ object CalculatorLayoutResolver {
             isLandscape = isLandscape
         )
         val useSimplePerformancePath = performanceTier == PerformanceTier.LOW_END ||
-            (effectiveApiLevel in 1 until Build.VERSION_CODES.S)
+            (effectiveApiLevel in 1 until Build.VERSION_CODES.R)
 
         return if (scenario.isLandscape) {
             resolveLandscapeLayout(
