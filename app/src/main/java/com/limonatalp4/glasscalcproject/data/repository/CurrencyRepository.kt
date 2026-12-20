@@ -6,6 +6,7 @@ import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.data.remote.FrankfurterApiService
 import com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponse
 import com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponseAdapter
+import com.limonatalp4.glasscalcproject.security.ApkIntegrityChecker
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.CancellationException
@@ -17,11 +18,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import okhttp3.Cache
+import okhttp3.ConnectionSpec
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
-import java.io.File
 import java.util.concurrent.TimeUnit
 
 @Immutable
@@ -42,24 +42,17 @@ class CurrencyRepository(
     context: Context,
     private val preferences: GlassCalcPreferences,
     apiServiceOverride: FrankfurterApiService? = null,
-    private val isIntegrityAllowed: () -> Boolean = { true }
+    private val isIntegrityAllowed: (() -> Boolean)? = null
 ) {
     private val appContext = context.applicationContext ?: context
     private val refreshMutex = Mutex()
 
     private val okHttpClient: OkHttpClient by lazy {
-        val cacheDir = File(appContext.cacheDir, HTTP_CACHE_DIR)
         OkHttpClient.Builder()
-            .cache(Cache(cacheDir, HTTP_CACHE_SIZE_BYTES))
+            .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
             .writeTimeout(10, TimeUnit.SECONDS)
-            .addNetworkInterceptor { chain ->
-                val response = chain.proceed(chain.request())
-                response.newBuilder()
-                    .header("Cache-Control", "public, max-age=3600")
-                    .build()
-            }
             .build()
     }
 
@@ -88,7 +81,9 @@ class CurrencyRepository(
     val ratesState: StateFlow<CurrencyRatesUiState> = _ratesState.asStateFlow()
 
     suspend fun loadRatesIfNeeded(forceRefresh: Boolean = false) {
-        if (!isIntegrityAllowed()) {
+        val allowed = isIntegrityAllowed?.invoke()
+            ?: !ApkIntegrityChecker.verifyAppSignature(appContext).isTampered
+        if (!allowed) {
             _ratesState.value = CurrencyRatesUiState(
                 rates = emptyMap(),
                 base = DEFAULT_BASE,
@@ -145,9 +140,6 @@ class CurrencyRepository(
 
             try {
                 val response = withContext(Dispatchers.IO) {
-                    if (forceRefresh) {
-                        okHttpClient.cache?.evictAll()
-                    }
                     apiService.getLatestRates(base = DEFAULT_BASE)
                 }
                 val normalized = buildNormalizedRatesMap(response.base, response.rates)
@@ -204,8 +196,6 @@ class CurrencyRepository(
     companion object {
         const val DEFAULT_BASE = "EUR"
         const val CACHE_TTL_MS = 60L * 60L * 1000L
-        private const val HTTP_CACHE_DIR = "currency_http_cache"
-        private const val HTTP_CACHE_SIZE_BYTES = 5L * 1024L * 1024L
 
         fun buildNormalizedRatesMap(base: String, rawRates: Map<String, Double>): Map<String, Double> {
             val map = LinkedHashMap<String, Double>(rawRates.size + 1)
