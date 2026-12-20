@@ -193,7 +193,9 @@ class GlassCalcWidgetTest {
 
         val testSizes = listOf(
             GlassCalcWidget.SIZE_140X165,
+            GlassCalcWidget.SIZE_140X330,
             GlassCalcWidget.SIZE_150X200,
+            GlassCalcWidget.SIZE_150X350,
             GlassCalcWidget.SIZE_200X250,
             GlassCalcWidget.SIZE_210X305,
             GlassCalcWidget.SIZE_260X260,

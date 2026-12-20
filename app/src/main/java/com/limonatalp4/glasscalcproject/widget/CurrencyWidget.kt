@@ -206,9 +206,6 @@ class CurrencyWidget : GlanceAppWidget() {
         throwable: Throwable
     ) {
         val appWidgetManager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull()
-        val providerInfo = runCatching { appWidgetManager?.getAppWidgetInfo(appWidgetId) }.getOrNull()
-            ?: return
-        if (providerInfo.provider == null) return
         val fallbackViews = RemoteViews(context.packageName, R.layout.widget_currency_initial_layout)
         runCatching {
             appWidgetManager?.updateAppWidget(appWidgetId, fallbackViews)
@@ -216,10 +213,19 @@ class CurrencyWidget : GlanceAppWidget() {
     }
 
     companion object {
+        val SIZE_140X250 = DpSize(140.dp, 250.dp)
+        val SIZE_140X330 = DpSize(140.dp, 330.dp)
+        val SIZE_140X410 = DpSize(140.dp, 410.dp)
         val SIZE_160X210 = DpSize(160.dp, 210.dp)
+        val SIZE_160X280 = DpSize(160.dp, 280.dp)
+        val SIZE_160X350 = DpSize(160.dp, 350.dp)
+        val SIZE_160X430 = DpSize(160.dp, 430.dp)
         val SIZE_180X250 = DpSize(180.dp, 250.dp)
+        val SIZE_180X340 = DpSize(180.dp, 340.dp)
+        val SIZE_180X420 = DpSize(180.dp, 420.dp)
         val SIZE_212X305 = DpSize(212.dp, 305.dp)
         val SIZE_212X330 = DpSize(212.dp, 330.dp)
+        val SIZE_212X420 = DpSize(212.dp, 420.dp)
         val SIZE_250X370 = DpSize(250.dp, 370.dp)
         val SIZE_270X270 = DpSize(270.dp, 270.dp)
         val SIZE_280X420 = DpSize(280.dp, 420.dp)
@@ -230,10 +236,19 @@ class CurrencyWidget : GlanceAppWidget() {
         val SIZE_420X480 = DpSize(420.dp, 480.dp)
 
         val RESPONSIVE_TARGET_SIZES = setOf(
+            SIZE_140X250,
+            SIZE_140X330,
+            SIZE_140X410,
             SIZE_160X210,
+            SIZE_160X280,
+            SIZE_160X350,
+            SIZE_160X430,
             SIZE_180X250,
+            SIZE_180X340,
+            SIZE_180X420,
             SIZE_212X305,
             SIZE_212X330,
+            SIZE_212X420,
             SIZE_250X370,
             SIZE_270X270,
             SIZE_280X420,
@@ -1025,7 +1040,7 @@ private fun CurrencyKeypadGrid(
 
     Column(
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Bottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         rows.forEachIndexed { rowIndex, rowItems ->

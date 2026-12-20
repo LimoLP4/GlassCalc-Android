@@ -1023,32 +1023,11 @@ internal fun WidgetGlassSurfaceCard(
         }
 
     Box(
-        modifier = boxModifier,
+        modifier = boxModifier
+            .padding(horizontal = paddingHorizontal, vertical = paddingVertical),
         contentAlignment = Alignment.Center
     ) {
-        if (!themeStyle.isTiefschwarz && !simplifyGlass) {
-            Image(
-                provider = ImageProvider(sheenResId),
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = GlanceModifier.fillMaxSize()
-            )
-        }
-        Image(
-            provider = ImageProvider(borderResId),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            colorFilter = ColorFilter.tint(borderTint),
-            modifier = GlanceModifier.fillMaxSize()
-        )
-        Box(
-            modifier = GlanceModifier
-                .fillMaxSize()
-                .padding(horizontal = paddingHorizontal, vertical = paddingVertical),
-            contentAlignment = Alignment.Center
-        ) {
-            content()
-        }
+        content()
     }
 }
 
@@ -1233,21 +1212,6 @@ internal fun WidgetGlassKeyButton(
         modifier = boxModifier,
         contentAlignment = Alignment.Center
     ) {
-        if (!themeStyle.isTiefschwarz && !simplifyGlass) {
-            Image(
-                provider = ImageProvider(sheenResId),
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = GlanceModifier.fillMaxSize()
-            )
-        }
-        Image(
-            provider = ImageProvider(borderResId),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            colorFilter = ColorFilter.tint(borderTintOpaqueColor),
-            modifier = GlanceModifier.fillMaxSize()
-        )
         content()
     }
 }

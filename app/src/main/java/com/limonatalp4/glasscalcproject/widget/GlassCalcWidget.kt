@@ -167,10 +167,6 @@ class GlassCalcWidget : GlanceAppWidget() {
         throwable: Throwable
     ) {
         val appWidgetManager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull()
-        val providerInfo = runCatching { appWidgetManager?.getAppWidgetInfo(appWidgetId) }.getOrNull()
-        if (providerInfo == null) {
-            return
-        }
         val fallbackViews = RemoteViews(context.packageName, R.layout.widget_glass_initial_layout)
         runCatching {
             appWidgetManager?.updateAppWidget(appWidgetId, fallbackViews)
@@ -179,9 +175,19 @@ class GlassCalcWidget : GlanceAppWidget() {
 
     companion object {
         val SIZE_140X165 = DpSize(140.dp, 165.dp)
+        val SIZE_140X250 = DpSize(140.dp, 250.dp)
+        val SIZE_140X330 = DpSize(140.dp, 330.dp)
+        val SIZE_140X410 = DpSize(140.dp, 410.dp)
         val SIZE_150X200 = DpSize(150.dp, 200.dp)
+        val SIZE_150X270 = DpSize(150.dp, 270.dp)
+        val SIZE_150X350 = DpSize(150.dp, 350.dp)
+        val SIZE_150X430 = DpSize(150.dp, 430.dp)
+        val SIZE_180X250 = DpSize(180.dp, 250.dp)
+        val SIZE_180X340 = DpSize(180.dp, 340.dp)
+        val SIZE_180X420 = DpSize(180.dp, 420.dp)
         val SIZE_200X250 = DpSize(200.dp, 250.dp)
         val SIZE_210X305 = DpSize(210.dp, 305.dp)
+        val SIZE_210X410 = DpSize(210.dp, 410.dp)
         val SIZE_250X300 = DpSize(250.dp, 300.dp)
         val SIZE_260X260 = DpSize(260.dp, 260.dp)
         val SIZE_280X400 = DpSize(280.dp, 400.dp)
@@ -194,9 +200,19 @@ class GlassCalcWidget : GlanceAppWidget() {
 
         val RESPONSIVE_TARGET_SIZES = setOf(
             SIZE_140X165,
+            SIZE_140X250,
+            SIZE_140X330,
+            SIZE_140X410,
             SIZE_150X200,
+            SIZE_150X270,
+            SIZE_150X350,
+            SIZE_150X430,
+            SIZE_180X250,
+            SIZE_180X340,
+            SIZE_180X420,
             SIZE_200X250,
             SIZE_210X305,
+            SIZE_210X410,
             SIZE_250X300,
             SIZE_260X260,
             SIZE_280X400,
@@ -685,7 +701,7 @@ private fun WidgetGlassDisplay(
                     contentAlignment = Alignment.CenterEnd
                 ) {
                     Text(
-                        text = if (expression.isEmpty()) "0" else expression,
+                        text = expression,
                         style = TextStyle(
                             color = expressionColor,
                             fontSize = spec.expressionFontSize,
@@ -732,7 +748,7 @@ private fun WidgetGlassDisplay(
                     )
                     Spacer(modifier = GlanceModifier.width(spec.openIconGap))
                     Text(
-                        text = if (expression.isEmpty()) "0" else expression,
+                        text = expression,
                         style = TextStyle(
                             color = expressionColor,
                             fontSize = spec.expressionFontSize,
@@ -772,7 +788,7 @@ private fun WidgetKeypadGrid(
 ) {
     Column(
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Bottom,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         spec.rows.forEachIndexed { rowIndex, rowItems ->
