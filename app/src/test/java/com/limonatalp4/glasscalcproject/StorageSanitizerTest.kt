@@ -717,10 +717,112 @@ class StorageSanitizerTest {
                 SQLiteException("NO SUCH TABLE: history_entries")
             )
         )
+        assertTrue(
+            GlassCalcDatabase.isPermanentLegacyReadFailure(
+                SQLiteException("no such column: expression")
+            )
+        )
+        assertTrue(
+            GlassCalcDatabase.isPermanentLegacyReadFailure(
+                SQLiteException("file is not a database")
+            )
+        )
+        assertTrue(
+            GlassCalcDatabase.isPermanentLegacyReadFailure(
+                SQLiteException("DATABASE DISK IMAGE IS MALFORMED")
+            )
+        )
         assertFalse(GlassCalcDatabase.isPermanentLegacyReadFailure(SQLiteDatabaseLockedException()))
         assertFalse(GlassCalcDatabase.isPermanentLegacyReadFailure(SQLiteDiskIOException()))
         assertFalse(GlassCalcDatabase.isPermanentLegacyReadFailure(SQLiteFullException()))
         assertFalse(GlassCalcDatabase.isPermanentLegacyReadFailure(RuntimeException("transient")))
+    }
+
+    @Test
+    fun legacyMigrationPurgesDatabaseWithoutHistoryTableViaPreparePath() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        legacyFile.parentFile?.mkdirs()
+        GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        clearLegacyMigrationState(app)
+
+        try {
+            FrameworkSQLiteDatabase.openOrCreateDatabase(legacyFile, null).use { db ->
+                db.execSQL("CREATE TABLE other_table (id INTEGER PRIMARY KEY, value TEXT)")
+            }
+            val walFile = File("${legacyFile.absolutePath}-wal").apply { writeBytes(byteArrayOf(1, 2)) }
+
+            val readResult = GlassCalcDatabase.readLegacyPlaintextDatabase(app)
+            assertTrue(readResult.legacyFileExisted)
+            assertTrue(readResult.readSucceeded)
+            assertTrue(readResult.entries.isEmpty())
+            assertTrue(legacyFile.exists())
+
+            val prepared = GlassCalcDatabase.prepareLegacyEntriesForMigration(app)
+            assertTrue(prepared.isEmpty())
+            assertFalse(legacyFile.exists())
+            assertFalse(walFile.exists())
+            assertFalse(hasLegacyFailedReadAttempts(app))
+        } finally {
+            GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+            clearLegacyMigrationState(app)
+        }
+    }
+
+    @Test
+    fun legacyMigrationPurgesZeroByteLegacyDatabaseViaPreparePath() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        legacyFile.parentFile?.mkdirs()
+        GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        clearLegacyMigrationState(app)
+
+        try {
+            legacyFile.writeBytes(ByteArray(0))
+            assertTrue(legacyFile.exists())
+
+            val readResult = GlassCalcDatabase.readLegacyPlaintextDatabase(app)
+            assertTrue(readResult.legacyFileExisted)
+            assertTrue(readResult.readSucceeded)
+            assertTrue(readResult.entries.isEmpty())
+            assertTrue(legacyFile.exists())
+
+            val prepared = GlassCalcDatabase.prepareLegacyEntriesForMigration(app)
+            assertTrue(prepared.isEmpty())
+            assertFalse(legacyFile.exists())
+            assertFalse(hasLegacyFailedReadAttempts(app))
+        } finally {
+            GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+            clearLegacyMigrationState(app)
+        }
+    }
+
+    @Test
+    fun legacyMigrationPurgesDatabaseWithIncompleteHistoryTableColumnsViaPreparePath() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        legacyFile.parentFile?.mkdirs()
+        GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        clearLegacyMigrationState(app)
+
+        try {
+            FrameworkSQLiteDatabase.openOrCreateDatabase(legacyFile, null).use { db ->
+                db.execSQL("CREATE TABLE history_entries (id INTEGER PRIMARY KEY, expression TEXT)")
+            }
+
+            val readResult = GlassCalcDatabase.readLegacyPlaintextDatabase(app)
+            assertTrue(readResult.legacyFileExisted)
+            assertTrue(readResult.readSucceeded)
+            assertTrue(readResult.entries.isEmpty())
+
+            val prepared = GlassCalcDatabase.prepareLegacyEntriesForMigration(app)
+            assertTrue(prepared.isEmpty())
+            assertFalse(legacyFile.exists())
+            assertFalse(hasLegacyFailedReadAttempts(app))
+        } finally {
+            GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+            clearLegacyMigrationState(app)
+        }
     }
 
     @Test

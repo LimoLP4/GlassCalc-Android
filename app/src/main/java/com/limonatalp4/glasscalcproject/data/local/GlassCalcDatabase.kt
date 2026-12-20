@@ -4,7 +4,10 @@ import android.content.Context
 import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase as FrameworkSQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteDatabaseLockedException
+import android.database.sqlite.SQLiteDiskIOException
 import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteFullException
 import android.os.Build
 import android.util.Log
 import androidx.core.content.edit
@@ -200,7 +203,16 @@ abstract class GlassCalcDatabase : RoomDatabase() {
         internal fun isPermanentLegacyReadFailure(e: Exception): Boolean =
             when (e) {
                 is SQLiteDatabaseCorruptException -> true
-                is SQLiteException -> e.message?.contains("no such table", ignoreCase = true) == true
+                is SQLiteDatabaseLockedException,
+                is SQLiteDiskIOException,
+                is SQLiteFullException -> false
+                is SQLiteException -> {
+                    val msg = e.message.orEmpty()
+                    msg.contains("no such table", ignoreCase = true) ||
+                        msg.contains("no such column", ignoreCase = true) ||
+                        msg.contains("file is not a database", ignoreCase = true) ||
+                        msg.contains("database disk image is malformed", ignoreCase = true)
+                }
                 else -> false
             }
 
@@ -220,12 +232,16 @@ abstract class GlassCalcDatabase : RoomDatabase() {
          *
          * Opens the database with an empty [DatabaseErrorHandler] so the Android framework does
          * not delete corrupt files behind the scenes before [prepareLegacyEntriesForMigration] can
-         * evaluate [LegacyReadResult.permanentFailure] via [isPermanentLegacyReadFailure]. Deletion
-         * is intentionally deferred so callers can distinguish between:
+         * evaluate [LegacyReadResult.permanentFailure] via [isPermanentLegacyReadFailure]. Before
+         * querying rows, checks `sqlite_master` and `PRAGMA table_info(history_entries)` so an
+         * empty 0-byte file or a database without a compatible `history_entries` schema cleanly
+         * yields zero entries (`readSucceeded = true`) without relying on exception message text.
+         *
+         * Deletion is intentionally deferred so callers can distinguish between:
          * - a missing legacy main file (orphaned `-wal`, `-shm`, and `-journal` sidecars are still
          *   purged by [prepareLegacyEntriesForMigration] if any exist),
-         * - a cleanly read legacy database with zero valid entries (purged immediately by
-         *   [prepareLegacyEntriesForMigration]),
+         * - a cleanly read legacy database with zero valid entries or no compatible table (purged
+         *   immediately by [prepareLegacyEntriesForMigration]),
          * - non-empty legacy entries (migrated in [migrateLegacyEntriesOnOpen] and purged only
          *   after the transaction commits), and
          * - read failures (`readSucceeded == false`), where permanent failures count toward
@@ -249,23 +265,42 @@ abstract class GlassCalcDatabase : RoomDatabase() {
                     FrameworkSQLiteDatabase.OPEN_READONLY,
                     DatabaseErrorHandler { }
                 ).use { legacyDb ->
-                    legacyDb.rawQuery(
-                        "SELECT expression, result, timestamp FROM history_entries ORDER BY timestamp ASC, id ASC LIMIT ${HistoryDao.MAX_HISTORY_ENTRIES}",
+                    val hasHistoryTable = legacyDb.rawQuery(
+                        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'history_entries' LIMIT 1",
                         null
-                    ).use { cursor ->
-                        while (cursor.moveToNext()) {
-                            val expr = cursor.getString(0)?.trim().orEmpty()
-                            val res = cursor.getString(1)?.trim().orEmpty()
-                            val ts = cursor.getLong(2)
-                            if (expr.isNotEmpty() && res.isNotEmpty()) {
-                                extracted.add(
-                                    HistoryEntry(
-                                        id = 0L,
-                                        expression = expr,
-                                        result = res,
-                                        timestamp = ts
-                                    )
-                                )
+                    ).use { tableCursor ->
+                        tableCursor.moveToFirst()
+                    }
+                    if (hasHistoryTable) {
+                        val columns = mutableSetOf<String>()
+                        legacyDb.rawQuery("PRAGMA table_info(history_entries)", null).use { colCursor ->
+                            val nameIndex = colCursor.getColumnIndex("name")
+                            while (colCursor.moveToNext()) {
+                                if (nameIndex >= 0) {
+                                    colCursor.getString(nameIndex)?.lowercase()?.let { columns.add(it) }
+                                }
+                            }
+                        }
+                        if (columns.containsAll(setOf("id", "expression", "result", "timestamp"))) {
+                            legacyDb.rawQuery(
+                                "SELECT expression, result, timestamp FROM history_entries ORDER BY timestamp ASC, id ASC LIMIT ${HistoryDao.MAX_HISTORY_ENTRIES}",
+                                null
+                            ).use { cursor ->
+                                while (cursor.moveToNext()) {
+                                    val expr = cursor.getString(0)?.trim().orEmpty()
+                                    val res = cursor.getString(1)?.trim().orEmpty()
+                                    val ts = cursor.getLong(2)
+                                    if (expr.isNotEmpty() && res.isNotEmpty()) {
+                                        extracted.add(
+                                            HistoryEntry(
+                                                id = 0L,
+                                                expression = expr,
+                                                result = res,
+                                                timestamp = ts
+                                            )
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
