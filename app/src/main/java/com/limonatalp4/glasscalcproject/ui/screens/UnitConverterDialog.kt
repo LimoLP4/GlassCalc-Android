@@ -367,8 +367,8 @@ fun UnitConverterDialog(
                 DialogAnimatedContent(visibleState = dialogTransition.visibleState) {
                     GlassSurface(
                         modifier = Modifier
-                            .fillMaxWidth(0.9f)
                             .widthIn(max = 400.dp)
+                            .fillMaxWidth()
                             .heightIn(max = maxDialogHeight)
                             .pointerInput(Unit) {
                                 awaitPointerEventScope {

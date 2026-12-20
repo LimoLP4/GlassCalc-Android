@@ -122,8 +122,8 @@ fun GraphDialog(
                 DialogAnimatedContent(visibleState = dialogTransition.visibleState) {
                     GlassSurface(
                         modifier = Modifier
-                            .fillMaxWidth()
                             .widthIn(max = dialogMaxWidth)
+                            .fillMaxWidth()
                             .pointerInput(Unit) {
                                 awaitPointerEventScope {
                                     while (true) {

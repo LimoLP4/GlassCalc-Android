@@ -31,12 +31,18 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.node.DelegatableNode
@@ -109,16 +115,43 @@ fun Modifier.glassAccentShadow(
     if (tierMultiplier <= 0f) return this
 
     val effectiveElevation = elevation * tierMultiplier
-    val ambientAlpha = if (isDark) 0.52f else 0.30f
-    val spotAlpha = if (isDark) 0.72f else 0.45f
+    val shadowBaseColor = remember(accentColor, isDark) {
+        lerp(Color.Black, accentColor, if (isDark) 0.22f else 0.14f)
+    }
+    val peakAlpha = if (isDark) 0.36f else 0.22f
 
-    return this.shadow(
-        elevation = effectiveElevation,
-        shape = shape,
-        clip = false,
-        ambientColor = accentColor.copy(alpha = ambientAlpha),
-        spotColor = accentColor.copy(alpha = spotAlpha)
-    )
+    // Draw layered drop-shadow strokes strictly outside the shape using ClipOp.Difference
+    // so zero shadow or Skia cutout artifact can bleed through translucent GlassSurface fills.
+    return this.drawWithCache {
+        if (size.width <= 0f || size.height <= 0f) {
+            return@drawWithCache onDrawBehind { }
+        }
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val clipOutPath = Path().apply { addOutline(outline) }
+        val maxSpreadPx = effectiveElevation.toPx() * 0.85f
+        val layerCount = if (effectiveElevation > 14.dp) 10 else 6
+        val perLayerFactor = peakAlpha / layerCount
+        val layers = Array(layerCount) { index ->
+            val progress = (layerCount - index).toFloat() / layerCount.toFloat()
+            val strokeWidth = maxSpreadPx * 2f * progress
+            val weight = (1f - progress) * 0.8f + 0.2f
+            val alpha = (perLayerFactor * weight * 1.9f).coerceIn(0f, 1f)
+            Stroke(width = strokeWidth) to shadowBaseColor.copy(alpha = alpha)
+        }
+
+        onDrawBehind {
+            clipPath(path = clipOutPath, clipOp = ClipOp.Difference) {
+                for (i in layers.indices) {
+                    val (stroke, color) = layers[i]
+                    drawOutline(
+                        outline = outline,
+                        color = color,
+                        style = stroke
+                    )
+                }
+            }
+        }
+    }
 }
 
 /**

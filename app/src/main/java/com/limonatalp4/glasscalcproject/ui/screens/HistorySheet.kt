@@ -178,7 +178,10 @@ fun HistorySheet(
             val isCompactLandscape = isLandscape && maxHeight < 560.dp
 
             val panelHeightModifier = if (isCompactLandscape) {
-                Modifier.heightIn(max = maxHeight * 0.80f)
+                Modifier.heightIn(
+                    min = 180.dp.coerceAtMost(maxHeight * 0.72f),
+                    max = maxHeight * 0.80f
+                )
             } else {
                 Modifier.height(maxHeight * 0.55f)
             }
@@ -206,8 +209,8 @@ fun HistorySheet(
             ) {
                 GlassSurface(
                     modifier = Modifier
-                        .fillMaxWidth()
                         .widthIn(max = 500.dp)
+                        .fillMaxWidth()
                         .then(panelHeightModifier)
                         .animateContentSize(
                             animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
