@@ -627,18 +627,31 @@ fun GlassCalcTheme(
     }
 
     val resolvedPerformanceProfile = remember(performanceProfile, effectiveApi, allowBlurOverride) {
-        performanceProfile ?: run {
-            val fallbackTier = when {
-                effectiveApi < PerformanceManager.MIN_BLUR_API_LEVEL -> PerformanceTier.LOW_END
-                allowBlurOverride == false -> PerformanceTier.LOW_END
-                else -> PerformanceTier.MID_RANGE
+        when {
+            performanceProfile != null &&
+                performanceProfile.effectiveApiLevel == effectiveApi &&
+                (effectiveApi >= PerformanceManager.MIN_BLUR_API_LEVEL || performanceProfile.isForcedLowEndByApi) ->
+                performanceProfile
+            performanceProfile != null ->
+                PerformanceManager.resolveProfile(
+                    hardwareTier = performanceProfile.hardwareTier,
+                    isManualOverride = performanceProfile.isManualOverride,
+                    manualTier = performanceProfile.manualTier,
+                    effectiveApiLevel = effectiveApi
+                )
+            else -> {
+                val fallbackTier = when {
+                    effectiveApi < PerformanceManager.MIN_BLUR_API_LEVEL -> PerformanceTier.LOW_END
+                    allowBlurOverride == false -> PerformanceTier.LOW_END
+                    else -> PerformanceTier.MID_RANGE
+                }
+                PerformanceManager.resolveProfile(
+                    hardwareTier = fallbackTier,
+                    isManualOverride = allowBlurOverride == false,
+                    manualTier = if (allowBlurOverride == false) PerformanceTier.LOW_END else fallbackTier,
+                    effectiveApiLevel = effectiveApi
+                )
             }
-            PerformanceManager.resolveProfile(
-                hardwareTier = fallbackTier,
-                isManualOverride = allowBlurOverride == false,
-                manualTier = if (allowBlurOverride == false) PerformanceTier.LOW_END else fallbackTier,
-                effectiveApiLevel = effectiveApi
-            )
         }
     }
 

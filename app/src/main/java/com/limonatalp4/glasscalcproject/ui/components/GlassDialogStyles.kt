@@ -1,10 +1,9 @@
 package com.limonatalp4.glasscalcproject.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,24 +33,31 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -64,13 +69,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import com.limonatalp4.glasscalcproject.ui.theme.GlassThemeProperties
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 import io.github.nadeemiqbal.liquidglass.LiquidGlassState
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -337,22 +344,24 @@ fun GlassPillOptionContainer(
     content: @Composable (textColor: Color) -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val perfProfile = rememberEffectivePerformanceProfile()
+    val optionColorSpec = LiquidGlassMotion.colorTransitionSpec(perfProfile, highEndDurationMs = 200)
 
     val cardBg by animateColorAsState(
         targetValue = GlassDialogDefaults.pillOptionBackgroundColor(selected),
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = optionColorSpec,
         label = "${animationLabel}_bg"
     )
 
     val cardBorder by animateColorAsState(
         targetValue = GlassDialogDefaults.pillOptionBorderColor(selected, glassProps),
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = optionColorSpec,
         label = "${animationLabel}_border"
     )
 
     val textColor by animateColorAsState(
         targetValue = GlassDialogDefaults.pillOptionTextColor(selected, enabled),
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = optionColorSpec,
         label = "${animationLabel}_text"
     )
 
@@ -415,69 +424,130 @@ fun GlassAutoCenterPillTabBar(
 ) {
     if (items.isEmpty()) return
 
+    val perfProfile = rememberEffectivePerformanceProfile()
+    val effectiveTier = LiquidGlassMotion.effectiveTier(perfProfile)
+    val allowLiquidStretch = LiquidGlassMotion.allowsLiquidStretch(perfProfile)
+    val allowPillSheen = LiquidGlassMotion.allowsPillSpecularSheen(perfProfile)
+    val indicatorSlideSpec = LiquidGlassMotion.pillSlideSpec(perfProfile)
+    val indicatorBgSpec = LiquidGlassMotion.colorTransitionSpec(perfProfile, highEndDurationMs = 220)
+    val tabTintSpec = LiquidGlassMotion.colorTransitionSpec(perfProfile, highEndDurationMs = 200)
+    val tabAlphaSpec = LiquidGlassMotion.alphaTransitionSpec(perfProfile, highEndDurationMs = 200)
+    val animateScroll = LiquidGlassMotion.shouldAnimatePillScroll(perfProfile)
+    val scrollAnimSpec = LiquidGlassMotion.pillScrollSpec(perfProfile)
+
     val tabScrollState = rememberScrollState()
     val density = LocalDensity.current
-    val tabWidths = remember { mutableStateMapOf<Int, Dp>() }
-    val tabHeights = remember { mutableStateMapOf<Int, Dp>() }
+    val tabSpacingPx = remember(density, tabSpacing) { with(density) { tabSpacing.toPx() } }
+    val indicatorCornerPx = remember(density) { with(density) { GlassDialogDefaults.UnifiedCardCornerRadius.toPx() } }
+    val indicatorBorderWidthPx = remember(density) { with(density) { 0.75.dp.toPx() } }
+    val tabWidthsPx = remember { mutableStateMapOf<Int, Float>() }
+    val tabHeightsPx = remember { mutableStateMapOf<Int, Float>() }
     var viewportWidthPx by remember { mutableIntStateOf(0) }
+    var hasSnappedIndicator by remember { mutableStateOf(false) }
 
     val safeSelectedIndex = selectedIndex.coerceIn(0, items.lastIndex)
-    val resolvedTabHeight = (tabHeights.values.maxOrNull() ?: minTabHeight).coerceAtLeast(minTabHeight)
-
-    val targetPosition = remember(safeSelectedIndex, tabWidths.toMap(), tabSpacing) {
-        var pos = 0.dp
-        for (i in 0 until safeSelectedIndex) {
-            pos += (tabWidths[i] ?: 0.dp) + tabSpacing
+    val minTabHeightPx = remember(density, minTabHeight) { with(density) { minTabHeight.toPx() } }
+    val resolvedTabHeightDp by remember(minTabHeightPx, density) {
+        derivedStateOf {
+            val maxPx = tabHeightsPx.values.maxOrNull() ?: minTabHeightPx
+            with(density) { maxPx.coerceAtLeast(minTabHeightPx).toDp() }
         }
-        pos
     }
-    val targetWidth = tabWidths[safeSelectedIndex] ?: 0.dp
 
-    val indicatorOffset by animateDpAsState(
-        targetValue = targetPosition,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "${animationLabelPrefix}_indicator_offset"
-    )
-    val indicatorWidth by animateDpAsState(
-        targetValue = targetWidth,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "${animationLabelPrefix}_indicator_width"
-    )
-    val activePillBgColor by animateColorAsState(
+    val targetPositionPx by remember(safeSelectedIndex, tabSpacingPx) {
+        derivedStateOf {
+            var pos = 0f
+            for (i in 0 until safeSelectedIndex) {
+                pos += (tabWidthsPx[i] ?: 0f) + tabSpacingPx
+            }
+            pos
+        }
+    }
+    val targetWidthPx by remember(safeSelectedIndex) {
+        derivedStateOf { tabWidthsPx[safeSelectedIndex] ?: 0f }
+    }
+
+    // Drive indicator offset/width through Animatable read strictly inside drawBehind
+    // so sliding triggers zero bar recompositions and zero layout passes per frame.
+    val indicatorOffsetAnim = remember { Animatable(0f) }
+    val indicatorWidthAnim = remember { Animatable(0f) }
+    val activePillBgColorState = animateColorAsState(
         targetValue = activeIndicatorColor,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        animationSpec = indicatorBgSpec,
         label = "${animationLabelPrefix}_active_pill_bg"
     )
 
+    val borderAccent = GlassDialogDefaults.borderAccentColor(glassProps)
+    val indicatorBorderTopColor = remember(glassProps.isDark, borderAccent) {
+        lerp(
+            if (glassProps.isDark) Color.White else borderAccent,
+            borderAccent,
+            0.45f
+        ).copy(alpha = if (glassProps.isDark) 0.30f else 0.28f)
+    }
+    val indicatorBorderBottomColor = remember(glassProps.isDark, borderAccent) {
+        borderAccent.copy(alpha = if (glassProps.isDark) 0.20f else 0.18f)
+    }
+    val indicatorFlatBorderColor = remember(glassProps.isDark, borderAccent) {
+        borderAccent.copy(alpha = if (glassProps.isDark) 0.28f else 0.24f)
+    }
+    val indicatorSheenTop = remember(glassProps.isDark) {
+        Color.White.copy(alpha = if (glassProps.isDark) 0.11f else 0.28f)
+    }
+
     LaunchedEffect(items.size) {
-        tabWidths.keys.filter { it >= items.size }.forEach { tabWidths.remove(it) }
-        tabHeights.keys.filter { it >= items.size }.forEach { tabHeights.remove(it) }
+        tabWidthsPx.keys.filter { it >= items.size }.forEach { tabWidthsPx.remove(it) }
+        tabHeightsPx.keys.filter { it >= items.size }.forEach { tabHeightsPx.remove(it) }
+    }
+
+    LaunchedEffect(targetPositionPx, targetWidthPx, effectiveTier) {
+        if (targetWidthPx <= 0f) return@LaunchedEffect
+        if (!hasSnappedIndicator || effectiveTier == PerformanceTier.LOW_END) {
+            indicatorOffsetAnim.snapTo(targetPositionPx)
+            indicatorWidthAnim.snapTo(targetWidthPx)
+            hasSnappedIndicator = true
+        } else {
+            launch {
+                indicatorOffsetAnim.animateTo(
+                    targetValue = targetPositionPx,
+                    animationSpec = indicatorSlideSpec
+                )
+            }
+            launch {
+                indicatorWidthAnim.animateTo(
+                    targetValue = targetWidthPx,
+                    animationSpec = indicatorSlideSpec
+                )
+            }
+        }
     }
 
     LaunchedEffect(
         safeSelectedIndex,
-        targetPosition,
-        targetWidth,
+        targetPositionPx,
+        targetWidthPx,
         viewportWidthPx,
-        tabScrollState.maxValue
+        tabScrollState.maxValue,
+        animateScroll
     ) {
         val maxScrollPx = tabScrollState.maxValue
         val effectiveViewportPx = if (viewportWidthPx > 0) viewportWidthPx else tabScrollState.viewportSize
-        if (targetWidth <= 0.dp || effectiveViewportPx <= 0 || maxScrollPx == Int.MAX_VALUE) {
+        if (targetWidthPx <= 0f || effectiveViewportPx <= 0 || maxScrollPx == Int.MAX_VALUE) {
             return@LaunchedEffect
         }
-        val tabCenterPx = with(density) { targetPosition.toPx() + targetWidth.toPx() / 2f }
+        val tabCenterPx = targetPositionPx + targetWidthPx / 2f
         val centeredScrollPx = (tabCenterPx - effectiveViewportPx / 2f)
             .roundToInt()
             .coerceIn(0, maxScrollPx)
         if (tabScrollState.value != centeredScrollPx) {
-            tabScrollState.animateScrollTo(centeredScrollPx)
+            if (animateScroll) {
+                tabScrollState.animateScrollTo(
+                    value = centeredScrollPx,
+                    animationSpec = scrollAnimSpec
+                )
+            } else {
+                tabScrollState.scrollTo(centeredScrollPx)
+            }
         }
     }
 
@@ -485,7 +555,6 @@ fun GlassAutoCenterPillTabBar(
     val currentOnSelectIndex by rememberUpdatedState(onSelectIndex)
 
     val pillBarBorder = GlassDialogDefaults.hairlineBorderStroke(glassProps)
-    val activeIndicatorBorder = GlassDialogDefaults.activeGlassBorderStroke(glassProps)
 
     Box(
         modifier = modifier
@@ -501,26 +570,74 @@ fun GlassAutoCenterPillTabBar(
         Box(
             modifier = widthModifier
                 .onSizeChanged { size ->
-                    viewportWidthPx = size.width
+                    if (viewportWidthPx != size.width) {
+                        viewportWidthPx = size.width
+                    }
                 }
                 .horizontalScroll(tabScrollState)
-        ) {
-            if (targetWidth > 0.dp) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .offset { IntOffset(indicatorOffset.roundToPx(), 0) }
-                        .width(indicatorWidth)
-                        .height(resolvedTabHeight)
-                        .clip(GlassDialogDefaults.PillShape)
-                        .background(activePillBgColor)
-                        .border(
-                            border = activeIndicatorBorder,
-                            shape = GlassDialogDefaults.PillShape
-                        )
-                )
-            }
+                .drawBehind {
+                    val widthPx = indicatorWidthAnim.value
+                    if (widthPx <= 0f || size.height <= 0f) return@drawBehind
+                    val offsetPx = indicatorOffsetAnim.value
+                    val maxTabH = tabHeightsPx.values.maxOrNull() ?: minTabHeightPx
+                    val pillH = maxTabH.coerceIn(minTabHeightPx, size.height)
 
+                    // Subtle liquid compression while gliding fast on HIGH_END hardware only
+                    val stretchFraction = if (allowLiquidStretch) {
+                        val travelRemaining = abs(targetPositionPx - offsetPx)
+                        (travelRemaining / (widthPx.coerceAtLeast(1f) * 3.5f))
+                            .coerceIn(0f, 1f) * 0.04f
+                    } else {
+                        0f
+                    }
+                    val drawH = pillH * (1f - stretchFraction)
+                    val top = (size.height - drawH) / 2f
+                    val corner = CornerRadius(
+                        (drawH / 2f).coerceAtMost(indicatorCornerPx),
+                        (drawH / 2f).coerceAtMost(indicatorCornerPx)
+                    )
+                    val topLeft = Offset(offsetPx, top)
+                    val pillSize = Size(widthPx, drawH)
+
+                    drawRoundRect(
+                        color = activePillBgColorState.value,
+                        topLeft = topLeft,
+                        size = pillSize,
+                        cornerRadius = corner
+                    )
+                    if (allowPillSheen) {
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(indicatorSheenTop, Color.Transparent),
+                                startY = top,
+                                endY = top + drawH * 0.65f
+                            ),
+                            topLeft = topLeft,
+                            size = pillSize,
+                            cornerRadius = corner
+                        )
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(indicatorBorderTopColor, indicatorBorderBottomColor),
+                                startY = top,
+                                endY = top + drawH
+                            ),
+                            topLeft = topLeft,
+                            size = pillSize,
+                            cornerRadius = corner,
+                            style = Stroke(width = indicatorBorderWidthPx)
+                        )
+                    } else {
+                        drawRoundRect(
+                            color = indicatorFlatBorderColor,
+                            topLeft = topLeft,
+                            size = pillSize,
+                            cornerRadius = corner,
+                            style = Stroke(width = indicatorBorderWidthPx)
+                        )
+                    }
+                }
+        ) {
             Row(
                 modifier = Modifier.wrapContentWidth(),
                 horizontalArrangement = Arrangement.spacedBy(tabSpacing),
@@ -531,15 +648,24 @@ fun GlassAutoCenterPillTabBar(
                     val tabInteractionSource = remember(index, item.testTag) { MutableInteractionSource() }
                     val tabTint by animateColorAsState(
                         targetValue = if (isSelected) activeContentColor else inactiveContentColor,
-                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                        animationSpec = tabTintSpec,
                         label = "${animationLabelPrefix}_${index}_tint"
+                    )
+                    val tabAlphaState = animateFloatAsState(
+                        targetValue = if (isSelected) 1.0f else 0.78f,
+                        animationSpec = tabAlphaSpec,
+                        label = "${animationLabelPrefix}_${index}_alpha"
                     )
 
                     Box(
                         modifier = Modifier
-                            .defaultMinSize(minHeight = resolvedTabHeight)
+                            .defaultMinSize(minHeight = resolvedTabHeightDp)
                             .onSizeChanged { size ->
-                                tabWidths[index] = with(density) { size.width.toDp() }
+                                val w = size.width.toFloat()
+                                val existing = tabWidthsPx[index]
+                                if (existing == null || abs(existing - w) > 0.5f) {
+                                    tabWidthsPx[index] = w
+                                }
                             }
                             .pressScale(tabInteractionSource)
                             .clip(GlassDialogDefaults.PillShape)
@@ -556,11 +682,21 @@ fun GlassAutoCenterPillTabBar(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.onSizeChanged { contentSize ->
-                                val contentHeight = with(density) { contentSize.height.toDp() }
-                                val verticalPad = tabPadding.calculateTopPadding() + tabPadding.calculateBottomPadding()
-                                tabHeights[index] = (contentHeight + verticalPad).coerceAtLeast(minTabHeight)
-                            }
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    alpha = tabAlphaState.value
+                                }
+                                .onSizeChanged { contentSize ->
+                                    val verticalPadPx = with(density) {
+                                        (tabPadding.calculateTopPadding() + tabPadding.calculateBottomPadding()).toPx()
+                                    }
+                                    val h = (contentSize.height.toFloat() + verticalPadPx)
+                                        .coerceAtLeast(minTabHeightPx)
+                                    val existing = tabHeightsPx[index]
+                                    if (existing == null || abs(existing - h) > 0.5f) {
+                                        tabHeightsPx[index] = h
+                                    }
+                                }
                         ) {
                             Icon(
                                 imageVector = item.icon,
@@ -569,10 +705,12 @@ fun GlassAutoCenterPillTabBar(
                                 modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
+                            // Keep FontWeight constant across states so tab widths never jump
+                            // mid-animation and re-target the sliding pill spring.
                             Text(
                                 text = item.label,
                                 fontSize = labelFontSize,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 color = tabTint,
                                 maxLines = 1,
                                 softWrap = false
@@ -705,9 +843,11 @@ fun GlassSettingsSwitch(
         glassProps.isDark -> lerp(colorScheme.surfaceVariant, accentTintBase, 0.24f).copy(alpha = 0.30f)
         else -> lerp(Color.White, accentTintBase, 0.10f).copy(alpha = 0.56f)
     }
+    val perfProfile = rememberEffectivePerformanceProfile()
+    val switchColorSpec = LiquidGlassMotion.colorTransitionSpec(perfProfile, highEndDurationMs = 200)
     val trackColor by animateColorAsState(
         targetValue = targetTrackColor,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = switchColorSpec,
         label = "glass_switch_track"
     )
 
@@ -720,7 +860,7 @@ fun GlassSettingsSwitch(
     }
     val thumbColor by animateColorAsState(
         targetValue = targetThumbColor,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = switchColorSpec,
         label = "glass_switch_thumb"
     )
 
@@ -731,7 +871,7 @@ fun GlassSettingsSwitch(
             glassProps.isDark -> lerp(Color.White, borderAccent, 0.45f).copy(alpha = 0.30f)
             else -> borderAccent.copy(alpha = 0.28f)
         },
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = switchColorSpec,
         label = "glass_switch_border_top"
     )
     val borderBottomColor by animateColorAsState(
@@ -740,26 +880,18 @@ fun GlassSettingsSwitch(
             checked -> borderAccent.copy(alpha = 0.24f)
             else -> borderAccent.copy(alpha = 0.15f)
         },
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = switchColorSpec,
         label = "glass_switch_border_bottom"
     )
 
-    val thumbSize by animateDpAsState(
-        targetValue = if (checked) 24.dp else 18.dp,
-        animationSpec = spring(
-            dampingRatio = 0.65f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "glass_switch_thumb_size"
+    val thumbProgressState = animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = LiquidGlassMotion.switchThumbSpec(perfProfile),
+        label = "glass_switch_thumb_progress"
     )
-    val thumbOffsetX by animateDpAsState(
-        targetValue = if (checked) 24.dp else 7.dp,
-        animationSpec = spring(
-            dampingRatio = 0.65f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "glass_switch_thumb_offset"
-    )
+    val density = LocalDensity.current
+    val thumbOffTranslateXPx = remember(density) { with(density) { 4.dp.toPx() } }
+    val thumbOnTranslateXPx = remember(density) { with(density) { 24.dp.toPx() } }
 
     val trackSheenBrush = remember(glassProps.isDark, glassProps.isTiefschwarz, checked, enabled) {
         val topAlpha = when {
@@ -804,10 +936,17 @@ fun GlassSettingsSwitch(
                 ),
             contentAlignment = Alignment.CenterStart
         ) {
+            // Fixed 24.dp layout size; position and size morph run strictly on the GPU layer.
             Box(
                 modifier = Modifier
-                    .offset { IntOffset(thumbOffsetX.roundToPx(), 0) }
-                    .size(thumbSize)
+                    .graphicsLayer {
+                        val p = thumbProgressState.value
+                        translationX = thumbOffTranslateXPx + (thumbOnTranslateXPx - thumbOffTranslateXPx) * p
+                        val scale = 0.75f + 0.25f * p
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .size(24.dp)
                     .clip(CircleShape)
                     .background(thumbColor)
                     .border(

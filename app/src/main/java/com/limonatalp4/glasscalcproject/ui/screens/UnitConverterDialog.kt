@@ -148,12 +148,14 @@ import com.limonatalp4.glasscalcproject.ui.components.GlassPillOptionContainer
 import com.limonatalp4.glasscalcproject.ui.components.GlassPillTabItem
 import com.limonatalp4.glasscalcproject.ui.components.GlassPrimaryActionPillButton
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
+import com.limonatalp4.glasscalcproject.ui.components.LiquidGlassMotion
 import com.limonatalp4.glasscalcproject.ui.components.LocalizedUnitSuggestion
 import com.limonatalp4.glasscalcproject.ui.components.UnitConverterSearchBar
 import com.limonatalp4.glasscalcproject.ui.components.UnitSuggestionsDropdown
 import com.limonatalp4.glasscalcproject.ui.components.filterUnitSuggestions
 import com.limonatalp4.glasscalcproject.ui.components.pressScale
 import com.limonatalp4.glasscalcproject.ui.components.rememberDialogTransitionController
+import com.limonatalp4.glasscalcproject.ui.components.rememberEffectivePerformanceProfile
 import com.limonatalp4.glasscalcproject.ui.components.splitSearchKeywords
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
@@ -564,32 +566,37 @@ fun UnitConverterDialog(
                             Spacer(modifier = Modifier.height(12.dp))
 
                 // Horizontally Scrollable Pill-Design Segmented Control for Categories (mit Auto-Centering)
-                val categoryTabs = listOf(
-                    Triple(UnitCategory.LENGTH, Icons.Default.Straighten, R.string.cat_length),
-                    Triple(UnitCategory.MASS, Icons.Default.FitnessCenter, R.string.cat_mass),
-                    Triple(UnitCategory.TEMPERATURE, Icons.Default.Thermostat, R.string.cat_temp),
-                    Triple(UnitCategory.VOLUME, Icons.Default.Opacity, R.string.cat_volume),
-                    Triple(UnitCategory.DATA, Icons.Default.Storage, R.string.cat_data),
-                    Triple(UnitCategory.TIME, Icons.Default.Schedule, R.string.cat_time),
-                    Triple(UnitCategory.VOLTAGE, Icons.Default.Bolt, R.string.cat_voltage),
-                    Triple(UnitCategory.CURRENT, Icons.Default.ElectricalServices, R.string.cat_current),
-                    Triple(UnitCategory.POWER, Icons.Default.Power, R.string.cat_power),
-                    Triple(UnitCategory.CHARGE, Icons.Default.BatteryChargingFull, R.string.cat_charge),
-                    Triple(UnitCategory.ANGLE, Icons.Default.RotateRight, R.string.cat_angle),
-                    Triple(UnitCategory.SPEED, Icons.Default.Speed, R.string.cat_speed),
-                    Triple(UnitCategory.RESISTANCE, Icons.Default.SettingsInputComponent, R.string.cat_resistance),
-                    Triple(UnitCategory.FREQUENCY, Icons.Default.GraphicEq, R.string.cat_frequency),
-                    Triple(UnitCategory.DATA_RATE, Icons.Default.NetworkCheck, R.string.cat_data_rate),
-                    Triple(UnitCategory.ENERGY, Icons.Default.LocalFireDepartment, R.string.cat_energy),
-                    Triple(UnitCategory.PRESSURE, Icons.Default.Compress, R.string.cat_pressure),
-                    Triple(UnitCategory.CURRENCY, Icons.Default.CurrencyExchange, R.string.cat_currency)
-                )
-                val categoryPillItems = categoryTabs.map { (cat, icon, shortLabelRes) ->
-                    GlassPillTabItem(
-                        icon = icon,
-                        label = stringResource(shortLabelRes),
-                        testTag = "tab_cat_${cat.name}"
+                val categoryTabs = remember {
+                    listOf(
+                        Triple(UnitCategory.LENGTH, Icons.Default.Straighten, R.string.cat_length),
+                        Triple(UnitCategory.MASS, Icons.Default.FitnessCenter, R.string.cat_mass),
+                        Triple(UnitCategory.TEMPERATURE, Icons.Default.Thermostat, R.string.cat_temp),
+                        Triple(UnitCategory.VOLUME, Icons.Default.Opacity, R.string.cat_volume),
+                        Triple(UnitCategory.DATA, Icons.Default.Storage, R.string.cat_data),
+                        Triple(UnitCategory.TIME, Icons.Default.Schedule, R.string.cat_time),
+                        Triple(UnitCategory.VOLTAGE, Icons.Default.Bolt, R.string.cat_voltage),
+                        Triple(UnitCategory.CURRENT, Icons.Default.ElectricalServices, R.string.cat_current),
+                        Triple(UnitCategory.POWER, Icons.Default.Power, R.string.cat_power),
+                        Triple(UnitCategory.CHARGE, Icons.Default.BatteryChargingFull, R.string.cat_charge),
+                        Triple(UnitCategory.ANGLE, Icons.Default.RotateRight, R.string.cat_angle),
+                        Triple(UnitCategory.SPEED, Icons.Default.Speed, R.string.cat_speed),
+                        Triple(UnitCategory.RESISTANCE, Icons.Default.SettingsInputComponent, R.string.cat_resistance),
+                        Triple(UnitCategory.FREQUENCY, Icons.Default.GraphicEq, R.string.cat_frequency),
+                        Triple(UnitCategory.DATA_RATE, Icons.Default.NetworkCheck, R.string.cat_data_rate),
+                        Triple(UnitCategory.ENERGY, Icons.Default.LocalFireDepartment, R.string.cat_energy),
+                        Triple(UnitCategory.PRESSURE, Icons.Default.Compress, R.string.cat_pressure),
+                        Triple(UnitCategory.CURRENCY, Icons.Default.CurrencyExchange, R.string.cat_currency)
                     )
+                }
+                val categoryLabels = categoryTabs.map { (_, _, shortLabelRes) -> stringResource(shortLabelRes) }
+                val categoryPillItems = remember(categoryLabels) {
+                    categoryTabs.mapIndexed { index, (cat, icon, _) ->
+                        GlassPillTabItem(
+                            icon = icon,
+                            label = categoryLabels[index],
+                            testTag = "tab_cat_${cat.name}"
+                        )
+                    }
                 }
 
                 GlassAutoCenterPillTabBar(
@@ -616,25 +623,21 @@ fun UnitConverterDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
+                val tabPerfProfile = rememberEffectivePerformanceProfile()
                 AnimatedContent(
                         targetState = safeCategoryIndex,
                         transitionSpec = {
-                            if (targetState > initialState) {
-                                (slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { width -> width / 4 } +
-                                    fadeIn(tween(200, easing = FastOutSlowInEasing))).togetherWith(
-                                    slideOutHorizontally(tween(150, easing = FastOutLinearInEasing)) { width -> -width / 4 } +
-                                        fadeOut(tween(150, easing = FastOutLinearInEasing)))
-                            } else {
-                                (slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { width -> -width / 4 } +
-                                    fadeIn(tween(200, easing = FastOutSlowInEasing))).togetherWith(
-                                    slideOutHorizontally(tween(150, easing = FastOutLinearInEasing)) { width -> width / 4 } +
-                                        fadeOut(tween(150, easing = FastOutLinearInEasing)))
-                            }.using(SizeTransform(clip = false))
+                            LiquidGlassMotion.tabContentTransition(
+                                forward = targetState > initialState,
+                                perfProfile = tabPerfProfile
+                            )
                         },
                         label = "cat_transition"
                     ) { targetIndex ->
                         val catToDisplay = categories[targetIndex]
-                        val pairs = UnitConverter.CONVERSIONS.filter { it.category == catToDisplay }
+                        val pairs = remember(catToDisplay) {
+                            UnitConverter.CONVERSIONS.filter { it.category == catToDisplay }
+                        }
 
                         UnitPairsAccordionCard(
                             title = stringResource(catToDisplay.stringResId),
@@ -960,9 +963,10 @@ private fun UnitPairsAccordionCard(
     content: @Composable () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val perfProfile = rememberEffectivePerformanceProfile()
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = LiquidGlassMotion.chevronRotationSpec(perfProfile),
         label = "converter_pairs_chevron_rotation"
     )
     val cardInteraction = remember { MutableInteractionSource() }
@@ -1027,8 +1031,8 @@ private fun UnitPairsAccordionCard(
             }
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
+                enter = LiquidGlassMotion.accordionEnter(perfProfile),
+                exit = LiquidGlassMotion.accordionExit(perfProfile)
             ) {
                 Column(
                     modifier = Modifier

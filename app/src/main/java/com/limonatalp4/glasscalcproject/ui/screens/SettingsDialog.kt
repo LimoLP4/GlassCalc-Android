@@ -194,6 +194,7 @@ import com.limonatalp4.glasscalcproject.ui.components.GlassPillTabItem
 import com.limonatalp4.glasscalcproject.ui.components.GlassPrimaryActionPillButton
 import com.limonatalp4.glasscalcproject.ui.components.GlassSettingsSwitch
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
+import com.limonatalp4.glasscalcproject.ui.components.LiquidGlassMotion
 import com.limonatalp4.glasscalcproject.ui.components.SettingsDevCard
 import com.limonatalp4.glasscalcproject.ui.components.SettingsHelpCard
 import com.limonatalp4.glasscalcproject.ui.components.SettingsInfoCard
@@ -202,6 +203,7 @@ import com.limonatalp4.glasscalcproject.ui.components.SettingsSearchEmptyState
 import com.limonatalp4.glasscalcproject.ui.components.SettingsSearchVisibility
 import com.limonatalp4.glasscalcproject.ui.components.pressScale
 import com.limonatalp4.glasscalcproject.ui.components.rememberDialogTransitionController
+import com.limonatalp4.glasscalcproject.ui.components.rememberEffectivePerformanceProfile
 import com.limonatalp4.glasscalcproject.ui.components.rememberSettingsSearchVisibility
 import com.limonatalp4.glasscalcproject.ui.components.resolveDynamicBackgroundScrimColor
 import com.limonatalp4.glasscalcproject.service.GlassCalcTileService
@@ -596,20 +598,14 @@ fun SettingsDialog(
                         isTiefschwarz = isTiefschwarz
                     )
                 } else {
+                    val tabPerfProfile = rememberEffectivePerformanceProfile()
                     AnimatedContent(
                         targetState = selectedTab,
                         transitionSpec = {
-                            if (targetState > initialState) {
-                                (slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { width -> width / 4 } +
-                                    fadeIn(tween(200, easing = FastOutSlowInEasing))).togetherWith(
-                                    slideOutHorizontally(tween(150, easing = FastOutLinearInEasing)) { width -> -width / 4 } +
-                                        fadeOut(tween(150, easing = FastOutLinearInEasing)))
-                            } else {
-                                (slideInHorizontally(tween(200, easing = FastOutSlowInEasing)) { width -> -width / 4 } +
-                                    fadeIn(tween(200, easing = FastOutSlowInEasing))).togetherWith(
-                                    slideOutHorizontally(tween(150, easing = FastOutLinearInEasing)) { width -> width / 4 } +
-                                        fadeOut(tween(150, easing = FastOutLinearInEasing)))
-                            }.using(SizeTransform(clip = false))
+                            LiquidGlassMotion.tabContentTransition(
+                                forward = targetState > initialState,
+                                perfProfile = tabPerfProfile
+                            )
                         },
                         label = "tab_transition",
                         modifier = Modifier.fillMaxWidth()
@@ -2544,9 +2540,10 @@ private fun SettingsAccordionCard(
     chevronLabel: String,
     content: @Composable () -> Unit
 ) {
+    val perfProfile = rememberEffectivePerformanceProfile()
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = LiquidGlassMotion.chevronRotationSpec(perfProfile),
         label = chevronLabel
     )
     val cardInteraction = remember { MutableInteractionSource() }
@@ -2611,8 +2608,8 @@ private fun SettingsAccordionCard(
             }
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
+                enter = LiquidGlassMotion.accordionEnter(perfProfile),
+                exit = LiquidGlassMotion.accordionExit(perfProfile)
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -4728,13 +4725,20 @@ private fun SettingsTabBar(
     colorScheme: androidx.compose.material3.ColorScheme,
     onSelectTab: (Int) -> Unit
 ) {
-    val tabs = listOf(
-        GlassPillTabItem(Icons.Default.Palette, stringResource(R.string.title_appearance), "tab_settings_0"),
-        GlassPillTabItem(Icons.Default.Description, stringResource(R.string.title_help), "tab_settings_1"),
-        GlassPillTabItem(Icons.Default.Language, stringResource(R.string.tab_language), "tab_settings_2"),
-        GlassPillTabItem(Icons.Default.Info, stringResource(R.string.title_info), "tab_settings_3"),
-        GlassPillTabItem(Icons.Default.DeveloperMode, stringResource(R.string.title_dev_options), "tab_settings_4")
-    )
+    val appearanceLabel = stringResource(R.string.title_appearance)
+    val helpLabel = stringResource(R.string.title_help)
+    val languageLabel = stringResource(R.string.tab_language)
+    val infoLabel = stringResource(R.string.title_info)
+    val devLabel = stringResource(R.string.title_dev_options)
+    val tabs = remember(appearanceLabel, helpLabel, languageLabel, infoLabel, devLabel) {
+        listOf(
+            GlassPillTabItem(Icons.Default.Palette, appearanceLabel, "tab_settings_0"),
+            GlassPillTabItem(Icons.Default.Description, helpLabel, "tab_settings_1"),
+            GlassPillTabItem(Icons.Default.Language, languageLabel, "tab_settings_2"),
+            GlassPillTabItem(Icons.Default.Info, infoLabel, "tab_settings_3"),
+            GlassPillTabItem(Icons.Default.DeveloperMode, devLabel, "tab_settings_4")
+        )
+    }
 
     GlassAutoCenterPillTabBar(
         items = tabs,

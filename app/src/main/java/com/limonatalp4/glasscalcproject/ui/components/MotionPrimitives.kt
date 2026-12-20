@@ -1,7 +1,12 @@
 package com.limonatalp4.glasscalcproject.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -9,10 +14,15 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Indication
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.interaction.InteractionSource
@@ -50,12 +60,224 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
+import com.limonatalp4.glasscalcproject.performance.PerformanceManager
+import com.limonatalp4.glasscalcproject.performance.PerformanceProfileState
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 import com.limonatalp4.glasscalcproject.ui.theme.LocalPerformanceProfile
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.max
+
+/**
+ * Shared fluid Liquid Glass motion tokens scaled to the active [PerformanceProfileState].
+ *
+ * - HIGH_END: full fluid springs, subtle liquid compression, specular sheen, scale+slide+size morph.
+ * - MID_RANGE: crisp non-bouncy springs/tweens, reduced slide travel, no extra scale layers or sheen.
+ * - LOW_END / API < 31: instant snaps or minimal fades with zero per-frame relayout or physics frames.
+ */
+object LiquidGlassMotion {
+    val FluidEaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+    val FluidExitEase = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+
+    fun effectiveTier(perfProfile: PerformanceProfileState): PerformanceTier =
+        if (perfProfile.isForcedLowEndByApi || perfProfile.effectiveApiLevel < PerformanceManager.MIN_BLUR_API_LEVEL) {
+            PerformanceTier.LOW_END
+        } else {
+            perfProfile.effectiveTier
+        }
+
+    fun allowsLiquidStretch(perfProfile: PerformanceProfileState): Boolean =
+        effectiveTier(perfProfile) == PerformanceTier.HIGH_END && perfProfile.allowSpecularHighlights
+
+    fun allowsPillSpecularSheen(perfProfile: PerformanceProfileState): Boolean =
+        perfProfile.allowSpecularHighlights && effectiveTier(perfProfile) == PerformanceTier.HIGH_END
+
+    fun pillSlideSpec(perfProfile: PerformanceProfileState) = when (effectiveTier(perfProfile)) {
+        PerformanceTier.HIGH_END -> spring<Float>(
+            dampingRatio = 0.80f,
+            stiffness = 420f
+        )
+        PerformanceTier.MID_RANGE -> spring<Float>(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = 500f
+        )
+        PerformanceTier.LOW_END -> tween<Float>(durationMillis = 0)
+    }
+
+    fun shouldAnimatePillScroll(perfProfile: PerformanceProfileState): Boolean =
+        effectiveTier(perfProfile) != PerformanceTier.LOW_END
+
+    fun pillScrollSpec(perfProfile: PerformanceProfileState) = when (effectiveTier(perfProfile)) {
+        PerformanceTier.HIGH_END -> spring<Float>(
+            dampingRatio = 0.86f,
+            stiffness = 380f
+        )
+        PerformanceTier.MID_RANGE -> tween<Float>(
+            durationMillis = 180,
+            easing = FluidEaseOut
+        )
+        PerformanceTier.LOW_END -> tween<Float>(durationMillis = 0)
+    }
+
+    fun switchThumbSpec(perfProfile: PerformanceProfileState) = when (effectiveTier(perfProfile)) {
+        PerformanceTier.HIGH_END -> spring<Float>(
+            dampingRatio = 0.68f,
+            stiffness = 460f
+        )
+        PerformanceTier.MID_RANGE -> tween<Float>(
+            durationMillis = 150,
+            easing = FluidEaseOut
+        )
+        PerformanceTier.LOW_END -> tween<Float>(durationMillis = 0)
+    }
+
+    fun colorTransitionSpec(
+        perfProfile: PerformanceProfileState,
+        highEndDurationMs: Int = 200
+    ) = when (effectiveTier(perfProfile)) {
+        PerformanceTier.HIGH_END -> tween<Color>(
+            durationMillis = highEndDurationMs,
+            easing = FluidEaseOut
+        )
+        PerformanceTier.MID_RANGE -> tween<Color>(
+            durationMillis = (highEndDurationMs * 0.7f).toInt().coerceAtLeast(100),
+            easing = FluidEaseOut
+        )
+        PerformanceTier.LOW_END -> tween<Color>(durationMillis = 0)
+    }
+
+    fun alphaTransitionSpec(
+        perfProfile: PerformanceProfileState,
+        highEndDurationMs: Int = 200
+    ) = when (effectiveTier(perfProfile)) {
+        PerformanceTier.HIGH_END -> tween<Float>(
+            durationMillis = highEndDurationMs,
+            easing = FluidEaseOut
+        )
+        PerformanceTier.MID_RANGE -> tween<Float>(
+            durationMillis = (highEndDurationMs * 0.7f).toInt().coerceAtLeast(100),
+            easing = FluidEaseOut
+        )
+        PerformanceTier.LOW_END -> tween<Float>(durationMillis = 0)
+    }
+
+    fun chevronRotationSpec(perfProfile: PerformanceProfileState) = when (effectiveTier(perfProfile)) {
+        PerformanceTier.HIGH_END -> tween<Float>(durationMillis = 200, easing = FluidEaseOut)
+        PerformanceTier.MID_RANGE -> tween<Float>(durationMillis = 140, easing = FluidEaseOut)
+        PerformanceTier.LOW_END -> tween<Float>(durationMillis = 0)
+    }
+
+    fun accordionEnter(perfProfile: PerformanceProfileState): EnterTransition =
+        when (effectiveTier(perfProfile)) {
+            PerformanceTier.HIGH_END ->
+                expandVertically(animationSpec = tween(durationMillis = 240, easing = FluidEaseOut)) +
+                    fadeIn(animationSpec = tween(durationMillis = 200, easing = FluidEaseOut))
+            PerformanceTier.MID_RANGE ->
+                expandVertically(animationSpec = tween(durationMillis = 160, easing = FluidEaseOut)) +
+                    fadeIn(animationSpec = tween(durationMillis = 140, easing = FluidEaseOut))
+            PerformanceTier.LOW_END ->
+                fadeIn(animationSpec = tween(durationMillis = 80, easing = FluidEaseOut))
+        }
+
+    fun accordionExit(perfProfile: PerformanceProfileState): ExitTransition =
+        when (effectiveTier(perfProfile)) {
+            PerformanceTier.HIGH_END ->
+                shrinkVertically(animationSpec = tween(durationMillis = 190, easing = FluidExitEase)) +
+                    fadeOut(animationSpec = tween(durationMillis = 140, easing = FluidExitEase))
+            PerformanceTier.MID_RANGE ->
+                shrinkVertically(animationSpec = tween(durationMillis = 130, easing = FluidExitEase)) +
+                    fadeOut(animationSpec = tween(durationMillis = 100, easing = FluidExitEase))
+            PerformanceTier.LOW_END ->
+                fadeOut(animationSpec = tween(durationMillis = 60, easing = FluidExitEase))
+        }
+
+    fun tabContentTransition(
+        forward: Boolean,
+        perfProfile: PerformanceProfileState
+    ): ContentTransform = when (effectiveTier(perfProfile)) {
+        PerformanceTier.HIGH_END -> {
+            val enterSlide = if (forward) { width: Int -> width / 10 } else { width: Int -> -width / 10 }
+            val exitSlide = if (forward) { width: Int -> -width / 14 } else { width: Int -> width / 14 }
+            ContentTransform(
+                targetContentEnter = slideInHorizontally(
+                    animationSpec = tween(durationMillis = 240, easing = FluidEaseOut),
+                    initialOffsetX = enterSlide
+                ) + fadeIn(
+                    animationSpec = tween(durationMillis = 210, easing = FluidEaseOut)
+                ) + scaleIn(
+                    initialScale = 0.985f,
+                    animationSpec = tween(durationMillis = 240, easing = FluidEaseOut)
+                ),
+                initialContentExit = slideOutHorizontally(
+                    animationSpec = tween(durationMillis = 150, easing = FluidExitEase),
+                    targetOffsetX = exitSlide
+                ) + fadeOut(
+                    animationSpec = tween(durationMillis = 130, easing = FluidExitEase)
+                ) + scaleOut(
+                    targetScale = 0.985f,
+                    animationSpec = tween(durationMillis = 150, easing = FluidExitEase)
+                ),
+                sizeTransform = SizeTransform(clip = true) { _, _ ->
+                    spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = 400f
+                    )
+                }
+            )
+        }
+        PerformanceTier.MID_RANGE -> {
+            val enterSlide = if (forward) { width: Int -> width / 14 } else { width: Int -> -width / 14 }
+            val exitSlide = if (forward) { width: Int -> -width / 18 } else { width: Int -> width / 18 }
+            ContentTransform(
+                targetContentEnter = slideInHorizontally(
+                    animationSpec = tween(durationMillis = 170, easing = FluidEaseOut),
+                    initialOffsetX = enterSlide
+                ) + fadeIn(
+                    animationSpec = tween(durationMillis = 150, easing = FluidEaseOut)
+                ),
+                initialContentExit = slideOutHorizontally(
+                    animationSpec = tween(durationMillis = 120, easing = FluidExitEase),
+                    targetOffsetX = exitSlide
+                ) + fadeOut(
+                    animationSpec = tween(durationMillis = 100, easing = FluidExitEase)
+                ),
+                sizeTransform = SizeTransform(clip = true) { _, _ ->
+                    tween(durationMillis = 160, easing = FluidEaseOut)
+                }
+            )
+        }
+        PerformanceTier.LOW_END -> ContentTransform(
+            targetContentEnter = fadeIn(animationSpec = tween(durationMillis = 90, easing = FluidEaseOut)),
+            initialContentExit = fadeOut(animationSpec = tween(durationMillis = 60, easing = FluidExitEase)),
+            sizeTransform = null
+        )
+    }
+}
+
+/**
+ * Returns a [PerformanceProfileState] strictly synchronized with the active
+ * simulated/effective API level from [LocalGlassProperties], clamping API < 31 to LOW_END.
+ */
+@Composable
+fun rememberEffectivePerformanceProfile(): PerformanceProfileState {
+    val perfProfile = LocalPerformanceProfile.current
+    val effectiveApi = LocalGlassProperties.current.effectiveApiLevel
+    return remember(perfProfile, effectiveApi) {
+        if (perfProfile.effectiveApiLevel == effectiveApi &&
+            (effectiveApi >= PerformanceManager.MIN_BLUR_API_LEVEL || perfProfile.isForcedLowEndByApi)
+        ) {
+            perfProfile
+        } else {
+            PerformanceManager.resolveProfile(
+                hardwareTier = perfProfile.hardwareTier,
+                isManualOverride = perfProfile.isManualOverride,
+                manualTier = perfProfile.manualTier,
+                effectiveApiLevel = effectiveApi
+            )
+        }
+    }
+}
 
 /**
  * GPU-effizienter Press- und Spring-Bounce-Effekt (0.95f -> 1.0f über spring) über graphicsLayer,
@@ -354,19 +576,45 @@ fun DialogAnimatedContent(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val perfProfile = rememberEffectivePerformanceProfile()
+    val tier = LiquidGlassMotion.effectiveTier(perfProfile)
+    val enterTransition = when (tier) {
+        PerformanceTier.HIGH_END ->
+            fadeIn(animationSpec = tween(durationMillis = 200, easing = LiquidGlassMotion.FluidEaseOut)) +
+                scaleIn(
+                    initialScale = 0.95f,
+                    animationSpec = tween(durationMillis = 230, easing = LiquidGlassMotion.FluidEaseOut)
+                )
+        PerformanceTier.MID_RANGE ->
+            fadeIn(animationSpec = tween(durationMillis = 150, easing = LiquidGlassMotion.FluidEaseOut)) +
+                scaleIn(
+                    initialScale = 0.97f,
+                    animationSpec = tween(durationMillis = 150, easing = LiquidGlassMotion.FluidEaseOut)
+                )
+        PerformanceTier.LOW_END ->
+            fadeIn(animationSpec = tween(durationMillis = 90, easing = LiquidGlassMotion.FluidEaseOut))
+    }
+    val exitTransition = when (tier) {
+        PerformanceTier.HIGH_END ->
+            fadeOut(animationSpec = tween(durationMillis = 140, easing = LiquidGlassMotion.FluidExitEase)) +
+                scaleOut(
+                    targetScale = 0.95f,
+                    animationSpec = tween(durationMillis = 140, easing = LiquidGlassMotion.FluidExitEase)
+                )
+        PerformanceTier.MID_RANGE ->
+            fadeOut(animationSpec = tween(durationMillis = 110, easing = LiquidGlassMotion.FluidExitEase)) +
+                scaleOut(
+                    targetScale = 0.97f,
+                    animationSpec = tween(durationMillis = 110, easing = LiquidGlassMotion.FluidExitEase)
+                )
+        PerformanceTier.LOW_END ->
+            fadeOut(animationSpec = tween(durationMillis = 70, easing = LiquidGlassMotion.FluidExitEase))
+    }
     AnimatedVisibility(
         visibleState = visibleState,
         modifier = modifier,
-        enter = fadeIn(animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)) +
-            scaleIn(
-                initialScale = 0.92f,
-                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
-            ),
-        exit = fadeOut(animationSpec = tween(durationMillis = 150, easing = FastOutLinearInEasing)) +
-            scaleOut(
-                targetScale = 0.92f,
-                animationSpec = tween(durationMillis = 150, easing = FastOutLinearInEasing)
-            )
+        enter = enterTransition,
+        exit = exitTransition
     ) {
         content()
     }
