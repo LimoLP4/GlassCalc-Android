@@ -3,6 +3,8 @@ package com.limonatalp4.glasscalcproject.data.local
 import android.content.Context
 import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase as FrameworkSQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteException
 import android.os.Build
 import android.util.Log
 import androidx.core.content.edit
@@ -121,16 +123,45 @@ abstract class GlassCalcDatabase : RoomDatabase() {
         internal data class LegacyReadResult(
             val entries: MutableList<HistoryEntry>,
             val readSucceeded: Boolean,
-            val legacyFileExisted: Boolean = false
+            val legacyFileExisted: Boolean = false,
+            val permanentFailure: Boolean = false
         )
 
-        internal fun prepareLegacyEntriesForMigration(appContext: Context): MutableList<HistoryEntry> {
+        /**
+         * Prepares legacy plaintext history entries for migration before the encrypted database
+         * opens.
+         *
+         * Behavior by outcome of [reader]:
+         * - **Permanent read failure** (`readSucceeded == false && permanentFailure == true`):
+         *   increments [KEY_FAILED_READ_ATTEMPTS] in [LEGACY_MIGRATION_STATE_PREFS] with
+         *   `commit = true` and purges the legacy database files once [MAX_LEGACY_READ_FAILURES]
+         *   consecutive permanent failures are reached.
+         * - **Transient read failure** (`readSucceeded == false && permanentFailure == false`):
+         *   preserves all legacy files and leaves [KEY_FAILED_READ_ATTEMPTS] untouched so valid
+         *   unmigrated history is not deleted due to temporary locks, I/O, or disk-full errors.
+         * - **Successful read** (`readSucceeded == true`): clears any prior
+         *   [KEY_FAILED_READ_ATTEMPTS] counter and immediately purges legacy/orphaned files if the
+         *   main database file is missing or contains zero valid entries (only when at least one
+         *   file exists via [hasAnyDatabaseFiles]). Non-empty entries are returned for transactional
+         *   migration in [migrateLegacyEntriesOnOpen].
+         */
+        internal fun prepareLegacyEntriesForMigration(
+            appContext: Context,
+            reader: (Context) -> LegacyReadResult = ::readLegacyPlaintextDatabase
+        ): MutableList<HistoryEntry> {
             val statePrefs = appContext.getSharedPreferences(
                 LEGACY_MIGRATION_STATE_PREFS,
                 Context.MODE_PRIVATE
             )
-            val readResult = readLegacyPlaintextDatabase(appContext)
+            val readResult = reader(appContext)
             if (!readResult.readSucceeded) {
+                if (!readResult.permanentFailure) {
+                    Log.w(
+                        TAG,
+                        "Transient failure while reading legacy plaintext database '$LEGACY_UNENCRYPTED_DATABASE_NAME'; keeping files and failure counter unchanged for next launch."
+                    )
+                    return mutableListOf()
+                }
                 val previousAttempts = runCatching {
                     statePrefs.getInt(KEY_FAILED_READ_ATTEMPTS, 0)
                 }.getOrDefault(0)
@@ -158,10 +189,29 @@ abstract class GlassCalcDatabase : RoomDatabase() {
                 }
             }
 
-            if (!readResult.legacyFileExisted || readResult.entries.isEmpty()) {
+            if ((!readResult.legacyFileExisted || readResult.entries.isEmpty()) &&
+                hasAnyDatabaseFiles(appContext, LEGACY_UNENCRYPTED_DATABASE_NAME)
+            ) {
                 purgeDatabaseFiles(appContext, LEGACY_UNENCRYPTED_DATABASE_NAME)
             }
             return readResult.entries
+        }
+
+        internal fun isPermanentLegacyReadFailure(e: Exception): Boolean =
+            when (e) {
+                is SQLiteDatabaseCorruptException -> true
+                is SQLiteException -> e.message?.contains("no such table", ignoreCase = true) == true
+                else -> false
+            }
+
+        internal fun hasAnyDatabaseFiles(
+            context: Context,
+            dbName: String = LEGACY_UNENCRYPTED_DATABASE_NAME
+        ): Boolean {
+            val dbPath = context.getDatabasePath(dbName)
+            return listOf("", "-wal", "-shm", "-journal").any { suffix ->
+                File("${dbPath.absolutePath}$suffix").exists()
+            }
         }
 
         /**
@@ -170,16 +220,16 @@ abstract class GlassCalcDatabase : RoomDatabase() {
          *
          * Opens the database with an empty [DatabaseErrorHandler] so the Android framework does
          * not delete corrupt files behind the scenes before [prepareLegacyEntriesForMigration] can
-         * apply the retry counter policy. Deletion is intentionally deferred so callers can
-         * distinguish between:
+         * evaluate [LegacyReadResult.permanentFailure] via [isPermanentLegacyReadFailure]. Deletion
+         * is intentionally deferred so callers can distinguish between:
          * - a missing legacy main file (orphaned `-wal`, `-shm`, and `-journal` sidecars are still
-         *   purged by [prepareLegacyEntriesForMigration]),
+         *   purged by [prepareLegacyEntriesForMigration] if any exist),
          * - a cleanly read legacy database with zero valid entries (purged immediately by
          *   [prepareLegacyEntriesForMigration]),
          * - non-empty legacy entries (migrated in [migrateLegacyEntriesOnOpen] and purged only
          *   after the transaction commits), and
-         * - read failures (`readSucceeded == false`), where files remain preserved up to
-         *   [MAX_LEGACY_READ_FAILURES] consecutive failed launches before purging.
+         * - read failures (`readSucceeded == false`), where permanent failures count toward
+         *   [MAX_LEGACY_READ_FAILURES] while transient failures preserve files without counting.
          */
         internal fun readLegacyPlaintextDatabase(context: Context): LegacyReadResult {
             val legacyDbFile = context.getDatabasePath(LEGACY_UNENCRYPTED_DATABASE_NAME)
@@ -226,11 +276,17 @@ abstract class GlassCalcDatabase : RoomDatabase() {
                     legacyFileExisted = true
                 )
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to read legacy plaintext history database", e)
+                val permanent = isPermanentLegacyReadFailure(e)
+                Log.e(
+                    TAG,
+                    "Failed to read legacy plaintext history database (permanent=$permanent)",
+                    e
+                )
                 LegacyReadResult(
                     entries = mutableListOf(),
                     readSucceeded = false,
-                    legacyFileExisted = true
+                    legacyFileExisted = true,
+                    permanentFailure = permanent
                 )
             }
         }

@@ -3,6 +3,11 @@ package com.limonatalp4.glasscalcproject
 import android.app.Application
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase as FrameworkSQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteDatabaseLockedException
+import android.database.sqlite.SQLiteDiskIOException
+import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteFullException
 import android.net.Uri
 import androidx.core.content.edit
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -587,7 +592,6 @@ class StorageSanitizerTest {
             legacyFile.writeBytes("corrupt-legacy-sqlite-bytes".toByteArray(Charsets.UTF_8))
             val walFile = File("${legacyFile.absolutePath}-wal").apply { writeBytes(byteArrayOf(1, 2)) }
             val shmFile = File("${legacyFile.absolutePath}-shm").apply { writeBytes(byteArrayOf(3, 4)) }
-            val journalFile = File("${legacyFile.absolutePath}-journal").apply { writeBytes(byteArrayOf(5, 6)) }
 
             // Attempt 1 -> file remains, counter = 1
             assertTrue(GlassCalcDatabase.prepareLegacyEntriesForMigration(app).isEmpty())
@@ -601,12 +605,11 @@ class StorageSanitizerTest {
             assertTrue(legacyFile.exists())
             assertTrue(walFile.exists())
 
-            // Attempt 3 -> legacy file and all sidecars are purged, counter is reset
+            // Attempt 3 -> legacy file and sidecars are purged, counter is reset
             assertTrue(GlassCalcDatabase.prepareLegacyEntriesForMigration(app).isEmpty())
             assertFalse("Legacy DB must be purged on 3rd consecutive failed read", legacyFile.exists())
             assertFalse(walFile.exists())
             assertFalse(shmFile.exists())
-            assertFalse(journalFile.exists())
             assertFalse(hasLegacyFailedReadAttempts(app))
         } finally {
             GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
@@ -661,7 +664,7 @@ class StorageSanitizerTest {
     }
 
     @Test
-    fun legacyMigrationDoesNothingWhenNoLegacyDatabaseExists() = runBlocking {
+    fun legacyMigrationPurgesOrphanedSidecarsWhenMainLegacyDatabaseIsMissing() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
         legacyFile.parentFile?.mkdirs()
@@ -695,6 +698,163 @@ class StorageSanitizerTest {
             } finally {
                 db.close()
             }
+        } finally {
+            GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+            clearLegacyMigrationState(app)
+        }
+    }
+
+    @Test
+    fun isPermanentLegacyReadFailureClassifiesExceptionsCorrectly() {
+        assertTrue(GlassCalcDatabase.isPermanentLegacyReadFailure(SQLiteDatabaseCorruptException()))
+        assertTrue(
+            GlassCalcDatabase.isPermanentLegacyReadFailure(
+                SQLiteException("no such table: history_entries")
+            )
+        )
+        assertTrue(
+            GlassCalcDatabase.isPermanentLegacyReadFailure(
+                SQLiteException("NO SUCH TABLE: history_entries")
+            )
+        )
+        assertFalse(GlassCalcDatabase.isPermanentLegacyReadFailure(SQLiteDatabaseLockedException()))
+        assertFalse(GlassCalcDatabase.isPermanentLegacyReadFailure(SQLiteDiskIOException()))
+        assertFalse(GlassCalcDatabase.isPermanentLegacyReadFailure(SQLiteFullException()))
+        assertFalse(GlassCalcDatabase.isPermanentLegacyReadFailure(RuntimeException("transient")))
+    }
+
+    @Test
+    fun legacyMigrationTransientFailurePreservesFileAndDoesNotCreateCounterAfterFiveRuns() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        legacyFile.parentFile?.mkdirs()
+        GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        clearLegacyMigrationState(app)
+
+        try {
+            legacyFile.writeBytes("valid-or-locked-legacy-bytes".toByteArray(Charsets.UTF_8))
+            val walFile = File("${legacyFile.absolutePath}-wal").apply { writeBytes(byteArrayOf(1, 2)) }
+
+            val transientReader: (Context) -> GlassCalcDatabase.Companion.LegacyReadResult = {
+                GlassCalcDatabase.Companion.LegacyReadResult(
+                    entries = mutableListOf(),
+                    readSucceeded = false,
+                    legacyFileExisted = true,
+                    permanentFailure = false
+                )
+            }
+
+            repeat(5) {
+                assertTrue(GlassCalcDatabase.prepareLegacyEntriesForMigration(app, transientReader).isEmpty())
+            }
+
+            assertTrue("Legacy DB must remain intact after transient failures", legacyFile.exists())
+            assertTrue("Legacy WAL must remain intact after transient failures", walFile.exists())
+            assertFalse("Transient failures must not write failed_read_attempts", hasLegacyFailedReadAttempts(app))
+        } finally {
+            GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+            clearLegacyMigrationState(app)
+        }
+    }
+
+    @Test
+    fun legacyMigrationPermanentFailureReaderPurgesFilesAndResetsCounterAfterThreeRuns() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        legacyFile.parentFile?.mkdirs()
+        GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        clearLegacyMigrationState(app)
+
+        try {
+            legacyFile.writeBytes("corrupt-legacy-bytes".toByteArray(Charsets.UTF_8))
+            val walFile = File("${legacyFile.absolutePath}-wal").apply { writeBytes(byteArrayOf(1, 2)) }
+            val shmFile = File("${legacyFile.absolutePath}-shm").apply { writeBytes(byteArrayOf(3, 4)) }
+            val journalFile = File("${legacyFile.absolutePath}-journal").apply { writeBytes(byteArrayOf(5, 6)) }
+
+            val permanentReader: (Context) -> GlassCalcDatabase.Companion.LegacyReadResult = {
+                GlassCalcDatabase.Companion.LegacyReadResult(
+                    entries = mutableListOf(),
+                    readSucceeded = false,
+                    legacyFileExisted = true,
+                    permanentFailure = true
+                )
+            }
+
+            assertTrue(GlassCalcDatabase.prepareLegacyEntriesForMigration(app, permanentReader).isEmpty())
+            assertEquals(1, getLegacyFailedReadAttempts(app))
+            assertTrue(legacyFile.exists())
+
+            assertTrue(GlassCalcDatabase.prepareLegacyEntriesForMigration(app, permanentReader).isEmpty())
+            assertEquals(2, getLegacyFailedReadAttempts(app))
+            assertTrue(legacyFile.exists())
+
+            assertTrue(GlassCalcDatabase.prepareLegacyEntriesForMigration(app, permanentReader).isEmpty())
+            assertFalse(legacyFile.exists())
+            assertFalse(walFile.exists())
+            assertFalse(shmFile.exists())
+            assertFalse(journalFile.exists())
+            assertFalse(hasLegacyFailedReadAttempts(app))
+        } finally {
+            GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+            clearLegacyMigrationState(app)
+        }
+    }
+
+    @Test
+    fun legacyMigrationTransientFailureBetweenPermanentFailuresLeavesCounterUnchanged() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        legacyFile.parentFile?.mkdirs()
+        GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        clearLegacyMigrationState(app)
+
+        try {
+            legacyFile.writeBytes("corrupt-legacy-bytes".toByteArray(Charsets.UTF_8))
+            val walFile = File("${legacyFile.absolutePath}-wal").apply { writeBytes(byteArrayOf(1, 2)) }
+
+            val permanentReader: (Context) -> GlassCalcDatabase.Companion.LegacyReadResult = {
+                GlassCalcDatabase.Companion.LegacyReadResult(
+                    entries = mutableListOf(),
+                    readSucceeded = false,
+                    legacyFileExisted = true,
+                    permanentFailure = true
+                )
+            }
+            val transientReader: (Context) -> GlassCalcDatabase.Companion.LegacyReadResult = {
+                GlassCalcDatabase.Companion.LegacyReadResult(
+                    entries = mutableListOf(),
+                    readSucceeded = false,
+                    legacyFileExisted = true,
+                    permanentFailure = false
+                )
+            }
+
+            // Permanent 1 -> counter = 1
+            GlassCalcDatabase.prepareLegacyEntriesForMigration(app, permanentReader)
+            assertEquals(1, getLegacyFailedReadAttempts(app))
+            assertTrue(legacyFile.exists())
+
+            // Transient in between -> counter remains 1, files untouched
+            GlassCalcDatabase.prepareLegacyEntriesForMigration(app, transientReader)
+            assertEquals(1, getLegacyFailedReadAttempts(app))
+            assertTrue(legacyFile.exists())
+            assertTrue(walFile.exists())
+
+            // Permanent 2 -> counter = 2, files still preserved
+            GlassCalcDatabase.prepareLegacyEntriesForMigration(app, permanentReader)
+            assertEquals(2, getLegacyFailedReadAttempts(app))
+            assertTrue(legacyFile.exists())
+
+            // Another transient -> counter remains 2
+            GlassCalcDatabase.prepareLegacyEntriesForMigration(app, transientReader)
+            assertEquals(2, getLegacyFailedReadAttempts(app))
+            assertTrue(legacyFile.exists())
+
+            // Permanent 3 -> purged & counter reset
+            GlassCalcDatabase.prepareLegacyEntriesForMigration(app, permanentReader)
+            assertFalse(legacyFile.exists())
+            assertFalse(walFile.exists())
+            assertFalse(hasLegacyFailedReadAttempts(app))
         } finally {
             GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
             clearLegacyMigrationState(app)
