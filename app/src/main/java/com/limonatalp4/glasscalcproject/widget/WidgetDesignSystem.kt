@@ -1058,13 +1058,6 @@ internal fun WidgetOpenAppPill(
         contentAlignment = Alignment.Center
     ) {
         Image(
-            provider = ImageProvider(R.drawable.widget_glass_pill_border),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            colorFilter = ColorFilter.tint(themeStyle.openAppPillBorderTintOpaqueColor),
-            modifier = GlanceModifier.fillMaxSize()
-        )
-        Image(
             provider = ImageProvider(R.drawable.ic_widget_open_app),
             contentDescription = resolveWidgetString(context, R.string.widget_open_app_desc),
             colorFilter = ColorFilter.tint(themeStyle.openAppIconColor),
@@ -1131,13 +1124,6 @@ internal fun WidgetStatusBadgePill(
         modifier = baseModifier,
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            provider = ImageProvider(borderResId),
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            colorFilter = ColorFilter.tint(borderTint),
-            modifier = GlanceModifier.fillMaxSize()
-        )
         Text(
             text = text,
             style = TextStyle(
