@@ -12,18 +12,20 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,13 +39,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,9 +54,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,7 +73,12 @@ import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.data.preferences.WidgetAppSettings
 import com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository
 import com.limonatalp4.glasscalcproject.security.ApkIntegrityChecker
+import com.limonatalp4.glasscalcproject.ui.components.GlassCardContainer
 import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
+import com.limonatalp4.glasscalcproject.ui.components.GlassPrimaryActionPillButton
+import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
+import com.limonatalp4.glasscalcproject.ui.components.pressScale
+import com.limonatalp4.glasscalcproject.ui.components.rememberAdaptiveGlassState
 import com.limonatalp4.glasscalcproject.ui.theme.GlassCalcTheme
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
@@ -86,7 +89,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * Konfigurations-Activity für das Währungsrechner-Widget ([CurrencyWidget]).
  * Wird beim Hinzufügen oder Rekonfigurieren des Widgets geöffnet und erlaubt die Auswahl
- * von Basis- und Zielwährung ohne Dropdown-Menüs im RemoteViews-Kontext.
+ * von Basis- und Zielwährung im einheitlichen GlassCalc Liquid-Glass-Design.
  */
 class CurrencyWidgetConfigActivity : AppCompatActivity() {
 
@@ -343,8 +346,9 @@ internal fun CurrencyWidgetConfigScreen(
     onConfirm: () -> Unit
 ) {
     val glassProps = LocalGlassProperties.current
-    val pillShape = GlassDialogDefaults.UnifiedPillShape
-    val borderStroke = GlassDialogDefaults.dialogShellGlassBorder(glassProps)
+    val glassState = rememberAdaptiveGlassState()
+    val hairlineBorder = GlassDialogDefaults.hairlineBorderStroke(glassProps)
+    val activeBorder = GlassDialogDefaults.activeGlassBorderStroke(glassProps)
 
     val previewRate = remember(sourceCurrency, targetCurrency, rates) {
         if (rates.isNotEmpty()) {
@@ -418,17 +422,15 @@ internal fun CurrencyWidgetConfigScreen(
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Live pair preview card
-                Surface(
-                    shape = pillShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    border = borderStroke,
-                    modifier = Modifier.fillMaxWidth()
+                // Live pair preview card in Liquid-Glass style
+                GlassCardContainer(
+                    glassProps = glassProps,
+                    borderStroke = activeBorder,
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                    glowScale = 0.65f
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 16.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -459,19 +461,32 @@ internal fun CurrencyWidgetConfigScreen(
                             }
                         }
                         Spacer(modifier = Modifier.width(12.dp))
-                        IconButton(
-                            onClick = onSwap,
+                        val swapInteraction = remember { MutableInteractionSource() }
+                        GlassSurface(
                             modifier = Modifier
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
-                                .testTag("currency_config_swap_button")
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .pressScale(swapInteraction)
+                                .testTag("currency_config_swap_button"),
+                            glassState = glassState,
+                            shape = CircleShape,
+                            customBgColor = GlassDialogDefaults.pillOptionBackgroundColor(selected = true),
+                            borderStroke = hairlineBorder,
+                            onClick = onSwap,
+                            role = Role.Button,
+                            interactionSource = swapInteraction,
+                            glowScale = 0.45f
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SwapVert,
-                                contentDescription = stringResource(R.string.widget_currency_swap),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
+                            Box(
+                                modifier = Modifier.size(48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SwapVert,
+                                    contentDescription = stringResource(R.string.widget_currency_swap),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -481,8 +496,6 @@ internal fun CurrencyWidgetConfigScreen(
                     title = stringResource(R.string.widget_currency_config_base),
                     selectedCode = sourceCurrency,
                     currencyCodes = CurrencyWidgetHelper.SUPPORTED_CURRENCIES,
-                    pillShape = pillShape,
-                    borderStroke = borderStroke,
                     tagPrefix = "currency_config_source",
                     onSelect = onSelectSource
                 )
@@ -492,79 +505,78 @@ internal fun CurrencyWidgetConfigScreen(
                     title = stringResource(R.string.widget_currency_config_target),
                     selectedCode = targetCurrency,
                     currencyCodes = CurrencyWidgetHelper.SUPPORTED_CURRENCIES,
-                    pillShape = pillShape,
-                    borderStroke = borderStroke,
                     tagPrefix = "currency_config_target",
                     onSelect = onSelectTarget
                 )
 
                 // Hint card
-                Surface(
-                    shape = pillShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                    border = borderStroke,
-                    modifier = Modifier.fillMaxWidth()
+                GlassCardContainer(
+                    glassProps = glassProps,
+                    borderStroke = hairlineBorder,
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                    glowScale = 0.35f
                 ) {
                     Text(
                         text = stringResource(R.string.widget_currency_config_hint),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            // Bottom action bar
+            // Bottom action bar matching GlassDialogStyles
+            val cancelInteraction = remember { MutableInteractionSource() }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(
-                    onClick = onCancel,
-                    shape = pillShape,
-                    border = borderStroke,
+                GlassSurface(
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp)
-                        .testTag("currency_config_cancel_button")
+                        .defaultMinSize(minHeight = GlassDialogDefaults.PrimaryActionButtonHeight)
+                        .pressScale(cancelInteraction)
+                        .testTag("currency_config_cancel_button"),
+                    glassState = glassState,
+                    shape = GlassDialogDefaults.PrimaryActionButtonShape,
+                    customBgColor = GlassDialogDefaults.cardBackgroundColor(),
+                    borderStroke = hairlineBorder,
+                    onClick = onCancel,
+                    role = Role.Button,
+                    interactionSource = cancelInteraction,
+                    glowScale = 0.3f
                 ) {
-                    Text(
-                        text = stringResource(R.string.widget_currency_config_cancel),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = GlassDialogDefaults.PrimaryActionButtonHeight)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.widget_currency_config_cancel),
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
-                Button(
+                GlassPrimaryActionPillButton(
+                    text = stringResource(R.string.widget_currency_config_save),
+                    icon = Icons.Rounded.Check,
                     onClick = onConfirm,
-                    shape = pillShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier
-                        .weight(1.4f)
-                        .height(52.dp)
-                        .testTag("currency_config_save_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.widget_currency_config_save),
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                    glassState = glassState,
+                    modifier = Modifier.weight(1.4f),
+                    testTag = "currency_config_save_button"
+                )
             }
         }
     }
@@ -576,11 +588,10 @@ private fun CurrencySelectionSection(
     title: String,
     selectedCode: String,
     currencyCodes: List<String>,
-    pillShape: androidx.compose.ui.graphics.Shape,
-    borderStroke: BorderStroke,
     tagPrefix: String,
     onSelect: (String) -> Unit
 ) {
+    val glassProps = LocalGlassProperties.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = title,
@@ -597,29 +608,39 @@ private fun CurrencySelectionSection(
             currencyCodes.forEach { code ->
                 val name = stringResource(currencyLabelResId(code))
                 val isSelected = code == selectedCode
-                val bgColor = if (isSelected) {
+                val interactionSource = remember(code) { MutableInteractionSource() }
+                val bgColor = GlassDialogDefaults.pillOptionBackgroundColor(selected = isSelected)
+                val borderColor = GlassDialogDefaults.pillOptionBorderColor(
+                    selected = isSelected,
+                    glassProps = glassProps
+                )
+                val codeColor = if (isSelected) {
                     MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                }
-                val contentColor = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 }
 
-                Surface(
-                    shape = pillShape,
-                    color = bgColor,
-                    border = if (isSelected) null else borderStroke,
+                GlassSurface(
                     modifier = Modifier
-                        .height(48.dp)
-                        .clip(pillShape)
-                        .clickable { onSelect(code) }
-                        .testTag("${tagPrefix}_$code")
+                        .heightIn(min = 48.dp)
+                        .pressScale(interactionSource)
+                        .testTag("${tagPrefix}_$code"),
+                    shape = GlassDialogDefaults.PillShape,
+                    borderStroke = BorderStroke(
+                        width = if (isSelected) 1.dp else 0.75.dp,
+                        color = borderColor
+                    ),
+                    customBgColor = bgColor,
+                    onClick = { onSelect(code) },
+                    selected = isSelected,
+                    role = Role.RadioButton,
+                    interactionSource = interactionSource,
+                    glowScale = if (isSelected) 0.45f else 0.0f
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -627,13 +648,13 @@ private fun CurrencySelectionSection(
                             text = code,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
-                            color = contentColor,
+                            color = codeColor,
                             maxLines = 1
                         )
                         Text(
                             text = name,
                             fontSize = 12.sp,
-                            color = contentColor.copy(alpha = if (isSelected) 0.9f else 0.78f),
+                            color = codeColor.copy(alpha = if (isSelected) 0.92f else 0.74f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

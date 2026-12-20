@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.glance.action.actionParametersOf
 import androidx.lifecycle.ViewModelProvider
@@ -143,19 +144,14 @@ class GlassCalcWidgetTest {
     }
 
     @Test
-    fun widgetUsesSizeModeResponsiveWithFixedAspectRatioZoomScaling() {
+    fun widgetUsesSizeModeResponsiveWithFluidAndLandscapeSplitScaling() {
         val widget = GlassCalcWidget()
         assertTrue(widget.sizeMode is androidx.glance.appwidget.SizeMode.Responsive)
         val responsive = widget.sizeMode as androidx.glance.appwidget.SizeMode.Responsive
         assertEquals(GlassCalcWidget.RESPONSIVE_TARGET_SIZES, responsive.sizes)
-        assertEquals(5, responsive.sizes.size)
+        assertTrue(responsive.sizes.size >= 10)
 
-        val testSizes = listOf(
-            GlassCalcWidget.SIZE_150X200,
-            GlassCalcWidget.SIZE_200X250,
-            GlassCalcWidget.SIZE_250X300,
-            GlassCalcWidget.SIZE_280X400,
-            GlassCalcWidget.SIZE_320X480,
+        val testSizes = GlassCalcWidget.RESPONSIVE_TARGET_SIZES + listOf(
             androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(360f), androidx.compose.ui.unit.Dp(260f)),
             androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(220f), androidx.compose.ui.unit.Dp(520f))
         )
@@ -163,32 +159,30 @@ class GlassCalcWidgetTest {
         testSizes.forEach { dpSize ->
             val spec = com.limonatalp4.glasscalcproject.widget.resolveScaledWidgetSpec(dpSize)
             assertEquals(5, spec.rows.size)
-            // Container aspect ratio must remain strictly locked at 2:3 across all shapes
-            val aspectRatio = spec.containerWidth.value / spec.containerHeight.value
-            assertEquals(2f / 3f, aspectRatio, 0.001f)
-
-            // Key width and gap must keep exact constant ratio relative to container width
-            val keyToWidthRatio = spec.buttonSize.value / spec.containerWidth.value
-            val gapToWidthRatio = spec.buttonGap.value / spec.containerWidth.value
-            assertEquals(
-                com.limonatalp4.glasscalcproject.widget.WidgetBaseGeometry.BUTTON_SIZE_TO_WIDTH_RATIO,
-                keyToWidthRatio,
-                0.0005f
+            assertEquals(dpSize.width.value, spec.containerWidth.value, 0.01f)
+            assertEquals(dpSize.height.value, spec.containerHeight.value, 0.01f)
+            assertTrue(
+                "Buttons must never stretch into tall vertical sausages for $dpSize",
+                spec.buttonHeight.value <= spec.buttonWidth.value * 1.15f + 0.01f
             )
-            assertEquals(
-                com.limonatalp4.glasscalcproject.widget.WidgetBaseGeometry.BUTTON_GAP_TO_WIDTH_RATIO,
-                gapToWidthRatio,
-                0.0005f
+            assertTrue(
+                "Corner radius must stay rounded/capsule for $dpSize",
+                spec.buttonCornerRadius.value <= minOf(spec.buttonWidth.value, spec.buttonHeight.value) / 2f + 0.01f
             )
-            assertEquals(spec.buttonSize.value / 2f, spec.buttonCornerRadius.value, 0.01f)
             assertTrue("Scaled container width must fit inside $dpSize", spec.containerWidth.value <= dpSize.width.value + 0.01f)
             assertTrue("Scaled container height must fit inside $dpSize", spec.containerHeight.value <= dpSize.height.value + 0.01f)
         }
+
+        val wideSpec = com.limonatalp4.glasscalcproject.widget.resolveScaledWidgetSpec(GlassCalcWidget.SIZE_420X280)
+        assertTrue("Wide 420x280 bucket must switch to horizontal split layout", wideSpec.isHorizontalSplit)
+
+        val portraitSpec = com.limonatalp4.glasscalcproject.widget.resolveScaledWidgetSpec(GlassCalcWidget.SIZE_250X300)
+        assertFalse("Portrait 250x300 bucket must use vertical layout", portraitSpec.isHorizontalSplit)
     }
 
     @OptIn(androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi::class)
     @Test
-    fun remoteViewsScalesProportionalZoomedBlockWithoutShiftAcrossAllSizes() = runBlocking {
+    fun remoteViewsScalesAdaptiveLiquidGlassBlockAcrossPortraitSquareAndWideSizes() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val themeStyle = resolveWidgetThemeStyle(
             context = context,
@@ -198,14 +192,14 @@ class GlassCalcWidgetTest {
         )
 
         val testSizes = listOf(
+            GlassCalcWidget.SIZE_140X165,
             GlassCalcWidget.SIZE_150X200,
             GlassCalcWidget.SIZE_200X250,
-            GlassCalcWidget.SIZE_250X300,
-            GlassCalcWidget.SIZE_280X400,
-            GlassCalcWidget.SIZE_320X480
+            GlassCalcWidget.SIZE_260X260,
+            GlassCalcWidget.SIZE_320X480,
+            GlassCalcWidget.SIZE_340X220,
+            GlassCalcWidget.SIZE_480X320
         )
-
-        var previousButtonSizePx = 0
 
         testSizes.forEach { dpSize ->
             val spec = com.limonatalp4.glasscalcproject.widget.resolveScaledWidgetSpec(dpSize)
@@ -227,16 +221,13 @@ class GlassCalcWidgetTest {
             val density = context.resources.displayMetrics.density
             val widthPx = (dpSize.width.value * density).toInt()
             val heightPx = (dpSize.height.value * density).toInt()
-            val expectedButtonSizePx = kotlin.math.round(spec.buttonSize.value * density).toInt()
+            val expectedButtonW = kotlin.math.round(spec.buttonWidth.value * density).toInt()
+            val expectedButtonH = kotlin.math.round(spec.buttonHeight.value * density).toInt()
             val expectedGapPx = kotlin.math.round(spec.buttonGap.value * density).toInt()
             val expectedDisplayHeightPx = kotlin.math.round(spec.displayHeight.value * density).toInt()
+            val expectedPaddingHPx = kotlin.math.round(spec.paddingHorizontal.value * density).toInt()
             val expectedPaddingVPx = kotlin.math.round(spec.paddingVertical.value * density).toInt()
-
-            assertTrue(
-                "Larger target size ($dpSize) must zoom buttons larger ($expectedButtonSizePx > $previousButtonSizePx)",
-                expectedButtonSizePx > previousButtonSizePx
-            )
-            previousButtonSizePx = expectedButtonSizePx
+            val expectedDisplayWidthPx = kotlin.math.round(spec.contentWidth.value * density).toInt()
 
             val host = android.widget.FrameLayout(context)
             val view = remoteViews.apply(context, host)
@@ -267,17 +258,23 @@ class GlassCalcWidgetTest {
             }
             collectRows(view)
 
-            // Every single size must preserve the exact same 5x4 layout
             assertEquals("Expected all 5 rows for $dpSize", 5, keypadRows.size)
             val bottomRowLabels = keypadRows.last().second.map { findFirstTextView(it)?.text?.toString() }
             assertEquals(listOf("±", "0", ",", "="), bottomRowLabels)
 
-            // Keypad must start below the scaled display panel without collision
-            val firstRowTop = relativeTop(keypadRows.first().first, view)
-            assertTrue(
-                "Keypad top ($firstRowTop) must not collide with display (${expectedPaddingVPx + expectedDisplayHeightPx}) for $dpSize",
-                firstRowTop >= expectedPaddingVPx + expectedDisplayHeightPx - 2
-            )
+            if (spec.isHorizontalSplit) {
+                val firstRowLeft = relativeLeft(keypadRows.first().first, view)
+                assertTrue(
+                    "Split keypad left ($firstRowLeft) must sit right of display (${expectedPaddingHPx + expectedDisplayWidthPx}) for $dpSize",
+                    firstRowLeft >= expectedPaddingHPx + expectedDisplayWidthPx - 2
+                )
+            } else {
+                val firstRowTop = relativeTop(keypadRows.first().first, view)
+                assertTrue(
+                    "Keypad top ($firstRowTop) must not collide with display (${expectedPaddingVPx + expectedDisplayHeightPx}) for $dpSize",
+                    firstRowTop >= expectedPaddingVPx + expectedDisplayHeightPx - 2
+                )
+            }
 
             val firstRowKeys = keypadRows.first().second
             val expectedColumnLefts = firstRowKeys.map { it.left }
@@ -297,21 +294,18 @@ class GlassCalcWidgetTest {
                     val tv = findFirstTextView(keyView)
                     val label = tv?.text?.toString()
 
-                    // Every key must remain strictly square (1:1) and match scaled size
                     assertTrue(
-                        "Row $rowIndex col $col ($label) width (${keyView.width}) must match scaled $expectedButtonSizePx for $dpSize",
-                        kotlin.math.abs(keyView.width - expectedButtonSizePx) <= 1
+                        "Row $rowIndex col $col ($label) width (${keyView.width}) must match scaled $expectedButtonW for $dpSize",
+                        kotlin.math.abs(keyView.width - expectedButtonW) <= 2
                     )
-                    assertEquals(
-                        "Row $rowIndex col $col ($label) height (${keyView.height}) must equal width (${keyView.width}) for $dpSize",
-                        keyView.width,
-                        keyView.height
+                    assertTrue(
+                        "Row $rowIndex col $col ($label) height (${keyView.height}) must match scaled $expectedButtonH for $dpSize",
+                        kotlin.math.abs(keyView.height - expectedButtonH) <= 2
                     )
 
-                    // Every row's columns (including bottom row '0') must align with row 0
                     assertTrue(
                         "Row $rowIndex col $col ($label) left=${keyView.left} must match row 0 col $col left=${expectedColumnLefts[col]} for $dpSize",
-                        kotlin.math.abs(keyView.left - expectedColumnLefts[col]) <= 1
+                        kotlin.math.abs(keyView.left - expectedColumnLefts[col]) <= 2
                     )
 
                     if (col > 0) {
@@ -329,9 +323,9 @@ class GlassCalcWidgetTest {
                             .filterIsInstance<android.widget.ImageView>()
                             .firstOrNull()
                     }
-                    val hasTintedOval = (keyView.background != null && keyView.background.colorFilter != null) ||
+                    val hasTintedGlassPill = (keyView.background != null && keyView.background.colorFilter != null) ||
                         (bgImageView?.drawable != null && bgImageView.colorFilter != null)
-                    assertTrue("Button $label must apply tinted oval drawable for $dpSize", hasTintedOval)
+                    assertTrue("Button $label must apply tinted glass pill drawable for $dpSize", hasTintedGlassPill)
 
                     if (tv != null) {
                         val row0Tv = findFirstTextView(firstRowKeys[col])!!
@@ -991,7 +985,7 @@ class GlassCalcWidgetTest {
 
     @OptIn(androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi::class)
     @Test
-    fun currencyWidgetScales4x4CircularButtonsWithLiquidGlassContainerAcrossAllSizes() = runBlocking {
+    fun currencyWidgetScales4x4FluidButtonsWithLiquidGlassContainerAcrossAllSizes() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val themeStyle = resolveWidgetThemeStyle(
             context = context,
@@ -1008,7 +1002,12 @@ class GlassCalcWidgetTest {
 
         com.limonatalp4.glasscalcproject.widget.CurrencyWidget.RESPONSIVE_TARGET_SIZES.forEach { dpSize ->
             val spec = com.limonatalp4.glasscalcproject.widget.resolveScaledCurrencyWidgetSpec(dpSize)
-            assertEquals(spec.buttonSize.value / 2f, spec.buttonCornerRadius.value, 0.01f)
+            assertEquals(dpSize.width.value, spec.containerWidth.value, 0.01f)
+            assertEquals(dpSize.height.value, spec.containerHeight.value, 0.01f)
+            assertTrue(
+                "Currency keypad buttons must not stretch tall for $dpSize",
+                spec.buttonHeight.value <= spec.buttonWidth.value * 1.15f + 0.01f
+            )
 
             val remoteViews = androidx.glance.appwidget.GlanceRemoteViews().compose(
                 context = context,
@@ -1034,7 +1033,8 @@ class GlassCalcWidgetTest {
             val density = context.resources.displayMetrics.density
             val widthPx = (dpSize.width.value * density).toInt()
             val heightPx = (dpSize.height.value * density).toInt()
-            val expectedButtonSizePx = kotlin.math.round(spec.buttonSize.value * density).toInt()
+            val expectedButtonW = kotlin.math.round(spec.buttonWidth.value * density).toInt()
+            val expectedButtonH = kotlin.math.round(spec.buttonHeight.value * density).toInt()
 
             val host = android.widget.FrameLayout(context)
             val view = remoteViews.apply(context, host)
@@ -1069,13 +1069,12 @@ class GlassCalcWidgetTest {
                 assertEquals(4, rowKeys.size)
                 rowKeys.forEachIndexed { colIndex, keyView ->
                     assertTrue(
-                        "Row $rowIndex col $colIndex width (${keyView.width}) must match $expectedButtonSizePx for $dpSize",
-                        kotlin.math.abs(keyView.width - expectedButtonSizePx) <= 1
+                        "Row $rowIndex col $colIndex width (${keyView.width}) must match $expectedButtonW for $dpSize",
+                        kotlin.math.abs(keyView.width - expectedButtonW) <= 2
                     )
-                    assertEquals(
-                        "Circular button at ($rowIndex,$colIndex) must be 1:1 square for $dpSize",
-                        keyView.width,
-                        keyView.height
+                    assertTrue(
+                        "Row $rowIndex col $colIndex height (${keyView.height}) must match $expectedButtonH for $dpSize",
+                        kotlin.math.abs(keyView.height - expectedButtonH) <= 2
                     )
                 }
             }
@@ -1083,6 +1082,117 @@ class GlassCalcWidgetTest {
             val bottomLabels = keypadRows.last().take(3).map { findFirstTextView(it)?.text?.toString() }
             assertEquals(listOf("0", ",", "00"), bottomLabels)
         }
+    }
+
+    @OptIn(androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi::class)
+    @Test
+    fun widgetsSyncWithAppThemesWcagContrastTiefschwarzAndLowEndSimplification() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        // 1. DARK_MODE (Tiefschwarz) uses pure OLED black surfaces and omits white sheen
+        val amoledStyle = resolveWidgetThemeStyle(
+            context = context,
+            settings = WidgetAppSettings(savedTheme = AppTheme.DARK_MODE),
+            powerSaveOverride = false,
+            systemDarkOverride = true
+        )
+        assertTrue(amoledStyle.isTiefschwarz)
+        assertEquals(Color.Black, amoledStyle.containerFillColor.getColor(context))
+        assertEquals(Color.Black, amoledStyle.displayFillColor.getColor(context))
+        assertTrue(amoledStyle.accentKeyFillColor.getColor(context).alpha < 0.75f)
+
+        // 2. Bright yellow & dark indigo custom accents maintain WCAG-readable text contrast
+        val brightYellow = Color(0xFFFFEB3B).toArgb()
+        val yellowLightStyle = resolveWidgetThemeStyle(
+            context = context,
+            settings = WidgetAppSettings(savedTheme = AppTheme.WHITE_MODE, customAccentColorArgb = brightYellow),
+            powerSaveOverride = false,
+            systemDarkOverride = false
+        )
+        val eqContainer = yellowLightStyle.containerFillColor.getColor(context).copy(alpha = 1f)
+        val eqBg = yellowLightStyle.equalsKeyTintColor.getColor(context).compositeOver(eqContainer).toArgb()
+        val eqText = yellowLightStyle.equalsKeyTextColor.getColor(context).toArgb()
+        assertTrue(
+            "Equals button text must keep >= 4.5:1 WCAG contrast on custom accent",
+            androidx.core.graphics.ColorUtils.calculateContrast(eqText, eqBg) >= 4.5
+        )
+
+        // 3. Simulated API < 31 with MATERIAL_YOU falls back cleanly like the app
+        val api29Fallback = resolveWidgetThemeStyle(
+            context = context,
+            settings = WidgetAppSettings(
+                savedTheme = AppTheme.MATERIAL_YOU,
+                simulatedApiEnabled = true,
+                simulatedApiLevel = 29
+            ),
+            powerSaveOverride = false,
+            systemDarkOverride = true
+        )
+        assertEquals(AppTheme.STANDARD_DARK, api29Fallback.resolvedTheme)
+        assertFalse(api29Fallback.isMaterialYou)
+
+        // 4. LOW_END profile simplifies glass (skips sheen ImageViews compared to HIGH_END)
+        val darkStyle = resolveWidgetThemeStyle(
+            context = context,
+            settings = WidgetAppSettings(savedTheme = AppTheme.STANDARD_DARK),
+            powerSaveOverride = false,
+            systemDarkOverride = true
+        )
+        val lowEndProfile = com.limonatalp4.glasscalcproject.performance.PerformanceManager.resolveProfile(
+            hardwareTier = com.limonatalp4.glasscalcproject.data.model.PerformanceTier.LOW_END,
+            isManualOverride = true,
+            manualTier = com.limonatalp4.glasscalcproject.data.model.PerformanceTier.LOW_END,
+            effectiveApiLevel = 35
+        )
+        val highEndProfile = com.limonatalp4.glasscalcproject.performance.PerformanceManager.resolveProfile(
+            hardwareTier = com.limonatalp4.glasscalcproject.data.model.PerformanceTier.HIGH_END,
+            isManualOverride = true,
+            manualTier = com.limonatalp4.glasscalcproject.data.model.PerformanceTier.HIGH_END,
+            effectiveApiLevel = 35
+        )
+
+        fun countImageViews(v: android.view.View): Int {
+            var count = if (v is android.widget.ImageView) 1 else 0
+            if (v is android.view.ViewGroup) {
+                for (i in 0 until v.childCount) count += countImageViews(v.getChildAt(i))
+            }
+            return count
+        }
+
+        val lowEndViews = androidx.glance.appwidget.GlanceRemoteViews().compose(
+            context = context,
+            size = GlassCalcWidget.SIZE_250X300
+        ) {
+            androidx.glance.GlanceTheme(colors = darkStyle.colorProviders!!) {
+                com.limonatalp4.glasscalcproject.widget.GlassCalcWidgetRoot(
+                    context = context,
+                    expression = "12+8",
+                    result = "20",
+                    themeStyle = darkStyle,
+                    performanceProfile = lowEndProfile
+                )
+            }
+        }.remoteViews.apply(context, android.widget.FrameLayout(context))
+
+        val highEndViews = androidx.glance.appwidget.GlanceRemoteViews().compose(
+            context = context,
+            size = GlassCalcWidget.SIZE_250X300
+        ) {
+            androidx.glance.GlanceTheme(colors = darkStyle.colorProviders!!) {
+                com.limonatalp4.glasscalcproject.widget.GlassCalcWidgetRoot(
+                    context = context,
+                    expression = "12+8",
+                    result = "20",
+                    themeStyle = darkStyle,
+                    performanceProfile = highEndProfile
+                )
+            }
+        }.remoteViews.apply(context, android.widget.FrameLayout(context))
+
+        assertTrue(
+            "LOW_END widget must render fewer glass sheen layers than HIGH_END",
+            countImageViews(lowEndViews) < countImageViews(highEndViews)
+        )
     }
 
     @Test

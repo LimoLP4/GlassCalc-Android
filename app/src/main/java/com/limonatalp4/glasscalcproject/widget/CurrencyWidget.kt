@@ -37,7 +37,6 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
@@ -49,6 +48,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
@@ -64,7 +64,6 @@ import androidx.glance.text.TextStyle
 import com.limonatalp4.glasscalcproject.BuildConfig
 import com.limonatalp4.glasscalcproject.MainActivity
 import com.limonatalp4.glasscalcproject.R
-import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import com.limonatalp4.glasscalcproject.data.preferences.CachedCurrencyRates
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
@@ -215,18 +214,28 @@ class CurrencyWidget : GlanceAppWidget() {
     }
 
     companion object {
+        val SIZE_160X210 = DpSize(160.dp, 210.dp)
         val SIZE_180X250 = DpSize(180.dp, 250.dp)
         val SIZE_212X330 = DpSize(212.dp, 330.dp)
         val SIZE_250X370 = DpSize(250.dp, 370.dp)
+        val SIZE_270X270 = DpSize(270.dp, 270.dp)
         val SIZE_280X420 = DpSize(280.dp, 420.dp)
         val SIZE_320X480 = DpSize(320.dp, 480.dp)
+        val SIZE_360X230 = DpSize(360.dp, 230.dp)
+        val SIZE_440X290 = DpSize(440.dp, 290.dp)
+        val SIZE_420X480 = DpSize(420.dp, 480.dp)
 
         val RESPONSIVE_TARGET_SIZES = setOf(
+            SIZE_160X210,
             SIZE_180X250,
             SIZE_212X330,
             SIZE_250X370,
+            SIZE_270X270,
             SIZE_280X420,
-            SIZE_320X480
+            SIZE_320X480,
+            SIZE_360X230,
+            SIZE_440X290,
+            SIZE_420X480
         )
 
         const val DEFAULT_SOURCE_CURRENCY = "EUR"
@@ -412,26 +421,6 @@ internal object CurrencyWidgetPerformancePolicy {
     }
 }
 
-internal fun resolveCurrencyContainerBackgroundResId(
-    themeStyle: WidgetThemeStyle,
-    performanceProfile: PerformanceProfileState
-): Int {
-    if (CurrencyWidgetPerformancePolicy.shouldSimplifyGlass(performanceProfile)) {
-        return when (themeStyle.resolvedTheme) {
-            AppTheme.WHITE_MODE -> R.drawable.widget_currency_glass_bg_low_end_light
-            AppTheme.DARK_MODE -> R.drawable.widget_glass_bg_amoled
-            else -> R.drawable.widget_currency_glass_bg_low_end_dark
-        }
-    }
-    return when (themeStyle.resolvedTheme) {
-        AppTheme.STANDARD_DARK -> R.drawable.widget_currency_glass_bg_dark
-        AppTheme.AUTOMATIC -> R.drawable.widget_currency_glass_bg
-        AppTheme.MATERIAL_YOU,
-        AppTheme.WHITE_MODE,
-        AppTheme.DARK_MODE -> themeStyle.glassBackgroundResId
-    }
-}
-
 internal object CurrencyWidgetHelper {
     const val MAX_INPUT_LENGTH = 12
 
@@ -533,21 +522,18 @@ internal object CurrencyWidgetHelper {
     }
 }
 
-internal enum class CurrencyKeyKind {
-    DIGIT,
-    ACTION,
-    CONVERT_ACTION
-}
-
 internal data class ScaledCurrencyWidgetSpec(
+    val isHorizontalSplit: Boolean,
     val containerWidth: Dp,
     val containerHeight: Dp,
     val containerCornerRadius: Dp,
     val paddingHorizontal: Dp,
     val paddingVertical: Dp,
     val contentWidth: Dp,
+    val keypadWidth: Dp,
     val headerHeight: Dp,
     val headerGap: Dp,
+    val openBadgeSize: Dp,
     val openIconSize: Dp,
     val openIconGap: Dp,
     val statusTextWidth: Dp,
@@ -565,6 +551,8 @@ internal data class ScaledCurrencyWidgetSpec(
     val amountFontSize: TextUnit,
     val sectionGap: Dp,
     val buttonSize: Dp,
+    val buttonWidth: Dp,
+    val buttonHeight: Dp,
     val buttonCornerRadius: Dp,
     val buttonGap: Dp,
     val buttonFontSize: TextUnit,
@@ -574,68 +562,154 @@ internal data class ScaledCurrencyWidgetSpec(
 internal object CurrencyWidgetBaseGeometry {
     const val BASE_WIDTH = 212f
     const val BASE_HEIGHT = 330f
-    const val PADDING_H = 11f
-    const val PADDING_V = 10f
-    const val BUTTON_GAP = 7f
 }
 
 internal fun resolveScaledCurrencyWidgetSpec(size: DpSize): ScaledCurrencyWidgetSpec {
     val safeW = if (size.width.value.isFinite() && size.width > 0.dp) size.width.value else CurrencyWidgetBaseGeometry.BASE_WIDTH
     val safeH = if (size.height.value.isFinite() && size.height > 0.dp) size.height.value else CurrencyWidgetBaseGeometry.BASE_HEIGHT
 
-    val scale = minOf(
-        safeW / CurrencyWidgetBaseGeometry.BASE_WIDTH,
-        safeH / CurrencyWidgetBaseGeometry.BASE_HEIGHT
-    ).coerceAtLeast(0.55f)
+    val containerCornerVal = (minOf(safeW, safeH) * 0.115f).coerceIn(18f, 32f)
+    val isHorizontalSplit = safeW >= 340f && (safeW / safeH) >= 1.38f
 
-    val containerWidthVal = CurrencyWidgetBaseGeometry.BASE_WIDTH * scale
-    val containerHeightVal = CurrencyWidgetBaseGeometry.BASE_HEIGHT * scale
-    val paddingHVal = CurrencyWidgetBaseGeometry.PADDING_H * scale
-    val paddingVVal = CurrencyWidgetBaseGeometry.PADDING_V * scale
-    val contentWidthVal = containerWidthVal - (paddingHVal * 2f)
-    val buttonGapVal = CurrencyWidgetBaseGeometry.BUTTON_GAP * scale
-    val buttonSizeVal = (contentWidthVal - (buttonGapVal * 3f)) / 4f
+    if (isHorizontalSplit) {
+        val paddingHVal = (safeW * 0.030f).coerceIn(10f, 18f)
+        val paddingVVal = (safeH * 0.055f).coerceIn(8f, 16f)
+        val sectionGapVal = (safeW * 0.028f).coerceIn(8f, 16f)
+        val innerW = (safeW - (paddingHVal * 2f)).coerceAtLeast(140f)
+        val innerH = (safeH - (paddingVVal * 2f)).coerceAtLeast(100f)
 
-    val openIconSizeVal = (12f * scale).coerceAtLeast(8f)
-    val openIconGapVal = 5f * scale
-    val statusTextWidthVal = (contentWidthVal - openIconSizeVal - openIconGapVal).coerceAtLeast(32f)
+        val leftPaneW = ((innerW - sectionGapVal) * 0.45f).coerceAtLeast(120f)
+        val rightPaneW = (innerW - sectionGapVal - leftPaneW).coerceAtLeast(110f)
 
-    val cardPaddingHVal = 8f * scale
-    val badgeWidthVal = 56f * scale
-    val badgeGapVal = 6f * scale
+        val headerHeightVal = (innerH * 0.13f).coerceIn(18f, 28f)
+        val headerGapVal = (innerH * 0.03f).coerceIn(4f, 8f)
+        val cardGapVal = (innerH * 0.035f).coerceIn(4f, 10f)
+        val cardHeightVal = ((innerH - headerHeightVal - headerGapVal - cardGapVal) / 2f)
+            .coerceIn(36f, 84f)
+
+        val buttonGapVal = (minOf(rightPaneW, innerH) * 0.032f).coerceIn(3f, 8f)
+        val buttonWVal = ((rightPaneW - (buttonGapVal * 3f)) / 4f).coerceAtLeast(22f)
+        val buttonHVal = ((innerH - (buttonGapVal * 3f)) / 4f).coerceIn(22f, buttonWVal * 1.15f)
+        val minButtonDim = minOf(buttonWVal, buttonHVal)
+
+        val openIconSizeVal = (minOf(safeW, safeH) * 0.052f).coerceIn(10f, 15f)
+        val openBadgeSizeVal = (openIconSizeVal + 7f).coerceIn(17f, 26f)
+        val openIconGapVal = 6f
+        val statusTextWidthVal = (leftPaneW - openBadgeSizeVal - openIconGapVal).coerceAtLeast(40f)
+
+        val cardPaddingHVal = (leftPaneW * 0.042f).coerceIn(6f, 12f)
+        val badgeWidthVal = (leftPaneW * 0.34f).coerceIn(48f, 74f)
+        val badgeHeightVal = (cardHeightVal * 0.62f).coerceIn(22f, 36f)
+        val badgeGapVal = (leftPaneW * 0.03f).coerceIn(4f, 8f)
+        val amountTextWidthVal = (leftPaneW - (cardPaddingHVal * 2f) - badgeWidthVal - badgeGapVal)
+            .coerceAtLeast(28f)
+
+        return ScaledCurrencyWidgetSpec(
+            isHorizontalSplit = true,
+            containerWidth = safeW.dp,
+            containerHeight = safeH.dp,
+            containerCornerRadius = containerCornerVal.dp,
+            paddingHorizontal = paddingHVal.dp,
+            paddingVertical = paddingVVal.dp,
+            contentWidth = leftPaneW.dp,
+            keypadWidth = rightPaneW.dp,
+            headerHeight = headerHeightVal.dp,
+            headerGap = headerGapVal.dp,
+            openBadgeSize = openBadgeSizeVal.dp,
+            openIconSize = openIconSizeVal.dp,
+            openIconGap = openIconGapVal.dp,
+            statusTextWidth = statusTextWidthVal.dp,
+            statusFontSize = minOf(headerHeightVal * 0.52f, leftPaneW * 0.068f).coerceIn(8.5f, 13f).sp,
+            cardHeight = cardHeightVal.dp,
+            cardCornerRadius = (minOf(leftPaneW, cardHeightVal) * 0.34f).coerceIn(14f, 22f).dp,
+            cardPaddingHorizontal = cardPaddingHVal.dp,
+            cardGap = cardGapVal.dp,
+            badgeWidth = badgeWidthVal.dp,
+            badgeHeight = badgeHeightVal.dp,
+            badgeCornerRadius = (badgeHeightVal / 2f).dp,
+            badgeGap = badgeGapVal.dp,
+            amountTextWidth = amountTextWidthVal.dp,
+            badgeFontSize = (badgeHeightVal * 0.42f).coerceIn(9f, 14f).sp,
+            amountFontSize = minOf(cardHeightVal * 0.38f, amountTextWidthVal * 0.22f).coerceIn(12f, 24f).sp,
+            sectionGap = sectionGapVal.dp,
+            buttonSize = minButtonDim.dp,
+            buttonWidth = buttonWVal.dp,
+            buttonHeight = buttonHVal.dp,
+            buttonCornerRadius = (minButtonDim / 2f).dp,
+            buttonGap = buttonGapVal.dp,
+            buttonFontSize = (minButtonDim * 0.40f).coerceIn(10f, 22f).sp,
+            convertIconSize = (minButtonDim * 0.46f).coerceIn(13f, 24f).dp
+        )
+    }
+
+    val paddingHVal = (safeW * 0.048f).coerceIn(8f, 18f)
+    val paddingVVal = (safeH * 0.036f).coerceIn(8f, 18f)
+    val contentWidthVal = (safeW - (paddingHVal * 2f)).coerceAtLeast(90f)
+    val innerH = (safeH - (paddingVVal * 2f)).coerceAtLeast(110f)
+
+    val headerHeightVal = (innerH * 0.068f).coerceIn(18f, 28f)
+    val headerGapVal = (innerH * 0.020f).coerceIn(4f, 8f)
+    val cardGapVal = (innerH * 0.020f).coerceIn(4f, 9f)
+    val sectionGapVal = (innerH * 0.028f).coerceIn(6f, 12f)
+    val buttonGapVal = (contentWidthVal * 0.034f).coerceIn(3.5f, 9f)
+    val buttonWVal = ((contentWidthVal - (buttonGapVal * 3f)) / 4f).coerceAtLeast(22f)
+
+    val targetTwoCardsH = (innerH * 0.27f).coerceIn(72f, 152f)
+    val availKeypadH = (innerH - headerHeightVal - headerGapVal - targetTwoCardsH - cardGapVal - sectionGapVal)
+        .coerceAtLeast(90f)
+    val buttonHVal = ((availKeypadH - (buttonGapVal * 3f)) / 4f).coerceIn(22f, buttonWVal * 1.15f)
+    val minButtonDim = minOf(buttonWVal, buttonHVal)
+    val keypadH = (buttonHVal * 4f) + (buttonGapVal * 3f)
+    val cardHeightVal = ((innerH - headerHeightVal - headerGapVal - cardGapVal - sectionGapVal - keypadH) / 2f)
+        .coerceIn(36f, 84f)
+
+    val openIconSizeVal = (minOf(safeW, safeH) * 0.048f).coerceIn(10f, 15f)
+    val openBadgeSizeVal = (openIconSizeVal + 7f).coerceIn(17f, 26f)
+    val openIconGapVal = (contentWidthVal * 0.028f).coerceIn(4f, 8f)
+    val statusTextWidthVal = (contentWidthVal - openBadgeSizeVal - openIconGapVal).coerceAtLeast(36f)
+
+    val cardPaddingHVal = (contentWidthVal * 0.038f).coerceIn(6f, 14f)
+    val badgeWidthVal = (contentWidthVal * 0.30f).coerceIn(50f, 84f)
+    val badgeHeightVal = (cardHeightVal * 0.64f).coerceIn(22f, 38f)
+    val badgeGapVal = (contentWidthVal * 0.028f).coerceIn(5f, 10f)
     val amountTextWidthVal = (contentWidthVal - (cardPaddingHVal * 2f) - badgeWidthVal - badgeGapVal)
         .coerceAtLeast(24f)
 
     return ScaledCurrencyWidgetSpec(
-        containerWidth = containerWidthVal.dp,
-        containerHeight = containerHeightVal.dp,
-        containerCornerRadius = (24f * scale).dp,
+        isHorizontalSplit = false,
+        containerWidth = safeW.dp,
+        containerHeight = safeH.dp,
+        containerCornerRadius = containerCornerVal.dp,
         paddingHorizontal = paddingHVal.dp,
         paddingVertical = paddingVVal.dp,
         contentWidth = contentWidthVal.dp,
-        headerHeight = (16f * scale).dp,
-        headerGap = (5f * scale).dp,
+        keypadWidth = contentWidthVal.dp,
+        headerHeight = headerHeightVal.dp,
+        headerGap = headerGapVal.dp,
+        openBadgeSize = openBadgeSizeVal.dp,
         openIconSize = openIconSizeVal.dp,
         openIconGap = openIconGapVal.dp,
         statusTextWidth = statusTextWidthVal.dp,
-        statusFontSize = (10f * scale).coerceAtLeast(7.5f).sp,
-        cardHeight = (42f * scale).dp,
-        cardCornerRadius = (16f * scale).dp,
+        statusFontSize = minOf(headerHeightVal * 0.52f, contentWidthVal * 0.052f).coerceIn(8.5f, 13.5f).sp,
+        cardHeight = cardHeightVal.dp,
+        cardCornerRadius = (minOf(contentWidthVal, cardHeightVal) * 0.34f).coerceIn(14f, 22f).dp,
         cardPaddingHorizontal = cardPaddingHVal.dp,
-        cardGap = (5f * scale).dp,
+        cardGap = cardGapVal.dp,
         badgeWidth = badgeWidthVal.dp,
-        badgeHeight = (26f * scale).dp,
-        badgeCornerRadius = (13f * scale).dp,
+        badgeHeight = badgeHeightVal.dp,
+        badgeCornerRadius = (badgeHeightVal / 2f).dp,
         badgeGap = badgeGapVal.dp,
         amountTextWidth = amountTextWidthVal.dp,
-        badgeFontSize = (11.5f * scale).coerceAtLeast(8.5f).sp,
-        amountFontSize = (17f * scale).coerceAtLeast(11f).sp,
-        sectionGap = (8f * scale).dp,
-        buttonSize = buttonSizeVal.dp,
-        buttonCornerRadius = (buttonSizeVal / 2f).dp,
+        badgeFontSize = (badgeHeightVal * 0.42f).coerceIn(9f, 14.5f).sp,
+        amountFontSize = minOf(cardHeightVal * 0.38f, contentWidthVal * 0.095f).coerceIn(12f, 24f).sp,
+        sectionGap = sectionGapVal.dp,
+        buttonSize = minButtonDim.dp,
+        buttonWidth = buttonWVal.dp,
+        buttonHeight = buttonHVal.dp,
+        buttonCornerRadius = (minButtonDim / 2f).dp,
         buttonGap = buttonGapVal.dp,
-        buttonFontSize = (15.5f * scale).coerceAtLeast(9.5f).sp,
-        convertIconSize = (buttonSizeVal * 0.48f).coerceAtLeast(12f).dp
+        buttonFontSize = (minButtonDim * 0.39f).coerceIn(10f, 24f).sp,
+        convertIconSize = (minButtonDim * 0.46f).coerceIn(13f, 26f).dp
     )
 }
 
@@ -659,89 +733,181 @@ internal fun CurrencyWidgetRoot(
     )
 ) {
     val spec = resolveScaledCurrencyWidgetSpec(LocalSize.current)
-    val colors = GlanceTheme.colors
     val openAppAction = actionStartActivity(CurrencyWidget.createOpenAppIntent(context))
-    val containerBgResId = resolveCurrencyContainerBackgroundResId(themeStyle, performanceProfile)
     val statusColor = when {
-        isError -> colors.error
-        isOffline -> colors.secondary
-        else -> colors.onSurfaceVariant
+        isError -> themeStyle.errorTextColor
+        isOffline -> themeStyle.offlineTextColor
+        else -> themeStyle.headerTextColor
     }
 
-    Column(
+    Box(
         modifier = GlanceModifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        contentAlignment = Alignment.Center
+    ) {
+        WidgetGlassContainer(
+            width = spec.containerWidth,
+            height = spec.containerHeight,
+            cornerRadius = spec.containerCornerRadius,
+            paddingHorizontal = spec.paddingHorizontal,
+            paddingVertical = spec.paddingVertical,
+            themeStyle = themeStyle,
+            performanceProfile = performanceProfile
+        ) {
+            if (spec.isHorizontalSplit) {
+                Row(
+                    modifier = GlanceModifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = GlanceModifier.width(spec.contentWidth),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        CurrencyHeaderRow(
+                            context = context,
+                            rateInfo = rateInfo,
+                            statusColor = statusColor,
+                            spec = spec,
+                            themeStyle = themeStyle,
+                            openAppAction = openAppAction
+                        )
+                        Spacer(modifier = GlanceModifier.height(spec.headerGap))
+                        CurrencyFieldRow(
+                            context = context,
+                            fieldIndex = CurrencyWidget.FIELD_SOURCE,
+                            currencyCode = sourceCurrency,
+                            amount = sourceAmount,
+                            isActive = activeField == CurrencyWidget.FIELD_SOURCE,
+                            spec = spec,
+                            themeStyle = themeStyle,
+                            performanceProfile = performanceProfile
+                        )
+                        Spacer(modifier = GlanceModifier.height(spec.cardGap))
+                        CurrencyFieldRow(
+                            context = context,
+                            fieldIndex = CurrencyWidget.FIELD_TARGET,
+                            currencyCode = targetCurrency,
+                            amount = targetAmount,
+                            isActive = activeField == CurrencyWidget.FIELD_TARGET,
+                            spec = spec,
+                            themeStyle = themeStyle,
+                            performanceProfile = performanceProfile
+                        )
+                    }
+
+                    Spacer(modifier = GlanceModifier.width(spec.sectionGap))
+
+                    CurrencyKeypadGrid(
+                        context = context,
+                        spec = spec,
+                        themeStyle = themeStyle,
+                        performanceProfile = performanceProfile
+                    )
+                }
+            } else {
+                Column(
+                    modifier = GlanceModifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    CurrencyHeaderRow(
+                        context = context,
+                        rateInfo = rateInfo,
+                        statusColor = statusColor,
+                        spec = spec,
+                        themeStyle = themeStyle,
+                        openAppAction = openAppAction
+                    )
+
+                    Spacer(modifier = GlanceModifier.height(spec.headerGap))
+
+                    CurrencyFieldRow(
+                        context = context,
+                        fieldIndex = CurrencyWidget.FIELD_SOURCE,
+                        currencyCode = sourceCurrency,
+                        amount = sourceAmount,
+                        isActive = activeField == CurrencyWidget.FIELD_SOURCE,
+                        spec = spec,
+                        themeStyle = themeStyle,
+                        performanceProfile = performanceProfile
+                    )
+
+                    Spacer(modifier = GlanceModifier.height(spec.cardGap))
+
+                    CurrencyFieldRow(
+                        context = context,
+                        fieldIndex = CurrencyWidget.FIELD_TARGET,
+                        currencyCode = targetCurrency,
+                        amount = targetAmount,
+                        isActive = activeField == CurrencyWidget.FIELD_TARGET,
+                        spec = spec,
+                        themeStyle = themeStyle,
+                        performanceProfile = performanceProfile
+                    )
+
+                    Spacer(modifier = GlanceModifier.height(spec.sectionGap))
+
+                    CurrencyKeypadGrid(
+                        context = context,
+                        spec = spec,
+                        themeStyle = themeStyle,
+                        performanceProfile = performanceProfile
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CurrencyHeaderRow(
+    context: Context,
+    rateInfo: String,
+    statusColor: androidx.glance.unit.ColorProvider,
+    spec: ScaledCurrencyWidgetSpec,
+    themeStyle: WidgetThemeStyle,
+    openAppAction: androidx.glance.action.Action
+) {
+    Row(
+        modifier = GlanceModifier
+            .width(spec.contentWidth)
+            .height(spec.headerHeight)
+            .clickable(openAppAction),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
+        Box(
             modifier = GlanceModifier
-                .width(spec.containerWidth)
-                .height(spec.containerHeight)
-                .appWidgetBackground()
-                .cornerRadius(spec.containerCornerRadius)
-                .background(ImageProvider(containerBgResId))
-                .padding(horizontal = spec.paddingHorizontal, vertical = spec.paddingVertical),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .size(spec.openBadgeSize)
+                .cornerRadius(spec.openBadgeSize / 2)
+                .background(
+                    imageProvider = ImageProvider(R.drawable.widget_glass_pill_fill),
+                    colorFilter = ColorFilter.tint(themeStyle.openAppPillFillColor)
+                ),
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                modifier = GlanceModifier
-                    .width(spec.contentWidth)
-                    .height(spec.headerHeight)
-                    .clickable(openAppAction),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Image(
-                    provider = ImageProvider(R.drawable.ic_widget_open_app),
-                    contentDescription = resolveWidgetString(context, R.string.widget_open_app_desc),
-                    colorFilter = ColorFilter.tint(colors.primary),
-                    modifier = GlanceModifier.size(spec.openIconSize)
-                )
-                Spacer(modifier = GlanceModifier.width(spec.openIconGap))
-                Text(
-                    text = rateInfo,
-                    style = TextStyle(
-                        color = statusColor,
-                        fontSize = spec.statusFontSize,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.End
-                    ),
-                    modifier = GlanceModifier.width(spec.statusTextWidth),
-                    maxLines = 1
-                )
-            }
-
-            Spacer(modifier = GlanceModifier.height(spec.headerGap))
-
-            CurrencyFieldRow(
-                context = context,
-                fieldIndex = CurrencyWidget.FIELD_SOURCE,
-                currencyCode = sourceCurrency,
-                amount = sourceAmount,
-                isActive = activeField == CurrencyWidget.FIELD_SOURCE,
-                spec = spec,
-                themeStyle = themeStyle
+            Image(
+                provider = ImageProvider(R.drawable.widget_glass_pill_border),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(themeStyle.openAppPillBorderColor),
+                modifier = GlanceModifier.fillMaxSize()
             )
-
-            Spacer(modifier = GlanceModifier.height(spec.cardGap))
-
-            CurrencyFieldRow(
-                context = context,
-                fieldIndex = CurrencyWidget.FIELD_TARGET,
-                currencyCode = targetCurrency,
-                amount = targetAmount,
-                isActive = activeField == CurrencyWidget.FIELD_TARGET,
-                spec = spec,
-                themeStyle = themeStyle
-            )
-
-            Spacer(modifier = GlanceModifier.height(spec.sectionGap))
-
-            CurrencyKeypadGrid(
-                context = context,
-                spec = spec,
-                themeStyle = themeStyle
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_open_app),
+                contentDescription = resolveWidgetString(context, R.string.widget_open_app_desc),
+                colorFilter = ColorFilter.tint(themeStyle.primaryTextColor),
+                modifier = GlanceModifier.size(spec.openIconSize)
             )
         }
+        Spacer(modifier = GlanceModifier.width(spec.openIconGap))
+        Text(
+            text = rateInfo,
+            style = TextStyle(
+                color = statusColor,
+                fontSize = spec.statusFontSize,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.End
+            ),
+            modifier = GlanceModifier.width(spec.statusTextWidth),
+            maxLines = 1
+        )
     }
 }
 
@@ -753,16 +919,13 @@ private fun CurrencyFieldRow(
     amount: String,
     isActive: Boolean,
     spec: ScaledCurrencyWidgetSpec,
-    themeStyle: WidgetThemeStyle
+    themeStyle: WidgetThemeStyle,
+    performanceProfile: PerformanceProfileState
 ) {
-    val colors = GlanceTheme.colors
-    val badgeBg = if (isActive) {
-        themeStyle.accentKeyTintColor ?: colors.primary
-    } else {
-        themeStyle.numberKeyTintColor ?: colors.surfaceVariant
-    }
-    val badgeTextColor = if (isActive) colors.onPrimary else colors.primary
-    val amountTextColor = if (isActive) colors.primary else colors.onSurface
+    val badgeBg = if (isActive) themeStyle.activeBadgeColor else themeStyle.inactiveBadgeColor
+    val badgeBorder = if (isActive) themeStyle.equalsKeyBorderColor else themeStyle.numberKeyBorderColor
+    val badgeTextColor = if (isActive) themeStyle.activeBadgeTextColor else themeStyle.inactiveBadgeTextColor
+    val amountTextColor = if (isActive) themeStyle.primaryTextColor else themeStyle.headerTextColor
     val currencyFullName = resolveWidgetString(context, currencyLabelResId(currencyCode))
     val cycleDescription = resolveWidgetString(
         context,
@@ -771,68 +934,79 @@ private fun CurrencyFieldRow(
     )
     val tapSelectDescription = resolveWidgetString(context, R.string.widget_currency_tap_select)
 
-    Row(
-        modifier = GlanceModifier
-            .width(spec.contentWidth)
-            .height(spec.cardHeight)
-            .cornerRadius(spec.cardCornerRadius)
-            .background(ImageProvider(themeStyle.displayBackgroundResId))
-            .padding(horizontal = spec.cardPaddingHorizontal),
-        verticalAlignment = Alignment.CenterVertically
+    WidgetGlassSurfaceCard(
+        width = spec.contentWidth,
+        height = spec.cardHeight,
+        cornerRadius = spec.cardCornerRadius,
+        themeStyle = themeStyle,
+        performanceProfile = performanceProfile,
+        isActive = isActive,
+        paddingHorizontal = spec.cardPaddingHorizontal
     ) {
-        Box(
-            modifier = GlanceModifier
-                .width(spec.badgeWidth)
-                .height(spec.badgeHeight)
-                .cornerRadius(spec.badgeCornerRadius)
-                .background(
-                    imageProvider = ImageProvider(R.drawable.widget_currency_badge_bg),
-                    colorFilter = ColorFilter.tint(badgeBg)
+        Row(
+            modifier = GlanceModifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = GlanceModifier
+                    .width(spec.badgeWidth)
+                    .height(spec.badgeHeight)
+                    .cornerRadius(spec.badgeCornerRadius)
+                    .background(
+                        imageProvider = ImageProvider(R.drawable.widget_glass_pill_fill),
+                        colorFilter = ColorFilter.tint(badgeBg)
+                    )
+                    .semantics { contentDescription = cycleDescription }
+                    .clickable(
+                        actionRunCallback<CycleCurrencyAction>(
+                            actionParametersOf(CurrencyWidget.PARAM_FIELD to fieldIndex)
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    provider = ImageProvider(R.drawable.widget_glass_pill_border),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(badgeBorder),
+                    modifier = GlanceModifier.fillMaxSize()
                 )
-                .semantics { contentDescription = cycleDescription }
-                .clickable(
-                    actionRunCallback<CycleCurrencyAction>(
-                        actionParametersOf(CurrencyWidget.PARAM_FIELD to fieldIndex)
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "$currencyCode ↻",
-                style = TextStyle(
-                    color = badgeTextColor,
-                    fontSize = spec.badgeFontSize,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                ),
-                maxLines = 1
-            )
-        }
+                Text(
+                    text = "$currencyCode ↻",
+                    style = TextStyle(
+                        color = badgeTextColor,
+                        fontSize = spec.badgeFontSize,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    ),
+                    maxLines = 1
+                )
+            }
 
-        Spacer(modifier = GlanceModifier.width(spec.badgeGap))
+            Spacer(modifier = GlanceModifier.width(spec.badgeGap))
 
-        Box(
-            modifier = GlanceModifier
-                .width(spec.amountTextWidth)
-                .height(spec.cardHeight)
-                .semantics { contentDescription = tapSelectDescription }
-                .clickable(
-                    actionRunCallback<SelectCurrencyFieldAction>(
-                        actionParametersOf(CurrencyWidget.PARAM_FIELD to fieldIndex)
-                    )
-                ),
-            contentAlignment = Alignment.CenterEnd
-        ) {
-            Text(
-                text = if (isActive) "• $amount" else amount,
-                style = TextStyle(
-                    color = amountTextColor,
-                    fontSize = spec.amountFontSize,
-                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                    textAlign = TextAlign.End
-                ),
-                maxLines = 1
-            )
+            Box(
+                modifier = GlanceModifier
+                    .width(spec.amountTextWidth)
+                    .height(spec.cardHeight)
+                    .semantics { contentDescription = tapSelectDescription }
+                    .clickable(
+                        actionRunCallback<SelectCurrencyFieldAction>(
+                            actionParametersOf(CurrencyWidget.PARAM_FIELD to fieldIndex)
+                        )
+                    ),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Text(
+                    text = if (isActive) "• $amount" else amount,
+                    style = TextStyle(
+                        color = amountTextColor,
+                        fontSize = spec.amountFontSize,
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.End
+                    ),
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -848,7 +1022,8 @@ private data class CurrencyKeypadKeySpec(
 private fun CurrencyKeypadGrid(
     context: Context,
     spec: ScaledCurrencyWidgetSpec,
-    themeStyle: WidgetThemeStyle
+    themeStyle: WidgetThemeStyle,
+    performanceProfile: PerformanceProfileState
 ) {
     val convertLabel = resolveWidgetString(context, R.string.widget_currency_convert)
     val delDescription = resolveWidgetString(context, R.string.widget_currency_del)
@@ -882,10 +1057,10 @@ private fun CurrencyKeypadGrid(
         )
     )
 
-    val keypadHeight = (spec.buttonSize * 4) + (spec.buttonGap * 3)
+    val keypadHeight = (spec.buttonHeight * 4) + (spec.buttonGap * 3)
     Column(
         modifier = GlanceModifier
-            .width(spec.contentWidth)
+            .width(spec.keypadWidth)
             .height(keypadHeight),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -895,8 +1070,8 @@ private fun CurrencyKeypadGrid(
             }
             Row(
                 modifier = GlanceModifier
-                    .width(spec.contentWidth)
-                    .height(spec.buttonSize),
+                    .width(spec.keypadWidth)
+                    .height(spec.buttonHeight),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 rowItems.forEachIndexed { colIndex, keySpec ->
@@ -909,7 +1084,8 @@ private fun CurrencyKeypadGrid(
                         kind = keySpec.kind,
                         contentDescriptionText = keySpec.contentDescription,
                         spec = spec,
-                        themeStyle = themeStyle
+                        themeStyle = themeStyle,
+                        performanceProfile = performanceProfile
                     )
                 }
             }
@@ -924,19 +1100,27 @@ private fun CurrencyKeypadButton(
     kind: CurrencyKeyKind,
     contentDescriptionText: String?,
     spec: ScaledCurrencyWidgetSpec,
-    themeStyle: WidgetThemeStyle
+    themeStyle: WidgetThemeStyle,
+    performanceProfile: PerformanceProfileState
 ) {
-    val colors = GlanceTheme.colors
-    val isAccent = kind != CurrencyKeyKind.DIGIT
-    val bgColor = if (isAccent) {
-        themeStyle.accentKeyTintColor ?: colors.primary
-    } else {
-        themeStyle.numberKeyTintColor ?: colors.surfaceVariant
+    val fillColor = when (kind) {
+        CurrencyKeyKind.CONVERT_ACTION -> themeStyle.equalsKeyTintColor
+        CurrencyKeyKind.ACTION -> themeStyle.accentKeyFillColor
+        CurrencyKeyKind.DIGIT -> themeStyle.numberKeyFillColor
     }
-    val textColor = if (isAccent) colors.onPrimary else colors.primary
+    val borderColor = when (kind) {
+        CurrencyKeyKind.CONVERT_ACTION -> themeStyle.equalsKeyBorderColor
+        CurrencyKeyKind.ACTION -> themeStyle.accentKeyBorderColor
+        CurrencyKeyKind.DIGIT -> themeStyle.numberKeyBorderColor
+    }
+    val textColor = when (kind) {
+        CurrencyKeyKind.CONVERT_ACTION -> themeStyle.equalsKeyTextColor
+        CurrencyKeyKind.ACTION -> themeStyle.accentKeyTextColor
+        CurrencyKeyKind.DIGIT -> themeStyle.numberKeyTextColor
+    }
     val fontSize = when {
-        label.length >= 3 -> (spec.buttonFontSize.value * 0.62f).coerceAtLeast(7.5f).sp
-        label.length == 2 -> (spec.buttonFontSize.value * 0.74f).coerceAtLeast(8f).sp
+        label.length >= 3 -> (spec.buttonFontSize.value * 0.65f).coerceAtLeast(8f).sp
+        label.length == 2 -> (spec.buttonFontSize.value * 0.76f).coerceAtLeast(8.5f).sp
         else -> spec.buttonFontSize
     }
 
@@ -948,25 +1132,16 @@ private fun CurrencyKeypadButton(
         )
     }
 
-    val baseModifier = GlanceModifier
-        .size(spec.buttonSize)
-        .cornerRadius(spec.buttonCornerRadius)
-        .background(
-            imageProvider = ImageProvider(R.drawable.widget_button_bg),
-            colorFilter = ColorFilter.tint(bgColor)
-        )
-        .let { mod ->
-            if (!contentDescriptionText.isNullOrBlank()) {
-                mod.semantics { contentDescription = contentDescriptionText }
-            } else {
-                mod
-            }
-        }
-        .clickable(action)
-
-    Box(
-        modifier = baseModifier,
-        contentAlignment = Alignment.Center
+    WidgetGlassKeyButton(
+        width = spec.buttonWidth,
+        height = spec.buttonHeight,
+        cornerRadius = spec.buttonCornerRadius,
+        fillColor = fillColor,
+        borderColor = borderColor,
+        themeStyle = themeStyle,
+        performanceProfile = performanceProfile,
+        action = action,
+        contentDescriptionText = contentDescriptionText
     ) {
         if (kind == CurrencyKeyKind.CONVERT_ACTION) {
             Image(
@@ -981,7 +1156,7 @@ private fun CurrencyKeypadButton(
                 style = TextStyle(
                     color = textColor,
                     fontSize = fontSize,
-                    fontWeight = if (isAccent) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (kind != CurrencyKeyKind.DIGIT) FontWeight.Bold else FontWeight.Medium,
                     textAlign = TextAlign.Center
                 ),
                 maxLines = 1

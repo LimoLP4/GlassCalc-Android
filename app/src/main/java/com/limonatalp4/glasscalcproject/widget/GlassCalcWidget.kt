@@ -4,18 +4,13 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.os.Build
-import android.os.PowerManager
-import android.provider.Settings
 import android.widget.RemoteViews
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
@@ -32,6 +27,7 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
@@ -41,26 +37,23 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.background
-import androidx.glance.color.ColorProvider
-import androidx.glance.color.ColorProviders
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.material3.ColorProviders
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
@@ -71,7 +64,6 @@ import androidx.glance.unit.ColorProvider
 import com.limonatalp4.glasscalcproject.MainActivity
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
-import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.data.preferences.WidgetAppSettings
@@ -79,9 +71,6 @@ import com.limonatalp4.glasscalcproject.domain.evaluator.EvaluationResult
 import com.limonatalp4.glasscalcproject.domain.evaluator.ExpressionEvaluator
 import com.limonatalp4.glasscalcproject.performance.PerformanceManager
 import com.limonatalp4.glasscalcproject.performance.PerformanceProfileState
-import com.limonatalp4.glasscalcproject.ui.theme.resolveEffectiveTheme
-import com.limonatalp4.glasscalcproject.ui.theme.resolveGlassColorScheme
-import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -89,7 +78,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.Locale
 
 class GlassCalcWidget : GlanceAppWidget() {
 
@@ -188,18 +176,30 @@ class GlassCalcWidget : GlanceAppWidget() {
     }
 
     companion object {
+        val SIZE_140X165 = DpSize(140.dp, 165.dp)
         val SIZE_150X200 = DpSize(150.dp, 200.dp)
         val SIZE_200X250 = DpSize(200.dp, 250.dp)
         val SIZE_250X300 = DpSize(250.dp, 300.dp)
+        val SIZE_260X260 = DpSize(260.dp, 260.dp)
         val SIZE_280X400 = DpSize(280.dp, 400.dp)
         val SIZE_320X480 = DpSize(320.dp, 480.dp)
+        val SIZE_340X220 = DpSize(340.dp, 220.dp)
+        val SIZE_420X280 = DpSize(420.dp, 280.dp)
+        val SIZE_480X320 = DpSize(480.dp, 320.dp)
+        val SIZE_420X460 = DpSize(420.dp, 460.dp)
 
         val RESPONSIVE_TARGET_SIZES = setOf(
+            SIZE_140X165,
             SIZE_150X200,
             SIZE_200X250,
             SIZE_250X300,
+            SIZE_260X260,
             SIZE_280X400,
-            SIZE_320X480
+            SIZE_320X480,
+            SIZE_340X220,
+            SIZE_420X280,
+            SIZE_480X320,
+            SIZE_420X460
         )
 
         const val EXTRA_WIDGET_EXPRESSION = "extra_widget_expression"
@@ -309,302 +309,9 @@ class GlassCalcWidget : GlanceAppWidget() {
     }
 }
 
-internal fun resolveGlassContainerBackgroundResId(
-    themeStyle: WidgetThemeStyle,
-    performanceProfile: PerformanceProfileState
-): Int {
-    if (CurrencyWidgetPerformancePolicy.shouldSimplifyGlass(performanceProfile)) {
-        return when (themeStyle.resolvedTheme) {
-            AppTheme.WHITE_MODE -> R.drawable.widget_currency_glass_bg_low_end_light
-            AppTheme.DARK_MODE -> R.drawable.widget_glass_bg_amoled
-            else -> R.drawable.widget_currency_glass_bg_low_end_dark
-        }
-    }
-    return themeStyle.glassBackgroundResId
-}
-
-internal enum class WidgetButtonKind {
-    NUMBER,
-    OPERATOR,
-    ACTION_CLEAR,
-    EQUALS
-}
-
-internal data class WidgetThemeStyle(
-    val resolvedTheme: AppTheme,
-    val colorProviders: ColorProviders?,
-    val glassBackgroundResId: Int,
-    val displayBackgroundResId: Int,
-    val numberKeyGlassResId: Int,
-    val numberKeyTintColor: ColorProvider?,
-    val accentKeyTintColor: ColorProvider?,
-    val keyBorderTintColor: ColorProvider?,
-    val mutedExpressionColor: ColorProvider?
-)
-
-internal fun resolveWidgetThemeStyle(
-    context: Context,
-    settings: WidgetAppSettings,
-    powerSaveOverride: Boolean? = null,
-    systemDarkOverride: Boolean? = null
-): WidgetThemeStyle {
-    val systemDark = systemDarkOverride ?: (
-        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        )
-    val effectiveApi = if (settings.simulatedApiEnabled) {
-        settings.simulatedApiLevel
-    } else {
-        Build.VERSION.SDK_INT
-    }
-    val selectedTheme = settings.savedTheme ?: if (effectiveApi >= 31) {
-        AppTheme.MATERIAL_YOU
-    } else {
-        AppTheme.AUTOMATIC
-    }
-    val isPowerSave = powerSaveOverride ?: readPowerSaveMode(context)
-    val resolvedTheme = resolveEffectiveTheme(
-        selectedTheme = selectedTheme,
-        systemDark = systemDark,
-        isPowerSaveMode = isPowerSave,
-        effectiveApiLevel = effectiveApi
-    )
-
-    if (resolvedTheme == AppTheme.MATERIAL_YOU && Build.VERSION.SDK_INT >= 31) {
-        val lightScheme = resolveGlassColorScheme(
-            context = context,
-            resolvedTheme = AppTheme.MATERIAL_YOU,
-            systemDark = false,
-            customAccentColorArgb = null
-        )
-        val darkScheme = resolveGlassColorScheme(
-            context = context,
-            resolvedTheme = AppTheme.MATERIAL_YOU,
-            systemDark = true,
-            customAccentColorArgb = null
-        )
-        return WidgetThemeStyle(
-            resolvedTheme = resolvedTheme,
-            colorProviders = null,
-            glassBackgroundResId = R.drawable.widget_glass_bg_material_you,
-            displayBackgroundResId = R.drawable.widget_display_bg_material_you,
-            numberKeyGlassResId = R.drawable.widget_key_pill_glass,
-            numberKeyTintColor = null,
-            accentKeyTintColor = null,
-            keyBorderTintColor = null,
-            mutedExpressionColor = ColorProvider(
-                day = lightScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                night = darkScheme.onSurfaceVariant.copy(alpha = 0.45f)
-            )
-        )
-    }
-
-    return when (resolvedTheme) {
-        AppTheme.AUTOMATIC -> {
-            val lightScheme = resolveGlassColorScheme(
-                context = context,
-                resolvedTheme = AppTheme.WHITE_MODE,
-                systemDark = false,
-                customAccentColorArgb = settings.customAccentColorArgb
-            )
-            val darkScheme = resolveGlassColorScheme(
-                context = context,
-                resolvedTheme = AppTheme.STANDARD_DARK,
-                systemDark = true,
-                customAccentColorArgb = settings.customAccentColorArgb
-            )
-            WidgetThemeStyle(
-                resolvedTheme = resolvedTheme,
-                colorProviders = ColorProviders(light = lightScheme, dark = darkScheme),
-                glassBackgroundResId = R.drawable.widget_glass_bg,
-                displayBackgroundResId = R.drawable.widget_display_bg,
-                numberKeyGlassResId = R.drawable.widget_key_pill_glass,
-                numberKeyTintColor = ColorProvider(
-                    day = lightScheme.surfaceVariant.copy(alpha = 1f),
-                    night = darkScheme.surfaceVariant.copy(alpha = 1f)
-                ),
-                accentKeyTintColor = ColorProvider(
-                    day = lightScheme.primary.copy(alpha = 1f),
-                    night = darkScheme.primary.copy(alpha = 1f)
-                ),
-                keyBorderTintColor = ColorProvider(
-                    day = lightScheme.primary.copy(alpha = 1f),
-                    night = darkScheme.primary.copy(alpha = 1f)
-                ),
-                mutedExpressionColor = ColorProvider(
-                    day = lightScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                    night = darkScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                )
-            )
-        }
-        AppTheme.WHITE_MODE -> {
-            val lightScheme = resolveGlassColorScheme(
-                context = context,
-                resolvedTheme = AppTheme.WHITE_MODE,
-                systemDark = false,
-                customAccentColorArgb = settings.customAccentColorArgb
-            )
-            WidgetThemeStyle(
-                resolvedTheme = resolvedTheme,
-                colorProviders = ColorProviders(light = lightScheme, dark = lightScheme),
-                glassBackgroundResId = R.drawable.widget_glass_bg_light,
-                displayBackgroundResId = R.drawable.widget_display_bg_light,
-                numberKeyGlassResId = R.drawable.widget_key_pill_glass_light,
-                numberKeyTintColor = ColorProvider(
-                    day = lightScheme.surfaceVariant.copy(alpha = 1f),
-                    night = lightScheme.surfaceVariant.copy(alpha = 1f)
-                ),
-                accentKeyTintColor = ColorProvider(
-                    day = lightScheme.primary.copy(alpha = 1f),
-                    night = lightScheme.primary.copy(alpha = 1f)
-                ),
-                keyBorderTintColor = ColorProvider(
-                    day = lightScheme.primary.copy(alpha = 1f),
-                    night = lightScheme.primary.copy(alpha = 1f)
-                ),
-                mutedExpressionColor = ColorProvider(
-                    day = lightScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                    night = lightScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                )
-            )
-        }
-        AppTheme.STANDARD_DARK -> {
-            val darkScheme = resolveGlassColorScheme(
-                context = context,
-                resolvedTheme = AppTheme.STANDARD_DARK,
-                systemDark = true,
-                customAccentColorArgb = settings.customAccentColorArgb
-            )
-            WidgetThemeStyle(
-                resolvedTheme = resolvedTheme,
-                colorProviders = ColorProviders(light = darkScheme, dark = darkScheme),
-                glassBackgroundResId = R.drawable.widget_glass_bg_dark,
-                displayBackgroundResId = R.drawable.widget_display_bg_dark,
-                numberKeyGlassResId = R.drawable.widget_key_pill_glass_dark,
-                numberKeyTintColor = ColorProvider(
-                    day = darkScheme.surfaceVariant.copy(alpha = 1f),
-                    night = darkScheme.surfaceVariant.copy(alpha = 1f)
-                ),
-                accentKeyTintColor = ColorProvider(
-                    day = darkScheme.primary.copy(alpha = 1f),
-                    night = darkScheme.primary.copy(alpha = 1f)
-                ),
-                keyBorderTintColor = ColorProvider(
-                    day = darkScheme.primary.copy(alpha = 1f),
-                    night = darkScheme.primary.copy(alpha = 1f)
-                ),
-                mutedExpressionColor = ColorProvider(
-                    day = darkScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                    night = darkScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                )
-            )
-        }
-        AppTheme.DARK_MODE -> {
-            val amoledScheme = resolveGlassColorScheme(
-                context = context,
-                resolvedTheme = AppTheme.DARK_MODE,
-                systemDark = true,
-                customAccentColorArgb = settings.customAccentColorArgb
-            )
-            WidgetThemeStyle(
-                resolvedTheme = resolvedTheme,
-                colorProviders = ColorProviders(light = amoledScheme, dark = amoledScheme),
-                glassBackgroundResId = R.drawable.widget_glass_bg_amoled,
-                displayBackgroundResId = R.drawable.widget_display_bg_amoled,
-                numberKeyGlassResId = R.drawable.widget_key_pill_glass_dark,
-                numberKeyTintColor = ColorProvider(
-                    day = amoledScheme.surfaceVariant.copy(alpha = 1f),
-                    night = amoledScheme.surfaceVariant.copy(alpha = 1f)
-                ),
-                accentKeyTintColor = ColorProvider(
-                    day = amoledScheme.primary.copy(alpha = 1f),
-                    night = amoledScheme.primary.copy(alpha = 1f)
-                ),
-                keyBorderTintColor = ColorProvider(
-                    day = amoledScheme.primary.copy(alpha = 1f),
-                    night = amoledScheme.primary.copy(alpha = 1f)
-                ),
-                mutedExpressionColor = ColorProvider(
-                    day = amoledScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                    night = amoledScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                )
-            )
-        }
-        AppTheme.MATERIAL_YOU -> {
-            // API < 31 fallback resolved by resolveGlassColorScheme
-            val fallbackScheme = resolveGlassColorScheme(
-                context = context,
-                resolvedTheme = AppTheme.MATERIAL_YOU,
-                systemDark = systemDark,
-                customAccentColorArgb = settings.customAccentColorArgb
-            )
-            WidgetThemeStyle(
-                resolvedTheme = resolvedTheme,
-                colorProviders = ColorProviders(light = fallbackScheme, dark = fallbackScheme),
-                glassBackgroundResId = if (systemDark) R.drawable.widget_glass_bg_dark else R.drawable.widget_glass_bg_light,
-                displayBackgroundResId = if (systemDark) R.drawable.widget_display_bg_dark else R.drawable.widget_display_bg_light,
-                numberKeyGlassResId = if (systemDark) R.drawable.widget_key_pill_glass_dark else R.drawable.widget_key_pill_glass_light,
-                numberKeyTintColor = ColorProvider(
-                    day = fallbackScheme.surfaceVariant.copy(alpha = 1f),
-                    night = fallbackScheme.surfaceVariant.copy(alpha = 1f)
-                ),
-                accentKeyTintColor = ColorProvider(
-                    day = fallbackScheme.primary.copy(alpha = 1f),
-                    night = fallbackScheme.primary.copy(alpha = 1f)
-                ),
-                keyBorderTintColor = ColorProvider(
-                    day = fallbackScheme.primary.copy(alpha = 1f),
-                    night = fallbackScheme.primary.copy(alpha = 1f)
-                ),
-                mutedExpressionColor = ColorProvider(
-                    day = fallbackScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                    night = fallbackScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                )
-            )
-        }
-    }
-}
-
-internal fun createLocalizedWidgetContext(context: Context, languageTag: String): Context {
-    val effectiveTag = CalculatorViewModel.resolveEffectiveLanguageTag(languageTag)
-    val locale = Locale.forLanguageTag(effectiveTag)
-    val config = Configuration(context.resources.configuration)
-    config.setLocale(locale)
-    return runCatching { context.createConfigurationContext(config) }.getOrDefault(context)
-}
-
-internal fun resolveWidgetString(
-    context: Context,
-    @StringRes resId: Int,
-    vararg formatArgs: Any
-): String {
-    val resolved = runCatching {
-        if (formatArgs.isEmpty()) context.getString(resId) else context.getString(resId, *formatArgs)
-    }.getOrNull()
-    if (!resolved.isNullOrBlank()) {
-        return resolved
-    }
-    val appContext = context.applicationContext ?: context
-    val englishContext = createLocalizedWidgetContext(appContext, CalculatorViewModel.FALLBACK_LANGUAGE_TAG)
-    return runCatching {
-        if (formatArgs.isEmpty()) englishContext.getString(resId) else englishContext.getString(resId, *formatArgs)
-    }.getOrDefault("")
-}
-
-internal fun readPowerSaveMode(context: Context): Boolean {
-    val powerManager = runCatching {
-        context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-    }.getOrNull()
-    if (powerManager != null) {
-        return runCatching { powerManager.isPowerSaveMode }.getOrDefault(false)
-    }
-    return runCatching {
-        Settings.Global.getInt(context.contentResolver, "low_power", 0) == 1
-    }.getOrDefault(false)
-}
-
 internal data class ScaledWidgetSpec(
     val scale: Float,
+    val isHorizontalSplit: Boolean,
     val rows: List<List<Pair<String, WidgetButtonKind>>>,
     val containerWidth: Dp,
     val containerHeight: Dp,
@@ -612,15 +319,19 @@ internal data class ScaledWidgetSpec(
     val paddingHorizontal: Dp,
     val paddingVertical: Dp,
     val contentWidth: Dp,
+    val keypadWidth: Dp,
     val displayHeight: Dp,
     val displayCornerRadius: Dp,
     val displayPaddingHorizontal: Dp,
     val displayPaddingVertical: Dp,
+    val openBadgeSize: Dp,
     val openIconSize: Dp,
     val openIconGap: Dp,
     val expressionTextWidth: Dp,
     val sectionGap: Dp,
     val buttonSize: Dp,
+    val buttonWidth: Dp,
+    val buttonHeight: Dp,
     val buttonCornerRadius: Dp,
     val buttonGap: Dp,
     val expressionFontSize: TextUnit,
@@ -631,12 +342,6 @@ internal data class ScaledWidgetSpec(
 internal object WidgetBaseGeometry {
     const val BASE_WIDTH = 200f
     const val BASE_HEIGHT = 300f
-    const val PADDING_H_RATIO = 11f / BASE_WIDTH
-    const val PADDING_V_RATIO = 10f / BASE_HEIGHT
-    const val BUTTON_SIZE_TO_WIDTH_RATIO = 39.5f / BASE_WIDTH
-    const val BUTTON_GAP_TO_WIDTH_RATIO = 6f / BASE_WIDTH
-    const val DISPLAY_HEIGHT_TO_HEIGHT_RATIO = 53f / BASE_HEIGHT
-    const val SECTION_GAP_TO_HEIGHT_RATIO = 5f / BASE_HEIGHT
 
     val FULL_KEYPAD_ROWS: List<List<Pair<String, WidgetButtonKind>>> = listOf(
         listOf("AC" to WidgetButtonKind.ACTION_CLEAR, "DEL" to WidgetButtonKind.ACTION_CLEAR, "%" to WidgetButtonKind.OPERATOR, "÷" to WidgetButtonKind.OPERATOR),
@@ -648,8 +353,9 @@ internal object WidgetBaseGeometry {
 }
 
 /**
- * Computes a uniformly scaled widget layout from [size] with a fixed 2:3 container aspect ratio.
- * Every button width, gap, padding, corner radius, and font size scales identically like a zoomed image.
+ * Computes an adaptive fluid Liquid-Glass widget layout filling [size].
+ * Supports vertical portrait, compact square, and wide horizontal split (matching landscape app mode)
+ * while keeping keypad buttons balanced without vertical sausage distortion.
  */
 internal fun resolveScaledWidgetSpec(size: DpSize): ScaledWidgetSpec {
     val safeW = if (size.width.value.isFinite() && size.width > 0.dp) size.width.value else WidgetBaseGeometry.BASE_WIDTH
@@ -658,42 +364,115 @@ internal fun resolveScaledWidgetSpec(size: DpSize): ScaledWidgetSpec {
     val scale = minOf(
         safeW / WidgetBaseGeometry.BASE_WIDTH,
         safeH / WidgetBaseGeometry.BASE_HEIGHT
-    ).coerceAtLeast(0.5f)
+    ).coerceIn(0.6f, 2.2f)
 
-    val containerWidthVal = WidgetBaseGeometry.BASE_WIDTH * scale
-    val containerHeightVal = WidgetBaseGeometry.BASE_HEIGHT * scale
-    val buttonSizeVal = containerWidthVal * WidgetBaseGeometry.BUTTON_SIZE_TO_WIDTH_RATIO
-    val buttonGapVal = containerWidthVal * WidgetBaseGeometry.BUTTON_GAP_TO_WIDTH_RATIO
-    val contentWidthVal = (buttonSizeVal * 4f) + (buttonGapVal * 3f)
-    val displayPaddingHVal = 10f * scale
-    val openIconSizeVal = (12f * scale).coerceAtLeast(8f)
-    val openIconGapVal = 5f * scale
-    val exprTextWidthVal = (contentWidthVal - (displayPaddingHVal * 2f) - openIconSizeVal - openIconGapVal)
+    val containerCornerVal = (minOf(safeW, safeH) * 0.115f).coerceIn(18f, 32f)
+    val isHorizontalSplit = safeW >= 320f && (safeW / safeH) >= 1.38f
+
+    if (isHorizontalSplit) {
+        val paddingHVal = (safeW * 0.032f).coerceIn(10f, 18f)
+        val paddingVVal = (safeH * 0.055f).coerceIn(8f, 16f)
+        val sectionGapVal = (safeW * 0.028f).coerceIn(8f, 16f)
+        val innerW = (safeW - (paddingHVal * 2f)).coerceAtLeast(120f)
+        val innerH = (safeH - (paddingVVal * 2f)).coerceAtLeast(100f)
+
+        val displayPaneW = ((innerW - sectionGapVal) * 0.39f).coerceAtLeast(96f)
+        val keypadPaneW = (innerW - sectionGapVal - displayPaneW).coerceAtLeast(96f)
+        val buttonGapVal = (minOf(keypadPaneW, innerH) * 0.030f).coerceIn(3f, 8f)
+        val buttonWVal = ((keypadPaneW - (buttonGapVal * 3f)) / 4f).coerceAtLeast(22f)
+        val buttonHVal = ((innerH - (buttonGapVal * 4f)) / 5f).coerceIn(20f, buttonWVal * 1.15f)
+        val minButtonDim = minOf(buttonWVal, buttonHVal)
+
+        val displayPaddingHVal = (displayPaneW * 0.08f).coerceIn(8f, 16f)
+        val displayPaddingVVal = (innerH * 0.06f).coerceIn(8f, 14f)
+        val openIconSizeVal = (minOf(safeW, safeH) * 0.055f).coerceIn(10f, 15f)
+        val openBadgeSizeVal = (openIconSizeVal + 8f).coerceIn(18f, 26f)
+        val openIconGapVal = 6f
+        val exprTextWidthVal = (displayPaneW - (displayPaddingHVal * 2f)).coerceAtLeast(32f)
+
+        return ScaledWidgetSpec(
+            scale = scale,
+            isHorizontalSplit = true,
+            rows = WidgetBaseGeometry.FULL_KEYPAD_ROWS,
+            containerWidth = safeW.dp,
+            containerHeight = safeH.dp,
+            containerCornerRadius = containerCornerVal.dp,
+            paddingHorizontal = paddingHVal.dp,
+            paddingVertical = paddingVVal.dp,
+            contentWidth = displayPaneW.dp,
+            keypadWidth = keypadPaneW.dp,
+            displayHeight = innerH.dp,
+            displayCornerRadius = (minOf(displayPaneW, innerH) * 0.16f).coerceIn(16f, 26f).dp,
+            displayPaddingHorizontal = displayPaddingHVal.dp,
+            displayPaddingVertical = displayPaddingVVal.dp,
+            openBadgeSize = openBadgeSizeVal.dp,
+            openIconSize = openIconSizeVal.dp,
+            openIconGap = openIconGapVal.dp,
+            expressionTextWidth = exprTextWidthVal.dp,
+            sectionGap = sectionGapVal.dp,
+            buttonSize = minButtonDim.dp,
+            buttonWidth = buttonWVal.dp,
+            buttonHeight = buttonHVal.dp,
+            buttonCornerRadius = (minButtonDim / 2f).dp,
+            buttonGap = buttonGapVal.dp,
+            expressionFontSize = (displayPaneW * 0.095f).coerceIn(10f, 15.5f).sp,
+            resultFontSize = minOf(displayPaneW * 0.19f, innerH * 0.21f).coerceIn(16f, 34f).sp,
+            buttonFontSize = (minButtonDim * 0.42f).coerceIn(10f, 22f).sp
+        )
+    }
+
+    val paddingHVal = (safeW * 0.052f).coerceIn(8f, 18f)
+    val paddingVVal = (safeH * 0.036f).coerceIn(8f, 18f)
+    val contentWidthVal = (safeW - (paddingHVal * 2f)).coerceAtLeast(80f)
+    val innerH = (safeH - (paddingVVal * 2f)).coerceAtLeast(100f)
+    val sectionGapVal = (innerH * 0.026f).coerceIn(4f, 12f)
+    val buttonGapVal = (contentWidthVal * 0.032f).coerceIn(3.5f, 9f)
+    val buttonWVal = ((contentWidthVal - (buttonGapVal * 3f)) / 4f).coerceAtLeast(20f)
+
+    val minDisplayH = (innerH * 0.20f).coerceIn(38f, 112f)
+    val availForKeypadH = (innerH - minDisplayH - sectionGapVal).coerceAtLeast(80f)
+    val rawButtonH = (availForKeypadH - (buttonGapVal * 4f)) / 5f
+    val buttonHVal = rawButtonH.coerceIn(18f, buttonWVal * 1.15f)
+    val minButtonDim = minOf(buttonWVal, buttonHVal)
+    val keypadTotalH = (buttonHVal * 5f) + (buttonGapVal * 4f)
+    val displayHeightVal = (innerH - sectionGapVal - keypadTotalH).coerceAtLeast(minDisplayH)
+
+    val displayPaddingHVal = (contentWidthVal * 0.055f).coerceIn(8f, 16f)
+    val displayPaddingVVal = (displayHeightVal * 0.09f).coerceIn(4f, 12f)
+    val openIconSizeVal = (minOf(safeW, safeH) * 0.052f).coerceIn(10f, 15f)
+    val openBadgeSizeVal = (openIconSizeVal + 7f).coerceIn(17f, 26f)
+    val openIconGapVal = (contentWidthVal * 0.03f).coerceIn(4f, 8f)
+    val exprTextWidthVal = (contentWidthVal - (displayPaddingHVal * 2f) - openBadgeSizeVal - openIconGapVal)
         .coerceAtLeast(24f)
 
     return ScaledWidgetSpec(
         scale = scale,
+        isHorizontalSplit = false,
         rows = WidgetBaseGeometry.FULL_KEYPAD_ROWS,
-        containerWidth = containerWidthVal.dp,
-        containerHeight = containerHeightVal.dp,
-        containerCornerRadius = (24f * scale).dp,
-        paddingHorizontal = (containerWidthVal * WidgetBaseGeometry.PADDING_H_RATIO).dp,
-        paddingVertical = (containerHeightVal * WidgetBaseGeometry.PADDING_V_RATIO).dp,
+        containerWidth = safeW.dp,
+        containerHeight = safeH.dp,
+        containerCornerRadius = containerCornerVal.dp,
+        paddingHorizontal = paddingHVal.dp,
+        paddingVertical = paddingVVal.dp,
         contentWidth = contentWidthVal.dp,
-        displayHeight = (containerHeightVal * WidgetBaseGeometry.DISPLAY_HEIGHT_TO_HEIGHT_RATIO).dp,
-        displayCornerRadius = (16f * scale).dp,
+        keypadWidth = contentWidthVal.dp,
+        displayHeight = displayHeightVal.dp,
+        displayCornerRadius = (minOf(contentWidthVal, displayHeightVal) * 0.22f).coerceIn(14f, 26f).dp,
         displayPaddingHorizontal = displayPaddingHVal.dp,
-        displayPaddingVertical = (4f * scale).dp,
+        displayPaddingVertical = displayPaddingVVal.dp,
+        openBadgeSize = openBadgeSizeVal.dp,
         openIconSize = openIconSizeVal.dp,
         openIconGap = openIconGapVal.dp,
         expressionTextWidth = exprTextWidthVal.dp,
-        sectionGap = (containerHeightVal * WidgetBaseGeometry.SECTION_GAP_TO_HEIGHT_RATIO).dp,
-        buttonSize = buttonSizeVal.dp,
-        buttonCornerRadius = (buttonSizeVal / 2f).dp,
+        sectionGap = sectionGapVal.dp,
+        buttonSize = minButtonDim.dp,
+        buttonWidth = buttonWVal.dp,
+        buttonHeight = buttonHVal.dp,
+        buttonCornerRadius = (minButtonDim / 2f).dp,
         buttonGap = buttonGapVal.dp,
-        expressionFontSize = (11.5f * scale).coerceAtLeast(8f).sp,
-        resultFontSize = (19.5f * scale).coerceAtLeast(12f).sp,
-        buttonFontSize = (15.5f * scale).coerceAtLeast(10f).sp
+        expressionFontSize = minOf(displayHeightVal * 0.22f, contentWidthVal * 0.072f).coerceIn(9.5f, 16f).sp,
+        resultFontSize = minOf(displayHeightVal * 0.42f, contentWidthVal * 0.135f).coerceIn(14f, 34f).sp,
+        buttonFontSize = (minButtonDim * 0.40f).coerceIn(10f, 24f).sp
     )
 }
 
@@ -712,8 +491,6 @@ internal fun GlassCalcWidgetRoot(
     )
 ) {
     val spec = resolveScaledWidgetSpec(LocalSize.current)
-    val colors = GlanceTheme.colors
-    val containerBgResId = resolveGlassContainerBackgroundResId(themeStyle, performanceProfile)
     val openAppIntent = GlassCalcWidget.createOpenAppIntent(
         context = context,
         expression = expression,
@@ -727,44 +504,75 @@ internal fun GlassCalcWidgetRoot(
     )
     val openAppAction = actionStartActivity(openAppIntent, openAppParameters)
     val exprColor = if (expression.isEmpty()) {
-        themeStyle.mutedExpressionColor ?: colors.onSurfaceVariant
+        themeStyle.mutedExpressionColor ?: themeStyle.headerTextColor
     } else {
-        colors.onSurfaceVariant
+        themeStyle.headerTextColor
     }
 
-    // Transparent centering frame keeps the rigid 2:3 Liquid-Glass block unstretched at all cell ratios
-    Column(
+    Box(
         modifier = GlanceModifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalAlignment = Alignment.CenterVertically
+        contentAlignment = Alignment.Center
     ) {
-        Column(
-            modifier = GlanceModifier
-                .width(spec.containerWidth)
-                .height(spec.containerHeight)
-                .appWidgetBackground()
-                .cornerRadius(spec.containerCornerRadius)
-                .background(ImageProvider(containerBgResId))
-                .padding(horizontal = spec.paddingHorizontal, vertical = spec.paddingVertical),
-            horizontalAlignment = Alignment.CenterHorizontally
+        WidgetGlassContainer(
+            width = spec.containerWidth,
+            height = spec.containerHeight,
+            cornerRadius = spec.containerCornerRadius,
+            paddingHorizontal = spec.paddingHorizontal,
+            paddingVertical = spec.paddingVertical,
+            themeStyle = themeStyle,
+            performanceProfile = performanceProfile
         ) {
-            WidgetGlassDisplay(
-                context = context,
-                expression = expression,
-                result = result,
-                hasError = hasError,
-                spec = spec,
-                themeStyle = themeStyle,
-                expressionColor = exprColor,
-                openAppAction = openAppAction
-            )
+            if (spec.isHorizontalSplit) {
+                Row(
+                    modifier = GlanceModifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    WidgetGlassDisplay(
+                        context = context,
+                        expression = expression,
+                        result = result,
+                        hasError = hasError,
+                        spec = spec,
+                        themeStyle = themeStyle,
+                        performanceProfile = performanceProfile,
+                        expressionColor = exprColor,
+                        openAppAction = openAppAction
+                    )
 
-            Spacer(modifier = GlanceModifier.height(spec.sectionGap))
+                    Spacer(modifier = GlanceModifier.width(spec.sectionGap))
 
-            WidgetKeypadGrid(
-                spec = spec,
-                themeStyle = themeStyle
-            )
+                    WidgetKeypadGrid(
+                        spec = spec,
+                        themeStyle = themeStyle,
+                        performanceProfile = performanceProfile
+                    )
+                }
+            } else {
+                Column(
+                    modifier = GlanceModifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    WidgetGlassDisplay(
+                        context = context,
+                        expression = expression,
+                        result = result,
+                        hasError = hasError,
+                        spec = spec,
+                        themeStyle = themeStyle,
+                        performanceProfile = performanceProfile,
+                        expressionColor = exprColor,
+                        openAppAction = openAppAction
+                    )
+
+                    Spacer(modifier = GlanceModifier.height(spec.sectionGap))
+
+                    WidgetKeypadGrid(
+                        spec = spec,
+                        themeStyle = themeStyle,
+                        performanceProfile = performanceProfile
+                    )
+                }
+            }
         }
     }
 }
@@ -777,56 +585,134 @@ private fun WidgetGlassDisplay(
     hasError: Boolean,
     spec: ScaledWidgetSpec,
     themeStyle: WidgetThemeStyle,
+    performanceProfile: PerformanceProfileState,
     expressionColor: ColorProvider,
-    openAppAction: androidx.glance.action.Action
+    openAppAction: Action
 ) {
-    val colors = GlanceTheme.colors
-    Column(
-        modifier = GlanceModifier
-            .width(spec.contentWidth)
-            .height(spec.displayHeight)
-            .cornerRadius(spec.displayCornerRadius)
-            .background(ImageProvider(themeStyle.displayBackgroundResId))
-            .clickable(openAppAction)
-            .padding(
-                horizontal = spec.displayPaddingHorizontal,
-                vertical = spec.displayPaddingVertical
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalAlignment = Alignment.End
+    WidgetGlassSurfaceCard(
+        width = spec.contentWidth,
+        height = spec.displayHeight,
+        cornerRadius = spec.displayCornerRadius,
+        themeStyle = themeStyle,
+        performanceProfile = performanceProfile,
+        paddingHorizontal = spec.displayPaddingHorizontal,
+        paddingVertical = spec.displayPaddingVertical,
+        action = openAppAction
     ) {
-        Row(
-            modifier = GlanceModifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_open_app),
-                contentDescription = resolveWidgetString(context, R.string.widget_open_app_desc),
-                colorFilter = ColorFilter.tint(colors.primary),
-                modifier = GlanceModifier.size(spec.openIconSize)
-            )
-            Spacer(modifier = GlanceModifier.width(spec.openIconGap))
-            Text(
-                text = if (expression.isEmpty()) "0" else expression,
-                style = TextStyle(
-                    color = expressionColor,
-                    fontSize = spec.expressionFontSize,
-                    textAlign = TextAlign.End
-                ),
-                modifier = GlanceModifier.width(spec.expressionTextWidth),
-                maxLines = 1
-            )
+        if (spec.isHorizontalSplit) {
+            Column(
+                modifier = GlanceModifier.fillMaxSize(),
+                verticalAlignment = Alignment.Vertical.CenterVertically,
+                horizontalAlignment = Alignment.End
+            ) {
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OpenAppBadgeIcon(
+                        context = context,
+                        badgeSize = spec.openBadgeSize,
+                        iconSize = spec.openIconSize,
+                        themeStyle = themeStyle
+                    )
+                    Spacer(modifier = GlanceModifier.defaultWeight())
+                }
+                Spacer(modifier = GlanceModifier.defaultWeight())
+                Text(
+                    text = if (expression.isEmpty()) "0" else expression,
+                    style = TextStyle(
+                        color = expressionColor,
+                        fontSize = spec.expressionFontSize,
+                        textAlign = TextAlign.End
+                    ),
+                    modifier = GlanceModifier.width(spec.expressionTextWidth),
+                    maxLines = 2
+                )
+                Spacer(modifier = GlanceModifier.height(4.dp))
+                Text(
+                    text = result,
+                    style = TextStyle(
+                        color = if (hasError) themeStyle.errorTextColor else themeStyle.primaryTextColor,
+                        fontSize = spec.resultFontSize,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.End
+                    ),
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    maxLines = 1
+                )
+            }
+        } else {
+            Column(
+                modifier = GlanceModifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalAlignment = Alignment.End
+            ) {
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OpenAppBadgeIcon(
+                        context = context,
+                        badgeSize = spec.openBadgeSize,
+                        iconSize = spec.openIconSize,
+                        themeStyle = themeStyle
+                    )
+                    Spacer(modifier = GlanceModifier.width(spec.openIconGap))
+                    Text(
+                        text = if (expression.isEmpty()) "0" else expression,
+                        style = TextStyle(
+                            color = expressionColor,
+                            fontSize = spec.expressionFontSize,
+                            textAlign = TextAlign.End
+                        ),
+                        modifier = GlanceModifier.width(spec.expressionTextWidth),
+                        maxLines = 1
+                    )
+                }
+                Text(
+                    text = result,
+                    style = TextStyle(
+                        color = if (hasError) themeStyle.errorTextColor else themeStyle.primaryTextColor,
+                        fontSize = spec.resultFontSize,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.End
+                    ),
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    maxLines = 1
+                )
+            }
         }
-        Text(
-            text = result,
-            style = TextStyle(
-                color = if (hasError) colors.error else colors.primary,
-                fontSize = spec.resultFontSize,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.End
+    }
+}
+
+@Composable
+private fun OpenAppBadgeIcon(
+    context: Context,
+    badgeSize: Dp,
+    iconSize: Dp,
+    themeStyle: WidgetThemeStyle
+) {
+    Box(
+        modifier = GlanceModifier
+            .size(badgeSize)
+            .cornerRadius(badgeSize / 2)
+            .background(
+                imageProvider = ImageProvider(R.drawable.widget_glass_pill_fill),
+                colorFilter = ColorFilter.tint(themeStyle.openAppPillFillColor)
             ),
-            modifier = GlanceModifier.fillMaxWidth(),
-            maxLines = 1
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            provider = ImageProvider(R.drawable.widget_glass_pill_border),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(themeStyle.openAppPillBorderColor),
+            modifier = GlanceModifier.fillMaxSize()
+        )
+        Image(
+            provider = ImageProvider(R.drawable.ic_widget_open_app),
+            contentDescription = resolveWidgetString(context, R.string.widget_open_app_desc),
+            colorFilter = ColorFilter.tint(themeStyle.primaryTextColor),
+            modifier = GlanceModifier.size(iconSize)
         )
     }
 }
@@ -834,12 +720,13 @@ private fun WidgetGlassDisplay(
 @Composable
 private fun WidgetKeypadGrid(
     spec: ScaledWidgetSpec,
-    themeStyle: WidgetThemeStyle
+    themeStyle: WidgetThemeStyle,
+    performanceProfile: PerformanceProfileState
 ) {
-    val keypadHeight = (spec.buttonSize * 5) + (spec.buttonGap * 4)
+    val keypadHeight = (spec.buttonHeight * 5) + (spec.buttonGap * 4)
     Column(
         modifier = GlanceModifier
-            .width(spec.contentWidth)
+            .width(spec.keypadWidth)
             .height(keypadHeight),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -849,8 +736,8 @@ private fun WidgetKeypadGrid(
             }
             Row(
                 modifier = GlanceModifier
-                    .width(spec.contentWidth)
-                    .height(spec.buttonSize),
+                    .width(spec.keypadWidth)
+                    .height(spec.buttonHeight),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 rowItems.forEachIndexed { colIndex, (label, kind) ->
@@ -861,7 +748,8 @@ private fun WidgetKeypadGrid(
                         label = label,
                         kind = kind,
                         spec = spec,
-                        themeStyle = themeStyle
+                        themeStyle = themeStyle,
+                        performanceProfile = performanceProfile
                     )
                 }
             }
@@ -874,22 +762,29 @@ private fun WidgetRoundButton(
     label: String,
     kind: WidgetButtonKind,
     spec: ScaledWidgetSpec,
-    themeStyle: WidgetThemeStyle
+    themeStyle: WidgetThemeStyle,
+    performanceProfile: PerformanceProfileState
 ) {
-    val colors = GlanceTheme.colors
-    val isAccentKey = kind != WidgetButtonKind.NUMBER
-    val buttonBgColor = if (isAccentKey) {
-        themeStyle.accentKeyTintColor ?: colors.primary
-    } else {
-        themeStyle.numberKeyTintColor ?: colors.surfaceVariant
+    val fillColor = when (kind) {
+        WidgetButtonKind.EQUALS -> themeStyle.equalsKeyTintColor
+        WidgetButtonKind.OPERATOR,
+        WidgetButtonKind.ACTION_CLEAR -> themeStyle.accentKeyFillColor
+        WidgetButtonKind.NUMBER -> themeStyle.numberKeyFillColor
     }
-    val buttonTextColor = if (isAccentKey) {
-        colors.onPrimary
-    } else {
-        colors.primary
+    val borderColor = when (kind) {
+        WidgetButtonKind.EQUALS -> themeStyle.equalsKeyBorderColor
+        WidgetButtonKind.OPERATOR,
+        WidgetButtonKind.ACTION_CLEAR -> themeStyle.accentKeyBorderColor
+        WidgetButtonKind.NUMBER -> themeStyle.numberKeyBorderColor
+    }
+    val buttonTextColor = when (kind) {
+        WidgetButtonKind.EQUALS -> themeStyle.equalsKeyTextColor
+        WidgetButtonKind.OPERATOR,
+        WidgetButtonKind.ACTION_CLEAR -> themeStyle.accentKeyTextColor
+        WidgetButtonKind.NUMBER -> themeStyle.numberKeyTextColor
     }
     val effectiveFontSize = if (label.length >= 2) {
-        (spec.buttonFontSize.value * 0.72f).coerceAtLeast(7.5f).sp
+        (spec.buttonFontSize.value * 0.72f).coerceAtLeast(8.5f).sp
     } else {
         spec.buttonFontSize
     }
@@ -904,23 +799,22 @@ private fun WidgetRoundButton(
         )
     }
 
-    Box(
-        modifier = GlanceModifier
-            .size(spec.buttonSize)
-            .cornerRadius(spec.buttonCornerRadius)
-            .background(
-                imageProvider = ImageProvider(R.drawable.widget_button_bg),
-                colorFilter = ColorFilter.tint(buttonBgColor)
-            )
-            .clickable(action),
-        contentAlignment = Alignment.Center
+    WidgetGlassKeyButton(
+        width = spec.buttonWidth,
+        height = spec.buttonHeight,
+        cornerRadius = spec.buttonCornerRadius,
+        fillColor = fillColor,
+        borderColor = borderColor,
+        themeStyle = themeStyle,
+        performanceProfile = performanceProfile,
+        action = action
     ) {
         Text(
             text = label,
             style = TextStyle(
                 color = buttonTextColor,
                 fontSize = effectiveFontSize,
-                fontWeight = if (isAccentKey) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = if (kind != WidgetButtonKind.NUMBER) FontWeight.Bold else FontWeight.Medium,
                 textAlign = TextAlign.Center
             ),
             maxLines = 1
@@ -1032,13 +926,6 @@ internal object WidgetExpressionHelper {
             is EvaluationResult.Error -> context.getString(res.messageResId) to false
         }
     }
-}
-
-internal suspend fun resolveWidgetActionSettings(context: Context): WidgetAppSettings {
-    val appContext = context.applicationContext ?: context
-    return runCatching {
-        GlassCalcPreferences(appContext).widgetAppSettingsFlow.first()
-    }.getOrDefault(WidgetAppSettings())
 }
 
 class WidgetAppendKeyAction : ActionCallback {

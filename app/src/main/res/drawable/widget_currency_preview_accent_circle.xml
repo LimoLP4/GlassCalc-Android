@@ -4,8 +4,8 @@
     <size
         android:width="48dp"
         android:height="48dp" />
-    <solid android:color="#D94FC3F7" />
+    <solid android:color="@color/widget_initial_primary" />
     <stroke
         android:width="1dp"
-        android:color="#4DFFFFFF" />
+        android:color="@color/widget_initial_border" />
 </shape>

@@ -15,17 +15,42 @@
         android:paddingHorizontal="12dp"
         android:paddingVertical="6dp">
 
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:alpha="0.45"
-            android:text="0"
-            android:textColor="@color/widget_initial_secondary"
-            android:textSize="13sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:background="@drawable/widget_glass_open_pill_preview">
+
+                <ImageView
+                    android:layout_width="11dp"
+                    android:layout_height="11dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@string/widget_open_app_desc"
+                    android:src="@drawable/ic_widget_open_app"
+                    android:tint="@color/widget_initial_primary" />
+            </FrameLayout>
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:alpha="0.55"
+                android:gravity="end"
+                android:text="0"
+                android:textColor="@color/widget_initial_secondary"
+                android:textSize="13sp" />
+        </LinearLayout>
 
         <TextView
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:gravity="end"
             android:text="0"
             android:textColor="@color/widget_initial_primary"
             android:textSize="22sp"
