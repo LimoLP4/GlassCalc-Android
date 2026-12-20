@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -140,7 +141,7 @@ fun GlassAppBackgroundLayer(
     }
 
     val rootBackgroundModifier = if (showLiveWallpaper) {
-        modifier.background(Color.Transparent)
+        modifier
     } else {
         modifier.clipToBounds()
     }
@@ -181,11 +182,37 @@ fun GlassAppBackgroundLayer(
             )
         }
 
-        if (showLiveWallpaper || showCustomImage) {
+        if (showLiveWallpaper) {
             val resolvedScrimColor = resolveDynamicBackgroundScrimColor(
                 baseSurfaceColor = colorScheme.surface,
                 accentColor = glassProps.effectiveAccentColor,
-                dominantImageColorArgb = if (showCustomImage) dominantImageColorArgb else null,
+                dominantImageColorArgb = null,
+                isDark = glassProps.isDark,
+                isTiefschwarz = glassProps.isTiefschwarz,
+                scrimAlpha = scrimAlpha
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        // Use BlendMode.Src on the translucent wallpaper window so every frame
+                        // writes exact RGBA scrim values (or pure transparent at 0%) and clears
+                        // stale swapchain/scrim pixels instead of accumulating with SrcOver.
+                        drawRect(
+                            color = if (resolvedScrimColor.alpha > 0.004f) {
+                                resolvedScrimColor
+                            } else {
+                                Color.Transparent
+                            },
+                            blendMode = BlendMode.Src
+                        )
+                    }
+            )
+        } else if (showCustomImage) {
+            val resolvedScrimColor = resolveDynamicBackgroundScrimColor(
+                baseSurfaceColor = colorScheme.surface,
+                accentColor = glassProps.effectiveAccentColor,
+                dominantImageColorArgb = dominantImageColorArgb,
                 isDark = glassProps.isDark,
                 isTiefschwarz = glassProps.isTiefschwarz,
                 scrimAlpha = scrimAlpha

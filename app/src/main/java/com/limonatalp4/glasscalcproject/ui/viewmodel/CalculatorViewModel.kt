@@ -504,6 +504,9 @@ class CalculatorViewModel @JvmOverloads constructor(
     private val _useSystemLiveWallpaper = MutableStateFlow(false)
     val useSystemLiveWallpaper: StateFlow<Boolean> = _useSystemLiveWallpaper.asStateFlow()
 
+    private val _isLiveWallpaperLoaded = MutableStateFlow(false)
+    val isLiveWallpaperLoaded: StateFlow<Boolean> = _isLiveWallpaperLoaded.asStateFlow()
+
     private val _suggestedBackgroundAccentColor = MutableStateFlow<Int?>(null)
     val suggestedBackgroundAccentColor: StateFlow<Int?> = _suggestedBackgroundAccentColor.asStateFlow()
 
@@ -889,11 +892,15 @@ class CalculatorViewModel @JvmOverloads constructor(
             }
         }
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching {
-                val savedLiveWallpaper = preferences.useSystemLiveWallpaperFlow.first()
-                if (!hasLocalLiveWallpaperChange) {
-                    _useSystemLiveWallpaper.value = savedLiveWallpaper
+            try {
+                runCatching {
+                    val savedLiveWallpaper = preferences.useSystemLiveWallpaperFlow.first()
+                    if (!hasLocalLiveWallpaperChange) {
+                        _useSystemLiveWallpaper.value = savedLiveWallpaper
+                    }
                 }
+            } finally {
+                _isLiveWallpaperLoaded.value = true
             }
         }
         viewModelScope.launch(GlassCalcDispatchers.io) {

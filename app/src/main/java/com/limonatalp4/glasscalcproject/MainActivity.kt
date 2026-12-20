@@ -22,9 +22,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.os.LocaleListCompat
@@ -45,19 +43,42 @@ import com.limonatalp4.glasscalcproject.widget.GlassCalcWidget
 class MainActivity : AppCompatActivity() {
 
     private val calculatorViewModel: CalculatorViewModel by viewModels()
+    private var appliedWallpaperTheme: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val storedWallpaperMode = getSharedPreferences(WALLPAPER_WINDOW_PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_LIVE_WALLPAPER_ENABLED, false)
+        appliedWallpaperTheme = storedWallpaperMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        if (appliedWallpaperTheme) {
+            setTheme(R.style.Theme_MyApplication_Wallpaper)
+        }
+
         super.onCreate(savedInstanceState)
 
         // Edge-to-edge support
         enableEdgeToEdge()
+        applyWallpaperWindowState(
+            activity = this,
+            showSystemWallpaper = appliedWallpaperTheme,
+            fallbackBackground = null
+        )
         consumeWidgetIntent(intent)
         consumeAssistantIntent(intent)
         calculatorViewModel.handleShortcutIntent(intent)
 
         // Set UI first so MainActivity is not blocked during launch
         setContent {
-            GlassCalcAppRoot(viewModel = calculatorViewModel)
+            GlassCalcAppRoot(
+                viewModel = calculatorViewModel,
+                appliedWallpaperTheme = appliedWallpaperTheme,
+                onLiveWallpaperModeChanged = { enabled ->
+                    getSharedPreferences(WALLPAPER_WINDOW_PREFS, Context.MODE_PRIVATE)
+                        .edit()
+                        .putBoolean(KEY_LIVE_WALLPAPER_ENABLED, enabled)
+                        .commit()
+                    recreate()
+                }
+            )
         }
 
         // Update dynamic launcher shortcuts off the Main Thread after initial UI setup
@@ -123,6 +144,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val WALLPAPER_WINDOW_PREFS = "wallpaper_window_prefs"
+        private const val KEY_LIVE_WALLPAPER_ENABLED = "live_wallpaper_enabled"
         private const val MAX_WIDGET_EXPRESSION_LENGTH = 64
         private const val MAX_WIDGET_RESULT_LENGTH = 40
         private val WIDGET_EXPRESSION_REGEX = Regex(
@@ -136,7 +159,9 @@ class MainActivity : AppCompatActivity() {
 
 @Composable
 fun GlassCalcAppRoot(
-    viewModel: CalculatorViewModel = viewModel()
+    viewModel: CalculatorViewModel = viewModel(),
+    appliedWallpaperTheme: Boolean = false,
+    onLiveWallpaperModeChanged: (Boolean) -> Unit = {}
 ) {
     val currentTheme by viewModel.currentTheme.collectAsState()
     val customAccentColor by viewModel.customAccentColor.collectAsState()
@@ -147,6 +172,7 @@ fun GlassCalcAppRoot(
     val effectiveLanguage by viewModel.effectiveLanguage.collectAsState()
     val isLanguageLoaded by viewModel.isLanguageLoaded.collectAsState()
     val useSystemLiveWallpaper by viewModel.useSystemLiveWallpaper.collectAsState()
+    val isLiveWallpaperLoaded by viewModel.isLiveWallpaperLoaded.collectAsState()
     val customBackgroundUri by viewModel.customBackgroundUri.collectAsState()
     val backgroundDominantColor by viewModel.backgroundDominantColor.collectAsState()
     val autoWallpaperAccentEnabled by viewModel.autoWallpaperAccentEnabled.collectAsState()
@@ -161,19 +187,20 @@ fun GlassCalcAppRoot(
 
     val effectiveApi = if (simulatedApiEnabled) simulatedApiLevel else Build.VERSION.SDK_INT
     val isLiveWallpaperActive = useSystemLiveWallpaper && effectiveApi >= Build.VERSION_CODES.S
-    var wasLiveWallpaperApplied by remember { mutableStateOf(false) }
+    val desiredWallpaperTheme = isLiveWallpaperActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    // Sync Power Save Mode and wallpaper window flags whenever the app starts or resumes
-    DisposableEffect(lifecycleOwner, viewModel, activity, isLiveWallpaperActive, initialWindowBackground) {
+    // Sync Power Save Mode and refresh wallpaper surface state whenever the app starts or resumes
+    DisposableEffect(lifecycleOwner, viewModel, activity, appliedWallpaperTheme, initialWindowBackground) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshPowerSaveMode()
-                if (activity != null && (isLiveWallpaperActive || wasLiveWallpaperApplied)) {
+                if (activity != null && appliedWallpaperTheme) {
                     applyWallpaperWindowState(
                         activity = activity,
-                        showSystemWallpaper = isLiveWallpaperActive,
+                        showSystemWallpaper = true,
                         fallbackBackground = initialWindowBackground
                     )
+                    activity.window?.decorView?.invalidate()
                 }
             }
         }
@@ -214,24 +241,10 @@ fun GlassCalcAppRoot(
         }
     }
 
-    LaunchedEffect(activity, isLiveWallpaperActive, initialWindowBackground) {
-        val targetActivity = activity ?: return@LaunchedEffect
-        if (isLiveWallpaperActive) {
-            wasLiveWallpaperApplied = true
-            applyWallpaperWindowState(
-                activity = targetActivity,
-                showSystemWallpaper = true,
-                fallbackBackground = initialWindowBackground
-            )
-        } else if (wasLiveWallpaperApplied) {
-            wasLiveWallpaperApplied = false
-            applyWallpaperWindowState(
-                activity = targetActivity,
-                showSystemWallpaper = false,
-                fallbackBackground = initialWindowBackground
-            )
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            runCatching { targetActivity.setTranslucent(false) }
+    LaunchedEffect(isLiveWallpaperLoaded, desiredWallpaperTheme, appliedWallpaperTheme) {
+        if (!isLiveWallpaperLoaded) return@LaunchedEffect
+        if (desiredWallpaperTheme != appliedWallpaperTheme) {
+            onLiveWallpaperModeChanged(desiredWallpaperTheme)
         }
     }
 
@@ -270,21 +283,19 @@ private fun applyWallpaperWindowState(
     fallbackBackground: Drawable?
 ) {
     val targetWindow = activity.window ?: return
-    // Never call Activity.setTranslucent(true): that keeps the previous app (e.g. TikTok)
-    // visible behind this Activity instead of isolating the system wallpaper.
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        runCatching { activity.setTranslucent(false) }
-    }
     if (showSystemWallpaper) {
+        // Pair with Theme.MyApplication.Wallpaper (windowShowWallpaper=true, default opaque
+        // activity occlusion) so WindowManager binds the system wallpaper directly behind this
+        // window instead of exposing the previous app or conflicting with setTranslucent().
         targetWindow.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         targetWindow.setFormat(PixelFormat.TRANSLUCENT)
         targetWindow.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
     } else {
         targetWindow.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         targetWindow.setFormat(PixelFormat.OPAQUE)
-        targetWindow.setBackgroundDrawable(
-            fallbackBackground ?: ColorDrawable(android.graphics.Color.BLACK)
-        )
+        if (fallbackBackground != null) {
+            targetWindow.setBackgroundDrawable(fallbackBackground)
+        }
     }
 }
 

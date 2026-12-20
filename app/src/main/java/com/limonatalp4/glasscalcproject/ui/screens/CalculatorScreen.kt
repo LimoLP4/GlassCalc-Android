@@ -1003,9 +1003,9 @@ fun CalculatorScreen(
                                         }
                                     }
 
-                                    // 3: Compact version pill using available header width for legibility
+                                    // 3: Compact version pill aligned left & right to the exact GlassCalc pill width
                                     val versionTagText = stringResource(R.string.app_version_tag, BuildConfig.VERSION_NAME)
-                                    var versionFontSize by remember(versionTagText) { mutableStateOf(10.sp) }
+                                    var versionFontSize by remember(versionTagText) { mutableStateOf(9.37125.sp) }
                                     Surface(
                                         shape = GlassDialogDefaults.UnifiedPillShape,
                                         color = headerPillBg,
@@ -1056,7 +1056,7 @@ fun CalculatorScreen(
                                 val versionPlaceable = measurables[3].measure(
                                     loose.copy(
                                         minWidth = titlePlaceable.width,
-                                        maxWidth = availableForTitle
+                                        maxWidth = titlePlaceable.width
                                     )
                                 )
 
