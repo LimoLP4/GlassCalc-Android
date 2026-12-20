@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.limonatalp4.glasscalcproject.data.local.GlassCalcDatabase
+import com.limonatalp4.glasscalcproject.data.local.HistoryEntry
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
@@ -383,6 +384,102 @@ class StorageSanitizerTest {
                 assertEquals("8×5", entries[0].expression)
                 assertEquals("3+4", entries[1].expression)
                 assertFalse(legacyFile.exists())
+            } finally {
+                db.close()
+            }
+        } finally {
+            GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        }
+    }
+
+    @Test
+    fun legacyMigrationImportsLegacyEntriesWhenTargetAlreadyHasNewUserEntry() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        legacyFile.parentFile?.mkdirs()
+        GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+
+        try {
+            createLegacyPlaintextDb(
+                legacyFile = legacyFile,
+                rows = listOf(
+                    Triple("3+4", "7", 1000L),
+                    Triple("8×5", "40", 2000L)
+                )
+            )
+            val extracted = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(app)
+            assertEquals(2, extracted.size)
+
+            val db = GlassCalcDatabase.createInMemory(app)
+            try {
+                // Simulate a new calculation created by the user between an aborted migration and the next launch
+                db.historyDao().insert(
+                    HistoryEntry(
+                        expression = "9+1",
+                        result = "10",
+                        timestamp = 3000L
+                    )
+                )
+
+                val sqliteDb = db.openHelper.writableDatabase
+                GlassCalcDatabase.migrateLegacyEntriesOnOpen(app, sqliteDb, extracted)
+
+                val entries = db.historyDao().getRecentSnapshot(20)
+                assertEquals(3, entries.size)
+                assertEquals("9+1", entries[0].expression)
+                assertEquals("10", entries[0].result)
+                assertEquals("8×5", entries[1].expression)
+                assertEquals("40", entries[1].result)
+                assertEquals("3+4", entries[2].expression)
+                assertEquals("7", entries[2].result)
+                assertFalse(legacyFile.exists())
+                assertTrue(extracted.isEmpty())
+            } finally {
+                db.close()
+            }
+        } finally {
+            GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        }
+    }
+
+    @Test
+    fun legacyMigrationSkipsIdenticalExistingEntryWithoutCreatingDuplicate() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        legacyFile.parentFile?.mkdirs()
+        GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+
+        try {
+            createLegacyPlaintextDb(
+                legacyFile = legacyFile,
+                rows = listOf(
+                    Triple("3+4", "7", 1000L),
+                    Triple("8×5", "40", 2000L)
+                )
+            )
+            val extracted = GlassCalcDatabase.readAndPurgeLegacyPlaintextDatabase(app)
+            assertEquals(2, extracted.size)
+
+            val db = GlassCalcDatabase.createInMemory(app)
+            try {
+                // Seed an entry identical to one of the legacy entries (same expression, result, timestamp)
+                db.historyDao().insert(
+                    HistoryEntry(
+                        expression = "3+4",
+                        result = "7",
+                        timestamp = 1000L
+                    )
+                )
+
+                val sqliteDb = db.openHelper.writableDatabase
+                GlassCalcDatabase.migrateLegacyEntriesOnOpen(app, sqliteDb, extracted)
+
+                val entries = db.historyDao().getRecentSnapshot(20)
+                assertEquals(2, entries.size)
+                assertEquals(1, entries.count { it.expression == "3+4" && it.result == "7" && it.timestamp == 1000L })
+                assertEquals(1, entries.count { it.expression == "8×5" && it.result == "40" && it.timestamp == 2000L })
+                assertFalse(legacyFile.exists())
+                assertTrue(extracted.isEmpty())
             } finally {
                 db.close()
             }

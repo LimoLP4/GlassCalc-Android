@@ -77,16 +77,23 @@ abstract class GlassCalcDatabase : RoomDatabase() {
             try {
                 db.beginTransaction()
                 try {
-                    val isTargetEmpty = db.query("SELECT 1 FROM history_entries LIMIT 1").use { cursor ->
-                        !cursor.moveToFirst()
-                    }
-                    if (isTargetEmpty) {
-                        legacyEntries.forEach { entry ->
-                            db.execSQL(
-                                "INSERT INTO history_entries (expression, result, timestamp) VALUES (?, ?, ?)",
-                                arrayOf<Any>(entry.expression, entry.result, entry.timestamp)
+                    legacyEntries.forEach { entry ->
+                        db.execSQL(
+                            """
+                            INSERT INTO history_entries (expression, result, timestamp)
+                            SELECT ?, ?, ? WHERE NOT EXISTS (
+                                SELECT 1 FROM history_entries WHERE expression = ? AND result = ? AND timestamp = ?
                             )
-                        }
+                            """.trimIndent(),
+                            arrayOf<Any>(
+                                entry.expression,
+                                entry.result,
+                                entry.timestamp,
+                                entry.expression,
+                                entry.result,
+                                entry.timestamp
+                            )
+                        )
                     }
                     db.setTransactionSuccessful()
                 } finally {
