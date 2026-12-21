@@ -976,7 +976,6 @@ internal fun WidgetGlassSurfaceCard(
     contentDescriptionText: String? = null,
     content: @Composable () -> Unit
 ) {
-    val simplifyGlass = CurrencyWidgetPerformancePolicy.shouldSimplifyGlass(performanceProfile)
     val fillResId = when {
         isActive && themeStyle.isDark -> R.drawable.widget_glass_card_fill_active
         isActive -> R.drawable.widget_glass_card_fill_light
@@ -988,21 +987,6 @@ internal fun WidgetGlassSurfaceCard(
         themeStyle.activeCardTintOpaqueColor
     } else {
         themeStyle.displayTintOpaqueColor
-    }
-    val borderResId = if (isActive) {
-        R.drawable.widget_glass_card_border_active
-    } else {
-        R.drawable.widget_glass_card_border
-    }
-    val borderTint = if (isActive) {
-        themeStyle.activeCardBorderTintOpaqueColor
-    } else {
-        themeStyle.displayBorderTintOpaqueColor
-    }
-    val sheenResId = if (themeStyle.isDark) {
-        R.drawable.widget_glass_card_sheen_dark
-    } else {
-        R.drawable.widget_glass_card_sheen_light
     }
 
     val boxModifier = modifier
@@ -1084,20 +1068,10 @@ internal fun WidgetStatusBadgePill(
         themeStyle.isDark -> R.drawable.widget_glass_pill_fill
         else -> R.drawable.widget_glass_pill_fill_light
     }
-    val borderResId = if (isActive) {
-        R.drawable.widget_glass_pill_border_active
-    } else {
-        R.drawable.widget_glass_pill_border
-    }
     val fillTint = if (isActive) {
         themeStyle.activeBadgeTintOpaqueColor
     } else {
         themeStyle.inactiveBadgeTintOpaqueColor
-    }
-    val borderTint = if (isActive) {
-        themeStyle.equalsKeyBorderTintOpaqueColor
-    } else {
-        themeStyle.inactiveBadgeBorderTintOpaqueColor
     }
     val textColor = if (isActive) themeStyle.activeBadgeTextColor else themeStyle.inactiveBadgeTextColor
 
@@ -1150,7 +1124,6 @@ internal fun WidgetGlassKeyButton(
     contentDescriptionText: String? = null,
     content: @Composable () -> Unit
 ) {
-    val simplifyGlass = CurrencyWidgetPerformancePolicy.shouldSimplifyGlass(performanceProfile)
     val fillResId = when (surfaceType) {
         WidgetPillSurfaceType.PRIMARY_CTA -> if (themeStyle.isTiefschwarz) {
             R.drawable.widget_glass_pill_fill_accent
@@ -1167,16 +1140,6 @@ internal fun WidgetGlassKeyButton(
         } else {
             R.drawable.widget_glass_pill_fill_light
         }
-    }
-    val borderResId = if (surfaceType == WidgetPillSurfaceType.PRIMARY_CTA) {
-        R.drawable.widget_glass_pill_border_active
-    } else {
-        R.drawable.widget_glass_pill_border
-    }
-    val sheenResId = if (themeStyle.isDark) {
-        R.drawable.widget_glass_pill_sheen_dark
-    } else {
-        R.drawable.widget_glass_pill_sheen_light
     }
 
     val boxModifier = modifier

@@ -205,27 +205,30 @@ class CurrencyWidget : GlanceAppWidget() {
         appWidgetId: Int,
         throwable: Throwable
     ) {
-        val appWidgetManager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull()
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
+        val appWidgetManager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
+        val expectedProvider = ComponentName(context, CurrencyWidgetReceiver::class.java)
+        val providerInfo = runCatching { appWidgetManager.getAppWidgetInfo(appWidgetId) }.getOrNull()
+        if (providerInfo == null || (providerInfo.provider != null && providerInfo.provider != expectedProvider)) {
+            return
+        }
         val fallbackViews = RemoteViews(context.packageName, R.layout.widget_currency_initial_layout)
         runCatching {
-            appWidgetManager?.updateAppWidget(appWidgetId, fallbackViews)
+            appWidgetManager.updateAppWidget(appWidgetId, fallbackViews)
         }
     }
 
     companion object {
+        // Android 12+ RemoteViews(Map<SizeF, RemoteViews>) enforces MAX_INIT_VIEW_COUNT = 16.
+        const val MAX_RESPONSIVE_SIZES = 16
+
         val SIZE_140X250 = DpSize(140.dp, 250.dp)
         val SIZE_140X330 = DpSize(140.dp, 330.dp)
-        val SIZE_140X410 = DpSize(140.dp, 410.dp)
         val SIZE_160X210 = DpSize(160.dp, 210.dp)
         val SIZE_160X280 = DpSize(160.dp, 280.dp)
-        val SIZE_160X350 = DpSize(160.dp, 350.dp)
-        val SIZE_160X430 = DpSize(160.dp, 430.dp)
-        val SIZE_180X250 = DpSize(180.dp, 250.dp)
         val SIZE_180X340 = DpSize(180.dp, 340.dp)
-        val SIZE_180X420 = DpSize(180.dp, 420.dp)
         val SIZE_212X305 = DpSize(212.dp, 305.dp)
         val SIZE_212X330 = DpSize(212.dp, 330.dp)
-        val SIZE_212X420 = DpSize(212.dp, 420.dp)
         val SIZE_250X370 = DpSize(250.dp, 370.dp)
         val SIZE_270X270 = DpSize(270.dp, 270.dp)
         val SIZE_280X420 = DpSize(280.dp, 420.dp)
@@ -238,17 +241,11 @@ class CurrencyWidget : GlanceAppWidget() {
         val RESPONSIVE_TARGET_SIZES = setOf(
             SIZE_140X250,
             SIZE_140X330,
-            SIZE_140X410,
             SIZE_160X210,
             SIZE_160X280,
-            SIZE_160X350,
-            SIZE_160X430,
-            SIZE_180X250,
             SIZE_180X340,
-            SIZE_180X420,
             SIZE_212X305,
             SIZE_212X330,
-            SIZE_212X420,
             SIZE_250X370,
             SIZE_270X270,
             SIZE_280X420,
@@ -1152,7 +1149,9 @@ private fun CurrencyKeypadButton(
 private suspend fun loadCachedRatesMap(context: Context): CachedCurrencyRates? {
     val appContext = context.applicationContext ?: context
     return runCatching {
-        GlassCalcPreferences(appContext).cachedCurrencyRatesFlow.first()
+        withTimeoutOrNull(1500L) {
+            GlassCalcPreferences(appContext).cachedCurrencyRatesFlow.first()
+        }
     }.getOrNull()
 }
 
@@ -1401,12 +1400,28 @@ class ConvertCurrencyAction : ActionCallback {
                 preferences = preferences,
                 isIntegrityAllowed = { isIntegrityAllowed }
             )
-            repository.loadRatesIfNeeded(forceRefresh = forceRefresh)
-            val state = repository.ratesState.value
-            resolvedRates = state.rates
-            isOfflineFallback = state.isOfflineFallback
-            rateDate = state.date
-            hasRates = state.hasRates
+            val fetchedState = runCatching {
+                withTimeoutOrNull(12_000L) {
+                    repository.loadRatesIfNeeded(forceRefresh = forceRefresh)
+                    repository.ratesState.value
+                }
+            }.getOrNull()
+            if (fetchedState != null && fetchedState.hasRates) {
+                resolvedRates = fetchedState.rates
+                isOfflineFallback = fetchedState.isOfflineFallback
+                rateDate = fetchedState.date
+                hasRates = true
+            } else if (cachedRates != null && cachedRates.rates.isNotEmpty()) {
+                resolvedRates = cachedRates.rates
+                isOfflineFallback = true
+                rateDate = cachedRates.date
+                hasRates = true
+            } else {
+                resolvedRates = emptyMap()
+                isOfflineFallback = false
+                rateDate = ""
+                hasRates = false
+            }
         }
 
         updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->

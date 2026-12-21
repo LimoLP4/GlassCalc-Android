@@ -149,7 +149,10 @@ class GlassCalcWidgetTest {
         assertTrue(widget.sizeMode is androidx.glance.appwidget.SizeMode.Responsive)
         val responsive = widget.sizeMode as androidx.glance.appwidget.SizeMode.Responsive
         assertEquals(GlassCalcWidget.RESPONSIVE_TARGET_SIZES, responsive.sizes)
-        assertTrue(responsive.sizes.size >= 10)
+        assertTrue(
+            "GlassCalcWidget responsive sizes (${responsive.sizes.size}) must stay within 10..16 (Android RemoteViews MAX_INIT_VIEW_COUNT = 16)",
+            responsive.sizes.size in 10..GlassCalcWidget.MAX_RESPONSIVE_SIZES
+        )
 
         val testSizes = GlassCalcWidget.RESPONSIVE_TARGET_SIZES + listOf(
             androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(360f), androidx.compose.ui.unit.Dp(260f)),
@@ -1103,6 +1106,14 @@ class GlassCalcWidgetTest {
             isManualOverride = true,
             manualTier = com.limonatalp4.glasscalcproject.data.model.PerformanceTier.HIGH_END,
             effectiveApiLevel = 35
+        )
+
+        val currencyWidget = com.limonatalp4.glasscalcproject.widget.CurrencyWidget()
+        assertTrue(currencyWidget.sizeMode is androidx.glance.appwidget.SizeMode.Responsive)
+        val currencyResponsive = currencyWidget.sizeMode as androidx.glance.appwidget.SizeMode.Responsive
+        assertTrue(
+            "CurrencyWidget responsive sizes (${currencyResponsive.sizes.size}) must stay within 10..16 (Android RemoteViews MAX_INIT_VIEW_COUNT = 16)",
+            currencyResponsive.sizes.size in 10..com.limonatalp4.glasscalcproject.widget.CurrencyWidget.MAX_RESPONSIVE_SIZES
         )
 
         com.limonatalp4.glasscalcproject.widget.CurrencyWidget.RESPONSIVE_TARGET_SIZES.forEach { dpSize ->

@@ -166,28 +166,30 @@ class GlassCalcWidget : GlanceAppWidget() {
         appWidgetId: Int,
         throwable: Throwable
     ) {
-        val appWidgetManager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull()
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
+        val appWidgetManager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
+        val expectedProvider = ComponentName(context, GlassCalcWidgetReceiver::class.java)
+        val providerInfo = runCatching { appWidgetManager.getAppWidgetInfo(appWidgetId) }.getOrNull()
+        if (providerInfo == null || (providerInfo.provider != null && providerInfo.provider != expectedProvider)) {
+            return
+        }
         val fallbackViews = RemoteViews(context.packageName, R.layout.widget_glass_initial_layout)
         runCatching {
-            appWidgetManager?.updateAppWidget(appWidgetId, fallbackViews)
+            appWidgetManager.updateAppWidget(appWidgetId, fallbackViews)
         }
     }
 
     companion object {
+        // Android 12+ RemoteViews(Map<SizeF, RemoteViews>) enforces MAX_INIT_VIEW_COUNT = 16.
+        const val MAX_RESPONSIVE_SIZES = 16
+
         val SIZE_140X165 = DpSize(140.dp, 165.dp)
-        val SIZE_140X250 = DpSize(140.dp, 250.dp)
         val SIZE_140X330 = DpSize(140.dp, 330.dp)
-        val SIZE_140X410 = DpSize(140.dp, 410.dp)
         val SIZE_150X200 = DpSize(150.dp, 200.dp)
-        val SIZE_150X270 = DpSize(150.dp, 270.dp)
         val SIZE_150X350 = DpSize(150.dp, 350.dp)
-        val SIZE_150X430 = DpSize(150.dp, 430.dp)
         val SIZE_180X250 = DpSize(180.dp, 250.dp)
-        val SIZE_180X340 = DpSize(180.dp, 340.dp)
-        val SIZE_180X420 = DpSize(180.dp, 420.dp)
         val SIZE_200X250 = DpSize(200.dp, 250.dp)
         val SIZE_210X305 = DpSize(210.dp, 305.dp)
-        val SIZE_210X410 = DpSize(210.dp, 410.dp)
         val SIZE_250X300 = DpSize(250.dp, 300.dp)
         val SIZE_260X260 = DpSize(260.dp, 260.dp)
         val SIZE_280X400 = DpSize(280.dp, 400.dp)
@@ -196,23 +198,15 @@ class GlassCalcWidget : GlanceAppWidget() {
         val SIZE_340X220 = DpSize(340.dp, 220.dp)
         val SIZE_420X280 = DpSize(420.dp, 280.dp)
         val SIZE_480X320 = DpSize(480.dp, 320.dp)
-        val SIZE_420X460 = DpSize(420.dp, 460.dp)
 
         val RESPONSIVE_TARGET_SIZES = setOf(
             SIZE_140X165,
-            SIZE_140X250,
             SIZE_140X330,
-            SIZE_140X410,
             SIZE_150X200,
-            SIZE_150X270,
             SIZE_150X350,
-            SIZE_150X430,
             SIZE_180X250,
-            SIZE_180X340,
-            SIZE_180X420,
             SIZE_200X250,
             SIZE_210X305,
-            SIZE_210X410,
             SIZE_250X300,
             SIZE_260X260,
             SIZE_280X400,
@@ -220,8 +214,7 @@ class GlassCalcWidget : GlanceAppWidget() {
             SIZE_295X160,
             SIZE_340X220,
             SIZE_420X280,
-            SIZE_480X320,
-            SIZE_420X460
+            SIZE_480X320
         )
 
         const val EXTRA_WIDGET_EXPRESSION = "extra_widget_expression"
