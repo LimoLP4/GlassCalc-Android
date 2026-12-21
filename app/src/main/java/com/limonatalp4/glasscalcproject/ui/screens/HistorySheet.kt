@@ -212,9 +212,6 @@ fun HistorySheet(
                         .widthIn(max = 500.dp)
                         .fillMaxWidth()
                         .then(panelHeightModifier)
-                        .animateContentSize(
-                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
-                        )
                         .pointerInput(Unit) {
                             awaitPointerEventScope {
                                 while (true) {
@@ -238,7 +235,13 @@ fun HistorySheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(
-                                if (isCompactLandscape) Modifier else Modifier.fillMaxHeight()
+                                if (isCompactLandscape) {
+                                    Modifier.animateContentSize(
+                                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                                    )
+                                } else {
+                                    Modifier.fillMaxHeight()
+                                }
                             )
                             .padding(
                                 start = 20.dp,
