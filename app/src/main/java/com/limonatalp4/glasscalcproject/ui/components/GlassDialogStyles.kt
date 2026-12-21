@@ -448,18 +448,22 @@ fun GlassAutoCenterPillTabBar(
 
     val safeSelectedIndex = selectedIndex.coerceIn(0, items.lastIndex)
     val minTabHeightPx = remember(density, minTabHeight) { with(density) { minTabHeight.toPx() } }
+    val halfSpacing = tabSpacing / 2
+    val halfSpacingPx = tabSpacingPx / 2f
+    val outerHorizontalPadding = (4.dp - halfSpacing).coerceAtLeast(0.dp)
     val resolvedTabHeightDp by remember(minTabHeightPx, density) {
         derivedStateOf {
             val maxPx = tabHeightsPx.values.maxOrNull() ?: minTabHeightPx
             with(density) { maxPx.coerceAtLeast(minTabHeightPx).toDp() }
         }
     }
+    val tabTouchHeightDp = resolvedTabHeightDp.coerceAtLeast(48.dp)
 
-    val targetPositionPx by remember(safeSelectedIndex, tabSpacingPx) {
+    val targetPositionPx by remember(safeSelectedIndex) {
         derivedStateOf {
             var pos = 0f
             for (i in 0 until safeSelectedIndex) {
-                pos += (tabWidthsPx[i] ?: 0f) + tabSpacingPx
+                pos += (tabWidthsPx[i] ?: 0f)
             }
             pos
         }
@@ -533,14 +537,19 @@ fun GlassAutoCenterPillTabBar(
     ) {
         val maxScrollPx = tabScrollState.maxValue
         val effectiveViewportPx = if (viewportWidthPx > 0) viewportWidthPx else tabScrollState.viewportSize
-        if (targetWidthPx <= 0f || effectiveViewportPx <= 0 || maxScrollPx == Int.MAX_VALUE) {
+        if (
+            tabWidthsPx.size < items.size ||
+            targetWidthPx <= 0f ||
+            effectiveViewportPx <= 0 ||
+            maxScrollPx == Int.MAX_VALUE
+        ) {
             return@LaunchedEffect
         }
         val tabCenterPx = targetPositionPx + targetWidthPx / 2f
         val centeredScrollPx = (tabCenterPx - effectiveViewportPx / 2f)
             .roundToInt()
             .coerceIn(0, maxScrollPx)
-        if (tabScrollState.value != centeredScrollPx) {
+        if (abs(tabScrollState.value - centeredScrollPx) > 1) {
             if (animateScroll) {
                 tabScrollState.animateScrollTo(
                     value = centeredScrollPx,
@@ -566,7 +575,7 @@ fun GlassAutoCenterPillTabBar(
                 border = pillBarBorder,
                 shape = GlassDialogDefaults.PillShape
             )
-            .padding(4.dp)
+            .padding(horizontal = outerHorizontalPadding)
     ) {
         Box(
             modifier = widthModifier
@@ -597,8 +606,9 @@ fun GlassAutoCenterPillTabBar(
                         (drawH / 2f).coerceAtMost(indicatorCornerPx),
                         (drawH / 2f).coerceAtMost(indicatorCornerPx)
                     )
-                    val topLeft = Offset(offsetPx, top)
-                    val pillSize = Size(widthPx, drawH)
+                    val drawWidth = (widthPx - tabSpacingPx).coerceAtLeast(1f)
+                    val topLeft = Offset(offsetPx + halfSpacingPx, top)
+                    val pillSize = Size(drawWidth, drawH)
 
                     drawRoundRect(
                         color = activePillBgColorState.value,
@@ -641,7 +651,7 @@ fun GlassAutoCenterPillTabBar(
         ) {
             Row(
                 modifier = Modifier.wrapContentWidth(),
-                horizontalArrangement = Arrangement.spacedBy(tabSpacing),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items.forEachIndexed { index, item ->
@@ -660,7 +670,7 @@ fun GlassAutoCenterPillTabBar(
 
                     Box(
                         modifier = Modifier
-                            .defaultMinSize(minHeight = resolvedTabHeightDp)
+                            .defaultMinSize(minHeight = tabTouchHeightDp)
                             .onSizeChanged { size ->
                                 val w = size.width.toFloat()
                                 val existing = tabWidthsPx[index]
@@ -668,7 +678,7 @@ fun GlassAutoCenterPillTabBar(
                                     tabWidthsPx[index] = w
                                 }
                             }
-                            .pressScale(tabInteractionSource)
+                            .testTag(item.testTag)
                             .clip(GlassDialogDefaults.PillShape)
                             .clickable(
                                 interactionSource = tabInteractionSource,
@@ -676,14 +686,15 @@ fun GlassAutoCenterPillTabBar(
                                 role = Role.Tab,
                                 onClick = { currentOnSelectIndex(index) }
                             )
-                            .padding(tabPadding)
-                            .testTag(item.testTag),
+                            .padding(horizontal = halfSpacing)
+                            .padding(tabPadding),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                             modifier = Modifier
+                                .pressScale(tabInteractionSource)
                                 .graphicsLayer {
                                     alpha = tabAlphaState.value
                                 }

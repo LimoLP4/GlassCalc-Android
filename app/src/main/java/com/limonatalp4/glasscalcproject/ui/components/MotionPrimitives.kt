@@ -109,12 +109,12 @@ object LiquidGlassMotion {
         effectiveTier(perfProfile) != PerformanceTier.LOW_END
 
     fun pillScrollSpec(perfProfile: PerformanceProfileState) = when (effectiveTier(perfProfile)) {
-        PerformanceTier.HIGH_END -> spring<Float>(
-            dampingRatio = 0.86f,
-            stiffness = 380f
+        PerformanceTier.HIGH_END -> tween<Float>(
+            durationMillis = 180,
+            easing = FluidEaseOut
         )
         PerformanceTier.MID_RANGE -> tween<Float>(
-            durationMillis = 180,
+            durationMillis = 150,
             easing = FluidEaseOut
         )
         PerformanceTier.LOW_END -> tween<Float>(durationMillis = 0)
