@@ -538,7 +538,7 @@ fun CalculatorScreen(
                             }
                             val modeTextStyle = remember(colorScheme.primary) {
                                 TextStyle(
-                                    fontSize = 10.8.sp,
+                                    fontSize = 14.4.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colorScheme.primary
                                 )
