@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -965,3 +966,43 @@ fun GlassSettingsSwitch(
         }
     }
 }
+
+/**
+ * Einheitliche Liquid-Glass Pill-Umrandung für Dialog-Titel,
+ * identisch zur "GlassCalc"-Überschrift im Hamburger-Menü.
+ */
+@Composable
+fun GlassHeaderTitlePill(
+    text: String,
+    modifier: Modifier = Modifier,
+    glassProps: GlassThemeProperties = LocalGlassProperties.current,
+    textColor: Color = MaterialTheme.colorScheme.primary
+) {
+    Surface(
+        shape = GlassDialogDefaults.UnifiedPillShape,
+        color = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
+        border = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+        modifier = modifier
+            .wrapContentWidth()
+            .defaultMinSize(minHeight = 36.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = textColor,
+                letterSpacing = 0.2.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+

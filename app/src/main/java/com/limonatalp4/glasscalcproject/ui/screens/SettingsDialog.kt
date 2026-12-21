@@ -1,7 +1,6 @@
 package com.limonatalp4.glasscalcproject.ui.screens
 
 import android.app.StatusBarManager
-import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -189,6 +188,7 @@ import com.limonatalp4.glasscalcproject.ui.components.DialogAnimatedContent
 import com.limonatalp4.glasscalcproject.ui.components.GlassAutoCenterPillTabBar
 import com.limonatalp4.glasscalcproject.ui.components.GlassCardContainer
 import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
+import com.limonatalp4.glasscalcproject.ui.components.GlassHeaderTitlePill
 import com.limonatalp4.glasscalcproject.ui.components.GlassPillOptionContainer
 import com.limonatalp4.glasscalcproject.ui.components.GlassPillTabItem
 import com.limonatalp4.glasscalcproject.ui.components.GlassPrimaryActionPillButton
@@ -211,6 +211,8 @@ import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 import com.limonatalp4.glasscalcproject.ui.theme.resolveAccentSwatchColor
 import com.limonatalp4.glasscalcproject.ui.util.HapticMotorType
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
+import com.limonatalp4.glasscalcproject.ui.util.SystemLiveWallpaperHelper
+import com.limonatalp4.glasscalcproject.ui.util.SystemLiveWallpaperStatus
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
 import kotlin.math.roundToInt
 
@@ -225,6 +227,7 @@ fun SettingsDialog(
     currentAppIcon: AppIconOption = AppIconOption.CLASSIC,
     customBackgroundUri: String? = null,
     useSystemLiveWallpaper: Boolean = false,
+    liveWallpaperStatus: SystemLiveWallpaperStatus? = null,
     suggestedBackgroundAccentColor: Int? = null,
     backgroundDominantColor: Int? = null,
     autoWallpaperAccentEnabled: Boolean = false,
@@ -482,11 +485,12 @@ fun SettingsDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
+                            GlassHeaderTitlePill(
                                 text = stringResource(R.string.title_settings),
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                glassProps = glassProps,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .padding(end = 8.dp)
                             )
                             val closeBtnInteraction = remember { MutableInteractionSource() }
                             GlassSurface(
@@ -625,6 +629,7 @@ fun SettingsDialog(
                                     customFontFamily = customFontFamily,
                                     customBackgroundUri = customBackgroundUri,
                                     useSystemLiveWallpaper = useSystemLiveWallpaper,
+                                    liveWallpaperStatus = liveWallpaperStatus,
                                     suggestedBackgroundAccentColor = suggestedBackgroundAccentColor,
                                     backgroundDominantColor = backgroundDominantColor,
                                     autoWallpaperAccentEnabled = autoWallpaperAccentEnabled,
@@ -847,6 +852,7 @@ private fun AppearanceSection(
     customFontFamily: FontFamily? = null,
     customBackgroundUri: String?,
     useSystemLiveWallpaper: Boolean = false,
+    liveWallpaperStatus: SystemLiveWallpaperStatus? = null,
     suggestedBackgroundAccentColor: Int? = null,
     backgroundDominantColor: Int? = null,
     autoWallpaperAccentEnabled: Boolean = false,
@@ -1288,24 +1294,22 @@ private fun AppearanceSection(
                     onPickBackgroundImage(uri)
                 }
             }
-            val wallpaperMeta = remember(context, useSystemLiveWallpaper) {
-                runCatching {
-                    val wm = WallpaperManager.getInstance(context)
-                    val supported = runCatching { wm.isWallpaperSupported }.getOrDefault(true)
-                    val infoLabel = runCatching {
-                        wm.wallpaperInfo?.loadLabel(context.packageManager)
-                            ?.toString()
-                            ?.trim()
-                            ?.takeIf { it.isNotEmpty() }
-                    }.getOrNull()
-                    supported to infoLabel
-                }.getOrDefault(true to null)
+            val resolvedLiveWallpaperStatus = remember(context, effectiveApiLevel, liveWallpaperStatus) {
+                liveWallpaperStatus ?: SystemLiveWallpaperHelper.detectStatus(context, effectiveApiLevel)
             }
-            val isWallpaperSupported = wallpaperMeta.first
-            val liveWallpaperLabel = wallpaperMeta.second
-            val supportsLiveWallpaperApi = effectiveApiLevel >= Build.VERSION_CODES.S
-            val canUseLiveWallpaper = supportsLiveWallpaperApi && isWallpaperSupported
-            val isLiveWallpaperActive = useSystemLiveWallpaper && supportsLiveWallpaperApi
+            val liveWallpaperChooserIntent = remember(context) {
+                SystemLiveWallpaperHelper.createLiveWallpaperChooserIntent(context)
+            }
+            val liveWallpaperLabel = resolvedLiveWallpaperStatus.label
+            val supportsLiveWallpaperApi = effectiveApiLevel >= Build.VERSION_CODES.S &&
+                resolvedLiveWallpaperStatus !is SystemLiveWallpaperStatus.ApiUnsupported
+            val isRealLiveWallpaperDetected = resolvedLiveWallpaperStatus.isLiveWallpaperDetected
+            val canUseLiveWallpaper = supportsLiveWallpaperApi && isRealLiveWallpaperDetected
+            val isLiveWallpaperActive = SystemLiveWallpaperHelper.shouldRenderLiveWallpaper(
+                useSystemLiveWallpaper = useSystemLiveWallpaper,
+                status = resolvedLiveWallpaperStatus,
+                effectiveApiLevel = effectiveApiLevel
+            )
             val hasCustomBg = !isLiveWallpaperActive && !customBackgroundUri.isNullOrBlank()
             val hasActiveCustomLayer = hasCustomBg || isLiveWallpaperActive
 
@@ -1607,22 +1611,67 @@ private fun AppearanceSection(
                                 modifier = Modifier.testTag("switch_system_live_wallpaper")
                             )
                         }
-                        if (!supportsLiveWallpaperApi) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = stringResource(R.string.bg_live_wallpaper_unsupported, effectiveApiLevel),
-                                fontSize = 11.5.sp,
-                                color = colorScheme.error,
-                                modifier = Modifier.testTag("text_live_wallpaper_unsupported")
-                            )
-                        } else if (!isWallpaperSupported) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = stringResource(R.string.bg_live_wallpaper_device_unsupported),
-                                fontSize = 11.5.sp,
-                                color = colorScheme.error,
-                                modifier = Modifier.testTag("text_live_wallpaper_unsupported")
-                            )
+                        when (resolvedLiveWallpaperStatus) {
+                            is SystemLiveWallpaperStatus.ApiUnsupported -> {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = stringResource(R.string.bg_live_wallpaper_unsupported, effectiveApiLevel),
+                                    fontSize = 11.5.sp,
+                                    color = colorScheme.error,
+                                    modifier = Modifier.testTag("text_live_wallpaper_unsupported")
+                                )
+                            }
+                            SystemLiveWallpaperStatus.DeviceUnsupported -> {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = stringResource(R.string.bg_live_wallpaper_device_unsupported),
+                                    fontSize = 11.5.sp,
+                                    color = colorScheme.error,
+                                    modifier = Modifier.testTag("text_live_wallpaper_unsupported")
+                                )
+                            }
+                            is SystemLiveWallpaperStatus.StaticWallpaperOnly -> {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = stringResource(R.string.bg_live_wallpaper_static_only),
+                                    fontSize = 11.5.sp,
+                                    color = colorScheme.error,
+                                    modifier = Modifier.testTag("text_live_wallpaper_static_only")
+                                )
+                                if (liveWallpaperChooserIntent != null) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    GlassPrimaryActionPillButton(
+                                        text = stringResource(R.string.bg_live_wallpaper_choose_button),
+                                        icon = Icons.Default.Wallpaper,
+                                        onClick = {
+                                            triggerHaptic()
+                                            runCatching { context.startActivity(liveWallpaperChooserIntent) }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        testTag = "btn_choose_live_wallpaper"
+                                    )
+                                }
+                            }
+                            SystemLiveWallpaperStatus.VerificationUnavailable -> {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = stringResource(R.string.bg_live_wallpaper_verification_unavailable),
+                                    fontSize = 11.5.sp,
+                                    color = colorScheme.error,
+                                    modifier = Modifier.testTag("text_live_wallpaper_verification_unavailable")
+                                )
+                            }
+                            is SystemLiveWallpaperStatus.Active -> {
+                                if (!liveWallpaperLabel.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.bg_live_wallpaper_active_named, liveWallpaperLabel),
+                                        fontSize = 11.5.sp,
+                                        color = colorScheme.primary.copy(alpha = 0.85f),
+                                        modifier = Modifier.testTag("text_live_wallpaper_detected_name")
+                                    )
+                                }
+                            }
                         }
                     }
                 }

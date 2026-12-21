@@ -54,6 +54,8 @@ import com.limonatalp4.glasscalcproject.ui.util.AppIconManager
 import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
 import com.limonatalp4.glasscalcproject.ui.util.ShortcutDestination
+import com.limonatalp4.glasscalcproject.ui.util.SystemLiveWallpaperHelper
+import com.limonatalp4.glasscalcproject.ui.util.SystemLiveWallpaperStatus
 import com.limonatalp4.glasscalcproject.domain.concurrency.GlassCalcDispatchers
 import com.limonatalp4.glasscalcproject.domain.evaluator.EvaluationResult
 import com.limonatalp4.glasscalcproject.domain.evaluator.ExpressionEvaluator
@@ -501,6 +503,14 @@ class CalculatorViewModel @JvmOverloads constructor(
     private val _customBackgroundUri = MutableStateFlow<String?>(null)
     val customBackgroundUri: StateFlow<String?> = _customBackgroundUri.asStateFlow()
 
+    internal var liveWallpaperStatusProvider: (Context, Int) -> SystemLiveWallpaperStatus =
+        SystemLiveWallpaperHelper::detectStatus
+
+    private val _liveWallpaperStatus = MutableStateFlow<SystemLiveWallpaperStatus>(
+        SystemLiveWallpaperStatus.VerificationUnavailable
+    )
+    val liveWallpaperStatus: StateFlow<SystemLiveWallpaperStatus> = _liveWallpaperStatus.asStateFlow()
+
     private val _useSystemLiveWallpaper = MutableStateFlow(false)
     val useSystemLiveWallpaper: StateFlow<Boolean> = _useSystemLiveWallpaper.asStateFlow()
 
@@ -894,6 +904,14 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
         viewModelScope.launch(GlassCalcDispatchers.io) {
             try {
+                val initialApi = runCatching {
+                    val simEnabled = preferences.simulatedApiEnabledFlow.first()
+                    val simLevel = preferences.simulatedApiLevelFlow.first()
+                    if (simEnabled) simLevel else Build.VERSION.SDK_INT
+                }.getOrDefault(Build.VERSION.SDK_INT)
+                _liveWallpaperStatus.value = runCatching {
+                    liveWallpaperStatusProvider(appContext, initialApi)
+                }.getOrDefault(SystemLiveWallpaperStatus.VerificationUnavailable)
                 runCatching {
                     val savedLiveWallpaper = preferences.useSystemLiveWallpaperFlow.first()
                     if (!hasLocalLiveWallpaperChange) {
@@ -1001,6 +1019,15 @@ class CalculatorViewModel @JvmOverloads constructor(
             GlassCalcWidget.requestUpdateAll(appContext)
             CurrencyWidget.requestUpdateAll(appContext)
         }
+    }
+
+    fun refreshSystemLiveWallpaperStatus(effectiveApiOverride: Int? = null): SystemLiveWallpaperStatus {
+        val effectiveApi = effectiveApiOverride ?: getEffectiveApiLevel()
+        val latest = runCatching {
+            liveWallpaperStatusProvider(appContext, effectiveApi)
+        }.getOrDefault(SystemLiveWallpaperStatus.VerificationUnavailable)
+        _liveWallpaperStatus.value = latest
+        return latest
     }
 
     private fun registerPowerSaveListeners() {
@@ -1705,7 +1732,17 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun setUseSystemLiveWallpaper(enabled: Boolean) {
-        if (enabled && getEffectiveApiLevel() < Build.VERSION_CODES.S) return
+        if (enabled) {
+            val effectiveApi = getEffectiveApiLevel()
+            if (effectiveApi < Build.VERSION_CODES.S) {
+                _liveWallpaperStatus.value = SystemLiveWallpaperStatus.ApiUnsupported(effectiveApi)
+                return
+            }
+            val currentStatus = refreshSystemLiveWallpaperStatus(effectiveApi)
+            if (!currentStatus.canActivate) {
+                return
+            }
+        }
         hasLocalLiveWallpaperChange = true
         hasLocalBackgroundUriChange = true
         _isBackgroundImageLoading.value = false
@@ -2235,6 +2272,8 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun setSimulatedApi(enabled: Boolean, level: Int) {
+        val nextEffectiveApi = if (enabled) level else Build.VERSION.SDK_INT
+        refreshSystemLiveWallpaperStatus(nextEffectiveApi)
         viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setSimulatedApi(enabled, level)
             GlassCalcWidget.requestUpdateAll(appContext)

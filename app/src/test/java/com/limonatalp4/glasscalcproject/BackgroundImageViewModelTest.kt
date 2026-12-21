@@ -1,6 +1,7 @@
 package com.limonatalp4.glasscalcproject
 
 import android.app.Application
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ShortcutManager
 import android.graphics.Bitmap
@@ -13,6 +14,8 @@ import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
 import com.limonatalp4.glasscalcproject.ui.util.ShortcutDestination
+import com.limonatalp4.glasscalcproject.ui.util.SystemLiveWallpaperHelper
+import com.limonatalp4.glasscalcproject.ui.util.SystemLiveWallpaperStatus
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
 import java.io.File
 import kotlin.math.abs
@@ -192,7 +195,21 @@ class BackgroundImageViewModelTest {
     fun testSystemLiveWallpaperMutualExclusivityAndApiGuard() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val prefs = GlassCalcPreferences(app)
-        val vm = CalculatorViewModel(app)
+        val activeLiveStatus = SystemLiveWallpaperStatus.Active(
+            label = "Aurora Live",
+            packageName = "com.example.livewallpaper",
+            serviceName = "com.example.livewallpaper.AuroraService",
+            componentName = ComponentName(
+                "com.example.livewallpaper",
+                "com.example.livewallpaper.AuroraService"
+            ),
+            serviceVerified = true
+        )
+        val vm = CalculatorViewModel(app).apply {
+            liveWallpaperStatusProvider = { _, api ->
+                if (api >= Build.VERSION_CODES.S) activeLiveStatus else SystemLiveWallpaperStatus.ApiUnsupported(api)
+            }
+        }
 
         val tempSourceFile = File(app.cacheDir, "test_live_wallpaper_clear.png")
         writeSolidPng(tempSourceFile, Color.rgb(255, 87, 34))
@@ -201,9 +218,10 @@ class BackgroundImageViewModelTest {
             vm.setCustomBackgroundImage(Uri.fromFile(tempSourceFile))
             waitUntil { !vm.customBackgroundUri.value.isNullOrBlank() }
 
-            // Enabling Live Wallpaper clears custom image and persists
+            // Enabling Live Wallpaper clears custom image and persists when a real live wallpaper is active
             vm.setUseSystemLiveWallpaper(true)
             assertTrue(vm.useSystemLiveWallpaper.value)
+            assertTrue(vm.liveWallpaperStatus.value.isLiveWallpaperDetected)
             assertNull(vm.customBackgroundUri.value)
             assertNull(vm.suggestedBackgroundAccentColor.value)
             waitUntil {
@@ -213,8 +231,12 @@ class BackgroundImageViewModelTest {
                 }
             }
 
-            // Fresh ViewModel restores Live Wallpaper state
-            val restoredVm = CalculatorViewModel(app)
+            // Fresh ViewModel restores Live Wallpaper preference
+            val restoredVm = CalculatorViewModel(app).apply {
+                liveWallpaperStatusProvider = { _, api ->
+                    if (api >= Build.VERSION_CODES.S) activeLiveStatus else SystemLiveWallpaperStatus.ApiUnsupported(api)
+                }
+            }
             waitUntil { restoredVm.useSystemLiveWallpaper.value }
 
             // Disabling via clearCustomBackgroundImage reverts to default animated gradient
@@ -222,11 +244,168 @@ class BackgroundImageViewModelTest {
             assertFalse(restoredVm.useSystemLiveWallpaper.value)
             waitUntil { runBlocking { !prefs.useSystemLiveWallpaperFlow.first() } }
 
-            // Simulated API < 31 prevents enabling System Live Wallpaper
+            // Simulated API < 31 prevents enabling System Live Wallpaper even if a service is active
             restoredVm.setSimulatedApi(true, Build.VERSION_CODES.R)
             waitUntil { restoredVm.getEffectiveApiLevel() == Build.VERSION_CODES.R }
             restoredVm.setUseSystemLiveWallpaper(true)
             assertFalse(restoredVm.useSystemLiveWallpaper.value)
+            assertTrue(restoredVm.liveWallpaperStatus.value is SystemLiveWallpaperStatus.ApiUnsupported)
+        } finally {
+            tempSourceFile.delete()
+        }
+    }
+
+    @Test
+    fun testSystemLiveWallpaperVerificationRejectsStaticAndUnsupportedStates() = runBlocking {
+        // Pure evaluation checks for all status branches
+        val apiUnsupported = SystemLiveWallpaperHelper.evaluateStatus(
+            effectiveApiLevel = Build.VERSION_CODES.R,
+            hasLiveWallpaperFeature = true,
+            isWallpaperSupported = true,
+            packageName = "com.example.wp",
+            serviceName = "com.example.wp.Service",
+            componentName = null,
+            serviceVerified = true,
+            label = "Live"
+        )
+        assertTrue(apiUnsupported is SystemLiveWallpaperStatus.ApiUnsupported)
+        assertFalse(apiUnsupported.canActivate)
+
+        val missingFeature = SystemLiveWallpaperHelper.evaluateStatus(
+            effectiveApiLevel = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+            hasLiveWallpaperFeature = false,
+            isWallpaperSupported = true,
+            packageName = "com.example.wp",
+            serviceName = "com.example.wp.Service",
+            componentName = null,
+            serviceVerified = true,
+            label = "Live"
+        )
+        assertTrue(missingFeature is SystemLiveWallpaperStatus.DeviceUnsupported)
+        assertFalse(missingFeature.canActivate)
+
+        val wallpaperUnsupported = SystemLiveWallpaperHelper.evaluateStatus(
+            effectiveApiLevel = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+            hasLiveWallpaperFeature = true,
+            isWallpaperSupported = false,
+            packageName = null,
+            serviceName = null,
+            componentName = null,
+            serviceVerified = false,
+            label = null
+        )
+        assertTrue(wallpaperUnsupported is SystemLiveWallpaperStatus.DeviceUnsupported)
+
+        val securityFailure = SystemLiveWallpaperHelper.evaluateStatus(
+            effectiveApiLevel = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+            hasLiveWallpaperFeature = true,
+            isWallpaperSupported = true,
+            packageName = null,
+            serviceName = null,
+            componentName = null,
+            serviceVerified = false,
+            label = null,
+            securityError = true
+        )
+        assertTrue(securityFailure is SystemLiveWallpaperStatus.VerificationUnavailable)
+        assertFalse(securityFailure.canActivate)
+
+        val staticOnly = SystemLiveWallpaperHelper.evaluateStatus(
+            effectiveApiLevel = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+            hasLiveWallpaperFeature = true,
+            isWallpaperSupported = true,
+            packageName = null,
+            serviceName = null,
+            componentName = null,
+            serviceVerified = false,
+            label = null,
+            staticWallpaperId = 42
+        )
+        assertEquals(SystemLiveWallpaperStatus.StaticWallpaperOnly(wallpaperId = 42), staticOnly)
+        assertFalse(staticOnly.canActivate)
+
+        val unverifiedService = SystemLiveWallpaperHelper.evaluateStatus(
+            effectiveApiLevel = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+            hasLiveWallpaperFeature = true,
+            isWallpaperSupported = true,
+            packageName = "com.example.fake",
+            serviceName = "com.example.fake.NotAWallpaper",
+            componentName = ComponentName("com.example.fake", "com.example.fake.NotAWallpaper"),
+            serviceVerified = false,
+            label = "Fake",
+            staticWallpaperId = 7
+        )
+        assertTrue(unverifiedService is SystemLiveWallpaperStatus.StaticWallpaperOnly)
+        assertFalse(unverifiedService.canActivate)
+
+        val verifiedActive = SystemLiveWallpaperHelper.evaluateStatus(
+            effectiveApiLevel = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+            hasLiveWallpaperFeature = true,
+            isWallpaperSupported = true,
+            packageName = "com.example.live",
+            serviceName = "com.example.live.LiveService",
+            componentName = ComponentName("com.example.live", "com.example.live.LiveService"),
+            serviceVerified = true,
+            label = "Fluid Aurora"
+        )
+        assertTrue(verifiedActive is SystemLiveWallpaperStatus.Active)
+        assertTrue(verifiedActive.canActivate)
+        assertTrue(
+            SystemLiveWallpaperHelper.shouldRenderLiveWallpaper(
+                useSystemLiveWallpaper = true,
+                status = verifiedActive,
+                effectiveApiLevel = Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            )
+        )
+        assertFalse(
+            SystemLiveWallpaperHelper.shouldRenderLiveWallpaper(
+                useSystemLiveWallpaper = true,
+                status = staticOnly,
+                effectiveApiLevel = Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+            )
+        )
+
+        // ViewModel must refuse to enable live wallpaper when only a static wallpaper is set
+        // and must preserve the existing custom background image.
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        var simulatedStatus: SystemLiveWallpaperStatus = staticOnly
+        val vm = CalculatorViewModel(app).apply {
+            liveWallpaperStatusProvider = { _, _ -> simulatedStatus }
+        }
+        val tempSourceFile = File(app.cacheDir, "test_static_reject.png")
+        writeSolidPng(tempSourceFile, Color.rgb(33, 150, 243))
+        try {
+            vm.setCustomBackgroundImage(Uri.fromFile(tempSourceFile))
+            waitUntil { !vm.customBackgroundUri.value.isNullOrBlank() }
+
+            vm.setUseSystemLiveWallpaper(true)
+            assertFalse(vm.useSystemLiveWallpaper.value)
+            assertNotNull("Custom image must not be cleared when live wallpaper activation is rejected", vm.customBackgroundUri.value)
+            assertFalse(prefs.useSystemLiveWallpaperFlow.first())
+
+            // Switching to a real live wallpaper allows activation
+            simulatedStatus = verifiedActive
+            vm.setUseSystemLiveWallpaper(true)
+            assertTrue(vm.useSystemLiveWallpaper.value)
+            assertTrue(
+                SystemLiveWallpaperHelper.shouldRenderLiveWallpaper(
+                    useSystemLiveWallpaper = vm.useSystemLiveWallpaper.value,
+                    status = vm.liveWallpaperStatus.value,
+                    effectiveApiLevel = Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                )
+            )
+
+            // If the user switches back to a static wallpaper in Android settings, refresh disables rendering immediately
+            simulatedStatus = staticOnly
+            vm.refreshSystemLiveWallpaperStatus(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+            assertFalse(
+                SystemLiveWallpaperHelper.shouldRenderLiveWallpaper(
+                    useSystemLiveWallpaper = vm.useSystemLiveWallpaper.value,
+                    status = vm.liveWallpaperStatus.value,
+                    effectiveApiLevel = Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                )
+            )
         } finally {
             tempSourceFile.delete()
         }

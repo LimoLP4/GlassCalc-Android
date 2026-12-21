@@ -722,9 +722,12 @@
     <string name="bg_image_error_read">Could not read the selected image.</string>
     <string name="bg_image_error_picker_unavailable">No image picker is available on this device.</string>
     <string name="bg_live_wallpaper_title">Use System Live Wallpaper</string>
-    <string name="bg_live_wallpaper_desc">Displays your active system or live wallpaper behind the Liquid Glass effect.</string>
+    <string name="bg_live_wallpaper_desc">Displays only a verified active system live wallpaper behind the Liquid Glass effect.</string>
     <string name="bg_live_wallpaper_unsupported">Requires Android 12+ (API 31) – active: API %d.</string>
     <string name="bg_live_wallpaper_device_unsupported">Live wallpapers are not supported on this device.</string>
+    <string name="bg_live_wallpaper_static_only">Only a static wallpaper is currently active – please select a real live wallpaper first.</string>
+    <string name="bg_live_wallpaper_verification_unavailable">Could not reliably verify the system live wallpaper status.</string>
+    <string name="bg_live_wallpaper_choose_button">Choose live wallpaper</string>
     <string name="bg_live_wallpaper_active">System live wallpaper active</string>
     <string name="bg_live_wallpaper_active_named">Live wallpaper: %s</string>
     <string name="bg_palette_suggestion_title">Dominant color detected</string>

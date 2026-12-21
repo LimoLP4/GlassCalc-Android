@@ -722,9 +722,12 @@
     <string name="bg_image_error_read">Das Bild konnte nicht gelesen werden.</string>
     <string name="bg_image_error_picker_unavailable">Auf diesem Gerät ist keine Bildauswahl verfügbar.</string>
     <string name="bg_live_wallpaper_title">System-Live-Wallpaper verwenden</string>
-    <string name="bg_live_wallpaper_desc">Zeigt dein aktives System- oder Live-Wallpaper hinter dem Liquid-Glass-Effekt.</string>
+    <string name="bg_live_wallpaper_desc">Zeigt nur ein echtes, aktives System-Live-Wallpaper hinter dem Liquid-Glass-Effekt.</string>
     <string name="bg_live_wallpaper_unsupported">Erfordert Android 12+ (API 31) – aktiv: API %d.</string>
     <string name="bg_live_wallpaper_device_unsupported">Live-Wallpaper werden von diesem Gerät nicht unterstützt.</string>
+    <string name="bg_live_wallpaper_static_only">Aktuell ist nur ein statisches Hintergrundbild aktiv – wähle zuerst ein echtes Live-Wallpaper.</string>
+    <string name="bg_live_wallpaper_verification_unavailable">Der System-Live-Wallpaper-Status konnte nicht sicher geprüft werden.</string>
+    <string name="bg_live_wallpaper_choose_button">Live-Wallpaper wählen</string>
     <string name="bg_live_wallpaper_active">System-Live-Wallpaper aktiv</string>
     <string name="bg_live_wallpaper_active_named">Live-Wallpaper: %s</string>
     <string name="bg_palette_suggestion_title">Dominante Farbe erkannt</string>

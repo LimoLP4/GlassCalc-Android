@@ -48,6 +48,7 @@ import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.ui.components.DialogAnimatedContent
 import com.limonatalp4.glasscalcproject.ui.components.FunctionGraphView
 import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
+import com.limonatalp4.glasscalcproject.ui.components.GlassHeaderTitlePill
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
 import com.limonatalp4.glasscalcproject.ui.components.pressScale
 import com.limonatalp4.glasscalcproject.ui.components.rememberDialogTransitionController
@@ -157,11 +158,13 @@ fun GraphDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
+                                GlassHeaderTitlePill(
                                     text = stringResource(R.string.title_graph),
-                                    fontSize = 21.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colorScheme.primary
+                                    glassProps = glassProps,
+                                    textColor = colorScheme.primary,
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .padding(end = 8.dp)
                                 )
                                 val closeBtnInteraction = remember { MutableInteractionSource() }
                                 GlassSurface(

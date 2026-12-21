@@ -37,6 +37,7 @@ import com.limonatalp4.glasscalcproject.security.AssistantQueryValidator
 import com.limonatalp4.glasscalcproject.ui.screens.CalculatorScreen
 import com.limonatalp4.glasscalcproject.ui.theme.GlassCalcTheme
 import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
+import com.limonatalp4.glasscalcproject.ui.util.SystemLiveWallpaperHelper
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
 import com.limonatalp4.glasscalcproject.widget.GlassCalcWidget
 
@@ -48,7 +49,14 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val storedWallpaperMode = com.limonatalp4.glasscalcproject.data.preferences.StorageSanitizer
             .readSafeLiveWallpaperFlag(this)
-        appliedWallpaperTheme = storedWallpaperMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val initialLiveWallpaperStatus = if (storedWallpaperMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            SystemLiveWallpaperHelper.detectStatus(this, Build.VERSION.SDK_INT)
+        } else {
+            null
+        }
+        appliedWallpaperTheme = storedWallpaperMode &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            (initialLiveWallpaperStatus?.canActivate == true)
         if (appliedWallpaperTheme) {
             setTheme(R.style.Theme_MyApplication_Wallpaper)
         }
@@ -172,6 +180,7 @@ fun GlassCalcAppRoot(
     val effectiveLanguage by viewModel.effectiveLanguage.collectAsState()
     val isLanguageLoaded by viewModel.isLanguageLoaded.collectAsState()
     val useSystemLiveWallpaper by viewModel.useSystemLiveWallpaper.collectAsState()
+    val liveWallpaperStatus by viewModel.liveWallpaperStatus.collectAsState()
     val isLiveWallpaperLoaded by viewModel.isLiveWallpaperLoaded.collectAsState()
     val customBackgroundUri by viewModel.customBackgroundUri.collectAsState()
     val backgroundDominantColor by viewModel.backgroundDominantColor.collectAsState()
@@ -186,18 +195,23 @@ fun GlassCalcAppRoot(
     val initialWindowBackground = remember(activity) { activity?.window?.decorView?.background }
 
     val effectiveApi = if (simulatedApiEnabled) simulatedApiLevel else Build.VERSION.SDK_INT
-    val isLiveWallpaperActive = useSystemLiveWallpaper && effectiveApi >= Build.VERSION_CODES.S
+    val isLiveWallpaperActive = SystemLiveWallpaperHelper.shouldRenderLiveWallpaper(
+        useSystemLiveWallpaper = useSystemLiveWallpaper,
+        status = liveWallpaperStatus,
+        effectiveApiLevel = effectiveApi
+    )
     val desiredWallpaperTheme = isLiveWallpaperActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    // Sync Power Save Mode and refresh wallpaper surface state whenever the app starts or resumes
+    // Sync Power Save Mode and refresh live wallpaper verification whenever the app starts or resumes
     DisposableEffect(lifecycleOwner, viewModel, activity, appliedWallpaperTheme, initialWindowBackground) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshPowerSaveMode()
+                val latestStatus = viewModel.refreshSystemLiveWallpaperStatus()
                 if (activity != null && appliedWallpaperTheme) {
                     applyWallpaperWindowState(
                         activity = activity,
-                        showSystemWallpaper = true,
+                        showSystemWallpaper = latestStatus.canActivate,
                         fallbackBackground = initialWindowBackground
                     )
                     activity.window?.decorView?.invalidate()

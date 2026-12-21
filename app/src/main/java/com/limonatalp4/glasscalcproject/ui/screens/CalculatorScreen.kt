@@ -177,6 +177,7 @@ import com.limonatalp4.glasscalcproject.ui.util.LocalDeviceTiltProvider
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticFeedbackEnabled
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticIntensity
 import com.limonatalp4.glasscalcproject.ui.util.ShortcutDestination
+import com.limonatalp4.glasscalcproject.ui.util.SystemLiveWallpaperHelper
 import com.limonatalp4.glasscalcproject.ui.util.rememberGyroscopeTiltProvider
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorDisplayState
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
@@ -250,6 +251,7 @@ fun CalculatorScreen(
     val isPowerSaveMode by viewModel.isPowerSaveMode.collectAsState()
     val customBackgroundUri by viewModel.customBackgroundUri.collectAsState()
     val useSystemLiveWallpaper by viewModel.useSystemLiveWallpaper.collectAsState()
+    val liveWallpaperStatus by viewModel.liveWallpaperStatus.collectAsState()
     val suggestedBackgroundAccentColor by viewModel.suggestedBackgroundAccentColor.collectAsState()
     val backgroundDominantColor by viewModel.backgroundDominantColor.collectAsState()
     val autoWallpaperAccentEnabled by viewModel.autoWallpaperAccentEnabled.collectAsState()
@@ -259,7 +261,11 @@ fun CalculatorScreen(
     val simulatedApiLevel by viewModel.simulatedApiLevel.collectAsState()
     val backgroundScrimAlpha by viewModel.backgroundScrimAlpha.collectAsState()
     val effectiveApiLevel = if (simulatedApiEnabled) simulatedApiLevel else android.os.Build.VERSION.SDK_INT
-    val isLiveWallpaperActive = useSystemLiveWallpaper && effectiveApiLevel >= android.os.Build.VERSION_CODES.S
+    val isLiveWallpaperActive = SystemLiveWallpaperHelper.shouldRenderLiveWallpaper(
+        useSystemLiveWallpaper = useSystemLiveWallpaper,
+        status = liveWallpaperStatus,
+        effectiveApiLevel = effectiveApiLevel
+    )
     val displayFont by viewModel.displayFont.collectAsState()
     val customFontPath by viewModel.customFontPath.collectAsState()
     val customFontName by viewModel.customFontName.collectAsState()
@@ -1453,6 +1459,7 @@ fun CalculatorScreen(
                 currentAppIcon = currentAppIcon,
                 customBackgroundUri = customBackgroundUri,
                 useSystemLiveWallpaper = useSystemLiveWallpaper,
+                liveWallpaperStatus = liveWallpaperStatus,
                 suggestedBackgroundAccentColor = suggestedBackgroundAccentColor,
                 backgroundDominantColor = backgroundDominantColor,
                 autoWallpaperAccentEnabled = autoWallpaperAccentEnabled,
