@@ -395,7 +395,7 @@ fun GlassPillOptionContainer(
 
 @Immutable
 data class GlassPillTabItem(
-    val icon: ImageVector,
+    val icon: ImageVector? = null,
     val label: String,
     val testTag: String
 )
@@ -451,13 +451,14 @@ fun GlassAutoCenterPillTabBar(
     val halfSpacing = tabSpacing / 2
     val halfSpacingPx = tabSpacingPx / 2f
     val outerHorizontalPadding = (4.dp - halfSpacing).coerceAtLeast(0.dp)
+    val innerVerticalInsetDp = 4.dp
     val resolvedTabHeightDp by remember(minTabHeightPx, density) {
         derivedStateOf {
             val maxPx = tabHeightsPx.values.maxOrNull() ?: minTabHeightPx
             with(density) { maxPx.coerceAtLeast(minTabHeightPx).toDp() }
         }
     }
-    val tabTouchHeightDp = resolvedTabHeightDp.coerceAtLeast(48.dp)
+    val tabTouchHeightDp = (resolvedTabHeightDp + innerVerticalInsetDp * 2).coerceAtLeast(48.dp)
 
     val targetPositionPx by remember(safeSelectedIndex) {
         derivedStateOf {
@@ -589,8 +590,7 @@ fun GlassAutoCenterPillTabBar(
                     val widthPx = indicatorWidthAnim.value
                     if (widthPx <= 0f || size.height <= 0f) return@drawBehind
                     val offsetPx = indicatorOffsetAnim.value
-                    val maxTabH = tabHeightsPx.values.maxOrNull() ?: minTabHeightPx
-                    val pillH = maxTabH.coerceIn(minTabHeightPx, size.height)
+                    val pillH = (size.height - innerVerticalInsetDp.toPx() * 2f).coerceAtLeast(1f)
 
                     // Subtle liquid compression while gliding fast on HIGH_END hardware only
                     val stretchFraction = if (allowLiquidStretch) {
@@ -710,13 +710,15 @@ fun GlassAutoCenterPillTabBar(
                                     }
                                 }
                         ) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = null,
-                                tint = tabTint,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            if (item.icon != null) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = null,
+                                    tint = tabTint,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                            }
                             // Keep FontWeight constant across states so tab widths never jump
                             // mid-animation and re-target the sliding pill spring.
                             Text(

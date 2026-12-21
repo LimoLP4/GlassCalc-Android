@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -1272,87 +1273,91 @@ fun FunctionGraphView(
                     vertical = if (isCompactVertical) 10.dp else 14.dp
                 )
         ) {
-            // Header Preset Selector Chips + Lock Toggle
+            // Header Preset Selector Pill Bar + Lock Toggle (same position as before)
+            val presetPillItems = remember {
+                GraphPreset.entries.map { preset ->
+                    GlassPillTabItem(
+                        icon = null,
+                        label = preset.label,
+                        testTag = "tab_graph_preset_${preset.name}"
+                    )
+                }
+            }
+            val selectedPresetIndex = remember(selectedPreset) {
+                GraphPreset.entries.indexOf(selectedPreset).coerceAtLeast(0)
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    GraphPreset.entries.forEach { preset ->
-                        val isSelected = selectedPreset == preset
-                        val onPresetClick = remember(preset) {
-                            {
-                                selectedPreset = preset
-                                HapticUtil.performAppHaptic(
-                                    localContext,
-                                    view,
-                                    currentHapticEnabled,
-                                    currentHapticIntensity
-                                )
-                            }
-                        }
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = onPresetClick,
-                            label = {
-                                Text(
-                                    text = preset.label,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                )
-                            },
-                            shape = GlassDialogDefaults.UnifiedPillShape,
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = GlassDialogDefaults.pillOptionBackgroundColor(selected = false),
-                                selectedContainerColor = GlassDialogDefaults.pillOptionBackgroundColor(selected = true),
-                                selectedLabelColor = colorScheme.primary,
-                                labelColor = colorScheme.primary.copy(alpha = 0.86f)
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = isSelected,
-                                selectedBorderColor = GlassDialogDefaults.pillOptionBorderColor(true, glassProps),
-                                borderColor = GlassDialogDefaults.pillOptionBorderColor(false, glassProps),
-                                borderWidth = 0.75.dp,
-                                selectedBorderWidth = 0.75.dp
-                            ),
-                            modifier = Modifier.height(32.dp)
+                GlassAutoCenterPillTabBar(
+                    items = presetPillItems,
+                    selectedIndex = selectedPresetIndex,
+                    onSelectIndex = { index ->
+                        val preset = GraphPreset.entries[index]
+                        selectedPreset = preset
+                        HapticUtil.performAppHaptic(
+                            localContext,
+                            view,
+                            currentHapticEnabled,
+                            currentHapticIntensity
                         )
-                    }
-                }
+                    },
+                    isTiefschwarz = glassProps.isTiefschwarz,
+                    glassProps = glassProps,
+                    fillMaxWidth = true,
+                    minTabHeight = 40.dp,
+                    tabPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
+                    labelFontSize = 11.5.sp,
+                    tabSpacing = 4.dp,
+                    activeIndicatorColor = GlassDialogDefaults.pillOptionBackgroundColor(selected = true),
+                    activeContentColor = colorScheme.primary,
+                    inactiveContentColor = colorScheme.primary.copy(alpha = 0.86f),
+                    animationLabelPrefix = "graph_preset",
+                    modifier = Modifier.weight(1f)
+                )
 
                 Spacer(modifier = Modifier.width(8.dp))
 
                 val lockBtnInteraction = remember { MutableInteractionSource() }
-                IconButton(
-                    onClick = {
-                        try {
-                            val nextLocked = !isGraphLocked
-                            isGraphLocked = nextLocked
-                            onGestureLockChange(nextLocked)
-                            triggerClickHaptic()
-                        } catch (_: Throwable) {
-                            // Schutz gegen Abstürze oder Blockaden beim Umschalten des Schlosses
-                        }
+                GlassSurface(
+                    shape = GlassDialogDefaults.UnifiedPillShape,
+                    customBgColor = if (isGraphLocked) {
+                        GlassDialogDefaults.pillOptionBackgroundColor(selected = true)
+                    } else {
+                        GlassDialogDefaults.subtlePillBackgroundColor(glassProps)
                     },
-                    interactionSource = lockBtnInteraction,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .pressScale(lockBtnInteraction)
-                        .testTag("btn_lock_graph")
+                    borderStroke = if (isGraphLocked) {
+                        GlassDialogDefaults.activeGlassBorderStroke(glassProps)
+                    } else {
+                        GlassDialogDefaults.hairlineBorderStroke(glassProps)
+                    },
+                    enableBorderGlow = false,
+                    modifier = Modifier.pressScale(lockBtnInteraction)
                 ) {
-                    Icon(
-                        imageVector = if (isGraphLocked) Icons.Default.Lock else Icons.Default.LockOpen,
-                        contentDescription = if (isGraphLocked) stringResource(R.string.graph_gesture_unlock) else stringResource(R.string.graph_gesture_lock),
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    IconButton(
+                        onClick = {
+                            try {
+                                val nextLocked = !isGraphLocked
+                                isGraphLocked = nextLocked
+                                onGestureLockChange(nextLocked)
+                                triggerClickHaptic()
+                            } catch (_: Throwable) {
+                                // Schutz gegen Abstürze oder Blockaden beim Umschalten des Schlosses
+                            }
+                        },
+                        interactionSource = lockBtnInteraction,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .testTag("btn_lock_graph")
+                    ) {
+                        Icon(
+                            imageVector = if (isGraphLocked) Icons.Default.Lock else Icons.Default.LockOpen,
+                            contentDescription = if (isGraphLocked) stringResource(R.string.graph_gesture_unlock) else stringResource(R.string.graph_gesture_lock),
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
