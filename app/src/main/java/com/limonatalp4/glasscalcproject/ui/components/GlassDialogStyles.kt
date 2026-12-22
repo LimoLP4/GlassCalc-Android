@@ -91,6 +91,7 @@ object GlassDialogDefaults {
     val UnifiedPillShape: Shape = RoundedCornerShape(UnifiedCardCornerRadius)
 
     val DialogShellShape: Shape = RoundedCornerShape(44.dp)
+    val ScrollViewportShape: Shape = RoundedCornerShape(24.dp)
     val LargeCardShape: Shape = UnifiedPillShape
     val SettingsCardShape: Shape = UnifiedPillShape
     val NestedPanelShape: Shape = UnifiedPillShape

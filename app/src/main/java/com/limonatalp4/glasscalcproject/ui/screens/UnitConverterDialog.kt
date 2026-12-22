@@ -546,6 +546,7 @@ fun UnitConverterDialog(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .weight(1f, fill = false)
+                                            .clip(GlassDialogDefaults.ScrollViewportShape)
                                             .verticalScroll(dialogScrollState)
                                     ) {
                             // Dropdown-Vorschläge dezent direkt unter der Suchleiste
@@ -1085,6 +1086,7 @@ private fun SupportedSystemsInfoCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(GlassDialogDefaults.ScrollViewportShape)
                     .verticalScroll(contentScrollState)
             ) {
                 Text(

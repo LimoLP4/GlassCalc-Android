@@ -580,6 +580,7 @@ fun SettingsDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f, fill = false)
+                                .clip(GlassDialogDefaults.ScrollViewportShape)
                                 .verticalScroll(dialogScrollState)
                         ) {
                             if (!pinTabBar) {
