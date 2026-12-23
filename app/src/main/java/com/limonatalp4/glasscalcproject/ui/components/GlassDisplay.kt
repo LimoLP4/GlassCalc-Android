@@ -3,12 +3,16 @@ package com.limonatalp4.glasscalcproject.ui.components
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Shader
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -16,6 +20,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -85,10 +90,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -1183,55 +1192,99 @@ private fun DisplayIdleShimmerOverlay(
     if (visibilityAlpha <= 0.005f) return
 
     val infiniteTransition = rememberInfiniteTransition(label = "display_idle_shimmer_transition")
-    val shimmerProgress by infiniteTransition.animateFloat(
-        initialValue = -0.5f,
-        targetValue = 1.5f,
+    val shimmerProgressState = infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5200, easing = LinearEasing),
+            animation = keyframes {
+                durationMillis = 5600
+                0f at 0 using CubicBezierEasing(0.35f, 0.0f, 0.25f, 1.0f)
+                1f at 3000
+                1f at 5600
+            },
             repeatMode = RepeatMode.Restart
         ),
         label = "display_idle_shimmer_progress"
     )
 
-    val peakHighlightColor = remember(isDark, isTiefschwarz, primaryColor) {
+    val outerHighlightColor = remember(isDark, isTiefschwarz) {
         val alpha = when {
-            isTiefschwarz -> 0.045f
-            isDark -> 0.065f
-            else -> 0.10f
+            isTiefschwarz -> 0.012f
+            isDark -> 0.020f
+            else -> 0.032f
         }
-        primaryColor.copy(alpha = alpha)
+        Color.White.copy(alpha = alpha)
     }
     val softHighlightColor = remember(isDark, isTiefschwarz) {
         val alpha = when {
-            isTiefschwarz -> 0.025f
-            isDark -> 0.04f
-            else -> 0.07f
+            isTiefschwarz -> 0.028f
+            isDark -> 0.045f
+            else -> 0.072f
         }
         Color.White.copy(alpha = alpha)
+    }
+    val peakHighlightColor = remember(isDark, isTiefschwarz, primaryColor) {
+        val alpha = when {
+            isTiefschwarz -> 0.048f
+            isDark -> 0.072f
+            else -> 0.105f
+        }
+        primaryColor.copy(alpha = alpha)
     }
 
     Box(
         modifier = modifier
             .clip(shape)
             .graphicsLayer { alpha = visibilityAlpha }
-            .drawBehind {
+            .drawWithCache {
                 val w = size.width
                 val h = size.height
-                if (w <= 0f || h <= 0f) return@drawBehind
-                val bandWidth = w * 0.45f
-                val startX = w * shimmerProgress - bandWidth * 0.5f
-                val brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        softHighlightColor,
-                        peakHighlightColor,
-                        softHighlightColor,
-                        Color.Transparent
-                    ),
-                    start = Offset(startX, 0f),
-                    end = Offset(startX + bandWidth, h)
+                if (w <= 0f || h <= 0f) {
+                    return@drawWithCache onDrawBehind { }
+                }
+
+                // Exact perpendicular projection of the diagonal gradient so all 4 corners remain
+                // strictly outside the visible band at progress 0f and 1f on any aspect ratio.
+                val bandWidth = (w * 0.56f).coerceAtLeast(h * 0.90f)
+                val slantPad = (h * h) / bandWidth
+                val safetyMargin = 4f
+                val offLeftStartX = -bandWidth - slantPad - safetyMargin
+                val offRightStartX = w + slantPad + safetyMargin
+                val travel = offRightStartX - offLeftStartX
+
+                val transparentArgb = Color.Transparent.toArgb()
+                val colors = intArrayOf(
+                    transparentArgb,
+                    outerHighlightColor.toArgb(),
+                    softHighlightColor.toArgb(),
+                    peakHighlightColor.toArgb(),
+                    softHighlightColor.toArgb(),
+                    outerHighlightColor.toArgb(),
+                    transparentArgb
                 )
-                drawRect(brush = brush)
+                val positions = floatArrayOf(0.0f, 0.18f, 0.36f, 0.50f, 0.64f, 0.82f, 1.0f)
+
+                val shimmerShader = LinearGradient(
+                    0f,
+                    0f,
+                    bandWidth,
+                    h,
+                    colors,
+                    positions,
+                    Shader.TileMode.CLAMP
+                )
+                val translateMatrix = Matrix()
+                val shimmerBrush = object : ShaderBrush() {
+                    override fun createShader(size: Size): Shader = shimmerShader
+                }
+
+                onDrawBehind {
+                    val progress = shimmerProgressState.value.coerceIn(0f, 1f)
+                    if (progress <= 0f || progress >= 1f) return@onDrawBehind
+                    translateMatrix.setTranslate(offLeftStartX + travel * progress, 0f)
+                    shimmerShader.setLocalMatrix(translateMatrix)
+                    drawRect(brush = shimmerBrush)
+                }
             }
     )
 }
