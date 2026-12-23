@@ -300,6 +300,14 @@
     <string name="app_icon_cyan">Aquamarin-Türkis</string>
     <string name="app_icon_gold">Sonnengold</string>
     <string name="app_icon_pink">Rosenquarz-Pink</string>
+    <string name="app_icon_indigo">Tiefindigo</string>
+    <string name="app_icon_teal">Jade-Petrol</string>
+    <string name="app_icon_lime">Peridot-Limette</string>
+    <string name="app_icon_coral">Koralle</string>
+    <string name="app_icon_magenta">Fuchsia-Magenta</string>
+    <string name="app_icon_lavender">Iris-Lavendel</string>
+    <string name="app_icon_bronze">Kupfer-Bronze</string>
+    <string name="app_icon_slate">Schiefer-Stahl</string>
     <string name="theme_accordion_title">Theme auswählen</string>
     <string name="app_icon_accordion_title">App-Icon auswählen</string>
     <string name="accent_color_accordion_title">Akzentfarbe anpassen</string>
@@ -460,6 +468,7 @@
     <string name="language_russian">Русский (Russisch)</string>
     <string name="language_portuguese">Português (Portugiesisch)</string>
     <string name="language_hindi">हिन्दी (Hindi)</string>
+    <string name="language_kurdish">Kurdî (Kurdisch)</string>
 
     <!-- Reset Dialog -->
     <string name="dialog_reset_title">App wirklich zurücksetzen?</string>
@@ -519,6 +528,14 @@
     <string name="settings_keywords_app_icon_cyan">türkis,cyan,aquamarin,aqua,teal</string>
     <string name="settings_keywords_app_icon_gold">gold,sonnengold,gelb,amber,yellow</string>
     <string name="settings_keywords_app_icon_pink">pink,rosa,rosenquarz,magenta,rose</string>
+    <string name="settings_keywords_app_icon_indigo">indigo,tiefindigo,nachtblau,violettblau,dunkelblau</string>
+    <string name="settings_keywords_app_icon_teal">petrol,jade,teal,blaugrün,meergrün</string>
+    <string name="settings_keywords_app_icon_lime">limette,lime,peridot,hellgrün,apfelgrün</string>
+    <string name="settings_keywords_app_icon_coral">koralle,coral,lachs,pfirsich,warm</string>
+    <string name="settings_keywords_app_icon_magenta">magenta,fuchsia,orchidee,pink,beerig</string>
+    <string name="settings_keywords_app_icon_lavender">lavendel,lavender,flieder,iris,pastell</string>
+    <string name="settings_keywords_app_icon_bronze">bronze,kupfer,braun,metall,warm</string>
+    <string name="settings_keywords_app_icon_slate">schiefer,stahl,slate,grau,titan,blaugrau</string>
     <string name="settings_keywords_units">einheiten,winkel,winkelmodus,trigonometrie,umrechnung</string>
     <string name="settings_keywords_angle_deg">grad,deg,degree,degrees,360,altgrad</string>
     <string name="settings_keywords_angle_rad">bogenmaß,rad,radian,radians,pi,2pi</string>

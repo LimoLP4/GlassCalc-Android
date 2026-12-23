@@ -615,10 +615,11 @@ class ExampleUnitTest {
         assertEquals("en", resolve("", java.util.Locale("ar", "SA")))
         assertEquals("en", resolve("", java.util.Locale("tr", "TR")))
 
-        // Newly supported system languages (ru, pt, hi) resolve correctly
+        // Newly supported system languages (ru, pt, hi, ku) resolve correctly
         assertEquals("ru", resolve("", java.util.Locale("ru", "RU")))
         assertEquals("pt", resolve("", java.util.Locale("pt", "BR")))
         assertEquals("hi", resolve("", java.util.Locale("hi", "IN")))
+        assertEquals("ku", resolve("", java.util.Locale("ku", "TR")))
 
         // Explicit selections override system locale
         assertEquals("ja", resolve("ja", java.util.Locale("de", "DE")))
@@ -626,6 +627,7 @@ class ExampleUnitTest {
         assertEquals("tlh", resolve("tlh", java.util.Locale("de", "DE")))
         assertEquals("es", resolve("es", java.util.Locale("ko", "KR")))
         assertEquals("fr", resolve("fr", java.util.Locale("ru", "RU")))
+        assertEquals("ku", resolve("ku", java.util.Locale("de", "DE")))
         assertEquals("en", resolve("invalid", java.util.Locale("de", "DE")))
 
         // "SYSTEM" tag behaves identical to blank/system reset
@@ -634,6 +636,7 @@ class ExampleUnitTest {
         assertEquals("ru", resolve("SYSTEM", java.util.Locale("ru", "RU")))
         assertEquals("pt", resolve("SYSTEM", java.util.Locale("pt", "BR")))
         assertEquals("hi", resolve("SYSTEM", java.util.Locale("hi", "IN")))
+        assertEquals("ku", resolve("SYSTEM", java.util.Locale("ku", "TR")))
         assertEquals("en", resolve("SYSTEM", java.util.Locale("tr", "TR")))
     }
 
@@ -1193,6 +1196,7 @@ class ExampleUnitTest {
         // System locale support helper
         assertTrue(com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel.isSystemLocaleSupported(java.util.Locale("de", "DE")))
         assertTrue(com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel.isSystemLocaleSupported(java.util.Locale("hi", "IN")))
+        assertTrue(com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel.isSystemLocaleSupported(java.util.Locale("ku", "TR")))
         assertTrue(!com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel.isSystemLocaleSupported(java.util.Locale("tr", "TR")))
     }
 

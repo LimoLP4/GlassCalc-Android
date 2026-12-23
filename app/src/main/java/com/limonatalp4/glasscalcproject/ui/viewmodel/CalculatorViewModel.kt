@@ -2423,7 +2423,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 isGroupingUsed = false
             }
         }
-        val SUPPORTED_LANGUAGE_TAGS: Set<String> = setOf("de", "en", "es", "fr", "ja", "zh", "tlh", "ru", "pt", "hi")
+        val SUPPORTED_LANGUAGE_TAGS: Set<String> = setOf("de", "en", "es", "fr", "ja", "zh", "tlh", "ru", "pt", "hi", "ku")
         const val FALLBACK_LANGUAGE_TAG: String = "en"
 
         fun isSystemLocaleSupported(systemLocale: Locale = resolveDeviceSystemLocale()): Boolean {

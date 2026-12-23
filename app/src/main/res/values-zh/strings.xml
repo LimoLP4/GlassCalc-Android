@@ -300,6 +300,14 @@
     <string name="app_icon_cyan">海蓝青</string>
     <string name="app_icon_gold">帝王金</string>
     <string name="app_icon_pink">蔷薇粉</string>
+    <string name="app_icon_indigo">午夜靛蓝</string>
+    <string name="app_icon_teal">翡翠青</string>
+    <string name="app_icon_lime">橄榄青柠</string>
+    <string name="app_icon_coral">珊瑚橘</string>
+    <string name="app_icon_magenta">兰花洋红</string>
+    <string name="app_icon_lavender">鸢尾薰衣草</string>
+    <string name="app_icon_bronze">古铜棕</string>
+    <string name="app_icon_slate">北欧岩灰</string>
     <string name="theme_accordion_title">选择主题</string>
     <string name="app_icon_accordion_title">选择应用图标</string>
     <string name="accent_color_accordion_title">自定义强调色</string>
@@ -437,6 +445,7 @@
     <string name="language_russian">Русский (俄语)</string>
     <string name="language_portuguese">Português (葡萄牙语)</string>
     <string name="language_hindi">हिन्दी (印地语)</string>
+    <string name="language_kurdish">Kurdî (库尔德语)</string>
 
     <!-- Reset Dialog -->
     <string name="dialog_reset_title">确定重置应用？</string>
@@ -495,6 +504,14 @@
     <string name="settings_keywords_app_icon_cyan">青色,海蓝,水蓝,cyan</string>
     <string name="settings_keywords_app_icon_gold">金色,帝王金,黄色,gold</string>
     <string name="settings_keywords_app_icon_pink">粉色,蔷薇粉,玫瑰粉,pink</string>
+    <string name="settings_keywords_app_icon_indigo">靛蓝,午夜蓝,深蓝,indigo</string>
+    <string name="settings_keywords_app_icon_teal">蓝绿,翡翠,青色,teal</string>
+    <string name="settings_keywords_app_icon_lime">青柠,橄榄绿,浅绿,lime</string>
+    <string name="settings_keywords_app_icon_coral">珊瑚,三文鱼,蜜桃,coral</string>
+    <string name="settings_keywords_app_icon_magenta">洋红,品红,紫红,magenta</string>
+    <string name="settings_keywords_app_icon_lavender">薰衣草,淡紫,丁香,lavender</string>
+    <string name="settings_keywords_app_icon_bronze">古铜,青铜,铜色,bronze</string>
+    <string name="settings_keywords_app_icon_slate">岩灰,钢灰,钛灰,slate</string>
     <string name="settings_keywords_units">单位,角度,三角函数,角度制,弧度制,转换</string>
     <string name="settings_keywords_angle_deg">deg,度,角度,角度制,360</string>
     <string name="settings_keywords_angle_rad">rad,弧度,弧度制,pi,2pi</string>

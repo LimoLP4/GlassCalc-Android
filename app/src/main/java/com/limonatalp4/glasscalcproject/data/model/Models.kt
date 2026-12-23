@@ -41,7 +41,8 @@ enum class Language(val stringResId: Int, val localeTag: String) {
     KLINGON(R.string.language_klingon, "tlh"),
     RUSSIAN(R.string.language_russian, "ru"),
     PORTUGUESE(R.string.language_portuguese, "pt"),
-    HINDI(R.string.language_hindi, "hi")
+    HINDI(R.string.language_hindi, "hi"),
+    KURDISH(R.string.language_kurdish, "ku")
 }
 
 @Immutable
@@ -134,6 +135,62 @@ enum class AppIconOption(
         iconResId = R.mipmap.ic_launcher_pink,
         foregroundResId = R.drawable.ic_launcher_foreground_pink,
         backgroundResId = R.drawable.ic_launcher_background_pink
+    ),
+    INDIGO(
+        aliasClassName = "com.limonatalp4.glasscalcproject.MainActivityIndigo",
+        labelResId = R.string.app_icon_indigo,
+        iconResId = R.mipmap.ic_launcher_indigo,
+        foregroundResId = R.drawable.ic_launcher_foreground_indigo,
+        backgroundResId = R.drawable.ic_launcher_background_indigo
+    ),
+    TEAL(
+        aliasClassName = "com.limonatalp4.glasscalcproject.MainActivityTeal",
+        labelResId = R.string.app_icon_teal,
+        iconResId = R.mipmap.ic_launcher_teal,
+        foregroundResId = R.drawable.ic_launcher_foreground_teal,
+        backgroundResId = R.drawable.ic_launcher_background_teal
+    ),
+    LIME(
+        aliasClassName = "com.limonatalp4.glasscalcproject.MainActivityLime",
+        labelResId = R.string.app_icon_lime,
+        iconResId = R.mipmap.ic_launcher_lime,
+        foregroundResId = R.drawable.ic_launcher_foreground_lime,
+        backgroundResId = R.drawable.ic_launcher_background_lime
+    ),
+    CORAL(
+        aliasClassName = "com.limonatalp4.glasscalcproject.MainActivityCoral",
+        labelResId = R.string.app_icon_coral,
+        iconResId = R.mipmap.ic_launcher_coral,
+        foregroundResId = R.drawable.ic_launcher_foreground_coral,
+        backgroundResId = R.drawable.ic_launcher_background_coral
+    ),
+    MAGENTA(
+        aliasClassName = "com.limonatalp4.glasscalcproject.MainActivityMagenta",
+        labelResId = R.string.app_icon_magenta,
+        iconResId = R.mipmap.ic_launcher_magenta,
+        foregroundResId = R.drawable.ic_launcher_foreground_magenta,
+        backgroundResId = R.drawable.ic_launcher_background_magenta
+    ),
+    LAVENDER(
+        aliasClassName = "com.limonatalp4.glasscalcproject.MainActivityLavender",
+        labelResId = R.string.app_icon_lavender,
+        iconResId = R.mipmap.ic_launcher_lavender,
+        foregroundResId = R.drawable.ic_launcher_foreground_lavender,
+        backgroundResId = R.drawable.ic_launcher_background_lavender
+    ),
+    BRONZE(
+        aliasClassName = "com.limonatalp4.glasscalcproject.MainActivityBronze",
+        labelResId = R.string.app_icon_bronze,
+        iconResId = R.mipmap.ic_launcher_bronze,
+        foregroundResId = R.drawable.ic_launcher_foreground_bronze,
+        backgroundResId = R.drawable.ic_launcher_background_bronze
+    ),
+    SLATE(
+        aliasClassName = "com.limonatalp4.glasscalcproject.MainActivitySlate",
+        labelResId = R.string.app_icon_slate,
+        iconResId = R.mipmap.ic_launcher_slate,
+        foregroundResId = R.drawable.ic_launcher_foreground_slate,
+        backgroundResId = R.drawable.ic_launcher_background_slate
     )
 }
 

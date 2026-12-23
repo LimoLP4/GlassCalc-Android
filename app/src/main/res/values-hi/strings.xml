@@ -299,6 +299,14 @@
     <string name="app_icon_cyan">एक्वा सियान</string>
     <string name="app_icon_gold">शाही सुनहरा</string>
     <string name="app_icon_pink">गुलाबी क्वार्ट्ज़</string>
+    <string name="app_icon_indigo">गहरा इंडिगो</string>
+    <string name="app_icon_teal">जेड टील</string>
+    <string name="app_icon_lime">पेरिडॉट लाइम</string>
+    <string name="app_icon_coral">कोरल</string>
+    <string name="app_icon_magenta">ऑर्किड मैजेंटा</string>
+    <string name="app_icon_lavender">आइरिस लैवेंडर</string>
+    <string name="app_icon_bronze">तांबा ब्रॉन्ज़</string>
+    <string name="app_icon_slate">स्लेट स्टील</string>
     <string name="theme_accordion_title">थीम चुनें</string>
     <string name="app_icon_accordion_title">ऐप आइकन चुनें</string>
     <string name="accent_color_accordion_title">कस्टम एक्सेंट रंग</string>
@@ -395,6 +403,7 @@
     <string name="language_russian">रूसी (Russian)</string>
     <string name="language_portuguese">पुर्तगाली (Portuguese)</string>
     <string name="language_hindi">हिन्दी</string>
+    <string name="language_kurdish">कुर्दी (Kurdî)</string>
 
     <!-- Reset Dialog -->
     <string name="dialog_reset_title">क्या आप वाकई ऐप रीसेट करना चाहते हैं?</string>
@@ -453,6 +462,14 @@
     <string name="settings_keywords_app_icon_cyan">सियान,फ़िरोज़ी,cyan</string>
     <string name="settings_keywords_app_icon_gold">सुनहरा,सोना,पीला,gold</string>
     <string name="settings_keywords_app_icon_pink">गुलाबी,मैजेंटा,pink</string>
+    <string name="settings_keywords_app_icon_indigo">इंडिगो,नीला,indigo</string>
+    <string name="settings_keywords_app_icon_teal">टील,जेड,teal</string>
+    <string name="settings_keywords_app_icon_lime">लाइम,नींबू,हरा,lime</string>
+    <string name="settings_keywords_app_icon_coral">कोरल,मूंगा,coral</string>
+    <string name="settings_keywords_app_icon_magenta">मैजेंटा,फ़्यूशिया,magenta</string>
+    <string name="settings_keywords_app_icon_lavender">लैवेंडर,हल्का बैंगनी,lavender</string>
+    <string name="settings_keywords_app_icon_bronze">ब्रॉन्ज़,कांस्य,तांबा,bronze</string>
+    <string name="settings_keywords_app_icon_slate">स्लेट,ग्रे,स्टील,slate</string>
     <string name="settings_keywords_units">इकाइयाँ,कोण,त्रिकोणमिति,रूपांतरण</string>
     <string name="settings_keywords_angle_deg">deg,डिग्री,अंश,360</string>
     <string name="settings_keywords_angle_rad">rad,रेडियन,pi,2pi</string>

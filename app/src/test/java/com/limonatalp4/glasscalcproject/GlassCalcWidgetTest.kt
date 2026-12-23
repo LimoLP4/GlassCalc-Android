@@ -1600,7 +1600,7 @@ class GlassCalcWidgetTest {
     @Test
     fun currencyWidgetAndConfigActivitySupportAllTenLocalesWithEnglishFallback() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val supportedLocales = listOf("de", "en", "es", "fr", "hi", "ja", "pt", "ru", "tlh", "zh")
+        val supportedLocales = listOf("de", "en", "es", "fr", "hi", "ja", "ku", "pt", "ru", "tlh", "zh")
         assertEquals(CalculatorViewModel.SUPPORTED_LANGUAGE_TAGS, supportedLocales.toSet())
 
         val deContext = com.limonatalp4.glasscalcproject.widget.createLocalizedWidgetContext(context, "de")

@@ -300,6 +300,14 @@
     <string name="app_icon_cyan">Cian aguamarina</string>
     <string name="app_icon_gold">Oro imperial</string>
     <string name="app_icon_pink">Rosa cuarzo</string>
+    <string name="app_icon_indigo">Índigo nocturno</string>
+    <string name="app_icon_teal">Verde jade</string>
+    <string name="app_icon_lime">Lima peridoto</string>
+    <string name="app_icon_coral">Coral vivo</string>
+    <string name="app_icon_magenta">Magenta orquídea</string>
+    <string name="app_icon_lavender">Lavanda iris</string>
+    <string name="app_icon_bronze">Bronce cobrizo</string>
+    <string name="app_icon_slate">Pizarra nórdica</string>
     <string name="theme_accordion_title">Seleccionar tema</string>
     <string name="app_icon_accordion_title">Seleccionar icono de la app</string>
     <string name="accent_color_accordion_title">Color de acento personalizado</string>
@@ -437,6 +445,7 @@
     <string name="language_russian">Русский (Ruso)</string>
     <string name="language_portuguese">Português (Portugués)</string>
     <string name="language_hindi">हिन्दी (Hindi)</string>
+    <string name="language_kurdish">Kurdî (Kurdo)</string>
 
     <!-- Reset Dialog -->
     <string name="dialog_reset_title">¿Restablecer la app?</string>
@@ -495,6 +504,14 @@
     <string name="settings_keywords_app_icon_cyan">cian,turquesa,aguamarina,cyan</string>
     <string name="settings_keywords_app_icon_gold">oro,dorado,amarillo,gold</string>
     <string name="settings_keywords_app_icon_pink">rosa,magenta,cuarzo,pink</string>
+    <string name="settings_keywords_app_icon_indigo">índigo,indigo,azul marino,violeta</string>
+    <string name="settings_keywords_app_icon_teal">jade,petróleo,teal,verde azulado</string>
+    <string name="settings_keywords_app_icon_lime">lima,lime,peridoto,verde claro</string>
+    <string name="settings_keywords_app_icon_coral">coral,salmón,melocotón,cálido</string>
+    <string name="settings_keywords_app_icon_magenta">magenta,fucsia,orquídea,baya</string>
+    <string name="settings_keywords_app_icon_lavender">lavanda,lavender,lila,iris,pastel</string>
+    <string name="settings_keywords_app_icon_bronze">bronce,cobre,marrón,metálico</string>
+    <string name="settings_keywords_app_icon_slate">pizarra,acero,slate,gris,titanio</string>
     <string name="settings_keywords_units">unidades,ángulo,ángulos,trigonometría,conversión</string>
     <string name="settings_keywords_angle_deg">deg,grado,grados,360,sexagesimal</string>
     <string name="settings_keywords_angle_rad">rad,radián,radianes,pi,2pi</string>

@@ -300,6 +300,14 @@
     <string name="app_icon_cyan">Aqua Cyan</string>
     <string name="app_icon_gold">Imperial Gold</string>
     <string name="app_icon_pink">Rose Pink</string>
+    <string name="app_icon_indigo">Midnight Indigo</string>
+    <string name="app_icon_teal">Jade Teal</string>
+    <string name="app_icon_lime">Peridot Lime</string>
+    <string name="app_icon_coral">Living Coral</string>
+    <string name="app_icon_magenta">Orchid Magenta</string>
+    <string name="app_icon_lavender">Iris Lavender</string>
+    <string name="app_icon_bronze">Burnished Bronze</string>
+    <string name="app_icon_slate">Nordic Slate</string>
     <string name="theme_accordion_title">Select Theme</string>
     <string name="app_icon_accordion_title">Select App Icon</string>
     <string name="accent_color_accordion_title">Custom Accent Color</string>
@@ -460,6 +468,7 @@
     <string name="language_russian">Русский (Russian)</string>
     <string name="language_portuguese">Português (Portuguese)</string>
     <string name="language_hindi">हिन्दी (Hindi)</string>
+    <string name="language_kurdish">Kurdî (Kurdish)</string>
 
     <!-- Reset Dialog -->
     <string name="dialog_reset_title">Really reset the app?</string>
@@ -519,6 +528,14 @@
     <string name="settings_keywords_app_icon_cyan">cyan,aqua,teal,turquoise</string>
     <string name="settings_keywords_app_icon_gold">gold,imperial,yellow,amber</string>
     <string name="settings_keywords_app_icon_pink">pink,rose,magenta,blossom</string>
+    <string name="settings_keywords_app_icon_indigo">indigo,midnight,navy,violet,blue</string>
+    <string name="settings_keywords_app_icon_teal">teal,jade,seafoam,bluegreen</string>
+    <string name="settings_keywords_app_icon_lime">lime,peridot,chartreuse,green</string>
+    <string name="settings_keywords_app_icon_coral">coral,salmon,peach,warm</string>
+    <string name="settings_keywords_app_icon_magenta">magenta,fuchsia,orchid,berry</string>
+    <string name="settings_keywords_app_icon_lavender">lavender,iris,lilac,pastel,violet</string>
+    <string name="settings_keywords_app_icon_bronze">bronze,copper,brown,metallic,warm</string>
+    <string name="settings_keywords_app_icon_slate">slate,steel,grey,gray,titanium</string>
     <string name="settings_keywords_units">units,angle,angles,trigonometry,conversion</string>
     <string name="settings_keywords_angle_deg">deg,degree,degrees,360</string>
     <string name="settings_keywords_angle_rad">rad,radian,radians,pi,2pi</string>

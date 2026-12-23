@@ -300,6 +300,14 @@
     <string name="app_icon_cyan">アクアシアン</string>
     <string name="app_icon_gold">インペリアルゴールド</string>
     <string name="app_icon_pink">ローズピンク</string>
+    <string name="app_icon_indigo">ミッドナイトインディゴ</string>
+    <string name="app_icon_teal">ジェイドティール</string>
+    <string name="app_icon_lime">ペリドットライム</string>
+    <string name="app_icon_coral">リビングコーラル</string>
+    <string name="app_icon_magenta">オーキッドマゼンタ</string>
+    <string name="app_icon_lavender">アイリスラベンダー</string>
+    <string name="app_icon_bronze">バーニッシュブロンズ</string>
+    <string name="app_icon_slate">ノルディックスレート</string>
     <string name="theme_accordion_title">テーマを選択</string>
     <string name="app_icon_accordion_title">アプリアイコンを選択</string>
     <string name="accent_color_accordion_title">アクセントカラー設定</string>
@@ -437,6 +445,7 @@
     <string name="language_russian">Русский (ロシア語)</string>
     <string name="language_portuguese">Português (ポルトガル語)</string>
     <string name="language_hindi">हिन्दी (ヒンディー語)</string>
+    <string name="language_kurdish">Kurdî (クルド語)</string>
 
     <!-- Reset Dialog -->
     <string name="dialog_reset_title">アプリをリセットしますか？</string>
@@ -495,6 +504,14 @@
     <string name="settings_keywords_app_icon_cyan">シアン,アクア,ターコイズ,水色,cyan</string>
     <string name="settings_keywords_app_icon_gold">ゴールド,金,イエロー,gold</string>
     <string name="settings_keywords_app_icon_pink">ピンク,ローズ,マゼンタ,pink</string>
+    <string name="settings_keywords_app_icon_indigo">インディゴ,藍,濃紺,indigo</string>
+    <string name="settings_keywords_app_icon_teal">ティール,ジェイド,青緑,teal</string>
+    <string name="settings_keywords_app_icon_lime">ライム,ペリドット,黄緑,lime</string>
+    <string name="settings_keywords_app_icon_coral">コーラル,珊瑚,サーモン,coral</string>
+    <string name="settings_keywords_app_icon_magenta">マゼンタ,フクシア,赤紫,magenta</string>
+    <string name="settings_keywords_app_icon_lavender">ラベンダー,ライラック,薄紫,lavender</string>
+    <string name="settings_keywords_app_icon_bronze">ブロンズ,銅,ブラウン,bronze</string>
+    <string name="settings_keywords_app_icon_slate">スレート,スチール,グレー,slate</string>
     <string name="settings_keywords_units">単位,角度,三角関数,度数法,弧度法,変換</string>
     <string name="settings_keywords_angle_deg">deg,度,度数,度数法,360</string>
     <string name="settings_keywords_angle_rad">rad,ラジアン,弧度,弧度法,pi,2pi</string>

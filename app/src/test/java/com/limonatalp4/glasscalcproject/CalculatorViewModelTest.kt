@@ -168,7 +168,15 @@ class CalculatorViewModelTest {
             AppIconOption.ORANGE,
             AppIconOption.CYAN,
             AppIconOption.GOLD,
-            AppIconOption.PINK
+            AppIconOption.PINK,
+            AppIconOption.INDIGO,
+            AppIconOption.TEAL,
+            AppIconOption.LIME,
+            AppIconOption.CORAL,
+            AppIconOption.MAGENTA,
+            AppIconOption.LAVENDER,
+            AppIconOption.BRONZE,
+            AppIconOption.SLATE
         ).forEach { targetOption ->
             vm.setAppIcon(targetOption)
             waitUntil { vm.currentAppIcon.value == targetOption }

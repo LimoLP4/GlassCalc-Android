@@ -10,4 +10,5 @@
     <locale android:name="ru"/>
     <locale android:name="zh"/>
     <locale android:name="tlh"/>
+    <locale android:name="ku"/>
 </locale-config>

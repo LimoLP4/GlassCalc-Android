@@ -319,6 +319,14 @@ fun rememberSettingsSearchVisibility(
     val appIconKwCyan = stringResource(R.string.settings_keywords_app_icon_cyan)
     val appIconKwGold = stringResource(R.string.settings_keywords_app_icon_gold)
     val appIconKwPink = stringResource(R.string.settings_keywords_app_icon_pink)
+    val appIconKwIndigo = stringResource(R.string.settings_keywords_app_icon_indigo)
+    val appIconKwTeal = stringResource(R.string.settings_keywords_app_icon_teal)
+    val appIconKwLime = stringResource(R.string.settings_keywords_app_icon_lime)
+    val appIconKwCoral = stringResource(R.string.settings_keywords_app_icon_coral)
+    val appIconKwMagenta = stringResource(R.string.settings_keywords_app_icon_magenta)
+    val appIconKwLavender = stringResource(R.string.settings_keywords_app_icon_lavender)
+    val appIconKwBronze = stringResource(R.string.settings_keywords_app_icon_bronze)
+    val appIconKwSlate = stringResource(R.string.settings_keywords_app_icon_slate)
 
     val scoredAppIcons = AppIconOption.entries.mapIndexedNotNull { index, iconOption ->
         val label = stringResource(iconOption.labelResId)
@@ -339,6 +347,14 @@ fun rememberSettingsSearchVisibility(
             AppIconOption.CYAN -> appIconKwCyan
             AppIconOption.GOLD -> appIconKwGold
             AppIconOption.PINK -> appIconKwPink
+            AppIconOption.INDIGO -> appIconKwIndigo
+            AppIconOption.TEAL -> appIconKwTeal
+            AppIconOption.LIME -> appIconKwLime
+            AppIconOption.CORAL -> appIconKwCoral
+            AppIconOption.MAGENTA -> appIconKwMagenta
+            AppIconOption.LAVENDER -> appIconKwLavender
+            AppIconOption.BRONZE -> appIconKwBronze
+            AppIconOption.SLATE -> appIconKwSlate
         }
         val score = scoreSettingsEntry(
             tokens = tokens,
@@ -803,6 +819,7 @@ fun rememberSettingsSearchVisibility(
             Language.RUSSIAN -> "русский,ru"
             Language.PORTUGUESE -> "português,pt"
             Language.HINDI -> "हिन्दी,hi"
+            Language.KURDISH -> "kurdî,kurmancî,kurdisch,kurdish,ku"
         }
         val score = scoreSettingsEntry(
             tokens = tokens,

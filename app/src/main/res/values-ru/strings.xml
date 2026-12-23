@@ -300,6 +300,14 @@
     <string name="app_icon_cyan">Аквамариновый циан</string>
     <string name="app_icon_gold">Имперское золото</string>
     <string name="app_icon_pink">Розовый кварц</string>
+    <string name="app_icon_indigo">Ночной индиго</string>
+    <string name="app_icon_teal">Нефритовый тил</string>
+    <string name="app_icon_lime">Перидот-лайм</string>
+    <string name="app_icon_coral">Коралловый</string>
+    <string name="app_icon_magenta">Орхидейная маджента</string>
+    <string name="app_icon_lavender">Лавандовый ирис</string>
+    <string name="app_icon_bronze">Медная бронза</string>
+    <string name="app_icon_slate">Скандинавский сланец</string>
     <string name="theme_accordion_title">Выберите тему</string>
     <string name="app_icon_accordion_title">Выберите значок приложения</string>
     <string name="accent_color_accordion_title">Настройка цвета акцента</string>
@@ -396,6 +404,7 @@
     <string name="language_russian">Русский</string>
     <string name="language_portuguese">Português (Португальский)</string>
     <string name="language_hindi">हिन्दी (Хинди)</string>
+    <string name="language_kurdish">Kurdî (Курдский)</string>
 
     <!-- Reset Dialog -->
     <string name="dialog_reset_title">Действительно сбросить приложение?</string>
@@ -454,6 +463,14 @@
     <string name="settings_keywords_app_icon_cyan">бирюзовый,циан,аквамарин,cyan</string>
     <string name="settings_keywords_app_icon_gold">золотой,золото,жёлтый,gold</string>
     <string name="settings_keywords_app_icon_pink">розовый,маджента,кварц,pink</string>
+    <string name="settings_keywords_app_icon_indigo">индиго,тёмно-синий,indigo</string>
+    <string name="settings_keywords_app_icon_teal">тил,нефрит,сине-зелёный,teal</string>
+    <string name="settings_keywords_app_icon_lime">лайм,перидот,салатовый,lime</string>
+    <string name="settings_keywords_app_icon_coral">коралловый,коралл,персиковый,coral</string>
+    <string name="settings_keywords_app_icon_magenta">маджента,фуксия,орхидея,magenta</string>
+    <string name="settings_keywords_app_icon_lavender">лавандовый,лаванда,сиреневый,lavender</string>
+    <string name="settings_keywords_app_icon_bronze">бронза,медь,коричневый,bronze</string>
+    <string name="settings_keywords_app_icon_slate">сланец,сталь,серый,титан,slate</string>
     <string name="settings_keywords_units">единицы,угол,углы,тригонометрия,конвертация</string>
     <string name="settings_keywords_angle_deg">deg,градус,градусы,360</string>
     <string name="settings_keywords_angle_rad">rad,радиан,радианы,pi,2pi</string>
