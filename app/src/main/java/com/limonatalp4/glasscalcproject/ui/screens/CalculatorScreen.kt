@@ -224,13 +224,14 @@ fun CalculatorScreen(
     val currentAppIcon by viewModel.currentAppIcon.collectAsState()
     val coroutineScope = rememberCoroutineScope()
     var isDrawerOpen by rememberSaveable { mutableStateOf(false) }
+    var loadedIconOption by remember { mutableStateOf<com.limonatalp4.glasscalcproject.data.model.AppIconOption?>(null) }
     val appIconBitmap by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(
         initialValue = null,
         key1 = context,
         key2 = currentAppIcon,
         key3 = isDrawerOpen
     ) {
-        if (isDrawerOpen && value == null) {
+        if (isDrawerOpen && (value == null || loadedIconOption != currentAppIcon)) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 runCatching {
                     val drawable = ContextCompat.getDrawable(context, currentAppIcon.iconResId)
@@ -238,6 +239,7 @@ fun CalculatorScreen(
                     drawable.toBitmap(128, 128).asImageBitmap()
                 }.getOrNull()
             }
+            loadedIconOption = currentAppIcon
         }
     }
     var lastActiveScreenTag by rememberSaveable { mutableStateOf("nav_item_calculator") }

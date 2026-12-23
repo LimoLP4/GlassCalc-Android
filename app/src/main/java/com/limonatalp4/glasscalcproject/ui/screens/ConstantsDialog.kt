@@ -2,9 +2,11 @@ package com.limonatalp4.glasscalcproject.ui.screens
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -133,28 +135,33 @@ fun ConstantsDialog(
                         }
 
                         val closeBtnInteraction = remember { MutableInteractionSource() }
-                        GlassSurface(
-                            shape = GlassDialogDefaults.UnifiedPillShape,
-                            customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            borderStroke = glassProps.containerBorderStroke,
-                            modifier = Modifier.pressScale(closeBtnInteraction)
+                        IconButton(
+                            onClick = {
+                                triggerHaptic()
+                                dialogTransition.dismiss()
+                            },
+                            interactionSource = closeBtnInteraction,
+                            modifier = Modifier.testTag("btn_close_constants")
                         ) {
-                            IconButton(
-                                onClick = {
-                                    triggerHaptic()
-                                    dialogTransition.dismiss()
-                                },
-                                interactionSource = closeBtnInteraction,
+                            GlassSurface(
+                                shape = GlassDialogDefaults.UnifiedPillShape,
+                                customBgColor = colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                borderStroke = glassProps.containerBorderStroke,
                                 modifier = Modifier
                                     .size(36.dp)
-                                    .testTag("btn_close_constants")
+                                    .pressScale(closeBtnInteraction)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.nav_close),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.nav_close),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }

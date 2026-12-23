@@ -1,6 +1,7 @@
 package com.limonatalp4.glasscalcproject.data.preferences
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
@@ -270,6 +271,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -280,6 +282,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -290,6 +293,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -304,6 +308,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -314,6 +319,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -324,6 +330,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -338,6 +345,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -348,6 +356,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -360,6 +369,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -376,6 +386,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -391,6 +402,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -401,6 +413,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -411,6 +424,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -421,6 +435,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -431,6 +446,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -441,6 +457,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -451,6 +468,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -461,6 +479,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -480,6 +499,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -490,6 +510,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -501,6 +522,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -511,6 +533,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -522,6 +545,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -542,6 +566,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -552,6 +577,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -563,6 +589,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -578,6 +605,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -589,6 +617,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -599,6 +628,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -612,6 +642,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -648,6 +679,7 @@ class GlassCalcPreferences(private val context: Context) {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.w("GlassCalcPreferences", "Failed to persist preference change", e)
         }
     }
 
@@ -703,7 +735,7 @@ class GlassCalcPreferences(private val context: Context) {
             val array = JSONArray(jsonStr)
             for (i in 0 until array.length()) {
                 val value = array.optInt(i)
-                if (value != 0 && value !in list) {
+                if (StorageSanitizer.isValidColorArgb(value) && value !in list) {
                     list.add(value)
                 }
                 if (list.size == 5) break

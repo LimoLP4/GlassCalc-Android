@@ -31,7 +31,7 @@ class HistoryRepository private constructor(
 
     constructor(
         context: Context,
-        preferences: GlassCalcPreferences = GlassCalcPreferences(context.applicationContext)
+        preferences: GlassCalcPreferences = GlassCalcPreferences(context.applicationContext ?: context)
     ) : this(
         daoProvider = {
             val appCtx = context.applicationContext ?: context

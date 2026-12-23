@@ -48,6 +48,7 @@ object AssistantQueryValidator {
 
     private val IDENTIFIER_SCAN_REGEX = Regex("""([a-zA-Z_][a-zA-Z0-9_]*)""")
     private val OPERATOR_COLLAPSE_REGEX = Regex("""([+\-*/^])\s*([+\-*/^])""")
+    private val TRIPLE_OPERATOR_REGEX = Regex("""[+\-*/^](?:\s*[+\-*/^]){2,}""")
     private val MULTI_SPACE_REGEX = Regex("""\s+""")
 
     fun parseAndValidateIntent(intent: Intent?): ValidatedAssistantAction? {
@@ -72,8 +73,7 @@ object AssistantQueryValidator {
         }
 
         val isExplicitAssistantCalculate = action == ACTION_ASSISTANT_CALCULATE ||
-            (scheme == "glasscalc" && host == "calculate") ||
-            !rawQuery.isNullOrBlank()
+            (scheme == "glasscalc" && host == "calculate")
 
         if (!isExplicitAssistantCalculate || rawQuery.isNullOrBlank()) {
             return null
@@ -236,8 +236,11 @@ object AssistantQueryValidator {
         ) {
             return null
         }
+        if (TRIPLE_OPERATOR_REGEX.containsMatchIn(compact)) {
+            return null
+        }
         if (OPERATOR_COLLAPSE_REGEX.containsMatchIn(compact)) {
-            // Allow unary minus after *, /, ^, +? Only allow clean e.g. 5*-2 -> actually disallow ambiguous double ops except unary minus/plus inside parens
+            // Allow only clean unary +/- as the second operator (e.g. 5*-2); reject stacked *, /, ^, or 3+ ops
             val hasUnsafeDoubleOp = OPERATOR_COLLAPSE_REGEX.findAll(compact).any { match ->
                 val second = match.groupValues[2]
                 second != "-" && second != "+"

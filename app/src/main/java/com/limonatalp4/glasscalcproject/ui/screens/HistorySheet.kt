@@ -104,12 +104,13 @@ fun HistorySheet(
     onBackPressed: (() -> Unit)? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val dateFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
     val hapticFeedbackEnabled = LocalHapticFeedbackEnabled.current
     val hapticIntensity = LocalHapticIntensity.current
     val context = LocalContext.current
     val view = LocalView.current
     val configuration = LocalConfiguration.current
+    val activeLocale = androidx.core.os.ConfigurationCompat.getLocales(configuration).get(0) ?: Locale.getDefault()
+    val dateFormat = remember(activeLocale) { SimpleDateFormat("HH:mm:ss", activeLocale) }
 
     fun triggerHaptic() {
         HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)

@@ -1042,7 +1042,6 @@ private fun AppearanceSection(
                                     onDeleteCustomFont()
                                 },
                                 modifier = Modifier
-                                    .size(36.dp)
                                     .testTag("btn_delete_custom_font")
                             ) {
                                 Icon(
@@ -2595,7 +2594,7 @@ private fun SettingsAccordionCard(
 
     SettingsGlassCard(
         glassProps = glassProps,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 24.dp, end = 18.dp, top = 10.dp, bottom = 10.dp),
         onClick = {
             triggerHaptic()
             onToggle()
@@ -2620,33 +2619,36 @@ private fun SettingsAccordionCard(
                         .weight(1f)
                         .padding(end = 12.dp)
                 )
-                GlassSurface(
-                    shape = CircleShape,
-                    customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
-                    borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
-                    enableBorderGlow = false,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .pressScale(pillInteraction)
+                IconButton(
+                    onClick = {
+                        triggerHaptic()
+                        onToggle()
+                    },
+                    interactionSource = pillInteraction,
+                    modifier = Modifier.testTag(toggleButtonTestTag)
                 ) {
-                    IconButton(
-                        onClick = {
-                            triggerHaptic()
-                            onToggle()
-                        },
-                        interactionSource = pillInteraction,
+                    GlassSurface(
+                        shape = CircleShape,
+                        customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
+                        borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+                        enableBorderGlow = false,
                         modifier = Modifier
                             .size(36.dp)
-                            .testTag(toggleButtonTestTag)
+                            .pressScale(pillInteraction)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.ExpandMore,
-                            contentDescription = title,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .graphicsLayer { rotationZ = chevronRotation }
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ExpandMore,
+                                contentDescription = title,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .graphicsLayer { rotationZ = chevronRotation }
+                            )
+                        }
                     }
                 }
             }
@@ -2659,7 +2661,7 @@ private fun SettingsAccordionCard(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp)
+                        .padding(top = 6.dp, end = 6.dp, bottom = 6.dp)
                 ) {
                     content()
                 }
@@ -4425,7 +4427,7 @@ private fun InformationSection(
                                 shape = GlassDialogDefaults.NestedPanelShape,
                                 backgroundColor = innerCardBg,
                                 borderStroke = innerCardBorder,
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
                                 onClick = {
                                     triggerHaptic()
                                     onToggleApache()
@@ -4449,33 +4451,36 @@ private fun InformationSection(
                                                 .weight(1f)
                                                 .padding(end = 12.dp)
                                         )
-                                        GlassSurface(
-                                            shape = CircleShape,
-                                            customBgColor = infoIconPillBg,
-                                            borderStroke = innerCardBorder,
-                                            enableBorderGlow = false,
-                                            modifier = Modifier
-                                                .size(36.dp)
-                                                .pressScale(apachePillInteraction)
+                                        IconButton(
+                                            onClick = {
+                                                triggerHaptic()
+                                                onToggleApache()
+                                            },
+                                            interactionSource = apachePillInteraction,
+                                            modifier = Modifier.testTag("btn_toggle_apache_license")
                                         ) {
-                                            IconButton(
-                                                onClick = {
-                                                    triggerHaptic()
-                                                    onToggleApache()
-                                                },
-                                                interactionSource = apachePillInteraction,
+                                            GlassSurface(
+                                                shape = CircleShape,
+                                                customBgColor = infoIconPillBg,
+                                                borderStroke = innerCardBorder,
+                                                enableBorderGlow = false,
                                                 modifier = Modifier
                                                     .size(36.dp)
-                                                    .testTag("btn_toggle_apache_license")
+                                                    .pressScale(apachePillInteraction)
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.ExpandMore,
-                                                    contentDescription = "Apache License 2.0",
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier
-                                                        .size(18.dp)
-                                                        .graphicsLayer { rotationZ = apacheChevronRotation }
-                                                )
+                                                Box(
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.ExpandMore,
+                                                        contentDescription = "Apache License 2.0",
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier
+                                                            .size(18.dp)
+                                                            .graphicsLayer { rotationZ = apacheChevronRotation }
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -4489,7 +4494,7 @@ private fun InformationSection(
                                             fontSize = 11.sp,
                                             fontFamily = FontFamily.Monospace,
                                             color = colorScheme.primary,
-                                            modifier = Modifier.padding(top = 10.dp)
+                                            modifier = Modifier.padding(top = 4.dp, end = 6.dp, bottom = 6.dp)
                                         )
                                     }
                                 }

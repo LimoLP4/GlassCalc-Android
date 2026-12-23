@@ -48,6 +48,8 @@ import androidx.glance.unit.ColorProvider
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import com.limonatalp4.glasscalcproject.data.preferences.WidgetAppSettings
 import com.limonatalp4.glasscalcproject.performance.PerformanceProfileState
 import com.limonatalp4.glasscalcproject.ui.components.ButtonType
@@ -1205,7 +1207,13 @@ internal fun readPowerSaveMode(context: Context): Boolean {
 
 internal suspend fun resolveWidgetActionSettings(context: Context): WidgetAppSettings {
     val appContext = context.applicationContext ?: context
-    return runCatching {
-        GlassCalcPreferences(appContext).widgetAppSettingsFlow.first()
-    }.getOrDefault(WidgetAppSettings())
+    return try {
+        withTimeoutOrNull(3_000L) {
+            GlassCalcPreferences(appContext).widgetAppSettingsFlow.first()
+        } ?: WidgetAppSettings()
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (_: Throwable) {
+        WidgetAppSettings()
+    }
 }

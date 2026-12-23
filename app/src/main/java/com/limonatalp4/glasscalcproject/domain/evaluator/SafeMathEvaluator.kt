@@ -6,11 +6,13 @@ import org.mariuszgromada.math.mxparser.Argument
 import org.mariuszgromada.math.mxparser.Expression
 import org.mariuszgromada.math.mxparser.License
 import org.mariuszgromada.math.mxparser.mXparser
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -40,8 +42,77 @@ object SafeMathEvaluator {
         removeOnCancelPolicy = true
     }
 
-    private val calculationWorkerExecutor = Executors.newCachedThreadPool { runnable ->
-        Thread(runnable, "GlassCalc-EvalWorker").apply { isDaemon = true }
+    private val calculationWorkerExecutor = ThreadPoolExecutor(
+        0,
+        2,
+        30L,
+        TimeUnit.SECONDS,
+        LinkedBlockingQueue(8),
+        { runnable -> Thread(runnable, "GlassCalc-EvalWorker").apply { isDaemon = true } },
+        ThreadPoolExecutor.AbortPolicy()
+    )
+
+    private val mxParserTokenGen = AtomicLong(0L)
+    private val activeMxParserToken = AtomicLong(0L)
+
+    /**
+     * Begins an mXparser calculation run while holding [MxParserLock].
+     * Returns an ownership token so timeout threads can cancel only this run.
+     */
+    internal fun beginMxParserRun(): Long {
+        val token = mxParserTokenGen.incrementAndGet()
+        activeMxParserToken.set(token)
+        mXparser.resetCancelCurrentCalculationFlag()
+        return token
+    }
+
+    /**
+     * Requests cancellation for [token] without acquiring [MxParserLock],
+     * avoiding cancellation of a subsequent unrelated calculation.
+     */
+    internal fun cancelMxParserRun(token: Long) {
+        if (token != 0L && activeMxParserToken.get() == token) {
+            mXparser.cancelCurrentCalculation()
+        }
+    }
+
+    /**
+     * Ends an mXparser run, resetting the global cancel flag only if [token] is still active.
+     */
+    internal fun endMxParserRun(token: Long) {
+        if (token != 0L && activeMxParserToken.compareAndSet(token, 0L)) {
+            mXparser.resetCancelCurrentCalculationFlag()
+        }
+    }
+
+    /**
+     * Converts paired absolute-value bars `|...|` (including nested forms like `|x + |y||`)
+     * into `abs(...)`.
+     */
+    fun replaceAbsoluteValueBars(expr: String): String {
+        if (!expr.contains('|')) return expr
+        val sb = StringBuilder(expr.length + 12)
+        var barDepth = 0
+        var prevWasOpening = true
+        for (ch in expr) {
+            if (ch == '|') {
+                if (barDepth == 0 || prevWasOpening) {
+                    sb.append("abs(")
+                    barDepth++
+                    prevWasOpening = true
+                } else {
+                    sb.append(')')
+                    barDepth--
+                    prevWasOpening = false
+                }
+            } else {
+                sb.append(ch)
+                if (!ch.isWhitespace()) {
+                    prevWasOpening = ch in "+-*/^%#(,;="
+                }
+            }
+        }
+        return sb.toString()
     }
 
     init {
@@ -70,14 +141,20 @@ object SafeMathEvaluator {
         if (hasUnsafeOperatorPattern(expression.expressionString)) {
             return Double.NaN to false
         }
-        mXparser.resetCancelCurrentCalculationFlag()
+        val token = beginMxParserRun()
         val timedOut = AtomicBoolean(false)
         val timeoutTask = calculationTimeoutExecutor.schedule({
             timedOut.set(true)
-            mXparser.cancelCurrentCalculation()
+            cancelMxParserRun(token)
         }, timeoutMs, TimeUnit.MILLISECONDS)
-        val future = calculationWorkerExecutor.submit<Double> {
-            expression.calculate()
+        val future = try {
+            calculationWorkerExecutor.submit<Double> {
+                expression.calculate()
+            }
+        } catch (t: Throwable) {
+            timeoutTask.cancel(false)
+            endMxParserRun(token)
+            throw t
         }
         return try {
             val raw = future.get(timeoutMs + 150L, TimeUnit.MILLISECONDS)
@@ -85,14 +162,12 @@ object SafeMathEvaluator {
             raw to cancelled
         } catch (_: TimeoutException) {
             timedOut.set(true)
-            mXparser.cancelCurrentCalculation()
+            cancelMxParserRun(token)
             future.cancel(true)
             Double.NaN to true
         } finally {
             timeoutTask.cancel(false)
-            if (!timedOut.get()) {
-                mXparser.resetCancelCurrentCalculationFlag()
-            }
+            endMxParserRun(token)
         }
     }
 
@@ -297,9 +372,10 @@ object SafeMathEvaluator {
 
         val deadlineNs = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(CALCULATION_TIMEOUT_MS)
         val timedOut = AtomicBoolean(false)
+        val currentBatchToken = AtomicLong(0L)
         val timeoutTask = calculationTimeoutExecutor.schedule({
             timedOut.set(true)
-            mXparser.cancelCurrentCalculation()
+            cancelMxParserRun(currentBatchToken.get())
         }, CALCULATION_TIMEOUT_MS, TimeUnit.MILLISECONDS)
 
         try {
@@ -314,38 +390,44 @@ object SafeMathEvaluator {
                     if (timedOut.get() || System.nanoTime() > deadlineNs) {
                         return@synchronized true
                     }
-                    mXparser.resetCancelCurrentCalculationFlag()
-                    applyAngleMode(angleMode)
-                    val arg = Argument("$varName = 0")
-                    val expr = Expression(integrandSanitized, arg)
+                    val token = beginMxParserRun()
+                    currentBatchToken.set(token)
+                    try {
+                        applyAngleMode(angleMode)
+                        val arg = Argument("$varName = 0")
+                        val expr = Expression(integrandSanitized, arg)
 
-                    for (idx in k..batchEnd) {
-                        if (timedOut.get() || System.nanoTime() > deadlineNs) {
-                            return@synchronized true
+                        for (idx in k..batchEnd) {
+                            if (timedOut.get() || System.nanoTime() > deadlineNs) {
+                                return@synchronized true
+                            }
+                            val xVal = if (idx == n) upper else lower + idx * h
+                            arg.argumentValue = xVal
+                            val yVal = safeCalculateDirect(expr, maxAbs, checkPattern = false)
+                                ?: return@synchronized true
+
+                            if (idx > 0 && hasPoleBetweenSamples(expr, arg, prevX, prevY, xVal, yVal, maxAbs)) {
+                                return@synchronized true
+                            }
+
+                            val coeff = when {
+                                idx == 0 || idx == n -> 1.0
+                                idx % 2 == 0 -> 2.0
+                                else -> 4.0
+                            }
+                            val term = coeff * yVal
+                            if (!term.isFinite()) return@synchronized true
+                            sum += term
+                            if (!sum.isFinite()) return@synchronized true
+
+                            prevX = xVal
+                            prevY = yVal
                         }
-                        val xVal = if (idx == n) upper else lower + idx * h
-                        arg.argumentValue = xVal
-                        val yVal = safeCalculateDirect(expr, maxAbs, checkPattern = false)
-                            ?: return@synchronized true
-
-                        if (idx > 0 && hasPoleBetweenSamples(expr, arg, prevX, prevY, xVal, yVal, maxAbs)) {
-                            return@synchronized true
-                        }
-
-                        val coeff = when {
-                            idx == 0 || idx == n -> 1.0
-                            idx % 2 == 0 -> 2.0
-                            else -> 4.0
-                        }
-                        val term = coeff * yVal
-                        if (!term.isFinite()) return@synchronized true
-                        sum += term
-                        if (!sum.isFinite()) return@synchronized true
-
-                        prevX = xVal
-                        prevY = yVal
+                        false
+                    } finally {
+                        currentBatchToken.compareAndSet(token, 0L)
+                        endMxParserRun(token)
                     }
-                    false
                 }
                 if (aborted) return null
                 k = batchEnd + 1
@@ -362,9 +444,7 @@ object SafeMathEvaluator {
             return null
         } finally {
             timeoutTask.cancel(false)
-            if (!timedOut.get()) {
-                mXparser.resetCancelCurrentCalculationFlag()
-            }
+            currentBatchToken.set(0L)
         }
 
         val result = sign * (h / 3.0) * sum

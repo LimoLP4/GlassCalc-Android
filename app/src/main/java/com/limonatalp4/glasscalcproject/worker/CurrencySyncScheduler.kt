@@ -7,6 +7,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
 import com.limonatalp4.glasscalcproject.performance.PerformanceManager
 import com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy
 import java.util.concurrent.TimeUnit
@@ -17,7 +18,13 @@ object CurrencySyncScheduler {
     const val MIN_INTERVAL_HOURS = 1
     const val MAX_INTERVAL_HOURS = 24
 
-    fun schedule(context: Context, enabled: Boolean, intervalHours: Int) {
+    fun schedule(
+        context: Context,
+        enabled: Boolean,
+        intervalHours: Int,
+        isManualOverride: Boolean = false,
+        manualTier: PerformanceTier? = null
+    ) {
         val appContext = context.applicationContext ?: context
         val workManager = runCatching { WorkManager.getInstance(appContext) }.getOrNull() ?: return
         if (!enabled) {
@@ -28,8 +35,8 @@ object CurrencySyncScheduler {
         val hardwareTier = PerformanceManager.detectHardwareTier(appContext)
         val profile = PerformanceManager.resolveProfile(
             hardwareTier = hardwareTier,
-            isManualOverride = false,
-            manualTier = hardwareTier,
+            isManualOverride = isManualOverride,
+            manualTier = manualTier ?: hardwareTier,
             effectiveApiLevel = Build.VERSION.SDK_INT
         )
         val effectiveHours = CurrencyWidgetPerformancePolicy

@@ -74,6 +74,7 @@ import com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository
 import com.limonatalp4.glasscalcproject.performance.PerformanceManager
 import com.limonatalp4.glasscalcproject.performance.PerformanceProfileState
 import com.limonatalp4.glasscalcproject.security.ApkIntegrityChecker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -1228,6 +1229,13 @@ class CycleCurrencyAction : ActionCallback {
                             "1 $nextSource = ${CurrencyWidgetHelper.formatRate(rate)} $nextTarget"
                         this[CurrencyWidget.KEY_IS_ERROR] = false
                     }
+                } else {
+                    if (activeField == CurrencyWidget.FIELD_SOURCE) {
+                        this[CurrencyWidget.KEY_TARGET_AMOUNT] = "—"
+                    } else {
+                        this[CurrencyWidget.KEY_SOURCE_AMOUNT] = "—"
+                    }
+                    this[CurrencyWidget.KEY_RATE_INFO] = ""
                 }
             }
         }
@@ -1281,6 +1289,7 @@ class SwapCurrencyAction : ActionCallback {
                 } else {
                     this[CurrencyWidget.KEY_SOURCE_AMOUNT] = targetAmount.takeIf { it != "—" } ?: sourceAmount
                     this[CurrencyWidget.KEY_TARGET_AMOUNT] = if (targetAmount == "—") "—" else sourceAmount
+                    this[CurrencyWidget.KEY_RATE_INFO] = ""
                 }
             }
         }
@@ -1365,7 +1374,7 @@ class ConvertCurrencyAction : ActionCallback {
             hadError = prefs[CurrencyWidget.KEY_IS_ERROR] ?: false
             forceRefresh = hadError
             prefs.toMutablePreferences().apply {
-                if (hadError || cachedRates == null || cacheAgeMs >= cacheFreshWindowMs) {
+                if (hadError || cachedRates == null || cacheAgeMs !in 0L until cacheFreshWindowMs) {
                     this[CurrencyWidget.KEY_RATE_INFO] =
                         resolveWidgetString(localizedContext, R.string.widget_currency_loading)
                 }
@@ -1401,12 +1410,16 @@ class ConvertCurrencyAction : ActionCallback {
                 preferences = preferences,
                 isIntegrityAllowed = { isIntegrityAllowed }
             )
-            val fetchedState = runCatching {
-                withTimeoutOrNull(12_000L) {
+            val fetchedState = try {
+                withTimeoutOrNull(6_000L) {
                     repository.loadRatesIfNeeded(forceRefresh = forceRefresh)
                     repository.ratesState.value
                 }
-            }.getOrNull()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                null
+            }
             if (fetchedState != null && fetchedState.hasRates) {
                 resolvedRates = fetchedState.rates
                 isOfflineFallback = fetchedState.isOfflineFallback

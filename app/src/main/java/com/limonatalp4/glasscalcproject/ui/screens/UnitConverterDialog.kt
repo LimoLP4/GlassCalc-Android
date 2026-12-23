@@ -947,7 +947,7 @@ private fun UnitPairsAccordionCard(
     GlassCardContainer(
         glassProps = glassProps,
         shape = GlassDialogDefaults.SettingsCardShape,
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(start = 24.dp, end = 18.dp, top = 10.dp, bottom = 10.dp),
         onClick = {
             triggerHaptic()
             onToggle()
@@ -971,33 +971,36 @@ private fun UnitPairsAccordionCard(
                         .weight(1f)
                         .padding(end = 12.dp)
                 )
-                GlassSurface(
-                    shape = CircleShape,
-                    customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
-                    borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
-                    enableBorderGlow = false,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .pressScale(pillInteraction)
+                IconButton(
+                    onClick = {
+                        triggerHaptic()
+                        onToggle()
+                    },
+                    interactionSource = pillInteraction,
+                    modifier = Modifier.testTag("btn_toggle_converter_pairs_accordion")
                 ) {
-                    IconButton(
-                        onClick = {
-                            triggerHaptic()
-                            onToggle()
-                        },
-                        interactionSource = pillInteraction,
+                    GlassSurface(
+                        shape = CircleShape,
+                        customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
+                        borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+                        enableBorderGlow = false,
                         modifier = Modifier
                             .size(36.dp)
-                            .testTag("btn_toggle_converter_pairs_accordion")
+                            .pressScale(pillInteraction)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.ExpandMore,
-                            contentDescription = title,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .graphicsLayer { rotationZ = chevronRotation }
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ExpandMore,
+                                contentDescription = title,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .graphicsLayer { rotationZ = chevronRotation }
+                            )
+                        }
                     }
                 }
             }
@@ -1009,7 +1012,7 @@ private fun UnitPairsAccordionCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp)
+                        .padding(top = 6.dp, end = 6.dp, bottom = 6.dp)
                 ) {
                     content()
                 }

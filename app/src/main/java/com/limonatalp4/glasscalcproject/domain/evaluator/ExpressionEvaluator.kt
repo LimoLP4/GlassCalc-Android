@@ -551,7 +551,7 @@ class ExpressionEvaluator {
             .replace("d/dx", "der")
             .replace("∫", "int")
             .replace(Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])"""), "#")
-            .replace("|", "abs")
+            .let { SafeMathEvaluator.replaceAbsoluteValueBars(it) }
             .replace(Regex("""(?<![a-zA-Z0-9_])log\("""), "log10(")
 
         if (SafeMathEvaluator.hasUnsafeOperatorPattern(normalized)) {

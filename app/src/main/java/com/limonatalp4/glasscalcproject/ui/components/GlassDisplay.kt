@@ -28,6 +28,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +46,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
@@ -59,8 +61,10 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -1301,44 +1305,54 @@ private fun DisplayStatusBar(
         ) {
             val angleBtnInteraction = remember { MutableInteractionSource() }
             val angleToggleCd = stringResource(R.string.cd_toggle_angle_mode, angleMode.name)
-            GlassSurface(
-                shape = CircleShape,
-                customBgColor = displayVisuals.pillBgColor,
-                borderStroke = pillBorder,
-                glassState = glassState,
-                onClick = onToggleAngleMode,
-                role = Role.Button,
-                interactionSource = angleBtnInteraction,
-                enableBorderGlow = false,
-                enableSpecularOverlay = false,
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(width = if (isCompact) 46.dp else 52.dp, height = 32.dp)
-                    .pressScale(angleBtnInteraction)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        interactionSource = angleBtnInteraction,
+                        indication = ripple(bounded = true),
+                        role = Role.Button,
+                        onClick = onToggleAngleMode
+                    )
                     .semantics { contentDescription = angleToggleCd }
                     .testTag("btn_toggle_angle_mode")
             ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+                GlassSurface(
+                    shape = CircleShape,
+                    customBgColor = displayVisuals.pillBgColor,
+                    borderStroke = pillBorder,
+                    glassState = glassState,
+                    enableBorderGlow = false,
+                    enableSpecularOverlay = false,
+                    modifier = Modifier
+                        .size(width = if (isCompact) 46.dp else 52.dp, height = 32.dp)
+                        .pressScale(angleBtnInteraction)
                 ) {
-                    AnimatedContent(
-                        targetState = angleMode.name,
-                        transitionSpec = {
-                            (fadeIn(tween(durationMillis = 130, easing = FastOutSlowInEasing)) +
-                                slideInVertically(tween(durationMillis = 130, easing = FastOutSlowInEasing)) { it / 3 })
-                                .togetherWith(
-                                    fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)) +
-                                        slideOutVertically(tween(durationMillis = 90, easing = FastOutLinearInEasing)) { -it / 3 }
-                                )
-                                .using(SizeTransform(clip = false) { _, _ -> snap() })
-                        },
-                        label = "angle_mode_badge"
-                    ) { modeName ->
-                        Text(
-                            text = modeName,
-                            style = angleBadgeStyle,
-                            modifier = Modifier.testTag("badge_angle_mode")
-                        )
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AnimatedContent(
+                            targetState = angleMode.name,
+                            transitionSpec = {
+                                (fadeIn(tween(durationMillis = 130, easing = FastOutSlowInEasing)) +
+                                    slideInVertically(tween(durationMillis = 130, easing = FastOutSlowInEasing)) { it / 3 })
+                                    .togetherWith(
+                                        fadeOut(tween(durationMillis = 90, easing = FastOutLinearInEasing)) +
+                                            slideOutVertically(tween(durationMillis = 90, easing = FastOutLinearInEasing)) { -it / 3 }
+                                    )
+                                    .using(SizeTransform(clip = false) { _, _ -> snap() })
+                            },
+                            label = "angle_mode_badge"
+                        ) { modeName ->
+                            Text(
+                                text = modeName,
+                                style = angleBadgeStyle,
+                                modifier = Modifier.testTag("badge_angle_mode")
+                            )
+                        }
                     }
                 }
             }
@@ -1381,7 +1395,7 @@ private fun DisplayStatusBar(
 
         Row(
             modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            horizontalArrangement = Arrangement.spacedBy(0.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AnimatedVisibility(
@@ -1413,64 +1427,68 @@ private fun DisplayStatusBar(
             }
 
             val keyboardBtnInteraction = remember { MutableInteractionSource() }
-            GlassSurface(
-                shape = pillShape,
-                customBgColor = keyboardBtnBgColor,
-                borderStroke = keyboardBtnBorder,
-                glassState = glassState,
+            IconButton(
                 onClick = onToggleKeyboard,
-                role = Role.Button,
                 interactionSource = keyboardBtnInteraction,
-                enableBorderGlow = false,
-                enableSpecularOverlay = false,
-                modifier = Modifier
-                    .size(32.dp)
-                    .pressScale(keyboardBtnInteraction)
-                    .testTag("btn_open_keyboard")
+                modifier = Modifier.testTag("btn_open_keyboard")
             ) {
-                Box(
+                GlassSurface(
+                    shape = pillShape,
+                    customBgColor = keyboardBtnBgColor,
+                    borderStroke = keyboardBtnBorder,
+                    glassState = glassState,
+                    enableBorderGlow = false,
+                    enableSpecularOverlay = false,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(4.dp),
-                    contentAlignment = Alignment.Center
+                        .size(32.dp)
+                        .pressScale(keyboardBtnInteraction)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Keyboard,
-                        contentDescription = stringResource(R.string.btn_open_keyboard),
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Keyboard,
+                            contentDescription = stringResource(R.string.btn_open_keyboard),
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 
             val copyBtnInteraction = remember { MutableInteractionSource() }
-            GlassSurface(
-                shape = pillShape,
-                customBgColor = displayVisuals.pillBgColor,
-                borderStroke = pillBorder,
-                glassState = glassState,
+            IconButton(
                 onClick = onCopyClick,
-                role = Role.Button,
                 interactionSource = copyBtnInteraction,
-                enableBorderGlow = false,
-                enableSpecularOverlay = false,
-                modifier = Modifier
-                    .size(32.dp)
-                    .pressScale(copyBtnInteraction)
-                    .testTag("btn_copy_clipboard")
+                modifier = Modifier.testTag("btn_copy_clipboard")
             ) {
-                Box(
+                GlassSurface(
+                    shape = pillShape,
+                    customBgColor = displayVisuals.pillBgColor,
+                    borderStroke = pillBorder,
+                    glassState = glassState,
+                    enableBorderGlow = false,
+                    enableSpecularOverlay = false,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(4.dp),
-                    contentAlignment = Alignment.Center
+                        .size(32.dp)
+                        .pressScale(copyBtnInteraction)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.ContentCopy,
-                        contentDescription = stringResource(R.string.btn_copy_clipboard),
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ContentCopy,
+                            contentDescription = stringResource(R.string.btn_copy_clipboard),
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }

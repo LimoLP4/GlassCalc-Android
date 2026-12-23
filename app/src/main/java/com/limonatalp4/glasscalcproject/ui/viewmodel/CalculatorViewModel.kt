@@ -427,6 +427,8 @@ class CalculatorViewModel @JvmOverloads constructor(
         viewModelScope.launch(GlassCalcDispatchers.io) {
             try {
                 preferences.setLanguage(normalizedTag)
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (_: Exception) {
             }
 
@@ -629,8 +631,10 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalCurrencySyncEnabledChange = true
         _currencySyncEnabled.value = enabled
         val interval = _currencySyncIntervalHours.value
+        val isManualOverride = _performanceOverrideEnabled.value
+        val manualTier = _performanceManualTier.value
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            CurrencySyncScheduler.schedule(appContext, enabled, interval)
+            CurrencySyncScheduler.schedule(appContext, enabled, interval, isManualOverride, manualTier)
             preferences.setCurrencySyncEnabled(enabled)
         }
     }
@@ -643,8 +647,10 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalCurrencySyncIntervalChange = true
         _currencySyncIntervalHours.value = clamped
         val enabled = _currencySyncEnabled.value
+        val isManualOverride = _performanceOverrideEnabled.value
+        val manualTier = _performanceManualTier.value
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            CurrencySyncScheduler.schedule(appContext, enabled, clamped)
+            CurrencySyncScheduler.schedule(appContext, enabled, clamped, isManualOverride, manualTier)
             preferences.setCurrencySyncIntervalHours(clamped)
         }
     }
@@ -797,6 +803,7 @@ class CalculatorViewModel @JvmOverloads constructor(
 
         // Register with ProcessLifecycleObserver
         AppLifecycleObserver.initialize(
+            owner = this,
             onStop = { onAppStop() },
             onStart = { onAppStart() }
         )
@@ -984,7 +991,9 @@ class CalculatorViewModel @JvmOverloads constructor(
                 CurrencySyncScheduler.schedule(
                     context = appContext,
                     enabled = _currencySyncEnabled.value,
-                    intervalHours = _currencySyncIntervalHours.value
+                    intervalHours = _currencySyncIntervalHours.value,
+                    isManualOverride = _performanceOverrideEnabled.value,
+                    manualTier = _performanceManualTier.value
                 )
             }
         }
@@ -1079,6 +1088,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     override fun onCleared() {
+        AppLifecycleObserver.clearCallbacks(this)
         flushPendingAppIconChange()
         accentPersistJob?.cancel()
         super.onCleared()
@@ -1117,16 +1127,21 @@ class CalculatorViewModel @JvmOverloads constructor(
         _systemLocaleRefreshTrigger.value += 1
         refreshPowerSaveMode()
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching {
-                val (savedExpr, savedRes) = preferences.savedStateFlow.first()
+            try {
+                val (rawSavedExpr, savedRes) = preferences.savedStateFlow.first()
+                val savedExpr = rawSavedExpr.trim()
                 val currentExpr = synchronized(displayStateLock) { _displayState.value.expression.trim() }
-                if (savedExpr != currentExpr && WidgetSyncHelper.isWidgetCompatible(savedExpr)) {
+                val canOverwriteCurrent = currentExpr.isEmpty() || WidgetSyncHelper.isWidgetCompatible(currentExpr)
+                if (canOverwriteCurrent && savedExpr != currentExpr && WidgetSyncHelper.isWidgetCompatible(savedExpr)) {
                     if (savedExpr.isEmpty() && currentExpr.isNotEmpty()) {
                         onClearAll()
                     } else if (savedExpr.isNotEmpty()) {
                         importFromWidget(savedExpr, savedRes)
                     }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
         }
     }
@@ -1369,7 +1384,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 val funcs = listOf(
                     "arcsin(", "arccos(", "arctan(",
                     "sinh(", "cosh(", "tanh(",
-                    "d/dx(", "der(", "int(", "∫(", "abs(", "mod(", "log(", "ln(",
+                    "d/dx(", "der(", "int(", "∫(", "abs(", "mod(", "sqrt(", "log(", "ln(",
                     "sin(", "cos(", "tan(", "³√(", "ⁿ√(", "√("
                 )
                 var deletedLen = 1
@@ -2143,7 +2158,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         val isIsoBmff = read >= 12 &&
             header[4] == 0x66.toByte() && header[5] == 0x74.toByte() &&
             header[6] == 0x79.toByte() && header[7] == 0x70.toByte() &&
-            (String(header, 8, 4, Charsets.US_ASCII).lowercase() in setOf(
+            (String(header, 8, 4, Charsets.US_ASCII).lowercase(Locale.ROOT) in setOf(
                 "heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1", "avif", "avis"
             ))
 
@@ -2212,6 +2227,9 @@ class CalculatorViewModel @JvmOverloads constructor(
                 uriString = Uri.fromFile(targetFile).toString(),
                 fileName = fileName
             )
+        } catch (ce: CancellationException) {
+            runCatching { targetFile.delete() }
+            throw ce
         } catch (_: Throwable) {
             runCatching { targetFile.delete() }
             if (exceededLimit) BackgroundCopyResult.TooLarge else BackgroundCopyResult.ReadError

@@ -39,6 +39,7 @@ import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.background
 import androidx.glance.currentState
@@ -997,37 +998,33 @@ class WidgetAppendKeyAction : ActionCallback {
         val key = parameters[GlassCalcWidget.PARAM_KEY] ?: return
         val settings = resolveWidgetActionSettings(context)
 
-        var nextExpr = ""
-        var nextResult = "0"
-        var isError = false
-        var isCalculated = false
+        val snapshot = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
+        val currentExpr = snapshot[GlassCalcWidget.KEY_EXPRESSION] ?: ""
+        val currentResult = snapshot[GlassCalcWidget.KEY_RESULT] ?: "0"
+        val justCalculated = snapshot[GlassCalcWidget.KEY_JUST_CALCULATED] ?: false
+        val hasError = snapshot[GlassCalcWidget.KEY_HAS_ERROR] ?: false
+
+        val nextExpr = WidgetExpressionHelper.appendToken(
+            currentExpr = currentExpr,
+            currentResult = currentResult,
+            justCalculated = justCalculated,
+            hasError = hasError,
+            key = key
+        )
+        val preview = withContext(Dispatchers.Default) {
+            WidgetExpressionHelper.evaluatePreviewOrNull(nextExpr, settings.angleMode)
+        }
+
+        val nextResult = when {
+            nextExpr.isEmpty() -> "0"
+            preview != null -> preview
+            hasError -> "0"
+            else -> currentResult
+        }
+        val isError = false
+        val isCalculated = false
 
         updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
-            val currentExpr = prefs[GlassCalcWidget.KEY_EXPRESSION] ?: ""
-            val currentResult = prefs[GlassCalcWidget.KEY_RESULT] ?: "0"
-            val justCalculated = prefs[GlassCalcWidget.KEY_JUST_CALCULATED] ?: false
-            val hasError = prefs[GlassCalcWidget.KEY_HAS_ERROR] ?: false
-
-            nextExpr = WidgetExpressionHelper.appendToken(
-                currentExpr = currentExpr,
-                currentResult = currentResult,
-                justCalculated = justCalculated,
-                hasError = hasError,
-                key = key
-            )
-            val preview = withContext(Dispatchers.Default) {
-                WidgetExpressionHelper.evaluatePreviewOrNull(nextExpr, settings.angleMode)
-            }
-
-            nextResult = when {
-                nextExpr.isEmpty() -> "0"
-                preview != null -> preview
-                hasError -> "0"
-                else -> currentResult
-            }
-            isError = false
-            isCalculated = false
-
             prefs.toMutablePreferences().apply {
                 this[GlassCalcWidget.KEY_EXPRESSION] = nextExpr
                 this[GlassCalcWidget.KEY_RESULT] = nextResult
@@ -1054,26 +1051,25 @@ class WidgetBackspaceAction : ActionCallback {
     ) {
         val settings = resolveWidgetActionSettings(context)
 
-        var nextExpr = ""
-        var nextResult = "0"
-        var isError = false
-        var isCalculated = false
+        val snapshot = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
+        val currentExpr = snapshot[GlassCalcWidget.KEY_EXPRESSION] ?: ""
+        val currentResult = snapshot[GlassCalcWidget.KEY_RESULT] ?: "0"
+        val hasError = snapshot[GlassCalcWidget.KEY_HAS_ERROR] ?: false
+        val nextExpr = if (currentExpr.isNotEmpty()) currentExpr.dropLast(1) else ""
+        val preview = withContext(Dispatchers.Default) {
+            WidgetExpressionHelper.evaluatePreviewOrNull(nextExpr, settings.angleMode)
+        }
+
+        val nextResult = when {
+            nextExpr.isEmpty() -> "0"
+            preview != null -> preview
+            hasError -> "0"
+            else -> currentResult
+        }
+        val isError = false
+        val isCalculated = false
 
         updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
-            val currentExpr = prefs[GlassCalcWidget.KEY_EXPRESSION] ?: ""
-            nextExpr = if (currentExpr.isNotEmpty()) currentExpr.dropLast(1) else ""
-            val preview = withContext(Dispatchers.Default) {
-                WidgetExpressionHelper.evaluatePreviewOrNull(nextExpr, settings.angleMode)
-            }
-
-            nextResult = when {
-                nextExpr.isEmpty() -> "0"
-                preview != null -> preview
-                else -> "0"
-            }
-            isError = false
-            isCalculated = false
-
             prefs.toMutablePreferences().apply {
                 this[GlassCalcWidget.KEY_EXPRESSION] = nextExpr
                 this[GlassCalcWidget.KEY_RESULT] = nextResult
@@ -1125,34 +1121,27 @@ class WidgetToggleSignAction : ActionCallback {
     ) {
         val settings = resolveWidgetActionSettings(context)
 
-        var nextExpr = ""
-        var nextResult = "0"
-        var isError = false
-        var isCalculated = false
+        val snapshot = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
+        val currentExpr = snapshot[GlassCalcWidget.KEY_EXPRESSION] ?: ""
+        val currentResult = snapshot[GlassCalcWidget.KEY_RESULT] ?: "0"
+        val justCalculated = snapshot[GlassCalcWidget.KEY_JUST_CALCULATED] ?: false
+        val hasError = snapshot[GlassCalcWidget.KEY_HAS_ERROR] ?: false
+
+        val nextExpr = WidgetExpressionHelper.toggleSign(
+            currentExpr = currentExpr,
+            currentResult = currentResult,
+            justCalculated = justCalculated,
+            hasError = hasError
+        )
+        val preview = withContext(Dispatchers.Default) {
+            WidgetExpressionHelper.evaluatePreviewOrNull(nextExpr, settings.angleMode)
+        }
+
+        val nextResult = preview ?: currentResult
+        val isError = false
+        val isCalculated = false
 
         updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
-            val currentExpr = prefs[GlassCalcWidget.KEY_EXPRESSION] ?: ""
-            val currentResult = prefs[GlassCalcWidget.KEY_RESULT] ?: "0"
-            val justCalculated = prefs[GlassCalcWidget.KEY_JUST_CALCULATED] ?: false
-            val hasError = prefs[GlassCalcWidget.KEY_HAS_ERROR] ?: false
-
-            nextExpr = WidgetExpressionHelper.toggleSign(
-                currentExpr = currentExpr,
-                currentResult = currentResult,
-                justCalculated = justCalculated,
-                hasError = hasError
-            )
-            val preview = withContext(Dispatchers.Default) {
-                WidgetExpressionHelper.evaluatePreviewOrNull(nextExpr, settings.angleMode)
-            }
-
-            nextResult = when {
-                preview != null -> preview
-                else -> currentResult
-            }
-            isError = false
-            isCalculated = false
-
             prefs.toMutablePreferences().apply {
                 this[GlassCalcWidget.KEY_EXPRESSION] = nextExpr
                 this[GlassCalcWidget.KEY_RESULT] = nextResult
@@ -1180,37 +1169,38 @@ class WidgetEqualsAction : ActionCallback {
         val settings = resolveWidgetActionSettings(context)
         val localizedContext = createLocalizedWidgetContext(context, settings.languageTag)
 
-        var targetExpr = ""
-        var evaluatedResult = "0"
-        var isSuccess = false
+        val snapshot = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
+        val targetExpr = snapshot[GlassCalcWidget.KEY_EXPRESSION] ?: ""
+        val evaluatedResult: String
+        val isSuccess: Boolean
 
-        updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
-            val currentExpr = prefs[GlassCalcWidget.KEY_EXPRESSION] ?: ""
-            targetExpr = currentExpr
-            if (currentExpr.isBlank()) {
-                evaluatedResult = "0"
-                isSuccess = false
-                return@updateAppWidgetState prefs.toMutablePreferences().apply {
+        if (targetExpr.isBlank()) {
+            evaluatedResult = "0"
+            isSuccess = false
+            updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
+                prefs.toMutablePreferences().apply {
                     this[GlassCalcWidget.KEY_RESULT] = "0"
                     this[GlassCalcWidget.KEY_JUST_CALCULATED] = false
                     this[GlassCalcWidget.KEY_HAS_ERROR] = false
                 }
             }
-
+        } else {
             val (evaluated, success) = withContext(Dispatchers.Default) {
                 WidgetExpressionHelper.evaluateFinal(
                     context = localizedContext,
-                    expr = currentExpr,
+                    expr = targetExpr,
                     angleMode = settings.angleMode
                 )
             }
             evaluatedResult = evaluated
             isSuccess = success
 
-            prefs.toMutablePreferences().apply {
-                this[GlassCalcWidget.KEY_RESULT] = evaluated
-                this[GlassCalcWidget.KEY_JUST_CALCULATED] = success
-                this[GlassCalcWidget.KEY_HAS_ERROR] = !success
+            updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
+                prefs.toMutablePreferences().apply {
+                    this[GlassCalcWidget.KEY_RESULT] = evaluated
+                    this[GlassCalcWidget.KEY_JUST_CALCULATED] = success
+                    this[GlassCalcWidget.KEY_HAS_ERROR] = !success
+                }
             }
         }
 

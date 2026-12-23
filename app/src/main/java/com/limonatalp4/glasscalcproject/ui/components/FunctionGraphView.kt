@@ -398,7 +398,6 @@ internal fun sanitizeForGraphParser(expr: String): String {
 
     var s = expr
         .replace("π", "pi")
-        .replace("e", "e")
         .replace("−", "-")
         .replace("×", "*")
         .replace("÷", "/")
@@ -420,9 +419,8 @@ internal fun sanitizeForGraphParser(expr: String): String {
         .replace("arcsin", "asin")
         .replace("arccos", "acos")
         .replace("arctan", "atan")
-        .replace("ln", "ln")
         .replace(Regex("""(?<![a-zA-Z0-9_])log\("""), "log10(")
-        .replace(Regex("""\|([^|]+)\|"""), "abs($1)")
+        .let { SafeMathEvaluator.replaceAbsoluteValueBars(it) }
         .replace(Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])"""), "#")
         .replace("∫(", "int(")
         .replace("d/dx(", "der(")
@@ -751,11 +749,11 @@ internal fun computeGraphCurvePoints(
     val xSpan = xMax - xMin
     if (!xSpan.isFinite() || xSpan <= 0.0) return emptyList()
 
-    mXparser.resetCancelCurrentCalculationFlag()
     val curveTimedOut = AtomicBoolean(false)
+    val currentBatchToken = java.util.concurrent.atomic.AtomicLong(0L)
     val timeoutTask = graphCurveTimeoutExecutor.schedule({
         curveTimedOut.set(true)
-        mXparser.cancelCurrentCalculation()
+        SafeMathEvaluator.cancelMxParserRun(currentBatchToken.get())
     }, MAX_GRAPH_CURVE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
 
     val checkBudget: () -> Unit = {
@@ -825,44 +823,54 @@ internal fun computeGraphCurvePoints(
             }
             val endIdx = minOf(startIdx + batchSize, xSamples.size)
             synchronized(MxParserLock) {
-                SafeMathEvaluator.applyAngleMode(effectiveAngleMode)
+                if (curveTimedOut.get()) {
+                    throw GraphCurveTimeoutException()
+                }
+                val token = SafeMathEvaluator.beginMxParserRun()
+                currentBatchToken.set(token)
+                try {
+                    SafeMathEvaluator.applyAngleMode(effectiveAngleMode)
 
-                val argX = Argument("x = 0")
-                val expr = Expression(sanitizedExpr, argX)
-                val subArg = derivMatch?.let { Argument("${it.groupValues[2]} = 0") }
-                val subExpr = derivMatch?.let { Expression(it.groupValues[1], subArg) }
+                    val argX = Argument("x = 0")
+                    val expr = Expression(sanitizedExpr, argX)
+                    val subArg = derivMatch?.let { Argument("${it.groupValues[2]} = 0") }
+                    val subExpr = derivMatch?.let { Expression(it.groupValues[1], subArg) }
 
-                for (idx in startIdx until endIdx) {
-                    if (curveTimedOut.get()) {
-                        throw GraphCurveTimeoutException()
-                    }
-                    val x = xSamples[idx]
-                    if (!SafeMathEvaluator.isSafeValue(x) || !isWithinDomain(sanitizedExpr, x)) {
-                        calculatedList.add(Pair(x, Double.NaN))
-                        continue
-                    }
+                    for (idx in startIdx until endIdx) {
+                        if (curveTimedOut.get()) {
+                            throw GraphCurveTimeoutException()
+                        }
+                        val x = xSamples[idx]
+                        if (!SafeMathEvaluator.isSafeValue(x) || !isWithinDomain(sanitizedExpr, x)) {
+                            calculatedList.add(Pair(x, Double.NaN))
+                            continue
+                        }
 
-                    argX.argumentValue = x
-                    var y = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false)
+                        argX.argumentValue = x
+                        var y = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false)
 
-                    if (y == null && subExpr != null && subArg != null) {
-                        subArg.argumentValue = x
-                        val yCenter = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
-                        if (yCenter != null) {
-                            subArg.argumentValue = x + h
-                            val yPlus = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
-                            subArg.argumentValue = x - h
-                            val yMinus = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
-                            if (yPlus != null && yMinus != null) {
-                                val deriv = (yPlus - yMinus) / (2.0 * h)
-                                if (SafeMathEvaluator.isSafeValue(deriv)) {
-                                    y = deriv
+                        if (y == null && subExpr != null && subArg != null) {
+                            subArg.argumentValue = x
+                            val yCenter = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
+                            if (yCenter != null) {
+                                subArg.argumentValue = x + h
+                                val yPlus = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
+                                subArg.argumentValue = x - h
+                                val yMinus = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
+                                if (yPlus != null && yMinus != null) {
+                                    val deriv = (yPlus - yMinus) / (2.0 * h)
+                                    if (SafeMathEvaluator.isSafeValue(deriv)) {
+                                        y = deriv
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    calculatedList.add(Pair(x, y ?: Double.NaN))
+                        calculatedList.add(Pair(x, y ?: Double.NaN))
+                    }
+                } finally {
+                    currentBatchToken.compareAndSet(token, 0L)
+                    SafeMathEvaluator.endMxParserRun(token)
                 }
             }
         }
@@ -871,7 +879,7 @@ internal fun computeGraphCurvePoints(
         emptyList()
     } finally {
         timeoutTask.cancel(false)
-        mXparser.resetCancelCurrentCalculationFlag()
+        currentBatchToken.set(0L)
     }
 }
 
@@ -1887,11 +1895,11 @@ fun FunctionGraphView(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Graph Controls Footer Bar (Pan, Zoom, Reset)
-            Row(
+            // Graph Controls Footer (Range readout + Pan, Zoom, Reset Pill)
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
                     text = String.format(Locale.US, "X: %.1f..%.1f | Y: %.1f..%.1f", xMin, xMax, yMin, yMax),
@@ -1901,9 +1909,7 @@ fun FunctionGraphView(
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 6.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
 
                 val controlTint = if (isGraphLocked) graphColor.copy(alpha = 0.30f) else graphColor
@@ -1916,8 +1922,8 @@ fun FunctionGraphView(
                     modifier = Modifier.testTag("graph_controls_pill")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(0.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // Pan Left (◀)
@@ -1935,7 +1941,6 @@ fun FunctionGraphView(
                             enabled = !isGraphLocked,
                             interactionSource = panLeftInteraction,
                             modifier = Modifier
-                                .size(30.dp)
                                 .clip(CircleShape)
                                 .pressScale(panLeftInteraction, enabled = !isGraphLocked)
                         ) {
@@ -1962,7 +1967,6 @@ fun FunctionGraphView(
                             enabled = !isGraphLocked,
                             interactionSource = panRightInteraction,
                             modifier = Modifier
-                                .size(30.dp)
                                 .clip(CircleShape)
                                 .pressScale(panRightInteraction, enabled = !isGraphLocked)
                         ) {
@@ -1992,7 +1996,6 @@ fun FunctionGraphView(
                             enabled = !isGraphLocked,
                             interactionSource = zoomInInteraction,
                             modifier = Modifier
-                                .size(30.dp)
                                 .clip(CircleShape)
                                 .pressScale(zoomInInteraction, enabled = !isGraphLocked)
                         ) {
@@ -2022,7 +2025,6 @@ fun FunctionGraphView(
                             enabled = !isGraphLocked,
                             interactionSource = zoomOutInteraction,
                             modifier = Modifier
-                                .size(30.dp)
                                 .clip(CircleShape)
                                 .pressScale(zoomOutInteraction, enabled = !isGraphLocked)
                         ) {
@@ -2041,7 +2043,6 @@ fun FunctionGraphView(
                             enabled = !isGraphLocked,
                             interactionSource = resetInteraction,
                             modifier = Modifier
-                                .size(30.dp)
                                 .clip(CircleShape)
                                 .pressScale(resetInteraction, enabled = !isGraphLocked)
                         ) {
@@ -2088,33 +2089,38 @@ fun FunctionGraphView(
                             )
 
                             val clearPointsInteraction = remember { MutableInteractionSource() }
-                            GlassSurface(
-                                shape = GlassDialogDefaults.UnifiedPillShape,
-                                customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
-                                borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
-                                glassState = glassState,
-                                enableBorderGlow = false,
-                                modifier = Modifier.pressScale(clearPointsInteraction)
+                            IconButton(
+                                onClick = {
+                                    tapEvalJob?.cancel()
+                                    point1 = null
+                                    point2 = null
+                                    nextPointIndex = 1
+                                    triggerClickHaptic()
+                                },
+                                interactionSource = clearPointsInteraction,
+                                modifier = Modifier.testTag("btn_clear_graph_points")
                             ) {
-                                IconButton(
-                                    onClick = {
-                                        tapEvalJob?.cancel()
-                                        point1 = null
-                                        point2 = null
-                                        nextPointIndex = 1
-                                        triggerClickHaptic()
-                                    },
-                                    interactionSource = clearPointsInteraction,
+                                GlassSurface(
+                                    shape = GlassDialogDefaults.UnifiedPillShape,
+                                    customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
+                                    borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+                                    glassState = glassState,
+                                    enableBorderGlow = false,
                                     modifier = Modifier
                                         .size(28.dp)
-                                        .testTag("btn_clear_graph_points")
+                                        .pressScale(clearPointsInteraction)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = stringResource(R.string.nav_close),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(15.dp)
-                                    )
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = stringResource(R.string.nav_close),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
