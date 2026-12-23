@@ -32,19 +32,27 @@ class CurrencySyncWorker(
                 true
             }
             val preferences = GlassCalcPreferences(applicationContext)
-            val settings = runCatching {
+            val settings = try {
                 withTimeoutOrNull(1000L) {
                     preferences.widgetAppSettingsFlow.first()
                 }
-            }.getOrNull() ?: WidgetAppSettings()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } ?: WidgetAppSettings()
             val profile = CurrencyWidgetPerformancePolicy.resolveProfile(applicationContext, settings)
 
             if (profile.effectiveTier == PerformanceTier.LOW_END || profile.isForcedLowEndByApi) {
-                val cached = runCatching {
+                val cached = try {
                     withTimeoutOrNull(1000L) {
                         preferences.cachedCurrencyRatesFlow.first()
                     }
-                }.getOrNull()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
                 if (cached != null && cached.rates.isNotEmpty()) {
                     val ageMs = System.currentTimeMillis() - cached.fetchedAtMillis
                     if (ageMs in 0L until CurrencyWidgetPerformancePolicy.LOW_END_CACHE_FRESH_MS) {

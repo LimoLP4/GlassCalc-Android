@@ -7,9 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.PowerManager
+import android.util.Log
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -99,6 +101,10 @@ class GlassCalcWidgetReceiver : GlanceAppWidgetReceiver() {
                             force = action != PowerManager.ACTION_POWER_SAVE_MODE_CHANGED
                         )
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    Log.e("GlassCalcWidgetReceiver", "Widget broadcast update failed for action=$action", t)
                 } finally {
                     pendingResult?.let { runCatching { it.finish() } }
                 }

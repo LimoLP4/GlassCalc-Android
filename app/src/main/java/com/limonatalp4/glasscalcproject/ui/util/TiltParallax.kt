@@ -5,6 +5,9 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.display.DisplayManager
+import android.view.Display
+import android.view.Surface
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -60,13 +63,18 @@ fun rememberGyroscopeTiltProvider(
             appContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         }.getOrNull()
     }
+    val displayManager = remember(appContext) {
+        runCatching {
+            appContext.getSystemService(DisplayManager::class.java)
+        }.getOrNull()
+    }
     val gyroscope = remember(sensorManager) {
         runCatching {
             sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
         }.getOrNull()
     }
 
-    DisposableEffect(lifecycleOwner, sensorManager, gyroscope, enabled, highPrecision) {
+    DisposableEffect(lifecycleOwner, sensorManager, displayManager, gyroscope, enabled, highPrecision) {
         if (!enabled || sensorManager == null || gyroscope == null) {
             targetTiltX = 0f
             targetTiltY = 0f
@@ -76,6 +84,21 @@ fun rememberGyroscopeTiltProvider(
             var lastTimestampNs = 0L
             var integratedX = 0f
             var integratedY = 0f
+            var currentRotation = runCatching {
+                displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
+            }.getOrDefault(Surface.ROTATION_0)
+
+            val displayListener = object : DisplayManager.DisplayListener {
+                override fun onDisplayAdded(displayId: Int) = Unit
+                override fun onDisplayRemoved(displayId: Int) = Unit
+                override fun onDisplayChanged(displayId: Int) {
+                    if (displayId == Display.DEFAULT_DISPLAY) {
+                        currentRotation = runCatching {
+                            displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
+                        }.getOrDefault(Surface.ROTATION_0)
+                    }
+                }
+            }
 
             val samplingPeriod = if (highPrecision) {
                 SensorManager.SENSOR_DELAY_GAME
@@ -86,23 +109,36 @@ fun rememberGyroscopeTiltProvider(
             val listener = object : SensorEventListener {
                 override fun onSensorChanged(event: SensorEvent?) {
                     if (event == null || event.values.size < 2) return
+                    val rawX = event.values[0]
+                    val rawY = event.values[1]
+                    if (!rawX.isFinite() || !rawY.isFinite()) return
+
                     val nowNs = event.timestamp
                     if (lastTimestampNs == 0L) {
                         lastTimestampNs = nowNs
                         return
                     }
-                    val dt = ((nowNs - lastTimestampNs) * 1e-9f).coerceIn(0f, 0.08f)
+                    val rawDt = (nowNs - lastTimestampNs) * 1e-9f
                     lastTimestampNs = nowNs
-                    if (dt <= 0f) return
+                    if (!rawDt.isFinite() || rawDt <= 0f) return
+                    val dt = rawDt.coerceIn(0f, 0.08f)
 
-                    // Gyroscope values: [0]=wx (pitch around X), [1]=wy (roll around Y)
-                    val wx = if (abs(event.values[0]) > 0.015f) event.values[0] else 0f
-                    val wy = if (abs(event.values[1]) > 0.015f) event.values[1] else 0f
+                    // Remap gyroscope axes [0]=pitch (X), [1]=roll (Y) to current screen orientation
+                    val (mappedX, mappedY) = when (currentRotation) {
+                        Surface.ROTATION_90 -> -rawY to rawX
+                        Surface.ROTATION_180 -> -rawX to -rawY
+                        Surface.ROTATION_270 -> rawY to -rawX
+                        else -> rawX to rawY
+                    }
+                    val wx = if (abs(mappedX) > 0.015f) mappedX else 0f
+                    val wy = if (abs(mappedY) > 0.015f) mappedY else 0f
 
                     val decay = exp(-dt * 2.4f)
                     val sensitivity = 1.15f
-                    integratedX = (integratedX * decay + wy * dt * sensitivity).coerceIn(-1f, 1f)
-                    integratedY = (integratedY * decay + wx * dt * sensitivity).coerceIn(-1f, 1f)
+                    val nextX = integratedX * decay + wy * dt * sensitivity
+                    val nextY = integratedY * decay + wx * dt * sensitivity
+                    integratedX = if (nextX.isFinite()) nextX.coerceIn(-1f, 1f) else 0f
+                    integratedY = if (nextY.isFinite()) nextY.coerceIn(-1f, 1f) else 0f
 
                     targetTiltX = integratedX
                     targetTiltY = integratedY
@@ -114,15 +150,25 @@ fun rememberGyroscopeTiltProvider(
             fun registerSensor() {
                 if (!isRegistered) {
                     lastTimestampNs = 0L
+                    currentRotation = runCatching {
+                        displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
+                    }.getOrDefault(Surface.ROTATION_0)
+                    runCatching {
+                        displayManager?.registerDisplayListener(displayListener, null)
+                    }
                     isRegistered = runCatching {
                         sensorManager.registerListener(listener, gyroscope, samplingPeriod)
                     }.getOrDefault(false)
+                    if (!isRegistered) {
+                        runCatching { displayManager?.unregisterDisplayListener(displayListener) }
+                    }
                 }
             }
 
             fun unregisterSensor() {
                 if (isRegistered) {
                     runCatching { sensorManager.unregisterListener(listener) }
+                    runCatching { displayManager?.unregisterDisplayListener(displayListener) }
                     isRegistered = false
                     lastTimestampNs = 0L
                 }

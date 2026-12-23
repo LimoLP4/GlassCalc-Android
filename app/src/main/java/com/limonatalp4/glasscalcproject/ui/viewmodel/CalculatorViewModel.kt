@@ -443,7 +443,11 @@ class CalculatorViewModel @JvmOverloads constructor(
                     Log.e("GlassCalc", "Fehler beim Setzen von setApplicationLocales", e)
                 }
             }
-            AppShortcutManager.updateDynamicShortcuts(appContext, currentAppIcon.value)
+            AppShortcutManager.updateDynamicShortcuts(
+                context = appContext,
+                activeIcon = currentAppIcon.value,
+                languageTag = normalizedTag
+            )
             GlassCalcWidget.requestUpdateAll(appContext)
             CurrencyWidget.requestUpdateAll(appContext)
         }
@@ -1119,7 +1123,11 @@ class CalculatorViewModel @JvmOverloads constructor(
             ?: return
         pendingAppIconToApply = null
         lastAppliedAppIcon = iconToApply
-        AppIconManager.applyAppIconAsync(appContext, iconToApply)
+        AppIconManager.applyAppIconAsync(
+            context = appContext,
+            selectedIcon = iconToApply,
+            languageTag = effectiveLanguage.value
+        )
     }
 
     fun onAppStart() {

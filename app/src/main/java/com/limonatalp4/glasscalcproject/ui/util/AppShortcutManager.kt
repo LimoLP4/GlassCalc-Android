@@ -9,6 +9,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AppIconOption
+import com.limonatalp4.glasscalcproject.widget.createLocalizedWidgetContext
 
 enum class ShortcutDestination(
     val action: String,
@@ -34,9 +35,15 @@ object AppShortcutManager {
 
     fun updateDynamicShortcuts(
         context: Context,
-        activeIcon: AppIconOption? = null
+        activeIcon: AppIconOption? = null,
+        languageTag: String? = null
     ) {
         val appContext = context.applicationContext ?: context
+        val stringContext = if (!languageTag.isNullOrBlank()) {
+            createLocalizedWidgetContext(appContext, languageTag)
+        } else {
+            context
+        }
         val launcherComponent = resolveActiveLauncherComponent(appContext, activeIcon)
 
         val converterIntent = buildShortcutIntent(launcherComponent, ShortcutDestination.UNIT_CONVERTER)
@@ -45,24 +52,24 @@ object AppShortcutManager {
 
         val shortcuts = listOf(
             ShortcutInfoCompat.Builder(appContext, ShortcutDestination.UNIT_CONVERTER.shortcutId)
-                .setShortLabel(appContext.getString(R.string.shortcut_converter_short))
-                .setLongLabel(appContext.getString(R.string.shortcut_converter_long))
+                .setShortLabel(stringContext.getString(R.string.shortcut_converter_short))
+                .setLongLabel(stringContext.getString(R.string.shortcut_converter_long))
                 .setIcon(IconCompat.createWithResource(appContext, R.drawable.ic_shortcut_converter))
                 .setActivity(launcherComponent)
                 .setIntent(converterIntent)
                 .setRank(0)
                 .build(),
             ShortcutInfoCompat.Builder(appContext, ShortcutDestination.GRAPH.shortcutId)
-                .setShortLabel(appContext.getString(R.string.shortcut_graph_short))
-                .setLongLabel(appContext.getString(R.string.shortcut_graph_long))
+                .setShortLabel(stringContext.getString(R.string.shortcut_graph_short))
+                .setLongLabel(stringContext.getString(R.string.shortcut_graph_long))
                 .setIcon(IconCompat.createWithResource(appContext, R.drawable.ic_shortcut_graph))
                 .setActivity(launcherComponent)
                 .setIntent(graphIntent)
                 .setRank(1)
                 .build(),
             ShortcutInfoCompat.Builder(appContext, ShortcutDestination.CURRENCY_CONVERTER.shortcutId)
-                .setShortLabel(appContext.getString(R.string.shortcut_currency_short))
-                .setLongLabel(appContext.getString(R.string.shortcut_currency_long))
+                .setShortLabel(stringContext.getString(R.string.shortcut_currency_short))
+                .setLongLabel(stringContext.getString(R.string.shortcut_currency_long))
                 .setIcon(IconCompat.createWithResource(appContext, R.drawable.ic_shortcut_currency))
                 .setActivity(launcherComponent)
                 .setIntent(currencyIntent)

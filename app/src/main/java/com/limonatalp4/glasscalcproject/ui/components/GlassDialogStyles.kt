@@ -290,7 +290,7 @@ object GlassDialogDefaults {
 
     @Composable
     fun pillOptionTextColor(
-        selected: Boolean,
+        @Suppress("UNUSED_PARAMETER") selected: Boolean,
         enabled: Boolean = true
     ): Color = if (enabled) {
         MaterialTheme.colorScheme.primary
@@ -934,7 +934,7 @@ fun GlassSettingsSwitch(
                 enabled = isInteractive,
                 role = Role.Switch,
                 interactionSource = interactionSource,
-                indication = null,
+                indication = rememberGlassRippleIndication(isFilledAccent = checked),
                 onValueChange = { next -> onCheckedChange?.invoke(next) }
             ),
         contentAlignment = Alignment.Center
@@ -1045,10 +1045,11 @@ fun GlassHeaderIconButton(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .size(48.dp)
+            .clip(CircleShape)
             .semantics { this.contentDescription = contentDescription }
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = rememberGlassRippleIndication(),
                 role = Role.Button,
                 onClick = onClick
             ),

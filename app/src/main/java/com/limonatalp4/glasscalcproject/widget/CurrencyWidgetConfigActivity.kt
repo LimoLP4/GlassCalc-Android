@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -82,6 +83,7 @@ import com.limonatalp4.glasscalcproject.ui.components.rememberAdaptiveGlassState
 import com.limonatalp4.glasscalcproject.ui.theme.GlassCalcTheme
 import com.limonatalp4.glasscalcproject.ui.theme.LocalGlassProperties
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -206,6 +208,7 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                 repoRatesState.rates.ifEmpty { cachedRates?.rates.orEmpty() }
             }
             val coroutineScope = rememberCoroutineScope()
+            var isSaving by remember { mutableStateOf(false) }
 
             GlassCalcTheme(
                 selectedTheme = selectedTheme,
@@ -217,6 +220,7 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                     sourceCurrency = sourceCurrency,
                     targetCurrency = targetCurrency,
                     rates = rates,
+                    isSaving = isSaving,
                     onSelectSource = { chosen ->
                         if (chosen == targetCurrency) {
                             targetCurrency = sourceCurrency
@@ -236,14 +240,25 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                     },
                     onCancel = { finish() },
                     onConfirm = {
+                        if (isSaving) return@CurrencyWidgetConfigScreen
+                        isSaving = true
                         coroutineScope.launch {
-                            applyConfigurationAndFinish(
-                                context = appContext,
-                                appWidgetId = appWidgetId,
-                                sourceCurrency = sourceCurrency,
-                                targetCurrency = targetCurrency,
-                                cachedRates = rates
-                            )
+                            val saved = try {
+                                applyConfigurationAndFinish(
+                                    context = appContext,
+                                    appWidgetId = appWidgetId,
+                                    sourceCurrency = sourceCurrency,
+                                    targetCurrency = targetCurrency,
+                                    cachedRates = rates
+                                )
+                            } finally {
+                                if (!isFinishing) {
+                                    isSaving = false
+                                }
+                            }
+                            if (!saved && !isFinishing) {
+                                isSaving = false
+                            }
                         }
                     }
                 )
@@ -257,16 +272,27 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
         sourceCurrency: String,
         targetCurrency: String,
         cachedRates: Map<String, Double>
-    ) {
+    ): Boolean {
+        val languageTag = try {
+            withTimeoutOrNull(1500L) {
+                GlassCalcPreferences(context).widgetAppSettingsFlow.first().languageTag
+            } ?: "SYSTEM"
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            "SYSTEM"
+        }
         val localizedContext = createLocalizedWidgetContext(
             context = context,
-            languageTag = GlassCalcPreferences(context).widgetAppSettingsFlow.first().languageTag
+            languageTag = languageTag
         )
-        runCatching {
+        val updated = try {
             val manager = GlanceAppWidgetManager(context)
             val glanceId = manager.getGlanceIdBy(appWidgetId)
             val effectiveRates = cachedRates.ifEmpty {
-                GlassCalcPreferences(context).cachedCurrencyRatesFlow.first()?.rates.orEmpty()
+                withTimeoutOrNull(1500L) {
+                    GlassCalcPreferences(context).cachedCurrencyRatesFlow.first()?.rates
+                }.orEmpty()
             }
 
             updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
@@ -310,6 +336,16 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                 }
             }
             CurrencyWidget().update(context, glanceId)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            Log.e("CurrencyWidgetConfig", "Failed to save currency widget configuration", t)
+            false
+        }
+
+        if (!updated) {
+            return false
         }
 
         setResult(
@@ -317,20 +353,25 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
             Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         )
         finish()
+        return true
     }
 
     private suspend fun loadExistingWidgetCurrencies(
         context: Context,
         appWidgetId: Int
     ): Pair<String, String>? {
-        return runCatching {
+        return try {
             val manager = GlanceAppWidgetManager(context)
             val glanceId = manager.getGlanceIdBy(appWidgetId)
             val prefs = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
             val src = prefs[CurrencyWidget.KEY_SOURCE_CURRENCY] ?: CurrencyWidget.DEFAULT_SOURCE_CURRENCY
             val dst = prefs[CurrencyWidget.KEY_TARGET_CURRENCY] ?: CurrencyWidget.DEFAULT_TARGET_CURRENCY
             src to dst
-        }.getOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
 }
 
@@ -344,7 +385,8 @@ internal fun CurrencyWidgetConfigScreen(
     onSelectTarget: (String) -> Unit,
     onSwap: () -> Unit,
     onCancel: () -> Unit,
-    onConfirm: () -> Unit
+    onConfirm: () -> Unit,
+    isSaving: Boolean = false
 ) {
     val glassProps = LocalGlassProperties.current
     val glassState = rememberAdaptiveGlassState()
@@ -574,6 +616,7 @@ internal fun CurrencyWidgetConfigScreen(
                     text = stringResource(R.string.widget_currency_config_save),
                     icon = Icons.Rounded.Check,
                     onClick = onConfirm,
+                    enabled = !isSaving,
                     glassState = glassState,
                     modifier = Modifier.weight(1.4f),
                     testTag = "currency_config_save_button"

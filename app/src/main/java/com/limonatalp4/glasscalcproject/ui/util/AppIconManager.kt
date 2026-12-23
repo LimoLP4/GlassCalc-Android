@@ -20,10 +20,14 @@ object AppIconManager {
      * Schaltet den <activity-alias> asynchron im Hintergrund (Dispatchers.IO) um,
      * ohne den UI-Thread zu blockieren oder laufende Coroutine-Scopes der UI abzubrechen.
      */
-    fun applyAppIconAsync(context: Context, selectedIcon: AppIconOption): Job {
+    fun applyAppIconAsync(
+        context: Context,
+        selectedIcon: AppIconOption,
+        languageTag: String? = null
+    ): Job {
         val appContext = context.applicationContext ?: context
         return backgroundScope.launch {
-            applyAppIcon(appContext, selectedIcon)
+            applyAppIcon(appContext, selectedIcon, languageTag)
         }
     }
 
@@ -31,7 +35,11 @@ object AppIconManager {
      * Aktiviert das gewählte <activity-alias> zuerst und deaktiviert anschließend alle übrigen,
      * sodass zu keinem Zeitpunkt alle Launcher-Einträge deaktiviert sind.
      */
-    fun applyAppIcon(context: Context, selectedIcon: AppIconOption) {
+    fun applyAppIcon(
+        context: Context,
+        selectedIcon: AppIconOption,
+        languageTag: String? = null
+    ) {
         val packageManager = context.packageManager ?: return
 
         synchronized(iconSwitchLock) {
@@ -74,7 +82,7 @@ object AppIconManager {
                     }
                 }
             }
-            AppShortcutManager.updateDynamicShortcuts(context, selectedIcon)
+            AppShortcutManager.updateDynamicShortcuts(context, selectedIcon, languageTag)
         }
     }
 }

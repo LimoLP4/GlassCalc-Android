@@ -48,15 +48,6 @@ class CurrencyRepository(
     private val appContext = context.applicationContext ?: context
     private val refreshMutex = Mutex()
 
-    private val okHttpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
-            .writeTimeout(10, TimeUnit.SECONDS)
-            .build()
-    }
-
     private val apiService: FrankfurterApiService by lazy {
         apiServiceOverride ?: run {
             val moshi = Moshi.Builder()
@@ -71,7 +62,7 @@ class CurrencyRepository(
                 .build()
             Retrofit.Builder()
                 .baseUrl(FrankfurterApiService.BASE_URL)
-                .client(okHttpClient)
+                .client(sharedOkHttpClient)
                 .addConverterFactory(MoshiConverterFactory.create(moshi))
                 .build()
                 .create(FrankfurterApiService::class.java)
@@ -203,6 +194,15 @@ class CurrencyRepository(
     companion object {
         const val DEFAULT_BASE = "EUR"
         const val CACHE_TTL_MS = 60L * 60L * 1000L
+
+        private val sharedOkHttpClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(10, TimeUnit.SECONDS)
+                .writeTimeout(10, TimeUnit.SECONDS)
+                .build()
+        }
 
         fun buildNormalizedRatesMap(base: String, rawRates: Map<String, Double>): Map<String, Double> {
             val map = LinkedHashMap<String, Double>(rawRates.size + 1)

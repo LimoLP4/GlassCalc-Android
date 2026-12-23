@@ -452,8 +452,11 @@ object StorageSanitizer {
             val validFile = resolveValidInternalFontFile(appContext.filesDir, trimmed)
             if (validFile == null) {
                 prefs.remove(keys.CUSTOM_FONT_PATH)
-                prefs.remove(keys.CUSTOM_FONT_NAME)
-                changes += 2
+                changes++
+                if (prefs.safeGet(keys.CUSTOM_FONT_NAME) != null) {
+                    prefs.remove(keys.CUSTOM_FONT_NAME)
+                    changes++
+                }
                 false
             } else {
                 if (trimmed != customFontPathRaw) {

@@ -7,9 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.PowerManager
+import android.util.Log
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -100,6 +102,10 @@ class CurrencyWidgetReceiver : GlanceAppWidgetReceiver() {
                             force = forceUpdate
                         )
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    Log.e("CurrencyWidgetReceiver", "Widget broadcast update failed for action=$action", t)
                 } finally {
                     pendingResult?.let { runCatching { it.finish() } }
                 }
