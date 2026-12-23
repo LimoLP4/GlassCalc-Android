@@ -1960,16 +1960,21 @@ private fun OdometerCharacterSlot(
                 }
             }
             drumChars = if (forward) sequence else sequence.reversed()
-            rollProgress.snapTo(if (forward) 0f else stepsCount.toFloat())
-            rollProgress.animateTo(
-                targetValue = if (forward) stepsCount.toFloat() else 0f,
-                animationSpec = tween(
-                    durationMillis = (130 + stepsCount * 28).coerceAtMost(280),
-                    easing = FastOutSlowInEasing
+            try {
+                rollProgress.snapTo(if (forward) 0f else stepsCount.toFloat())
+                rollProgress.animateTo(
+                    targetValue = if (forward) stepsCount.toFloat() else 0f,
+                    animationSpec = tween(
+                        durationMillis = (130 + stepsCount * 28).coerceAtMost(280),
+                        easing = FastOutSlowInEasing
+                    )
                 )
-            )
-            settledChar = targetChar
-            drumChars = emptyList()
+                settledChar = targetChar
+                drumChars = emptyList()
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                settledChar = targetChar
+                throw ce
+            }
         } else {
             settledChar = targetChar
             drumChars = emptyList()

@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -147,11 +148,12 @@ fun GraphDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
                                 .padding(
                                     horizontal = 20.dp,
                                     vertical = if (isCompactVertical) 14.dp else 20.dp
                                 )
+                                .clip(GlassDialogDefaults.ScrollViewportShape)
+                                .verticalScroll(rememberScrollState())
                         ) {
                             // Header
                             Row(

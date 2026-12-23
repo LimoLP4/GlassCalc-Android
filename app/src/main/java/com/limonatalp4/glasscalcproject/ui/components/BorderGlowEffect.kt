@@ -53,7 +53,7 @@ fun rememberBorderGlowPhaseState(
     isAnimationActive: Boolean
 ): State<Float> {
     val phaseState = remember { mutableFloatStateOf(0f) }
-    val clampedSpeed = speed.coerceIn(0.4f, 2.0f)
+    val clampedSpeed = if (speed.isFinite()) speed.coerceIn(0.4f, 2.0f) else 1.0f
 
     LaunchedEffect(mode, clampedSpeed, isAnimationActive) {
         if (!mode.isAnimated || !isAnimationActive) {
@@ -96,7 +96,8 @@ fun BorderGlowOverlay(
     overridePhaseState: State<Float>? = null
 ) {
     val settings = overrideSettings ?: LocalBorderGlowSettings.current
-    val intensity = (settings.intensity * glowScale * settings.qualityMultiplier).coerceIn(0f, 1f)
+    val rawIntensity = settings.intensity * glowScale * settings.qualityMultiplier
+    val intensity = if (rawIntensity.isFinite()) rawIntensity.coerceIn(0f, 1f) else 0f
     if (!settings.isAllowedByPerformance || settings.mode == BorderGlowMode.OFF || intensity <= 0.01f) {
         return
     }

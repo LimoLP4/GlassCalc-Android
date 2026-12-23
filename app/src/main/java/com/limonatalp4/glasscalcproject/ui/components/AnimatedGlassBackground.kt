@@ -149,6 +149,17 @@ fun GlassAppBackgroundLayer(
     Box(
         modifier = rootBackgroundModifier.then(sourceModifier)
     ) {
+        val showAnimatedGradient = !showLiveWallpaper &&
+            !showCustomImage &&
+            !isPowerSaveMode &&
+            !isLowPerformanceMode &&
+            perfProfile.allowIdleAnimations
+        val shouldParallaxBaseLayer = !showLiveWallpaper &&
+            !showCustomImage &&
+            !showAnimatedGradient &&
+            isParallaxEnabled &&
+            maxParallaxPx > 0f
+
         if (!showLiveWallpaper) {
             // Guaranteed 100%-opaque base clear layer INSIDE liquidGlassSource so the offscreen
             // glass capture buffer never retains stale frames or glitches when scrimAlpha == 0f
@@ -156,6 +167,7 @@ fun GlassAppBackgroundLayer(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(if (shouldParallaxBaseLayer) parallaxModifier else Modifier)
                     .background(colorScheme.background.copy(alpha = 1f))
                     .background(glassProps.backgroundBrush)
             )
@@ -226,7 +238,7 @@ fun GlassAppBackgroundLayer(
                         }
                     }
             )
-        } else if (!isPowerSaveMode && !isLowPerformanceMode && perfProfile.allowIdleAnimations) {
+        } else if (showAnimatedGradient) {
             AnimatedAccentGradientLayer(
                 primaryColor = colorScheme.primary,
                 tertiaryColor = colorScheme.tertiary,
@@ -236,15 +248,6 @@ fun GlassAppBackgroundLayer(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(parallaxModifier)
-            )
-        } else if (isParallaxEnabled && maxParallaxPx > 0f) {
-            // Even in static-gradient Power Save fallback, preserve subtle tilt depth if profile allows parallax
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(parallaxModifier)
-                    .background(colorScheme.background.copy(alpha = 1f))
-                    .background(glassProps.backgroundBrush)
             )
         }
     }

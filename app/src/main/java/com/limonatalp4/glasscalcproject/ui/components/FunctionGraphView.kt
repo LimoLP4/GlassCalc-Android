@@ -316,8 +316,13 @@ private fun calculateNiceStep(range: Double, targetSteps: Int): Double {
 }
 
 private fun formatAxisLabel(value: Double): String {
+    if (!value.isFinite()) return ""
+    val absVal = abs(value)
+    if (absVal >= 1e12) {
+        return String.format(Locale.US, "%.2e", value)
+    }
     val rounded = (value * 1000.0).roundToLong() / 1000.0
-    if (abs(rounded - rounded.toLong()) < 1e-4) {
+    if (abs(rounded) < 1e15 && abs(rounded - rounded.toLong()) < 1e-4) {
         return rounded.toLong().toString()
     }
     return if (abs(rounded) < 10.0) {

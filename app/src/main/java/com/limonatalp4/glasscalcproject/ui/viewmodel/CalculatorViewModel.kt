@@ -1095,7 +1095,6 @@ class CalculatorViewModel @JvmOverloads constructor(
         AppLifecycleObserver.clearCallbacks(this)
         flushPendingAppIconChange()
         accentPersistJob?.cancel()
-        super.onCleared()
         powerSaveReceiver?.let { receiver ->
             runCatching { appContext.unregisterReceiver(receiver) }
             powerSaveReceiver = null
@@ -1104,6 +1103,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             runCatching { appContext.contentResolver.unregisterContentObserver(observer) }
             powerSaveObserver = null
         }
+        super.onCleared()
     }
 
     fun onAppStop() {

@@ -6,7 +6,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.os.PowerManager
 import android.util.Log
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -89,8 +88,7 @@ class GlassCalcWidgetReceiver : GlanceAppWidgetReceiver() {
         super.onReceive(context, intent)
         val action = intent.action ?: return
         if (action == Intent.ACTION_LOCALE_CHANGED ||
-            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
-            action == PowerManager.ACTION_POWER_SAVE_MODE_CHANGED
+            action == Intent.ACTION_MY_PACKAGE_REPLACED
         ) {
             val pendingResult: BroadcastReceiver.PendingResult? = runCatching { goAsync() }.getOrNull()
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
@@ -98,7 +96,7 @@ class GlassCalcWidgetReceiver : GlanceAppWidgetReceiver() {
                     withTimeoutOrNull(8_000L) {
                         GlassCalcWidget.updateAllWidgets(
                             context = context.applicationContext ?: context,
-                            force = action != PowerManager.ACTION_POWER_SAVE_MODE_CHANGED
+                            force = true
                         )
                     }
                 } catch (e: CancellationException) {
