@@ -35,7 +35,8 @@
                     android:layout_gravity="center"
                     android:contentDescription="@string/widget_open_app_desc"
                     android:src="@drawable/ic_widget_open_app"
-                    android:tint="@color/widget_initial_primary" />
+                    android:tint="@color/widget_initial_primary"
+                    tools:ignore="UseAppTint" />
             </FrameLayout>
 
             <TextView
@@ -86,7 +87,7 @@
                 android:gravity="center"
                 android:text="AC"
                 android:textColor="@color/widget_initial_on_primary"
-                android:textSize="10.5sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -97,7 +98,7 @@
                 android:gravity="center"
                 android:text="DEL"
                 android:textColor="@color/widget_initial_on_primary"
-                android:textSize="10sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <TextView

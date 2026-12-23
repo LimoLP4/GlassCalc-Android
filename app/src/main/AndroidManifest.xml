@@ -47,12 +47,9 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="glasscalc"
-                    android:host="calculate" />
-                <data
-                    android:scheme="glasscalc"
-                    android:host="exchange_rate" />
+                <data android:scheme="glasscalc" />
+                <data android:host="calculate" />
+                <data android:host="exchange_rate" />
             </intent-filter>
         </activity-alias>
 

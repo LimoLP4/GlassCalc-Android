@@ -188,6 +188,7 @@ import com.limonatalp4.glasscalcproject.ui.components.DialogAnimatedContent
 import com.limonatalp4.glasscalcproject.ui.components.GlassAutoCenterPillTabBar
 import com.limonatalp4.glasscalcproject.ui.components.GlassCardContainer
 import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
+import com.limonatalp4.glasscalcproject.ui.components.GlassHeaderIconButton
 import com.limonatalp4.glasscalcproject.ui.components.GlassHeaderTitlePill
 import com.limonatalp4.glasscalcproject.ui.components.GlassPillOptionContainer
 import com.limonatalp4.glasscalcproject.ui.components.GlassPillTabItem
@@ -492,32 +493,17 @@ fun SettingsDialog(
                                     .weight(1f, fill = false)
                                     .padding(end = 8.dp)
                             )
-                            val closeBtnInteraction = remember { MutableInteractionSource() }
-                            GlassSurface(
+                            GlassHeaderIconButton(
+                                onClick = {
+                                    triggerHaptic()
+                                    dialogTransition.dismiss()
+                                },
+                                icon = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.nav_close),
+                                glassProps = glassProps,
                                 shape = GlassDialogDefaults.PillShape,
-                                customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
-                                borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
-                                enableBorderGlow = false,
-                                modifier = Modifier.pressScale(closeBtnInteraction)
-                            ) {
-                                IconButton(
-                                    onClick = {
-                                        triggerHaptic()
-                                        dialogTransition.dismiss()
-                                    },
-                                    interactionSource = closeBtnInteraction,
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .testTag("btn_close_settings")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = stringResource(R.string.nav_close),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
+                                modifier = Modifier.testTag("btn_close_settings")
+                            )
                         }
 
                         Spacer(modifier = Modifier.height(if (isImeVisible) 8.dp else 12.dp))
@@ -1108,10 +1094,11 @@ private fun AppearanceSection(
                     color = colorScheme.primary
                 )
 
-                val activeAccentLabel = if (matchedPreset != null) {
-                    stringResource(id = matchedPreset.labelResId)
-                } else {
-                    CalculatorViewModel.formatAccentHex(currentAccentColor!!)
+                val safeAccentColor = currentAccentColor
+                val activeAccentLabel = when {
+                    matchedPreset != null -> stringResource(id = matchedPreset.labelResId)
+                    safeAccentColor != null -> CalculatorViewModel.formatAccentHex(safeAccentColor)
+                    else -> ""
                 }
                 Text(
                     text = stringResource(id = R.string.accent_color_selected, activeAccentLabel),
@@ -1994,6 +1981,7 @@ private fun AppearanceSection(
                     }
                 }
 
+                val pickerUnavailableMsg = stringResource(R.string.bg_image_error_picker_unavailable)
                 GlassPrimaryActionPillButton(
                     text = stringResource(
                         if (hasCustomBg) R.string.bg_image_btn_replace else R.string.bg_image_btn_select
@@ -2009,7 +1997,7 @@ private fun AppearanceSection(
                         }.onFailure {
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.bg_image_error_picker_unavailable),
+                                pickerUnavailableMsg,
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -2119,6 +2107,12 @@ private fun AppearanceSection(
                     }
                 }
 
+                val qsAppName = stringResource(R.string.app_name)
+                val qsTileAddedMsg = stringResource(R.string.qs_tile_added)
+                val qsTileAlreadyAddedMsg = stringResource(R.string.qs_tile_already_added)
+                val qsTileNotAddedMsg = stringResource(R.string.qs_tile_not_added)
+                val qsTileRequiresAndroid13Msg = stringResource(R.string.qs_tile_requires_android_13)
+
                 GlassPrimaryActionPillButton(
                     text = stringResource(R.string.info_qs_tile_btn),
                     icon = Icons.Default.DashboardCustomize,
@@ -2129,28 +2123,28 @@ private fun AppearanceSection(
                             if (statusBarManager != null) {
                                 statusBarManager.requestAddTileService(
                                     ComponentName(context, GlassCalcTileService::class.java),
-                                    context.getString(R.string.app_name),
+                                    qsAppName,
                                     Icon.createWithResource(context, R.drawable.ic_qs_tile_gc),
                                     context.mainExecutor
                                 ) { resultCode ->
-                                    val msgRes = when (resultCode) {
-                                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> R.string.qs_tile_added
-                                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> R.string.qs_tile_already_added
-                                        else -> R.string.qs_tile_not_added
+                                    val msg = when (resultCode) {
+                                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> qsTileAddedMsg
+                                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> qsTileAlreadyAddedMsg
+                                        else -> qsTileNotAddedMsg
                                     }
-                                    Toast.makeText(context, context.getString(msgRes), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                 }
                             } else {
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.qs_tile_not_added),
+                                    qsTileNotAddedMsg,
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }
                         } else {
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.qs_tile_requires_android_13),
+                                qsTileRequiresAndroid13Msg,
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -4102,6 +4096,8 @@ private fun DeveloperOptionsSection(
                                         color = colorScheme.primary
                                     )
                                     Spacer(modifier = Modifier.height(10.dp))
+                                    val cacheClearedMsg = stringResource(R.string.toast_cache_cleared)
+                                    val cacheErrorMsg = stringResource(R.string.toast_cache_error)
                                     Button(
                                         onClick = {
                                             triggerHaptic()
@@ -4112,8 +4108,8 @@ private fun DeveloperOptionsSection(
                                                             .clearDisposableCaches(context)
                                                     }.isSuccess
                                                 }
-                                                val msgRes = if (success) R.string.toast_cache_cleared else R.string.toast_cache_error
-                                                Toast.makeText(context, context.getString(msgRes), Toast.LENGTH_SHORT).show()
+                                                val msg = if (success) cacheClearedMsg else cacheErrorMsg
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                             }
                                         },
                                         modifier = Modifier
@@ -4254,6 +4250,7 @@ private fun InformationSection(
                 SettingsInfoCard.GITHUB -> {
                     // GitHub Repository Card (Pill-Design)
                     val githubCardInteraction = remember { MutableInteractionSource() }
+                    val githubFallbackMsg = stringResource(R.string.info_github_repo)
 
                     SettingsGlassCard(
                         glassProps = glassProps,
@@ -4265,7 +4262,7 @@ private fun InformationSection(
                                 val intent = Intent(Intent.ACTION_VIEW, "https://github.com/LimoLP4/GlassCalc-Android/releases/".toUri())
                                 context.startActivity(intent)
                             } catch (_: Exception) {
-                                Toast.makeText(context, context.getString(R.string.info_github_repo), Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, githubFallbackMsg, Toast.LENGTH_SHORT).show()
                             }
                         },
                         role = Role.Button,
@@ -4340,6 +4337,7 @@ private fun InformationSection(
                     when (legalCard) {
                         SettingsInfoCard.OSS -> {
                             // a) Third-Party OSS Licenses card (clickable card opens OSS licenses)
+                            val ossErrorMsg = stringResource(R.string.error_calculation)
                             val openOssLicenses: () -> Unit = {
                                 triggerHaptic()
                                 try {
@@ -4347,7 +4345,7 @@ private fun InformationSection(
                                     val intent = Intent(context, com.google.android.gms.oss.licenses.OssLicensesMenuActivity::class.java)
                                     context.startActivity(intent)
                                 } catch (_: Exception) {
-                                    Toast.makeText(context, context.getString(R.string.error_calculation), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, ossErrorMsg, Toast.LENGTH_SHORT).show()
                                 }
                             }
                             val ossCardInteraction = remember { MutableInteractionSource() }
@@ -4500,6 +4498,7 @@ private fun InformationSection(
                         SettingsInfoCard.FRANKFURTER_API -> {
                             // c) Frankfurter API card with link
                             val frankfurterCardInteraction = remember { MutableInteractionSource() }
+                            val frankfurterFallbackMsg = stringResource(R.string.info_oss_frankfurter_title)
 
                             SettingsGlassCard(
                                 glassProps = glassProps,
@@ -4515,7 +4514,7 @@ private fun InformationSection(
                                     } catch (_: Exception) {
                                         Toast.makeText(
                                             context,
-                                            context.getString(R.string.info_oss_frankfurter_title),
+                                            frankfurterFallbackMsg,
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     }

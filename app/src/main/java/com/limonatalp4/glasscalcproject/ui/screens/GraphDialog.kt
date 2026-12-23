@@ -48,6 +48,7 @@ import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.ui.components.DialogAnimatedContent
 import com.limonatalp4.glasscalcproject.ui.components.FunctionGraphView
 import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
+import com.limonatalp4.glasscalcproject.ui.components.GlassHeaderIconButton
 import com.limonatalp4.glasscalcproject.ui.components.GlassHeaderTitlePill
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
 import com.limonatalp4.glasscalcproject.ui.components.pressScale
@@ -166,32 +167,16 @@ fun GraphDialog(
                                         .weight(1f, fill = false)
                                         .padding(end = 8.dp)
                                 )
-                                val closeBtnInteraction = remember { MutableInteractionSource() }
-                                GlassSurface(
-                                    shape = GlassDialogDefaults.UnifiedPillShape,
-                                    customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
-                                    borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
-                                    enableBorderGlow = false,
-                                    modifier = Modifier.pressScale(closeBtnInteraction)
-                                ) {
-                                    IconButton(
-                                        onClick = {
-                                            triggerHaptic()
-                                            dialogTransition.dismiss()
-                                        },
-                                        interactionSource = closeBtnInteraction,
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .testTag("btn_close_graph_dialog")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = stringResource(R.string.nav_close),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
+                                GlassHeaderIconButton(
+                                    onClick = {
+                                        triggerHaptic()
+                                        dialogTransition.dismiss()
+                                    },
+                                    icon = Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.nav_close),
+                                    glassProps = glassProps,
+                                    modifier = Modifier.testTag("btn_close_graph_dialog")
+                                )
                             }
 
                             Spacer(modifier = Modifier.height(if (isCompactVertical) 8.dp else 14.dp))

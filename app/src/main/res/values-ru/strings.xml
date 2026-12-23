@@ -865,4 +865,7 @@
     <string name="help_accordion_tips_title">Советы и устранение неполадок</string>
     <string name="help_accordion_tips_desc">При неожиданных результатах сначала проверьте режим углов (DEG или RAD) и парность скобок. DEL удаляет один символ, а AC очищает всё. Для кубических корней используйте cbrt(x) или ⁿ√. Если курсы валют или настройки зависли, очистите кэш или сбросьте хранилище в параметрах разработчика.</string>
     <string name="help_accordion_tips_examples">cbrt(27) = 3 • sin(90) = 1 [DEG] • DEL = 1 символ, AC = очистить всё • Разработчикам → Очистить кэш</string>
+    <string name="bg_live_wallpaper_static_only">Сейчас активны только статичные обои – сначала выберите настоящие живые обои.</string>
+    <string name="bg_live_wallpaper_verification_unavailable">Не удалось надёжно проверить статус системных живых обоев.</string>
+    <string name="bg_live_wallpaper_choose_button">Выбрать живые обои</string>
 </resources>

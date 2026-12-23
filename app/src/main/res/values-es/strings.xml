@@ -866,4 +866,7 @@
     <string name="bg_auto_accent_active_hex">Color de imagen activo: %s</string>
     <string name="bg_dynamic_scrim_hint">El velo se tiñe dinámicamente con el color del fondo</string>
     <string name="bg_scrim_presets_cd">Ajustar la opacidad del velo al %d por ciento</string>
+    <string name="bg_live_wallpaper_static_only">Actualmente solo hay un fondo de pantalla estático activo; selecciona primero un fondo animado real.</string>
+    <string name="bg_live_wallpaper_verification_unavailable">No se pudo verificar de forma fiable el estado del fondo animado del sistema.</string>
+    <string name="bg_live_wallpaper_choose_button">Elegir fondo animado</string>
 </resources>

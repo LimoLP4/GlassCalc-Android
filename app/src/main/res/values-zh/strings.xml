@@ -866,4 +866,7 @@
     <string name="bg_auto_accent_active_hex">当前图片颜色：%s</string>
     <string name="bg_dynamic_scrim_hint">遮罩将根据壁纸颜色动态着色</string>
     <string name="bg_scrim_presets_cd">将遮罩不透明度设为百分之 %d</string>
+    <string name="bg_live_wallpaper_static_only">当前仅启用了静态壁纸，请先选择真正的动态壁纸。</string>
+    <string name="bg_live_wallpaper_verification_unavailable">无法可靠地验证系统动态壁纸状态。</string>
+    <string name="bg_live_wallpaper_choose_button">选择动态壁纸</string>
 </resources>

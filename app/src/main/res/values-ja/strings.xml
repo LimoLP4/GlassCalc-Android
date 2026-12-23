@@ -866,4 +866,7 @@
     <string name="bg_auto_accent_active_hex">適用中の画像カラー: %s</string>
     <string name="bg_dynamic_scrim_hint">ベールは壁紙の色に合わせて動的に色付けされます</string>
     <string name="bg_scrim_presets_cd">ベールの不透明度を %dパーセントに設定</string>
+    <string name="bg_live_wallpaper_static_only">現在は静止画の壁紙のみが設定されています。先にライブ壁紙を選択してください。</string>
+    <string name="bg_live_wallpaper_verification_unavailable">システムのライブ壁紙の状態を確実に確認できませんでした。</string>
+    <string name="bg_live_wallpaper_choose_button">ライブ壁紙を選択</string>
 </resources>

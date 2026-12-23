@@ -866,4 +866,7 @@
     <string name="bg_auto_accent_active_hex">Couleur de l\'image active : %s</string>
     <string name="bg_dynamic_scrim_hint">Le voile est teinté dynamiquement selon la couleur de l\'image</string>
     <string name="bg_scrim_presets_cd">Régler l\'opacité du voile à %d pour cent</string>
+    <string name="bg_live_wallpaper_static_only">Seul un fond d\'écran statique est actuellement actif – veuillez d\'abord sélectionner un vrai fond d\'écran animé.</string>
+    <string name="bg_live_wallpaper_verification_unavailable">Impossible de vérifier de manière fiable l\'état du fond d\'écran animé du système.</string>
+    <string name="bg_live_wallpaper_choose_button">Choisir un fond animé</string>
 </resources>

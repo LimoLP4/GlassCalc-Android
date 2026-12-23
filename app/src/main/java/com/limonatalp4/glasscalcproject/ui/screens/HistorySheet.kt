@@ -80,6 +80,7 @@ import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.data.model.AppTheme
 import com.limonatalp4.glasscalcproject.data.model.CalculationHistoryItem
 import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
+import com.limonatalp4.glasscalcproject.ui.components.GlassHeaderIconButton
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
 import com.limonatalp4.glasscalcproject.ui.components.pressScale
 import com.limonatalp4.glasscalcproject.ui.components.rememberDialogTransitionController
@@ -291,7 +292,7 @@ fun HistorySheet(
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 if (history.isNotEmpty()) {
                                     val clearHistoryInteraction = remember { MutableInteractionSource() }
@@ -332,37 +333,22 @@ fun HistorySheet(
                                 }
 
                                 // Liquid-Glass Pill Close Button ("X")
-                                val closeBtnInteraction = remember { MutableInteractionSource() }
-                                GlassSurface(
-                                    shape = GlassDialogDefaults.UnifiedPillShape,
-                                    customBgColor = subtlePillBg,
-                                    borderStroke = hairlineBorder,
-                                    enableBorderGlow = false,
-                                    modifier = Modifier.pressScale(closeBtnInteraction)
-                                ) {
-                                    IconButton(
-                                        onClick = {
-                                            HapticUtil.performAppHaptic(
-                                                context = context,
-                                                view = view,
-                                                enabled = hapticFeedbackEnabled,
-                                                intensityLevel = hapticIntensity
-                                            )
-                                            transitionController.dismiss()
-                                        },
-                                        interactionSource = closeBtnInteraction,
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .testTag("btn_close_history")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = stringResource(R.string.nav_close),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
+                                GlassHeaderIconButton(
+                                    onClick = {
+                                        HapticUtil.performAppHaptic(
+                                            context = context,
+                                            view = view,
+                                            enabled = hapticFeedbackEnabled,
+                                            intensityLevel = hapticIntensity
                                         )
-                                    }
-                                }
+                                        transitionController.dismiss()
+                                    },
+                                    icon = Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.nav_close),
+                                    containerColor = subtlePillBg,
+                                    borderStroke = hairlineBorder,
+                                    modifier = Modifier.testTag("btn_close_history")
+                                )
                             }
                         }
 

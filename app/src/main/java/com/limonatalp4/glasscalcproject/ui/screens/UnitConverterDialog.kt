@@ -144,6 +144,7 @@ import com.limonatalp4.glasscalcproject.ui.components.DialogAnimatedContent
 import com.limonatalp4.glasscalcproject.ui.components.GlassAutoCenterPillTabBar
 import com.limonatalp4.glasscalcproject.ui.components.GlassCardContainer
 import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
+import com.limonatalp4.glasscalcproject.ui.components.GlassHeaderIconButton
 import com.limonatalp4.glasscalcproject.ui.components.GlassHeaderTitlePill
 import com.limonatalp4.glasscalcproject.ui.components.GlassPillOptionContainer
 import com.limonatalp4.glasscalcproject.ui.components.GlassPillTabItem
@@ -410,7 +411,7 @@ fun UnitConverterDialog(
                                     .padding(end = 8.dp)
                             )
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(0.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val infoBtnBg by animateColorAsState(
@@ -427,66 +428,39 @@ fun UnitConverterDialog(
                                     animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
                                     label = "converter_info_btn_tint"
                                 )
-                                val infoBtnInteraction = remember { MutableInteractionSource() }
-                                GlassSurface(
+                                GlassHeaderIconButton(
+                                    onClick = {
+                                        triggerHaptic()
+                                        if (!showSystemsInfo) {
+                                            focusManager.clearFocus()
+                                        }
+                                        showSystemsInfo = !showSystemsInfo
+                                    },
+                                    icon = Icons.Default.Info,
+                                    contentDescription = stringResource(R.string.converter_info_button_desc),
+                                    glassProps = glassProps,
                                     shape = GlassDialogDefaults.PillShape,
-                                    customBgColor = infoBtnBg,
+                                    containerColor = infoBtnBg,
                                     borderStroke = if (showSystemsInfo) {
                                         GlassDialogDefaults.activeGlassBorderStroke(glassProps)
                                     } else {
                                         GlassDialogDefaults.hairlineBorderStroke(glassProps)
                                     },
-                                    enableBorderGlow = false,
-                                    modifier = Modifier.pressScale(infoBtnInteraction)
-                                ) {
-                                    IconButton(
-                                        onClick = {
-                                            triggerHaptic()
-                                            if (!showSystemsInfo) {
-                                                focusManager.clearFocus()
-                                            }
-                                            showSystemsInfo = !showSystemsInfo
-                                        },
-                                        interactionSource = infoBtnInteraction,
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .testTag("btn_converter_info")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Info,
-                                            contentDescription = stringResource(R.string.converter_info_button_desc),
-                                            tint = infoBtnTint,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
+                                    iconTint = infoBtnTint,
+                                    modifier = Modifier.testTag("btn_converter_info")
+                                )
 
-                                val closeBtnInteraction = remember { MutableInteractionSource() }
-                                GlassSurface(
+                                GlassHeaderIconButton(
+                                    onClick = {
+                                        triggerHaptic()
+                                        dialogTransition.dismiss()
+                                    },
+                                    icon = Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.nav_close),
+                                    glassProps = glassProps,
                                     shape = GlassDialogDefaults.PillShape,
-                                    customBgColor = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
-                                    borderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
-                                    enableBorderGlow = false,
-                                    modifier = Modifier.pressScale(closeBtnInteraction)
-                                ) {
-                                    IconButton(
-                                        onClick = {
-                                            triggerHaptic()
-                                            dialogTransition.dismiss()
-                                        },
-                                        interactionSource = closeBtnInteraction,
-                                        modifier = Modifier
-                                            .size(36.dp)
-                                            .testTag("btn_close_converter")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = stringResource(R.string.nav_close),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
+                                    modifier = Modifier.testTag("btn_close_converter")
+                                )
                             }
                         }
 

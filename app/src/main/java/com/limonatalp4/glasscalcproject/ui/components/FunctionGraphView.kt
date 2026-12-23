@@ -820,7 +820,7 @@ internal fun computeGraphCurvePoints(
         for (startIdx in xSamples.indices step batchSize) {
             checkBudget()
             if (GlassCalcDispatchers.hasPendingMathPriority()) {
-                runCatching { Thread.sleep(2L) }
+                Thread.yield()
                 checkBudget()
             }
             val endIdx = minOf(startIdx + batchSize, xSamples.size)
@@ -919,7 +919,7 @@ private fun computeCumulativeIntegralCurve(
         for (start in indexList.indices step batchSize) {
             checkActive()
             if (GlassCalcDispatchers.hasPendingMathPriority()) {
-                runCatching { Thread.sleep(2L) }
+                Thread.yield()
                 checkActive()
             }
             val end = minOf(start + batchSize, indexList.size)
@@ -1317,12 +1317,23 @@ fun FunctionGraphView(
                     modifier = Modifier.weight(1f)
                 )
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(2.dp))
 
-                val lockBtnInteraction = remember { MutableInteractionSource() }
-                GlassSurface(
-                    shape = GlassDialogDefaults.UnifiedPillShape,
-                    customBgColor = if (isGraphLocked) {
+                GlassHeaderIconButton(
+                    onClick = {
+                        try {
+                            val nextLocked = !isGraphLocked
+                            isGraphLocked = nextLocked
+                            onGestureLockChange(nextLocked)
+                            triggerClickHaptic()
+                        } catch (_: Throwable) {
+                            // Schutz gegen Abstürze oder Blockaden beim Umschalten des Schlosses
+                        }
+                    },
+                    icon = if (isGraphLocked) Icons.Default.Lock else Icons.Default.LockOpen,
+                    contentDescription = if (isGraphLocked) stringResource(R.string.graph_gesture_unlock) else stringResource(R.string.graph_gesture_lock),
+                    glassProps = glassProps,
+                    containerColor = if (isGraphLocked) {
                         GlassDialogDefaults.pillOptionBackgroundColor(selected = true)
                     } else {
                         GlassDialogDefaults.subtlePillBackgroundColor(glassProps)
@@ -1332,33 +1343,9 @@ fun FunctionGraphView(
                     } else {
                         GlassDialogDefaults.hairlineBorderStroke(glassProps)
                     },
-                    enableBorderGlow = false,
-                    modifier = Modifier.pressScale(lockBtnInteraction)
-                ) {
-                    IconButton(
-                        onClick = {
-                            try {
-                                val nextLocked = !isGraphLocked
-                                isGraphLocked = nextLocked
-                                onGestureLockChange(nextLocked)
-                                triggerClickHaptic()
-                            } catch (_: Throwable) {
-                                // Schutz gegen Abstürze oder Blockaden beim Umschalten des Schlosses
-                            }
-                        },
-                        interactionSource = lockBtnInteraction,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .testTag("btn_lock_graph")
-                    ) {
-                        Icon(
-                            imageVector = if (isGraphLocked) Icons.Default.Lock else Icons.Default.LockOpen,
-                            contentDescription = if (isGraphLocked) stringResource(R.string.graph_gesture_unlock) else stringResource(R.string.graph_gesture_lock),
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+                    iconTint = colorScheme.primary,
+                    modifier = Modifier.testTag("btn_lock_graph")
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))

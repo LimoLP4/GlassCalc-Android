@@ -2436,11 +2436,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         fun resolveDeviceSystemLocale(): Locale {
             return try {
                 val sysLocales = ConfigurationCompat.getLocales(Resources.getSystem().configuration)
-                if (!sysLocales.isEmpty && sysLocales[0] != null) {
-                    sysLocales[0]!!
-                } else {
-                    Locale.getDefault()
-                }
+                sysLocales[0] ?: Locale.getDefault()
             } catch (_: Throwable) {
                 Locale.getDefault()
             }

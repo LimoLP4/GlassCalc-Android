@@ -864,4 +864,8 @@
     <string name="help_accordion_tips_title">सुझाव और समस्या निवारण</string>
     <string name="help_accordion_tips_desc">अप्रत्याशित परिणामों के लिए पहले कोण मोड (DEG बनाम RAD) और सही कोष्ठक जाँचें। DEL एक अक्षर हटाता है, जबकि AC सब कुछ साफ़ करता है। घनमूल के लिए cbrt(x) या ⁿ√ का उपयोग करें। यदि विनिमय दरें या सेटिंग्स अटक जाएँ, तो डेवलपर विकल्पों में कैश साफ़ करें या स्टोरेज रीसेट करें।</string>
     <string name="help_accordion_tips_examples">cbrt(27) = 3 • sin(90) = 1 [DEG] • DEL = 1 अक्षर, AC = सब साफ़ • डेवलपर विकल्प → कैश साफ़ करें</string>
+    <string name="title_help">सहायता</string>
+    <string name="bg_live_wallpaper_static_only">वर्तमान में केवल एक स्थिर वॉलपेपर सक्रिय है – कृपया पहले एक वास्तविक लाइव वॉलपेपर चुनें।</string>
+    <string name="bg_live_wallpaper_verification_unavailable">सिस्टम लाइव वॉलपेपर स्थिति की विश्वसनीय पुष्टि नहीं हो सकी।</string>
+    <string name="bg_live_wallpaper_choose_button">लाइव वॉलपेपर चुनें</string>
 </resources>

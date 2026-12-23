@@ -866,4 +866,7 @@
     <string name="bg_auto_accent_active_hex">Cor da imagem ativa: %s</string>
     <string name="bg_dynamic_scrim_hint">O véu é colorido dinamicamente com a cor da imagem</string>
     <string name="bg_scrim_presets_cd">Definir opacidade do véu para %d por cento</string>
+    <string name="bg_live_wallpaper_static_only">Apenas um papel de parede estático está ativo no momento – selecione primeiro um papel de parede animado real.</string>
+    <string name="bg_live_wallpaper_verification_unavailable">Não foi possível verificar com segurança o status do papel de parede animado do sistema.</string>
+    <string name="bg_live_wallpaper_choose_button">Escolher papel de parede animado</string>
 </resources>

@@ -1373,20 +1373,21 @@ class ConvertCurrencyAction : ActionCallback {
             }
         }
 
-        val canUseFreshCacheWithoutFetch = !hadError &&
-            cachedRates != null &&
-            cachedRates.rates.isNotEmpty() &&
-            cacheAgeMs in 0L until cacheFreshWindowMs
+        val freshCachedRates = cachedRates?.takeIf {
+            !hadError &&
+                it.rates.isNotEmpty() &&
+                cacheAgeMs in 0L until cacheFreshWindowMs
+        }
 
         val resolvedRates: Map<String, Double>
         val isOfflineFallback: Boolean
         val rateDate: String
         val hasRates: Boolean
 
-        if (canUseFreshCacheWithoutFetch) {
-            resolvedRates = cachedRates!!.rates
+        if (freshCachedRates != null) {
+            resolvedRates = freshCachedRates.rates
             isOfflineFallback = false
-            rateDate = cachedRates.date
+            rateDate = freshCachedRates.date
             hasRates = true
         } else {
             CurrencyWidget().update(appContext, glanceId)

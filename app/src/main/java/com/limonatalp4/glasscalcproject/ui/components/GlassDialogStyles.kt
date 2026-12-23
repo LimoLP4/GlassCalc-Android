@@ -66,6 +66,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -1016,6 +1018,64 @@ fun GlassHeaderTitlePill(
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+/**
+ * Einheitlicher Liquid-Glass Icon-Button mit kompakter 36.dp-Optik
+ * und vollem 48.dp-Touch-Target für Barrierefreiheit.
+ */
+@Composable
+fun GlassHeaderIconButton(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    glassProps: GlassThemeProperties = LocalGlassProperties.current,
+    shape: Shape = GlassDialogDefaults.UnifiedPillShape,
+    containerColor: Color = GlassDialogDefaults.subtlePillBackgroundColor(glassProps),
+    borderStroke: BorderStroke = GlassDialogDefaults.hairlineBorderStroke(glassProps),
+    iconTint: Color = MaterialTheme.colorScheme.primary,
+    visualSize: Dp = 36.dp,
+    iconSize: Dp = 18.dp,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
+) {
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .size(48.dp)
+            .semantics { this.contentDescription = contentDescription }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        GlassSurface(
+            shape = shape,
+            customBgColor = containerColor,
+            borderStroke = borderStroke,
+            enableBorderGlow = false,
+            modifier = Modifier
+                .size(visualSize)
+                .pressScale(interactionSource)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(visualSize)
+                    .height(visualSize),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(iconSize)
+                )
+            }
         }
     }
 }

@@ -864,4 +864,8 @@
     <string name="help_accordion_tips_title">qeS &amp; Qagh tI\'</string>
     <string name="help_accordion_tips_desc">mI\' Qaghchugh taj\' SeH (DEG / RAD) \'ej nItlh yIlegh. DEL wa\' Degh teq, AC Hoch teq. wej-wotmeH cbrt(x) pagh ⁿ√ yIlo\'. Huch mI\' pagh SeH tlhaQchugh Developer SeHDaq Cache yIteq pagh pol Reset yIta\'.</string>
     <string name="help_accordion_tips_examples">cbrt(27) = 3 • sin(90) = 1 [DEG] • DEL = 1 Degh, AC = Hoch teq • Developer SeH → Cache teq</string>
+    <string name="title_help">QaH</string>
+    <string name="bg_live_wallpaper_static_only">DaH vIHbe\'bogh mIlloq neH Qap – Live Wallpaper naQ yIwIv wa\'DIch.</string>
+    <string name="bg_live_wallpaper_verification_unavailable">Live Wallpaper Dotlh olchu\'laHbe\'.</string>
+    <string name="bg_live_wallpaper_choose_button">Live Wallpaper yIwIv</string>
 </resources>
