@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class CurrencyWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = CurrencyWidget()
@@ -42,14 +43,16 @@ class CurrencyWidgetReceiver : GlanceAppWidgetReceiver() {
         val pendingResult: PendingResult? = runCatching { goAsync() }.getOrNull()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val appContext = context.applicationContext ?: context
-                val currentManager = AppWidgetManager.getInstance(appContext) ?: return@launch
-                if (!isValidAppWidgetId(appContext, currentManager, appWidgetId)) {
-                    return@launch
+                withTimeoutOrNull(8_000L) {
+                    val appContext = context.applicationContext ?: context
+                    val currentManager = AppWidgetManager.getInstance(appContext) ?: return@withTimeoutOrNull
+                    if (!isValidAppWidgetId(appContext, currentManager, appWidgetId)) {
+                        return@withTimeoutOrNull
+                    }
+                    val manager = GlanceAppWidgetManager(appContext)
+                    val glanceId = manager.getGlanceIdBy(appWidgetId)
+                    glanceAppWidget.update(appContext, glanceId)
                 }
-                val manager = GlanceAppWidgetManager(appContext)
-                val glanceId = manager.getGlanceIdBy(appWidgetId)
-                glanceAppWidget.update(appContext, glanceId)
             } catch (_: Throwable) {
                 // Ignore if widget ID is not yet registered or was removed
             } finally {
@@ -91,10 +94,12 @@ class CurrencyWidgetReceiver : GlanceAppWidgetReceiver() {
             val pendingResult: BroadcastReceiver.PendingResult? = runCatching { goAsync() }.getOrNull()
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                 try {
-                    CurrencyWidget.updateAllWidgets(
-                        context = context.applicationContext ?: context,
-                        force = forceUpdate
-                    )
+                    withTimeoutOrNull(8_000L) {
+                        CurrencyWidget.updateAllWidgets(
+                            context = context.applicationContext ?: context,
+                            force = forceUpdate
+                        )
+                    }
                 } finally {
                     pendingResult?.let { runCatching { it.finish() } }
                 }

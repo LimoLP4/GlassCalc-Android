@@ -22,6 +22,7 @@ import okhttp3.ConnectionSpec
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 @Immutable
@@ -98,15 +99,21 @@ class CurrencyRepository(
         }
         refreshMutex.withLock {
             val now = System.currentTimeMillis()
-            val cached = runCatching { preferences.cachedCurrencyRatesFlow.first() }.getOrNull()
+            val cached = try {
+                preferences.cachedCurrencyRatesFlow.first()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                null
+            }
 
-            if (!forceRefresh && _ratesState.value.hasRates && (now - _ratesState.value.fetchedAtMillis) < CACHE_TTL_MS) {
+            if (!forceRefresh && _ratesState.value.hasRates && (now - _ratesState.value.fetchedAtMillis) in 0L until CACHE_TTL_MS) {
                 return
             }
 
             if (cached != null && cached.rates.isNotEmpty()) {
                 val normalizedCached = buildNormalizedRatesMap(cached.base, cached.rates)
-                val cacheFresh = (now - cached.fetchedAtMillis) < CACHE_TTL_MS
+                val cacheFresh = (now - cached.fetchedAtMillis) in 0L until CACHE_TTL_MS
                 if (!forceRefresh && cacheFresh) {
                     _ratesState.value = CurrencyRatesUiState(
                         rates = normalizedCached,
@@ -199,10 +206,10 @@ class CurrencyRepository(
 
         fun buildNormalizedRatesMap(base: String, rawRates: Map<String, Double>): Map<String, Double> {
             val map = LinkedHashMap<String, Double>(rawRates.size + 1)
-            map[base.uppercase()] = 1.0
+            map[base.uppercase(Locale.ROOT)] = 1.0
             rawRates.forEach { (code, value) ->
                 if (value.isFinite() && value > 0.0) {
-                    map[code.uppercase()] = value
+                    map[code.uppercase(Locale.ROOT)] = value
                 }
             }
             return map
@@ -215,8 +222,8 @@ class CurrencyRepository(
             rates: Map<String, Double>
         ): Double? {
             if (!amount.isFinite() || rates.isEmpty()) return null
-            val fromCode = fromCurrency.uppercase()
-            val toCode = toCurrency.uppercase()
+            val fromCode = fromCurrency.uppercase(Locale.ROOT)
+            val toCode = toCurrency.uppercase(Locale.ROOT)
             if (fromCode == toCode) return amount
             val fromRate = rates[fromCode] ?: return null
             val toRate = rates[toCode] ?: return null

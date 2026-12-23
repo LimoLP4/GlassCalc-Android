@@ -897,9 +897,13 @@ object UnitConverter {
         val res = if (forward) pair.formulaFromTo(value) else pair.formulaToFrom(value)
         if (!res.isFinite()) return "—"
         if (abs(res) >= 1e12 || (abs(res) < 1e-6 && res != 0.0)) {
-            return SCIENTIFIC_FORMAT.get()!!.format(res)
+            val formatter = SCIENTIFIC_FORMAT.get() ?: DecimalFormat("0.######E0", DecimalFormatSymbols(Locale.US))
+            return formatter.format(res)
         }
-        return FORMAT.get()!!.format(res)
+        val formatter = FORMAT.get() ?: DecimalFormat("#,##0.######", DecimalFormatSymbols(Locale.GERMANY)).apply {
+            isGroupingUsed = false
+        }
+        return formatter.format(res)
     }
 
     fun convertCurrency(
@@ -917,12 +921,20 @@ object UnitConverter {
         val res = value * (toRate / fromRate)
         if (!res.isFinite()) return "—"
         if (abs(res) >= 1e12 || (abs(res) < 1e-6 && res != 0.0)) {
-            return SCIENTIFIC_FORMAT.get()!!.format(res)
+            val formatter = SCIENTIFIC_FORMAT.get() ?: DecimalFormat("0.######E0", DecimalFormatSymbols(Locale.US))
+            return formatter.format(res)
         }
         return if (abs(res) > 0.0 && abs(res) < 0.1) {
-            FORMAT.get()!!.format(res)
+            val formatter = FORMAT.get() ?: DecimalFormat("#,##0.######", DecimalFormatSymbols(Locale.GERMANY)).apply {
+                isGroupingUsed = false
+            }
+            formatter.format(res)
         } else {
-            CURRENCY_FORMAT.get()!!.format(res)
+            val formatter = CURRENCY_FORMAT.get() ?: DecimalFormat("#,##0.####", DecimalFormatSymbols(Locale.GERMANY)).apply {
+                isGroupingUsed = false
+                minimumFractionDigits = 2
+            }
+            formatter.format(res)
         }
     }
 }

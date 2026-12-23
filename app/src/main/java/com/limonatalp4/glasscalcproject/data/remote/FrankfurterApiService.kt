@@ -6,6 +6,7 @@ import com.squareup.moshi.JsonReader
 import com.squareup.moshi.JsonWriter
 import retrofit2.http.GET
 import retrofit2.http.Query
+import java.util.Locale
 
 @JsonClass(generateAdapter = true)
 data class FrankfurterRateItem(
@@ -44,6 +45,16 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
         }
     }
 
+    private fun JsonReader.nextSafeString(): String {
+        return when (peek()) {
+            JsonReader.Token.STRING -> nextString()
+            else -> {
+                skipValue()
+                ""
+            }
+        }
+    }
+
     override fun fromJson(reader: JsonReader): FrankfurterRatesResponse {
         return when (reader.peek()) {
             JsonReader.Token.BEGIN_ARRAY -> {
@@ -60,10 +71,10 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                         var itemDate = ""
                         while (reader.hasNext()) {
                             when (reader.nextName()) {
-                                "base" -> itemBase = reader.nextString()
-                                "quote" -> itemQuote = reader.nextString()
+                                "base" -> itemBase = reader.nextSafeString()
+                                "quote" -> itemQuote = reader.nextSafeString()
                                 "rate" -> itemRate = reader.nextSafeDouble()
-                                "date" -> itemDate = reader.nextString()
+                                "date" -> itemDate = reader.nextSafeString()
                                 else -> reader.skipValue()
                             }
                         }
@@ -71,7 +82,7 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                         if (itemBase.isNotBlank()) baseCurrency = itemBase
                         if (itemDate.isNotBlank()) latestDate = itemDate
                         if (itemQuote.isNotBlank() && itemRate != null && itemRate.isFinite() && itemRate > 0.0) {
-                            ratesMap[itemQuote.uppercase()] = itemRate
+                            ratesMap[itemQuote.uppercase(Locale.ROOT)] = itemRate
                         }
                     } else {
                         reader.skipValue()
@@ -96,9 +107,9 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                 while (reader.hasNext()) {
                     when (reader.nextName()) {
                         "amount" -> amount = reader.nextSafeDouble() ?: 1.0
-                        "base" -> baseCurrency = reader.nextString()
-                        "date" -> latestDate = reader.nextString()
-                        "quote" -> singleQuote = reader.nextString()
+                        "base" -> baseCurrency = reader.nextSafeString().ifBlank { "EUR" }
+                        "date" -> latestDate = reader.nextSafeString()
+                        "quote" -> singleQuote = reader.nextSafeString()
                         "rate" -> singleRate = reader.nextSafeDouble()
                         "rates", "quotes" -> {
                             when (reader.peek()) {
@@ -108,7 +119,7 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                                         val q = reader.nextName()
                                         val r = reader.nextSafeDouble()
                                         if (r != null && r.isFinite() && r > 0.0) {
-                                            ratesMap[q.uppercase()] = r
+                                            ratesMap[q.uppercase(Locale.ROOT)] = r
                                         }
                                     }
                                     reader.endObject()
@@ -122,14 +133,14 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                                             var nestedRate: Double? = null
                                             while (reader.hasNext()) {
                                                 when (reader.nextName()) {
-                                                    "quote" -> nestedQuote = reader.nextString()
+                                                    "quote" -> nestedQuote = reader.nextSafeString()
                                                     "rate" -> nestedRate = reader.nextSafeDouble()
                                                     else -> reader.skipValue()
                                                 }
                                             }
                                             reader.endObject()
                                             if (nestedQuote.isNotBlank() && nestedRate != null && nestedRate.isFinite() && nestedRate > 0.0) {
-                                                ratesMap[nestedQuote.uppercase()] = nestedRate
+                                                ratesMap[nestedQuote.uppercase(Locale.ROOT)] = nestedRate
                                             }
                                         } else {
                                             reader.skipValue()
@@ -145,7 +156,7 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                 }
                 reader.endObject()
                 if (singleQuote.isNotBlank() && singleRate != null && singleRate.isFinite() && singleRate > 0.0) {
-                    ratesMap[singleQuote.uppercase()] = singleRate
+                    ratesMap[singleQuote.uppercase(Locale.ROOT)] = singleRate
                 }
                 FrankfurterRatesResponse(
                     amount = amount,

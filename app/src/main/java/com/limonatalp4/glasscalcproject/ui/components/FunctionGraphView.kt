@@ -252,7 +252,7 @@ fun defaultBoundsForPreset(
             GraphBounds(-0.5, 16.0, -1.0, 5.0)
         }
         GraphPreset.DERIV -> {
-            val lower = expression.lowercase()
+            val lower = expression.lowercase(Locale.ROOT)
             if (lower.contains("^2") || lower.contains("²") || lower.contains("x*x")) {
                 GraphBounds(-10.0, 10.0, -20.0, 20.0)
             } else {
@@ -267,7 +267,7 @@ fun defaultBoundsForPreset(
             }
         }
         GraphPreset.CUSTOM -> {
-            val lower = expression.lowercase()
+            val lower = expression.lowercase(Locale.ROOT)
             if (lower.contains("arccos") || lower.contains("acos")) {
                 if (angleMode == AngleMode.DEG) GraphBounds(-1.2, 1.2, -15.0, 195.0)
                 else GraphBounds(-1.2, 1.2, -0.5, 3.5)
@@ -521,7 +521,7 @@ internal fun resolveActiveFormula(preset: GraphPreset, expression: String): Stri
 }
 
 internal fun isWithinDomain(sanitizedExpr: String, x: Double): Boolean {
-    val lower = sanitizedExpr.lowercase()
+    val lower = sanitizedExpr.lowercase(Locale.ROOT)
     if (lower.contains("asin") || lower.contains("acos") || lower.contains("arcsin") || lower.contains("arccos")) {
         if (x < -1.0 || x > 1.0) return false
     }
@@ -684,7 +684,7 @@ internal fun evaluateFormulaAtX(
         val resolvedExpr = resolveGraphIntegralsAtX(sanitizedExpr, x, angleMode, checkActive)
             ?: return null
 
-        val lower = resolvedExpr.lowercase()
+        val lower = resolvedExpr.lowercase(Locale.ROOT)
         val hasTrig = lower.contains("sin") || lower.contains("cos") || lower.contains("tan")
         val isDeriv = resolvedExpr.startsWith("der(")
         val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig && !isDeriv) {
@@ -789,7 +789,7 @@ internal fun computeGraphCurvePoints(
             checkBudget()
             xSamples.add(xMin + (i.toDouble() / steps) * xSpan)
         }
-        val lowerSanitized = sanitizedExpr.lowercase()
+        val lowerSanitized = sanitizedExpr.lowercase(Locale.ROOT)
         if (lowerSanitized.contains("asin") || lowerSanitized.contains("acos")) {
             if (-1.0 in xMin..xMax) xSamples.add(-1.0)
             if (1.0 in xMin..xMax) xSamples.add(1.0)
@@ -888,8 +888,8 @@ private fun computeCumulativeIntegralCurve(
     checkActive: () -> Unit
 ): List<Pair<Double, Double>> {
     checkActive()
-    val lowerStr = parsed.lowerExpr.lowercase()
-    val integrandLower = parsed.integrand.lowercase()
+    val lowerStr = parsed.lowerExpr.lowercase(Locale.ROOT)
+    val integrandLower = parsed.integrand.lowercase(Locale.ROOT)
     val hasTrig = integrandLower.contains("sin") || integrandLower.contains("cos") || integrandLower.contains("tan") ||
         lowerStr.contains("sin") || lowerStr.contains("cos") || lowerStr.contains("tan")
     val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig) AngleMode.DEG else AngleMode.RAD

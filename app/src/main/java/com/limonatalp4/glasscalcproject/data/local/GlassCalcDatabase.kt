@@ -18,6 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import net.sqlcipher.database.SQLiteDatabase
 import net.sqlcipher.database.SupportFactory
 import java.io.File
+import java.util.Locale
 
 @Database(
     entities = [HistoryEntry::class],
@@ -277,7 +278,7 @@ abstract class GlassCalcDatabase : RoomDatabase() {
                             val nameIndex = colCursor.getColumnIndex("name")
                             while (colCursor.moveToNext()) {
                                 if (nameIndex >= 0) {
-                                    colCursor.getString(nameIndex)?.lowercase()?.let { columns.add(it) }
+                                    colCursor.getString(nameIndex)?.lowercase(Locale.ROOT)?.let { columns.add(it) }
                                 }
                             }
                         }

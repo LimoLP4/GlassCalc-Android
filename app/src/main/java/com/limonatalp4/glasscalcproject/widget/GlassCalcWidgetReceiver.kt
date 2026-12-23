@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class GlassCalcWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = GlassCalcWidget()
@@ -42,14 +43,16 @@ class GlassCalcWidgetReceiver : GlanceAppWidgetReceiver() {
         val pendingResult: PendingResult? = runCatching { goAsync() }.getOrNull()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val appContext = context.applicationContext ?: context
-                val currentManager = AppWidgetManager.getInstance(appContext) ?: return@launch
-                if (!isValidAppWidgetId(appContext, currentManager, appWidgetId)) {
-                    return@launch
+                withTimeoutOrNull(8_000L) {
+                    val appContext = context.applicationContext ?: context
+                    val currentManager = AppWidgetManager.getInstance(appContext) ?: return@withTimeoutOrNull
+                    if (!isValidAppWidgetId(appContext, currentManager, appWidgetId)) {
+                        return@withTimeoutOrNull
+                    }
+                    val manager = GlanceAppWidgetManager(appContext)
+                    val glanceId = manager.getGlanceIdBy(appWidgetId)
+                    glanceAppWidget.update(appContext, glanceId)
                 }
-                val manager = GlanceAppWidgetManager(appContext)
-                val glanceId = manager.getGlanceIdBy(appWidgetId)
-                glanceAppWidget.update(appContext, glanceId)
             } catch (_: Throwable) {
                 // Ignore if widget ID is not yet registered or was removed
             } finally {
@@ -90,10 +93,12 @@ class GlassCalcWidgetReceiver : GlanceAppWidgetReceiver() {
             val pendingResult: BroadcastReceiver.PendingResult? = runCatching { goAsync() }.getOrNull()
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                 try {
-                    GlassCalcWidget.updateAllWidgets(
-                        context = context.applicationContext ?: context,
-                        force = action != PowerManager.ACTION_POWER_SAVE_MODE_CHANGED
-                    )
+                    withTimeoutOrNull(8_000L) {
+                        GlassCalcWidget.updateAllWidgets(
+                            context = context.applicationContext ?: context,
+                            force = action != PowerManager.ACTION_POWER_SAVE_MODE_CHANGED
+                        )
+                    }
                 } finally {
                     pendingResult?.let { runCatching { it.finish() } }
                 }

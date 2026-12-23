@@ -23,6 +23,7 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.Locale
 
 /**
  * Release-upgrade storage and cache filter.
@@ -641,7 +642,7 @@ object StorageSanitizer {
     ): CachedCurrencyRates? {
         return try {
             val obj = JSONObject(jsonStr)
-            val base = obj.optString("base", "").trim().uppercase()
+            val base = obj.optString("base", "").trim().uppercase(Locale.ROOT)
             if (!ISO_CURRENCY_REGEX.matches(base)) return null
             val date = obj.optString("date", "").replace("\u0000", "").trim()
             if (date.length > MAX_CURRENCY_DATE_LENGTH) return null
@@ -655,9 +656,10 @@ object StorageSanitizer {
             val rates = mutableMapOf<String, Double>()
             val keys = ratesObj.keys()
             while (keys.hasNext()) {
-                val code = keys.next().trim().uppercase()
+                val rawKey = keys.next()
+                val code = rawKey.trim().uppercase(Locale.ROOT)
                 if (!ISO_CURRENCY_REGEX.matches(code)) continue
-                val valueObj = ratesObj.opt(code) ?: continue
+                val valueObj = ratesObj.opt(rawKey) ?: continue
                 if (valueObj !is Number) continue
                 val value = valueObj.toDouble()
                 if (value.isFinite() && value > 0.0) {
@@ -725,7 +727,7 @@ object StorageSanitizer {
 
     private fun isValidBackgroundReference(appContext: Context, uriString: String): Boolean {
         val parsed = runCatching { Uri.parse(uriString) }.getOrNull() ?: return false
-        val scheme = parsed.scheme?.lowercase() ?: return false
+        val scheme = parsed.scheme?.lowercase(Locale.ROOT) ?: return false
         if (scheme == "file") {
             val rawPath = parsed.path ?: return false
             val file = File(rawPath)

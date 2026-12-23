@@ -36,6 +36,7 @@ object AppIconManager {
 
         synchronized(iconSwitchLock) {
             val targetComponent = ComponentName(context, selectedIcon.aliasClassName)
+            var enableSucceeded = false
             try {
                 val currentState = packageManager.getComponentEnabledSetting(targetComponent)
                 val isAlreadyEnabled = currentState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
@@ -47,8 +48,12 @@ object AppIconManager {
                         PackageManager.DONT_KILL_APP
                     )
                 }
+                enableSucceeded = true
             } catch (e: Exception) {
                 Log.e("GlassCalc", "Fehler beim Aktivieren des App-Icons ${selectedIcon.name}", e)
+            }
+            if (!enableSucceeded) {
+                return
             }
 
             AppIconOption.entries.forEach { option ->

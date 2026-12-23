@@ -85,6 +85,7 @@ import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Locale
 
 /**
  * Konfigurations-Activity für das Währungsrechner-Widget ([CurrencyWidget]).
@@ -665,7 +666,7 @@ private fun CurrencySelectionSection(
     }
 }
 
-internal fun currencyLabelResId(code: String): Int = when (code.uppercase()) {
+internal fun currencyLabelResId(code: String): Int = when (code.uppercase(Locale.ROOT)) {
     "EUR" -> R.string.unit_name_eur
     "USD" -> R.string.unit_name_usd
     "GBP" -> R.string.unit_name_gbp

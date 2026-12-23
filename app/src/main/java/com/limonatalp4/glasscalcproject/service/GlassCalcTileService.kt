@@ -80,10 +80,9 @@ class GlassCalcTileService : TileService() {
                 null
             }
 
-            val requestCode = (System.currentTimeMillis() and 0x7FFFFFFF).toInt()
             val pendingIntent = PendingIntent.getActivity(
                 this,
-                requestCode,
+                0,
                 launchIntent,
                 PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 balOptions

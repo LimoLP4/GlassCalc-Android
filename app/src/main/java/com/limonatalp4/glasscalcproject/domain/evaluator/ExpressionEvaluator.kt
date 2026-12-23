@@ -576,8 +576,12 @@ class ExpressionEvaluator {
         }
         // Huge or very tiny numbers
         if (abs(value) >= 1e12 || (abs(value) < 1e-6 && abs(value) > 0)) {
-            return SCIENTIFIC_FORMAT.get()!!.format(value)
+            val formatter = SCIENTIFIC_FORMAT.get() ?: DecimalFormat("0.######E0", DecimalFormatSymbols(Locale.US))
+            return formatter.format(value)
         }
-        return DECIMAL_FORMAT.get()!!.format(value)
+        val formatter = DECIMAL_FORMAT.get() ?: DecimalFormat("#,##0.########", DecimalFormatSymbols(Locale.GERMANY)).apply {
+            isGroupingUsed = false
+        }
+        return formatter.format(value)
     }
 }

@@ -31,6 +31,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.limonatalp4.glasscalcproject.security.AssistantQueryValidator
@@ -250,6 +251,8 @@ fun GlassCalcAppRoot(
                     AppCompatDelegate.setApplicationLocales(localeList)
                 }
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Throwable) {
             Log.e("GlassCalc", "Fehler bei Sprach-Initialisierung", e)
         }

@@ -60,11 +60,11 @@ class CurrencySyncWorker(
             )
             repository.loadRatesIfNeeded(forceRefresh = true)
             val state = repository.ratesState.value
-            if (state.hasRates) {
+            if (state.hasError || state.isOfflineFallback) {
+                Result.retry()
+            } else if (state.hasRates) {
                 CurrencyWidget.requestUpdateAll(applicationContext, force = false)
                 Result.success()
-            } else if (state.hasError) {
-                Result.retry()
             } else {
                 Result.success()
             }
