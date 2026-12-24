@@ -886,4 +886,17 @@
     <string name="bg_live_wallpaper_static_only">当前仅启用了静态壁纸，请先选择真正的动态壁纸。</string>
     <string name="bg_live_wallpaper_verification_unavailable">无法可靠地验证系统动态壁纸状态。</string>
     <string name="bg_live_wallpaper_choose_button">选择动态壁纸</string>
+    <string name="settings_keywords_help_arithmetic">算术,代数,计算,加,减,乘,除,百分比,平方根,幂,abs</string>
+    <string name="settings_keywords_help_trig">三角函数,sin,cos,tan,asin,acos,atan,sinh,cosh,tanh,角度,deg,rad,弧度</string>
+    <string name="settings_keywords_help_log">对数,ln,log10,log2,exp,指数,e,科学计数</string>
+    <string name="settings_keywords_help_calculus">微积分,导数,积分,辛普森,der,floor,ceil,round</string>
+    <string name="settings_keywords_help_constants">常数,pi,e,phi,物理常数,c,h,g</string>
+    <string name="settings_keywords_help_graph">图像,函数图,函数,2d,坐标系,缩放,追踪</string>
+    <string name="settings_keywords_help_converter">单位,换算,转换器,货币,汇率,分类</string>
+    <string name="settings_keywords_help_history">历史,记录,保存,删除,清除,复用,时间戳,最近20条</string>
+    <string name="settings_keywords_help_input">键盘,光标,公式搜索,公式,popup,ime,自动结果,复制</string>
+    <string name="settings_keywords_help_widgets">小部件,组件,快捷设置,磁贴,快捷方式,主屏幕,同步</string>
+    <string name="settings_keywords_help_design">设计,主题,强调色,发光,极光,脉冲,壁纸,背景,遮罩,字体,图标</string>
+    <string name="settings_keywords_help_tips">提示,错误,帮助,del,ac,括号,逗号,小数点,deg,rad,缓存,重置</string>
+    <string name="settings_keywords_info_frankfurter">frankfurter,api,货币,汇率,ecb,mit</string>
 </resources>

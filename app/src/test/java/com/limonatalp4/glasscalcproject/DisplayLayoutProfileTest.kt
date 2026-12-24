@@ -127,7 +127,7 @@ class DisplayLayoutProfileTest {
 
         val usableH = 347.dp - s25Land.outerVerticalPadding * 2
         val leftUsedH = s25Land.displayHeight + s25Land.displaySectionSpacing + 32.dp +
-            s25Land.displayToKeypadSpacing + (s25Land.mainButtonSize + s25Land.mainSpacing) * 5
+            s25Land.displayToKeypadSpacing + s25Land.mainButtonSize * 5 + s25Land.mainSpacing * 4
         assertTrue("Left column (Display + ModeBar + 5 main rows = $leftUsedH) must fit $usableH", leftUsedH <= usableH + 1.dp)
 
         val sciUsedH = (s25Land.sciButtonSize + s25Land.sciSpacing) * 6

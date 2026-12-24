@@ -566,11 +566,7 @@ internal fun resolveDisplayVisualColors(
     }
 
     val topEdgeBase = if (isDark) Color.White else borderAccent
-    val borderTopAlpha = when {
-        isTiefschwarz -> 0.28f
-        isDark -> 0.34f
-        else -> 0.34f
-    }
+    val borderTopAlpha = if (isTiefschwarz) 0.28f else 0.34f
     val borderMidAlpha = when {
         isTiefschwarz -> 0.16f
         isDark -> 0.19f
@@ -2026,6 +2022,7 @@ private fun OdometerCharacterSlot(
                 drumChars = emptyList()
             } catch (ce: kotlinx.coroutines.CancellationException) {
                 settledChar = targetChar
+                drumChars = emptyList()
                 throw ce
             }
         } else {

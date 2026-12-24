@@ -608,11 +608,7 @@ internal object CurrencyWidgetHelper {
         if (!value.isFinite()) return "—"
         if (value == 0.0) return "0"
         val symbols = DecimalFormatSymbols(Locale.GERMAN)
-        val pattern = when {
-            abs(value) < 1.0 -> "0.####"
-            currencyCode.equals("JPY", ignoreCase = true) -> "0.##"
-            else -> "0.##"
-        }
+        val pattern = if (abs(value) < 1.0) "0.####" else "0.##"
         return DecimalFormat(pattern, symbols).format(value)
     }
 
@@ -1326,6 +1322,11 @@ class CycleCurrencyAction : ActionCallback {
                         this[CurrencyWidget.KEY_IS_ERROR] = false
                         this[CurrencyWidget.KEY_IS_OFFLINE] = false
                         this[CurrencyWidget.KEY_RATES_FETCHED_AT] = cached?.fetchedAtMillis ?: 0L
+                    } else {
+                        this[CurrencyWidget.KEY_RATE_INFO] = ""
+                        this[CurrencyWidget.KEY_IS_ERROR] = false
+                        this[CurrencyWidget.KEY_IS_OFFLINE] = false
+                        this[CurrencyWidget.KEY_RATES_FETCHED_AT] = 0L
                     }
                 } else {
                     if (activeField == CurrencyWidget.FIELD_SOURCE) {
@@ -1387,6 +1388,11 @@ class SwapCurrencyAction : ActionCallback {
                         this[CurrencyWidget.KEY_IS_ERROR] = false
                         this[CurrencyWidget.KEY_IS_OFFLINE] = false
                         this[CurrencyWidget.KEY_RATES_FETCHED_AT] = cached?.fetchedAtMillis ?: 0L
+                    } else {
+                        this[CurrencyWidget.KEY_RATE_INFO] = ""
+                        this[CurrencyWidget.KEY_IS_ERROR] = false
+                        this[CurrencyWidget.KEY_IS_OFFLINE] = false
+                        this[CurrencyWidget.KEY_RATES_FETCHED_AT] = 0L
                     }
                 } else {
                     this[CurrencyWidget.KEY_SOURCE_AMOUNT] = targetAmount.takeIf { it != "—" } ?: sourceAmount

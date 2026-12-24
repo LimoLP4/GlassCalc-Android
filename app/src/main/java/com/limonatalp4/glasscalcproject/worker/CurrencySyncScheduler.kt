@@ -23,7 +23,9 @@ object CurrencySyncScheduler {
         enabled: Boolean,
         intervalHours: Int,
         isManualOverride: Boolean = false,
-        manualTier: PerformanceTier? = null
+        manualTier: PerformanceTier? = null,
+        simulatedApiEnabled: Boolean = false,
+        simulatedApiLevel: Int = Build.VERSION.SDK_INT
     ) {
         val appContext = context.applicationContext ?: context
         val workManager = runCatching { WorkManager.getInstance(appContext) }.getOrNull() ?: return
@@ -33,11 +35,12 @@ object CurrencySyncScheduler {
         }
 
         val hardwareTier = PerformanceManager.detectHardwareTier(appContext)
+        val effectiveApiLevel = if (simulatedApiEnabled) simulatedApiLevel else Build.VERSION.SDK_INT
         val profile = PerformanceManager.resolveProfile(
             hardwareTier = hardwareTier,
             isManualOverride = isManualOverride,
             manualTier = manualTier ?: hardwareTier,
-            effectiveApiLevel = Build.VERSION.SDK_INT
+            effectiveApiLevel = effectiveApiLevel
         )
         val effectiveHours = CurrencyWidgetPerformancePolicy
             .minBackgroundSyncHours(profile, intervalHours)

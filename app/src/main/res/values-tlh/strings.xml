@@ -885,4 +885,17 @@
     <string name="bg_live_wallpaper_static_only">DaH vIHbe\'bogh mIlloq neH Qap – Live Wallpaper naQ yIwIv wa\'DIch.</string>
     <string name="bg_live_wallpaper_verification_unavailable">Live Wallpaper Dotlh olchu\'laHbe\'.</string>
     <string name="bg_live_wallpaper_choose_button">Live Wallpaper yIwIv</string>
+    <string name="settings_keywords_help_arithmetic">mI\',toghwI\',chen,boq,boqHa\',boq\'egh,wav,watlh,abs</string>
+    <string name="settings_keywords_help_trig">trigonometry,sin,cos,tan,asin,acos,atan,sinh,cosh,tanh,deg,rad</string>
+    <string name="settings_keywords_help_log">logarithm,ln,log10,log2,exp,e,notation</string>
+    <string name="settings_keywords_help_calculus">calculus,der,integral,simpson,floor,ceil,round</string>
+    <string name="settings_keywords_help_constants">constants,pi,e,phi,c,h,g</string>
+    <string name="settings_keywords_help_graph">graph,function,2d,zoom,trace</string>
+    <string name="settings_keywords_help_converter">units,converter,currency,categories</string>
+    <string name="settings_keywords_help_history">history,lut,pol,Qaw\',20</string>
+    <string name="settings_keywords_help_input">keyboard,cursor,formula,search,popup,ime,copy</string>
+    <string name="settings_keywords_help_widgets">widget,tile,shortcut,sync</string>
+    <string name="settings_keywords_help_design">design,theme,accent,glow,aurora,pulse,wallpaper,font,icon</string>
+    <string name="settings_keywords_help_tips">tips,error,help,del,ac,deg,rad,cache,reset</string>
+    <string name="settings_keywords_info_frankfurter">frankfurter,api,currency,ecb,mit</string>
 </resources>

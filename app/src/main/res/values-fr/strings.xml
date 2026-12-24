@@ -886,4 +886,17 @@
     <string name="bg_live_wallpaper_static_only">Seul un fond d\'écran statique est actuellement actif – veuillez d\'abord sélectionner un vrai fond d\'écran animé.</string>
     <string name="bg_live_wallpaper_verification_unavailable">Impossible de vérifier de manière fiable l\'état du fond d\'écran animé du système.</string>
     <string name="bg_live_wallpaper_choose_button">Choisir un fond animé</string>
+    <string name="settings_keywords_help_arithmetic">arithmétique,algèbre,calcul,plus,moins,multiplier,diviser,pourcentage,racine,puissance,abs</string>
+    <string name="settings_keywords_help_trig">trigonométrie,sin,cos,tan,asin,acos,atan,sinh,cosh,tanh,degré,deg,rad,radian</string>
+    <string name="settings_keywords_help_log">logarithme,ln,log10,log2,exp,exponentielle,e,notation</string>
+    <string name="settings_keywords_help_calculus">analyse,dérivée,intégrale,intégration,simpson,der,floor,ceil,round</string>
+    <string name="settings_keywords_help_constants">constantes,pi,e,phi,physique,c,h,g</string>
+    <string name="settings_keywords_help_graph">graphique,traceur,fonction,2d,coordonnées,zoom,trace</string>
+    <string name="settings_keywords_help_converter">unités,convertisseur,conversion,devise,monnaie,catégories</string>
+    <string name="settings_keywords_help_history">historique,enregistrer,supprimer,effacer,réutiliser,horodatage,20 derniers</string>
+    <string name="settings_keywords_help_input">clavier,curseur,recherche de formule,formule,popup,ime,résultat auto,copier</string>
+    <string name="settings_keywords_help_widgets">widget,widgets,paramètres rapides,tuile,raccourci,écran d\'accueil,sync</string>
+    <string name="settings_keywords_help_design">design,thème,accent,lueur,aurora,impulsion,fond,voile,police,icône</string>
+    <string name="settings_keywords_help_tips">astuces,erreur,aide,del,ac,parenthèses,virgule,point,deg,rad,cache,réinitialiser</string>
+    <string name="settings_keywords_info_frankfurter">frankfurter,api,devise,monnaie,bce,ecb,mit</string>
 </resources>

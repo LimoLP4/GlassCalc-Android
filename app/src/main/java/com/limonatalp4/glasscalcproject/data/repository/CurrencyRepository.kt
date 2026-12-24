@@ -104,30 +104,38 @@ class CurrencyRepository(
 
             if (cached != null && cached.rates.isNotEmpty()) {
                 val normalizedCached = buildNormalizedRatesMap(cached.base, cached.rates)
-                val cacheFresh = (now - cached.fetchedAtMillis) in 0L until CACHE_TTL_MS
-                if (!forceRefresh && cacheFresh) {
+                if (normalizedCached.size > 1) {
+                    val cacheFresh = (now - cached.fetchedAtMillis) in 0L until CACHE_TTL_MS
+                    if (!forceRefresh && cacheFresh) {
+                        _ratesState.value = CurrencyRatesUiState(
+                            rates = normalizedCached,
+                            base = cached.base,
+                            date = cached.date,
+                            fetchedAtMillis = cached.fetchedAtMillis,
+                            isLoading = false,
+                            isFromCache = true,
+                            isOfflineFallback = false,
+                            hasError = false
+                        )
+                        return
+                    }
                     _ratesState.value = CurrencyRatesUiState(
                         rates = normalizedCached,
                         base = cached.base,
                         date = cached.date,
                         fetchedAtMillis = cached.fetchedAtMillis,
-                        isLoading = false,
+                        isLoading = true,
                         isFromCache = true,
                         isOfflineFallback = false,
                         hasError = false
                     )
-                    return
+                } else {
+                    _ratesState.value = _ratesState.value.copy(
+                        isLoading = true,
+                        hasError = false,
+                        isOfflineFallback = false
+                    )
                 }
-                _ratesState.value = CurrencyRatesUiState(
-                    rates = normalizedCached,
-                    base = cached.base,
-                    date = cached.date,
-                    fetchedAtMillis = cached.fetchedAtMillis,
-                    isLoading = true,
-                    isFromCache = true,
-                    isOfflineFallback = false,
-                    hasError = false
-                )
             } else {
                 _ratesState.value = _ratesState.value.copy(
                     isLoading = true,
@@ -141,6 +149,10 @@ class CurrencyRepository(
                     apiService.getLatestRates(base = DEFAULT_BASE)
                 }
                 val normalized = buildNormalizedRatesMap(response.base, response.rates)
+                val hasTargetRates = normalized.keys.any { !it.equals(response.base, ignoreCase = true) }
+                if (!hasTargetRates) {
+                    throw IllegalStateException("Currency API returned no target exchange rates")
+                }
                 val fetchedAt = System.currentTimeMillis()
                 withContext(Dispatchers.IO) {
                     preferences.saveCachedCurrencyRates(
@@ -161,6 +173,7 @@ class CurrencyRepository(
                     hasError = false
                 )
             } catch (ce: CancellationException) {
+                _ratesState.value = _ratesState.value.copy(isLoading = false)
                 throw ce
             } catch (_: Throwable) {
                 val fallback = _ratesState.value

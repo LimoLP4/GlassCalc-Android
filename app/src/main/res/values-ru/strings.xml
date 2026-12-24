@@ -885,4 +885,17 @@
     <string name="bg_live_wallpaper_static_only">Сейчас активны только статичные обои – сначала выберите настоящие живые обои.</string>
     <string name="bg_live_wallpaper_verification_unavailable">Не удалось надёжно проверить статус системных живых обоев.</string>
     <string name="bg_live_wallpaper_choose_button">Выбрать живые обои</string>
+    <string name="settings_keywords_help_arithmetic">арифметика,алгебра,расчет,плюс,минус,умножение,деление,процент,корень,степень,abs</string>
+    <string name="settings_keywords_help_trig">тригонометрия,sin,cos,tan,asin,acos,atan,sinh,cosh,tanh,градусы,deg,rad,радианы</string>
+    <string name="settings_keywords_help_log">логарифм,ln,log10,log2,exp,экспонента,e,запись</string>
+    <string name="settings_keywords_help_calculus">анализ,производная,интеграл,интегрирование,симпсон,der,floor,ceil,round</string>
+    <string name="settings_keywords_help_constants">константы,pi,e,phi,физические,c,h,g</string>
+    <string name="settings_keywords_help_graph">график,построитель,функция,2d,координаты,масштаб,зум,trace</string>
+    <string name="settings_keywords_help_converter">единицы,конвертер,преобразование,валюта,категории</string>
+    <string name="settings_keywords_help_history">история,сохранить,удалить,очистить,повторить,время,последние 20</string>
+    <string name="settings_keywords_help_input">клавиатура,курсор,поиск формул,формула,popup,ime,авторезультат,копировать</string>
+    <string name="settings_keywords_help_widgets">виджет,виджеты,плитка,быстрые настройки,ярлык,экран,синхронизация</string>
+    <string name="settings_keywords_help_design">дизайн,тема,акцент,свечение,аврора,пульс,обои,фон,шрифт,иконка</string>
+    <string name="settings_keywords_help_tips">советы,ошибка,помощь,del,ac,скобки,запятая,точка,deg,rad,кэш,сброс</string>
+    <string name="settings_keywords_info_frankfurter">frankfurter,api,валюта,курс,ецб,ecb,mit</string>
 </resources>

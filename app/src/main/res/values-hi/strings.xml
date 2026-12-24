@@ -885,4 +885,17 @@
     <string name="bg_live_wallpaper_static_only">वर्तमान में केवल एक स्थिर वॉलपेपर सक्रिय है – कृपया पहले एक वास्तविक लाइव वॉलपेपर चुनें।</string>
     <string name="bg_live_wallpaper_verification_unavailable">सिस्टम लाइव वॉलपेपर स्थिति की विश्वसनीय पुष्टि नहीं हो सकी।</string>
     <string name="bg_live_wallpaper_choose_button">लाइव वॉलपेपर चुनें</string>
+    <string name="settings_keywords_help_arithmetic">अंकगणित,बीजगणित,गणना,जोड़,घटाव,गुणा,भाग,प्रतिशत,वर्गमूल,घात,abs</string>
+    <string name="settings_keywords_help_trig">त्रिकोणमिति,sin,cos,tan,asin,acos,atan,sinh,cosh,tanh,डिग्री,deg,rad,रेडियन</string>
+    <string name="settings_keywords_help_log">लघुगणक,ln,log10,log2,exp,घातांकी,e,नोटेशन</string>
+    <string name="settings_keywords_help_calculus">कलन,अवकलज,समाकलन,simpson,der,floor,ceil,round</string>
+    <string name="settings_keywords_help_constants">स्थिरांक,constants,pi,e,phi,भौतिक,c,h,g</string>
+    <string name="settings_keywords_help_graph">ग्राफ,प्लॉटर,फलन,2d,निर्देशांक,ज़ूम,ट्रेस</string>
+    <string name="settings_keywords_help_converter">इकाई,कन्वर्टर,रूपांतरण,मुद्रा,currency,श्रेणियाँ</string>
+    <string name="settings_keywords_help_history">इतिहास,history,सहेजें,हटाएं,साफ़ करें,समय,अंतिम 20</string>
+    <string name="settings_keywords_help_input">कीबोर्ड,कर्सर,सूत्र खोज,फॉर्मूला,popup,ime,ऑटो परिणाम,कॉपी</string>
+    <string name="settings_keywords_help_widgets">विजेट,widgets,क्विक सेटिंग्स,टाइल,शॉर्टकट,होमस्क्रीन,सिंक</string>
+    <string name="settings_keywords_help_design">डिज़ाइन,थीम,एक्सेंट,ग्लो,ऑरोरा,पल्स,वॉलपेपर,पृष्ठभूमि,फ़ॉन्ट,आइकन</string>
+    <string name="settings_keywords_help_tips">सुझाव,त्रुटि,सहायता,del,ac,कोष्ठक,कॉमा,बिंदु,deg,rad,कैश,रीसेट</string>
+    <string name="settings_keywords_info_frankfurter">frankfurter,api,मुद्रा,विनिमय दर,ecb,mit</string>
 </resources>

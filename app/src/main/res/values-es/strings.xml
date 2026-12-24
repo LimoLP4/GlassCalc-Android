@@ -886,4 +886,17 @@
     <string name="bg_live_wallpaper_static_only">Actualmente solo hay un fondo de pantalla estático activo; selecciona primero un fondo animado real.</string>
     <string name="bg_live_wallpaper_verification_unavailable">No se pudo verificar de forma fiable el estado del fondo animado del sistema.</string>
     <string name="bg_live_wallpaper_choose_button">Elegir fondo animado</string>
+    <string name="settings_keywords_help_arithmetic">aritmética,álgebra,calcular,suma,resta,multiplicación,división,porcentaje,raíz,potencia,abs</string>
+    <string name="settings_keywords_help_trig">trigonometría,sin,cos,tan,asin,acos,atan,sinh,cosh,tanh,grados,deg,rad,radianes</string>
+    <string name="settings_keywords_help_log">logaritmo,ln,log10,log2,exp,exponencial,e,notación</string>
+    <string name="settings_keywords_help_calculus">cálculo,derivada,integral,integración,simpson,der,floor,ceil,round</string>
+    <string name="settings_keywords_help_constants">constantes,pi,e,phi,física,c,h,g</string>
+    <string name="settings_keywords_help_graph">gráfico,función,2d,coordenadas,zoom,traza</string>
+    <string name="settings_keywords_help_converter">unidades,conversor,conversión,moneda,divisa,categorías</string>
+    <string name="settings_keywords_help_history">historial,guardar,borrar,limpiar,reutilizar,marca de tiempo,últimos 20</string>
+    <string name="settings_keywords_help_input">teclado,cursor,búsqueda de fórmulas,fórmula,popup,ime,resultado automático,copiar</string>
+    <string name="settings_keywords_help_widgets">widget,widgets,ajustes rápidos,acceso directo,pantalla de inicio,sync</string>
+    <string name="settings_keywords_help_design">diseño,tema,acento,brillo,aurora,pulso,fondo,font,fuente,icono</string>
+    <string name="settings_keywords_help_tips">consejos,error,ayuda,del,ac,paréntesis,coma,punto,deg,rad,caché,restablecer</string>
+    <string name="settings_keywords_info_frankfurter">frankfurter,api,moneda,divisa,bce,ecb,mit</string>
 </resources>

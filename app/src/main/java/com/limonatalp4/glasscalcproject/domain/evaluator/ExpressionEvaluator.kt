@@ -519,8 +519,10 @@ class ExpressionEvaluator {
                     throw EvalStepException(R.string.error_not_defined)
                 }
 
+                val resolvedInnerIntegrals = resolveIntegrals(fnRaw, angleMode, depth + 1, checkActive)
+                val resolvedInnerDerivatives = resolveDerivatives(resolvedInnerIntegrals, angleMode, depth + 1, checkActive)
                 val sanitizedFn = sanitizeExpression(
-                    expr = resolveNthRoots(resolveDerivatives(fnRaw, angleMode, depth + 1, checkActive)),
+                    expr = resolveNthRoots(resolvedInnerDerivatives),
                     allowedVariables = setOf(varName),
                     maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
                 )

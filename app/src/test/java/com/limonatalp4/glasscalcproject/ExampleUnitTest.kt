@@ -2139,4 +2139,54 @@ class ExampleUnitTest {
             1e-9
         )
     }
+
+    @Test
+    fun testAuditRegressionFixes() {
+        // 1. Frankfurter adapter must reject empty or unexpected JSON payloads
+        val moshi = com.squareup.moshi.Moshi.Builder()
+            .add(
+                com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponse::class.java,
+                com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponseAdapter()
+            )
+            .build()
+        val adapter = moshi.adapter(com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponse::class.java)
+        for (badJson in listOf("[]", "{}", "{\"base\":\"EUR\",\"rates\":{}}", "\"unexpected\"")) {
+            var threw = false
+            try {
+                adapter.fromJson(badJson)
+            } catch (_: com.squareup.moshi.JsonDataException) {
+                threw = true
+            }
+            assertTrue("Expected JsonDataException for payload: $badJson", threw)
+        }
+
+        // 2. Graph root normalization recognizes declared calculus variables other than x
+        val sanitizedIntegralRoot = com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("int(√t, t, 0, x)")
+        assertTrue(
+            "Expected sqrt(t) in sanitized graph expression, got: $sanitizedIntegralRoot",
+            sanitizedIntegralRoot.contains("sqrt(t)")
+        )
+
+        // 3. Derivative resolves nested integral expressions inside its integrand
+        val derNestedInt = evaluator.evaluate("der(int(2; t; 0; 3) * x; x; 5)", AngleMode.RAD)
+        assertTrue(derNestedInt is EvaluationResult.Success)
+        assertEquals(6.0, (derNestedInt as EvaluationResult.Success).value, 1e-4)
+
+        // 4. UnitConverter.convertCurrency normalizes lowercase currency codes
+        val pair = com.limonatalp4.glasscalcproject.domain.converter.ConversionPair(
+            category = com.limonatalp4.glasscalcproject.domain.converter.UnitCategory.CURRENCY,
+            unitFrom = "eur",
+            unitTo = "usd",
+            labelResId = com.limonatalp4.glasscalcproject.R.string.cat_currency,
+            formulaFromTo = { it },
+            formulaToFrom = { it }
+        )
+        val converted = com.limonatalp4.glasscalcproject.domain.converter.UnitConverter.convertCurrency(
+            value = 10.0,
+            pair = pair,
+            forward = true,
+            rates = mapOf("EUR" to 1.0, "USD" to 1.2)
+        )
+        assertEquals("12,00", converted)
+    }
 }

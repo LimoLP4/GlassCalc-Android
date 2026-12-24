@@ -883,4 +883,17 @@
 
     <string name="info_accordion_legal_notices">Agahiyên Qanûnî</string>
     <string name="settings_keywords_info_legal">agahiyên qanûnî lîsans partiya sêyem apache frankfurter</string>
+    <string name="settings_keywords_help_arithmetic">hesab,cebr,zêdekirin,kêmkirin,lêkdan,dabeşkirin,sedî,reh,hêz,abs</string>
+    <string name="settings_keywords_help_trig">trîgonometrî,sin,cos,tan,asin,acos,atan,sinh,cosh,tanh,pile,deg,rad,radyan</string>
+    <string name="settings_keywords_help_log">logarîtma,ln,log10,log2,exp,exponensiyal,e,nîşan</string>
+    <string name="settings_keywords_help_calculus">analîz,jêbirin,derîvatîv,întegral,simpson,der,floor,ceil,round</string>
+    <string name="settings_keywords_help_constants">sabit,pi,e,phi,fîzîkî,c,h,g</string>
+    <string name="settings_keywords_help_graph">grafîk,fonksiyon,2d,koordînat,zoom,şop</string>
+    <string name="settings_keywords_help_converter">yekîne,veguherîner,pere,dirav,kategorî</string>
+    <string name="settings_keywords_help_history">dîrok,tomarkirin,jêbirin,paqijkirin,dem,20 ya dawî</string>
+    <string name="settings_keywords_help_input">klavye,nîşanker,lêgerîna formulê,formul,popup,ime,encama otomatîk,kopîkirin</string>
+    <string name="settings_keywords_help_widgets">widget,mîhengên bilez,kurterê,dîmendera seretayî,hevdengkirin</string>
+    <string name="settings_keywords_help_design">dîzayn,tema,reng,biriqîn,aurora,pêl,paşxane,tîp,îkon</string>
+    <string name="settings_keywords_help_tips">şîret,xeletî,alîkarî,del,ac,kevan,bêhnok,xal,deg,rad,cache,vegerandin</string>
+    <string name="settings_keywords_info_frankfurter">frankfurter,api,pere,dirav,ecb,mit</string>
 </resources>

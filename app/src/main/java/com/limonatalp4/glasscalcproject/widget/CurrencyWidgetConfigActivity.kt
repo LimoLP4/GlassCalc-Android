@@ -327,11 +327,18 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                                 toCurrency = targetCurrency,
                                 rates = effectiveRates
                             ) ?: "—"
-                        } else {
+                        } else if (targetAmount.isNotBlank() && targetAmount != "—") {
                             this[CurrencyWidget.KEY_SOURCE_AMOUNT] = CurrencyWidgetHelper.computeCurrencyConversion(
                                 amountText = targetAmount,
                                 fromCurrency = targetCurrency,
                                 toCurrency = sourceCurrency,
+                                rates = effectiveRates
+                            ) ?: "—"
+                        } else {
+                            this[CurrencyWidget.KEY_TARGET_AMOUNT] = CurrencyWidgetHelper.computeCurrencyConversion(
+                                amountText = sourceAmount,
+                                fromCurrency = sourceCurrency,
+                                toCurrency = targetCurrency,
                                 rates = effectiveRates
                             ) ?: "—"
                         }

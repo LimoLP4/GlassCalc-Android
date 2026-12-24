@@ -294,8 +294,8 @@ object CalculatorLayoutResolver {
             modeBarHeight - displayToKeypadSpacing).coerceAtLeast(160.dp)
 
         val mainSpacing = if (isExpandedTablet) 8.dp else 2.dp
-        val maxMainFromH = (remainingLeftKeypadHeight - mainSpacing * 5) / 5f
-        val maxMainFromW = (leftPaneWidth - mainSpacing * 4) / 4f
+        val maxMainFromH = (remainingLeftKeypadHeight - mainSpacing * 4) / 5f
+        val maxMainFromW = (leftPaneWidth - mainSpacing * 3) / 4f
         val maxMainBtn = if (isExpandedTablet) maxTabletButtonClamp else maxPhoneButtonClamp
         val mainButtonSize = minOf(maxMainFromH, maxMainFromW).coerceIn(38.dp, maxMainBtn)
 

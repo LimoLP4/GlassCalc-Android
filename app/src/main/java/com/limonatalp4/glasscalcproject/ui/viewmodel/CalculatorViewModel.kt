@@ -363,6 +363,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     val hardwareSpecs: HardwareDeviceSpecs = PerformanceManager.readHardwareSpecs(appContext)
     val detectedHardwareTier: PerformanceTier = PerformanceManager.detectHardwareTierFromSpecs(hardwareSpecs)
 
+    @Volatile
     private var hasLocalPerformanceChange = false
     private val _performanceOverrideEnabled = MutableStateFlow(false)
     private val _performanceManualTier = MutableStateFlow(detectedHardwareTier)
@@ -646,8 +647,18 @@ class CalculatorViewModel @JvmOverloads constructor(
         val interval = _currencySyncIntervalHours.value
         val isManualOverride = _performanceOverrideEnabled.value
         val manualTier = _performanceManualTier.value
+        val simEnabled = simulatedApiEnabled.value
+        val simLevel = simulatedApiLevel.value
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            CurrencySyncScheduler.schedule(appContext, enabled, interval, isManualOverride, manualTier)
+            CurrencySyncScheduler.schedule(
+                context = appContext,
+                enabled = enabled,
+                intervalHours = interval,
+                isManualOverride = isManualOverride,
+                manualTier = manualTier,
+                simulatedApiEnabled = simEnabled,
+                simulatedApiLevel = simLevel
+            )
             preferences.setCurrencySyncEnabled(enabled)
         }
     }
@@ -662,8 +673,18 @@ class CalculatorViewModel @JvmOverloads constructor(
         val enabled = _currencySyncEnabled.value
         val isManualOverride = _performanceOverrideEnabled.value
         val manualTier = _performanceManualTier.value
+        val simEnabled = simulatedApiEnabled.value
+        val simLevel = simulatedApiLevel.value
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            CurrencySyncScheduler.schedule(appContext, enabled, clamped, isManualOverride, manualTier)
+            CurrencySyncScheduler.schedule(
+                context = appContext,
+                enabled = enabled,
+                intervalHours = clamped,
+                isManualOverride = isManualOverride,
+                manualTier = manualTier,
+                simulatedApiEnabled = simEnabled,
+                simulatedApiLevel = simLevel
+            )
             preferences.setCurrencySyncIntervalHours(clamped)
         }
     }
@@ -1023,11 +1044,11 @@ class CalculatorViewModel @JvmOverloads constructor(
                     _performanceManualTier.value = savedTier ?: detectedHardwareTier
                 }
             }
-        }
-        viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedSyncEnabled = preferences.currencySyncEnabledFlow.first()
                 val savedSyncInterval = preferences.currencySyncIntervalHoursFlow.first()
+                val simEnabled = runCatching { preferences.simulatedApiEnabledFlow.first() }.getOrDefault(false)
+                val simLevel = runCatching { preferences.simulatedApiLevelFlow.first() }.getOrDefault(Build.VERSION.SDK_INT)
                 if (!hasLocalCurrencySyncEnabledChange) {
                     _currencySyncEnabled.value = savedSyncEnabled
                 }
@@ -1039,7 +1060,9 @@ class CalculatorViewModel @JvmOverloads constructor(
                     enabled = _currencySyncEnabled.value,
                     intervalHours = _currencySyncIntervalHours.value,
                     isManualOverride = _performanceOverrideEnabled.value,
-                    manualTier = _performanceManualTier.value
+                    manualTier = _performanceManualTier.value,
+                    simulatedApiEnabled = simEnabled,
+                    simulatedApiLevel = simLevel
                 )
             }
         }
@@ -2026,10 +2049,10 @@ class CalculatorViewModel @JvmOverloads constructor(
                 fontsDir.mkdirs()
             }
 
-            val extension = if (extensionInName == "otf" || mimeType.contains("otf") || mimeType.contains("opentype")) {
-                "otf"
-            } else {
-                "ttf"
+            val extension = when {
+                extensionInName == "otf" || mimeType.contains("otf") || mimeType.contains("opentype") -> "otf"
+                extensionInName == "ttc" -> "ttc"
+                else -> "ttf"
             }
             val destFile = File(fontsDir, "custom_font_${System.currentTimeMillis()}.${extension}")
 

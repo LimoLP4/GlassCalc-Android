@@ -361,9 +361,9 @@ fun SettingsDialog(
         isMaterialYouActive = glassProps.isMaterialYou
     )
     val isSearchActive = searchQuery.trim().isNotEmpty()
-    var preSearchTab by remember { mutableIntStateOf(0) }
-    var wasSearchActive by remember { mutableStateOf(false) }
-    var clearedByTabTap by remember { mutableStateOf(false) }
+    var preSearchTab by rememberSaveable { mutableIntStateOf(0) }
+    var wasSearchActive by rememberSaveable { mutableStateOf(false) }
+    var clearedByTabTap by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(searchQuery, searchVisibility.bestTabIndex) {
         if (isSearchActive) {

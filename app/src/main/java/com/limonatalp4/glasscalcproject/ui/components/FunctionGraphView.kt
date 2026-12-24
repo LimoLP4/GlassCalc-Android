@@ -426,9 +426,25 @@ internal fun sanitizeForGraphParser(expr: String): String {
         .replace("÷", "/")
         .replace("⁄", "/")
         .let { ExpressionEvaluator.normalizeNthRoots(it) }
-        .replace(GRAPH_CBRT_OPERAND_REGEX, "cbrt($1)")
+
+    val declaredCalcVars = extractDeclaredCalculusVariables(s)
+    val cbrtRegex = if (declaredCalcVars.isEmpty()) {
+        GRAPH_CBRT_OPERAND_REGEX
+    } else {
+        val extraVars = declaredCalcVars.joinToString("|") { Regex.escape(it) }
+        Regex("""³√\s*((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e|x|$extraVars)\b""")
+    }
+    val sqrtRegex = if (declaredCalcVars.isEmpty()) {
+        GRAPH_SQRT_OPERAND_REGEX
+    } else {
+        val extraVars = declaredCalcVars.joinToString("|") { Regex.escape(it) }
+        Regex("""√\s*((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e|x|$extraVars)\b""")
+    }
+
+    s = s
+        .replace(cbrtRegex, "cbrt($1)")
         .replace("³√", "cbrt")
-        .replace(GRAPH_SQRT_OPERAND_REGEX, "sqrt($1)")
+        .replace(sqrtRegex, "sqrt($1)")
         .replace("√", "sqrt")
         .replace("²", "^2")
         .replace("³", "^3")
@@ -782,6 +798,7 @@ internal fun computeGraphCurvePoints(
                 xMin = xMin,
                 xMax = xMax,
                 xSpan = xSpan,
+                currentBatchToken = currentBatchToken,
                 checkActive = checkBudget
             )
         }
@@ -903,6 +920,7 @@ private fun computeCumulativeIntegralCurve(
     xMin: Double,
     xMax: Double,
     xSpan: Double,
+    currentBatchToken: java.util.concurrent.atomic.AtomicLong,
     checkActive: () -> Unit
 ): List<Pair<Double, Double>> {
     checkActive()
@@ -980,30 +998,37 @@ private fun computeCumulativeIntegralCurve(
                 }
 
                 val segValid = synchronized(MxParserLock) {
-                    SafeMathEvaluator.applyAngleMode(effectiveAngleMode)
-                    val arg = Argument("${parsed.varName} = 0")
-                    val expr = Expression(parsed.integrand, arg)
+                    val token = SafeMathEvaluator.beginMxParserRun()
+                    currentBatchToken.set(token)
+                    try {
+                        SafeMathEvaluator.applyAngleMode(effectiveAngleMode)
+                        val arg = Argument("${parsed.varName} = 0")
+                        val expr = Expression(parsed.integrand, arg)
 
-                    arg.argumentValue = prevX
-                    val y0 = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false) ?: return@synchronized false
-                    val midX = 0.5 * (prevX + targetX)
-                    arg.argumentValue = midX
-                    val yMid = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false) ?: return@synchronized false
-                    arg.argumentValue = targetX
-                    val y1 = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false) ?: return@synchronized false
+                        arg.argumentValue = prevX
+                        val y0 = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false) ?: return@synchronized false
+                        val midX = 0.5 * (prevX + targetX)
+                        arg.argumentValue = midX
+                        val yMid = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false) ?: return@synchronized false
+                        arg.argumentValue = targetX
+                        val y1 = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false) ?: return@synchronized false
 
-                    if (SafeMathEvaluator.hasPoleBetweenSamples(expr, arg, prevX, y0, midX, yMid) ||
-                        SafeMathEvaluator.hasPoleBetweenSamples(expr, arg, midX, yMid, targetX, y1)
-                    ) {
-                        return@synchronized false
+                        if (SafeMathEvaluator.hasPoleBetweenSamples(expr, arg, prevX, y0, midX, yMid) ||
+                            SafeMathEvaluator.hasPoleBetweenSamples(expr, arg, midX, yMid, targetX, y1)
+                        ) {
+                            return@synchronized false
+                        }
+
+                        val seg = (dx / 6.0) * (y0 + 4.0 * yMid + y1)
+                        if (!SafeMathEvaluator.isSafeValue(seg)) return@synchronized false
+                        val nextIntegral = runningIntegral + seg
+                        if (!SafeMathEvaluator.isSafeValue(nextIntegral)) return@synchronized false
+                        runningIntegral = nextIntegral
+                        true
+                    } finally {
+                        currentBatchToken.compareAndSet(token, 0L)
+                        SafeMathEvaluator.endMxParserRun(token)
                     }
-
-                    val seg = (dx / 6.0) * (y0 + 4.0 * yMid + y1)
-                    if (!SafeMathEvaluator.isSafeValue(seg)) return@synchronized false
-                    val nextIntegral = runningIntegral + seg
-                    if (!SafeMathEvaluator.isSafeValue(nextIntegral)) return@synchronized false
-                    runningIntegral = nextIntegral
-                    true
                 }
 
                 if (!segValid) {

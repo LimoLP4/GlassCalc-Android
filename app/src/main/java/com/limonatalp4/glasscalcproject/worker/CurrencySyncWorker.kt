@@ -71,7 +71,7 @@ class CurrencySyncWorker(
             if (state.hasError || state.isOfflineFallback) {
                 Result.retry()
             } else if (state.hasRates) {
-                CurrencyWidget.requestUpdateAll(applicationContext, force = false)
+                CurrencyWidget.updateAllWidgets(applicationContext, force = true)
                 Result.success()
             } else {
                 Result.success()

@@ -883,4 +883,17 @@
 
     <string name="info_accordion_legal_notices">Legal Notices</string>
     <string name="settings_keywords_info_legal">legal notices third party licenses apache frankfurter</string>
+    <string name="settings_keywords_help_arithmetic">arithmetic,algebra,calculate,basic math,plus,minus,multiply,divide,percent,root,power,abs</string>
+    <string name="settings_keywords_help_trig">trigonometry,sin,cos,tan,asin,acos,atan,sinh,cosh,tanh,degree,deg,rad,radian</string>
+    <string name="settings_keywords_help_log">logarithm,ln,log10,log2,exp,exponential,e,notation</string>
+    <string name="settings_keywords_help_calculus">calculus,derivative,integral,integration,simpson,der,floor,ceil,round</string>
+    <string name="settings_keywords_help_constants">constants,pi,e,phi,physics,c,h,g</string>
+    <string name="settings_keywords_help_graph">graph,plotter,function,2d,coordinates,zoom,trace</string>
+    <string name="settings_keywords_help_converter">units,converter,conversion,currency,categories</string>
+    <string name="settings_keywords_help_history">history,save,delete,clear,reuse,timestamp,last 20</string>
+    <string name="settings_keywords_help_input">keyboard,cursor,formula search,formula,search,popup,ime,auto result,copy</string>
+    <string name="settings_keywords_help_widgets">widget,widgets,quick settings,tile,shortcut,homescreen,sync</string>
+    <string name="settings_keywords_help_design">design,theme,accent,glow,aurora,pulse,wallpaper,background,scrim,font,icon</string>
+    <string name="settings_keywords_help_tips">tips,error,help,del,ac,parentheses,comma,dot,deg,rad,cache,reset</string>
+    <string name="settings_keywords_info_frankfurter">frankfurter,api,currency,exchange rate,ecb,mit</string>
 </resources>

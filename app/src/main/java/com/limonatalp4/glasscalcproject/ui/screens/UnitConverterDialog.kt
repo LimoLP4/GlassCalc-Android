@@ -240,8 +240,10 @@ fun UnitConverterDialog(
         conversionsInCategory.firstOrNull() ?: selectedPair
     }
 
+    var appliedInitialCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(initialCategory) {
-        if (initialCategory != null) {
+        if (initialCategory != null && appliedInitialCategoryName != initialCategory.name) {
+            appliedInitialCategoryName = initialCategory.name
             val targetIdx = categories.indexOf(initialCategory)
             if (targetIdx >= 0) {
                 selectedCategoryIndex = targetIdx
@@ -249,6 +251,8 @@ fun UnitConverterDialog(
             UnitConverter.CONVERSIONS.firstOrNull { it.category == initialCategory }?.let { firstPair ->
                 updateSelectedPair(firstPair)
             }
+        } else if (initialCategory == null) {
+            appliedInitialCategoryName = null
         }
     }
 

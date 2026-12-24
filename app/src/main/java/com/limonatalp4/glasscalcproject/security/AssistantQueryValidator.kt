@@ -148,6 +148,11 @@ object AssistantQueryValidator {
 
         // Strip common conversational Assistant wrapper prefixes/suffixes safely
         val prefixes = listOf(
+            "frag glasscalc was ist ",
+            "frag glasscalc, was ist ",
+            "frag glasscalc wie viel ist ",
+            "frag glasscalc, wie viel ist ",
+            "frag glasscalc wieviel ist ",
             "frag glasscalc was ",
             "frag glasscalc, was ",
             "frag glasscalc wie viel ",

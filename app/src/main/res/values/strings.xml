@@ -883,4 +883,17 @@
 
     <string name="info_accordion_legal_notices">Rechtliche Hinweise</string>
     <string name="settings_keywords_info_legal">rechtliche hinweise legal lizenzen drittanbieter apache frankfurter</string>
+    <string name="settings_keywords_help_arithmetic">arithmetic,algebra,rechnen,grundrechenarten,plus,minus,mal,geteilt,prozent,wurzel,potenz,abs</string>
+    <string name="settings_keywords_help_trig">trigonometrie,sin,cos,tan,asin,acos,atan,sinh,cosh,tanh,grad,deg,rad,bogenmaß</string>
+    <string name="settings_keywords_help_log">logarithmus,ln,log10,log2,exp,exponential,e,notation</string>
+    <string name="settings_keywords_help_calculus">analysis,ableitung,integral,integration,simpson,der,floor,ceil,round</string>
+    <string name="settings_keywords_help_constants">konstanten,constants,pi,e,phi,physikalische,c,h,g</string>
+    <string name="settings_keywords_help_graph">graph,plotter,funktion,2d,koordinatensystem,zoom,trace</string>
+    <string name="settings_keywords_help_converter">einheiten,converter,umrechnung,währung,currency,kategorien</string>
+    <string name="settings_keywords_help_history">verlauf,history,speichern,löschen,clear,wiederverwenden,zeitstempel,letzte 20</string>
+    <string name="settings_keywords_help_input">tastatur,keyboard,cursor,formelsuche,formula,search,popup,ime,auto-ergebnis,kopieren,copy</string>
+    <string name="settings_keywords_help_widgets">widget,widgets,schnellkachel,tile,quick settings,shortcut,verknüpfung,homescreen,sync</string>
+    <string name="settings_keywords_help_design">design,theme,akzent,accent,glow,aurora,pulse,wallpaper,hintergrund,schleier,scrim,schriftart,font,icon</string>
+    <string name="settings_keywords_help_tips">tipps,tips,fehler,error,hilfe,del,ac,klammer,komma,punkt,deg,rad,cache,reset</string>
+    <string name="settings_keywords_info_frankfurter">frankfurter,api,währung,currency,ecb,ezb,mit</string>
 </resources>

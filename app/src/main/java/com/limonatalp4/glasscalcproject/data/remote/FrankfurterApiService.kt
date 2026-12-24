@@ -2,6 +2,7 @@ package com.limonatalp4.glasscalcproject.data.remote
 
 import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.JsonClass
+import com.squareup.moshi.JsonDataException
 import com.squareup.moshi.JsonReader
 import com.squareup.moshi.JsonWriter
 import retrofit2.http.GET
@@ -89,6 +90,9 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                     }
                 }
                 reader.endArray()
+                if (ratesMap.isEmpty()) {
+                    throw JsonDataException("Frankfurter rates array contained no valid exchange rates")
+                }
                 FrankfurterRatesResponse(
                     amount = 1.0,
                     base = baseCurrency,
@@ -158,6 +162,9 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                 if (singleQuote.isNotBlank() && singleRate != null && singleRate.isFinite() && singleRate > 0.0) {
                     ratesMap[singleQuote.uppercase(Locale.ROOT)] = singleRate
                 }
+                if (ratesMap.isEmpty()) {
+                    throw JsonDataException("Frankfurter rates object contained no valid exchange rates")
+                }
                 FrankfurterRatesResponse(
                     amount = amount,
                     base = baseCurrency,
@@ -167,7 +174,7 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
             }
             else -> {
                 reader.skipValue()
-                FrankfurterRatesResponse()
+                throw JsonDataException("Unexpected JSON token for Frankfurter rates response")
             }
         }
     }

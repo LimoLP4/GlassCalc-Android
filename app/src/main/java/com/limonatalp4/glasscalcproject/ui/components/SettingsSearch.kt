@@ -469,7 +469,7 @@ fun rememberSettingsSearchVisibility(
             mathExamplesLabel,
             helpTabTitle
         ),
-        keywordStrings = listOf("arithmetic,algebra,rechnen,grundrechenarten,plus,minus,mal,geteilt,prozent,wurzel,potenz,abs")
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_help_arithmetic))
     )
     val trigScore = scoreSettingsEntry(
         tokens = tokens,
@@ -480,7 +480,7 @@ fun rememberSettingsSearchVisibility(
             mathExamplesLabel,
             helpTabTitle
         ),
-        keywordStrings = listOf("trigonometrie,sin,cos,tan,asin,acos,atan,sinh,cosh,tanh,grad,deg,rad,bogenmaß")
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_help_trig))
     )
     val logScore = scoreSettingsEntry(
         tokens = tokens,
@@ -491,7 +491,7 @@ fun rememberSettingsSearchVisibility(
             mathExamplesLabel,
             helpTabTitle
         ),
-        keywordStrings = listOf("logarithmus,ln,log10,log2,exp,exponential,e,notation")
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_help_log))
     )
     val calculusScore = scoreSettingsEntry(
         tokens = tokens,
@@ -502,7 +502,7 @@ fun rememberSettingsSearchVisibility(
             mathExamplesLabel,
             helpTabTitle
         ),
-        keywordStrings = listOf("analysis,ableitung,integral,integration,simpson,der,floor,ceil,round")
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_help_calculus))
     )
     val constantsScore = scoreSettingsEntry(
         tokens = tokens,
@@ -513,7 +513,7 @@ fun rememberSettingsSearchVisibility(
             mathExamplesLabel,
             helpTabTitle
         ),
-        keywordStrings = listOf("konstanten,constants,pi,e,phi,physikalische,c,h,g")
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_help_constants))
     )
     val graphScore = scoreSettingsEntry(
         tokens = tokens,
@@ -524,7 +524,7 @@ fun rememberSettingsSearchVisibility(
             mathExamplesLabel,
             helpTabTitle
         ),
-        keywordStrings = listOf("graph,plotter,funktion,2d,koordinatensystem,zoom,trace")
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_help_graph))
     )
     val converterScore = scoreSettingsEntry(
         tokens = tokens,
@@ -535,7 +535,7 @@ fun rememberSettingsSearchVisibility(
             mathExamplesLabel,
             helpTabTitle
         ),
-        keywordStrings = listOf("einheiten,converter,umrechnung,währung,currency,kategorien")
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_help_converter))
     )
     val historyScore = scoreSettingsEntry(
         tokens = tokens,
@@ -546,7 +546,7 @@ fun rememberSettingsSearchVisibility(
             mathExamplesLabel,
             helpTabTitle
         ),
-        keywordStrings = listOf("verlauf,history,speichern,löschen,clear,wiederverwenden,zeitstempel,letzte 20")
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_help_history))
     )
     val inputScore = scoreSettingsEntry(
         tokens = tokens,
@@ -557,7 +557,7 @@ fun rememberSettingsSearchVisibility(
             mathExamplesLabel,
             helpTabTitle
         ),
-        keywordStrings = listOf("tastatur,keyboard,cursor,formelsuche,formula,search,popup,ime,auto-ergebnis,kopieren,copy")
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_help_input))
     )
     val widgetsScore = scoreSettingsEntry(
         tokens = tokens,
@@ -568,7 +568,7 @@ fun rememberSettingsSearchVisibility(
             mathExamplesLabel,
             helpTabTitle
         ),
-        keywordStrings = listOf("widget,widgets,schnellkachel,tile,quick settings,shortcut,verknüpfung,homescreen,sync")
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_help_widgets))
     )
     val designScore = scoreSettingsEntry(
         tokens = tokens,
@@ -579,7 +579,7 @@ fun rememberSettingsSearchVisibility(
             mathExamplesLabel,
             helpTabTitle
         ),
-        keywordStrings = listOf("design,theme,akzent,accent,glow,aurora,pulse,wallpaper,hintergrund,schleier,scrim,schriftart,font,icon")
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_help_design))
     )
     val tipsScore = scoreSettingsEntry(
         tokens = tokens,
@@ -590,7 +590,7 @@ fun rememberSettingsSearchVisibility(
             mathExamplesLabel,
             helpTabTitle
         ),
-        keywordStrings = listOf("tipps,tips,fehler,error,hilfe,del,ac,klammer,komma,punkt,deg,rad,cache,reset")
+        keywordStrings = listOf(stringResource(R.string.settings_keywords_help_tips))
     )
 
     val scoredHelpCards = listOfNotNull(
@@ -768,7 +768,7 @@ fun rememberSettingsSearchVisibility(
         keywordStrings = listOf(
             stringResource(R.string.settings_keywords_info_license),
             legalKeywords,
-            "frankfurter,api,währung,currency,ecb,ezb,mit"
+            stringResource(R.string.settings_keywords_info_frankfurter)
         )
     )
     val infoOssScore = scoreSettingsEntry(

@@ -886,4 +886,17 @@
     <string name="bg_live_wallpaper_static_only">Apenas um papel de parede estático está ativo no momento – selecione primeiro um papel de parede animado real.</string>
     <string name="bg_live_wallpaper_verification_unavailable">Não foi possível verificar com segurança o status do papel de parede animado do sistema.</string>
     <string name="bg_live_wallpaper_choose_button">Escolher papel de parede animado</string>
+    <string name="settings_keywords_help_arithmetic">aritmética,álgebra,calcular,mais,menos,multiplicar,dividir,porcentagem,raiz,potência,abs</string>
+    <string name="settings_keywords_help_trig">trigonometria,sin,cos,tan,asin,acos,atan,sinh,cosh,tanh,grau,deg,rad,radiano</string>
+    <string name="settings_keywords_help_log">logaritmo,ln,log10,log2,exp,exponencial,e,notação</string>
+    <string name="settings_keywords_help_calculus">cálculo,derivada,integral,integração,simpson,der,floor,ceil,round</string>
+    <string name="settings_keywords_help_constants">constantes,pi,e,phi,física,c,h,g</string>
+    <string name="settings_keywords_help_graph">gráfico,função,2d,coordenadas,zoom,traço</string>
+    <string name="settings_keywords_help_converter">unidades,conversor,conversão,moeda,categorias</string>
+    <string name="settings_keywords_help_history">histórico,salvar,excluir,limpar,reutilizar,data e hora,últimos 20</string>
+    <string name="settings_keywords_help_input">teclado,cursor,busca de fórmula,fórmula,popup,ime,resultado automático,copiar</string>
+    <string name="settings_keywords_help_widgets">widget,widgets,configurações rápidas,atalho,tela inicial,sync</string>
+    <string name="settings_keywords_help_design">design,tema,destaque,brilho,aurora,pulso,papel de parede,fundo,fonte,ícone</string>
+    <string name="settings_keywords_help_tips">dicas,erro,ajuda,del,ac,parênteses,vírgula,ponto,deg,rad,cache,redefinir</string>
+    <string name="settings_keywords_info_frankfurter">frankfurter,api,moeda,câmbio,bce,ecb,mit</string>
 </resources>

@@ -737,7 +737,13 @@ object StorageSanitizer {
             runCatching { file.canonicalPath }.getOrNull() ?: return false
             return file.exists() && file.isFile && file.length() > 0L
         }
-        return scheme == "content"
+        if (scheme == "content") {
+            val resolver = appContext.contentResolver ?: return false
+            return runCatching {
+                resolver.openAssetFileDescriptor(parsed, "r")?.use { true } == true
+            }.getOrDefault(false)
+        }
+        return false
     }
 
     private fun extractInternalBackgroundFileName(appContext: Context, uriString: String?): String? {
