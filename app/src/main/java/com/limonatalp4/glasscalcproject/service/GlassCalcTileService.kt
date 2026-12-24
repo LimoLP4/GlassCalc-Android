@@ -43,8 +43,8 @@ class GlassCalcTileService : TileService() {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             tile.stateDescription = getString(R.string.qs_tile_desc)
+            tile.contentDescription = getString(R.string.qs_tile_desc)
         }
-        tile.contentDescription = getString(R.string.qs_tile_desc)
         tile.updateTile()
     }
 

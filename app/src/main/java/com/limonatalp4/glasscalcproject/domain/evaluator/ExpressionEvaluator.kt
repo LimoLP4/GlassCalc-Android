@@ -570,6 +570,21 @@ class ExpressionEvaluator {
             throw IllegalArgumentException("Expression exceeds maximum allowed length of $maxLength")
         }
 
+        val (cbrtRegex, sqrtRegex) = if (allowedVariables.isEmpty()) {
+            CBRT_OPERAND_REGEX to SQRT_OPERAND_REGEX
+        } else {
+            val escapedVars = allowedVariables
+                .filter { it.isNotBlank() }
+                .sortedByDescending { it.length }
+                .joinToString("|") { Regex.escape(it) }
+            val pattern = if (escapedVars.isNotEmpty()) {
+                """\s*((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e|$escapedVars)\b"""
+            } else {
+                ROOT_OPERAND_SUFFIX_PATTERN
+            }
+            Regex("³√$pattern") to Regex("√$pattern")
+        }
+
         val normalized = expr
             .replace("×", "*")
             .replace("÷", "/")
@@ -577,9 +592,9 @@ class ExpressionEvaluator {
             .replace("−", "-")
             .replace(",", ".")
             .replace("π", "pi")
-            .replace(CBRT_OPERAND_REGEX, "cbrt($1)")
+            .replace(cbrtRegex, "cbrt($1)")
             .replace("³√", "cbrt")
-            .replace(SQRT_OPERAND_REGEX, "sqrt($1)")
+            .replace(sqrtRegex, "sqrt($1)")
             .replace("√", "sqrt")
             .replace("²", "^2")
             .replace("³", "^3")

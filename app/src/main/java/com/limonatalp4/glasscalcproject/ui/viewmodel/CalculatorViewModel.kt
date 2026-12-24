@@ -784,18 +784,21 @@ class CalculatorViewModel @JvmOverloads constructor(
             var lastSyncedExpr: String? = null
             var lastSyncedResult: String? = null
             var lastSyncedError: Boolean? = null
+            var lastSyncedJustCalculated: Boolean? = null
 
             displayState.collect { state ->
                 val expr = state.expression.trim()
                 val res = state.result.trim()
                 val hasError = state.errorMessage != null
+                val currentJustCalc = synchronized(displayStateLock) { justCalculated }
 
                 if (expr.isEmpty()) {
                     // AC / Clear: reset widget cleanly to empty expression and "0"
-                    if (lastSyncedExpr != "" || lastSyncedResult != "0" || lastSyncedError != false) {
+                    if (lastSyncedExpr != "" || lastSyncedResult != "0" || lastSyncedError != false || lastSyncedJustCalculated != false) {
                         lastSyncedExpr = ""
                         lastSyncedResult = "0"
                         lastSyncedError = false
+                        lastSyncedJustCalculated = false
                         WidgetSyncHelper.syncAppToWidget(
                             context = appContext,
                             expression = "",
@@ -806,16 +809,21 @@ class CalculatorViewModel @JvmOverloads constructor(
                     }
                 } else if (WidgetSyncHelper.isWidgetCompatible(expr)) {
                     // Widget-compatible expression: sync to widget if changed
-                    if (lastSyncedExpr != expr || lastSyncedResult != res || lastSyncedError != hasError) {
+                    if (lastSyncedExpr != expr ||
+                        lastSyncedResult != res ||
+                        lastSyncedError != hasError ||
+                        lastSyncedJustCalculated != currentJustCalc
+                    ) {
                         lastSyncedExpr = expr
                         lastSyncedResult = res
                         lastSyncedError = hasError
+                        lastSyncedJustCalculated = currentJustCalc
                         WidgetSyncHelper.syncAppToWidget(
                             context = appContext,
                             expression = expr,
                             result = res,
                             hasError = hasError,
-                            justCalculated = justCalculated
+                            justCalculated = currentJustCalc
                         )
                     }
                 } else {
@@ -1486,7 +1494,10 @@ class CalculatorViewModel @JvmOverloads constructor(
 
                 val funcs = listOf(
                     "arcsin(", "arccos(", "arctan(",
+                    "asinh(", "acosh(", "atanh(",
+                    "asin(", "acos(", "atan(",
                     "sinh(", "cosh(", "tanh(",
+                    "log10(", "log2(", "cbrt(", "floor(", "ceil(", "round(", "exp(",
                     "d/dx(", "der(", "int(", "∫(", "abs(", " mod ", "mod(", "sqrt(", "log(", "ln(",
                     "sin(", "cos(", "tan(", "³√(", "ⁿ√(", "√("
                 )
@@ -1561,17 +1572,18 @@ class CalculatorViewModel @JvmOverloads constructor(
                     is EvaluationResult.Success -> {
                         val formatted = eval.formatted
                         var committed = false
+                        var unchangedDisplayState = false
                         synchronized(displayStateLock) {
                             if (inputRevision.get() == targetRev && _displayState.value.expression.trim() == expr) {
                                 justCalculated = true
-                                val currentExpr = _displayState.value.expression
-                                publishDisplayStateLocked(
-                                    _displayState.value.copy(
-                                        result = formatted,
-                                        errorMessage = null,
-                                        cursorPosition = currentExpr.length
-                                    )
+                                val prevState = _displayState.value
+                                val nextState = prevState.copy(
+                                    result = formatted,
+                                    errorMessage = null,
+                                    cursorPosition = prevState.expression.length
                                 )
+                                unchangedDisplayState = (prevState == nextState)
+                                publishDisplayStateLocked(nextState)
                                 committed = true
                             }
                         }
@@ -1601,6 +1613,15 @@ class CalculatorViewModel @JvmOverloads constructor(
                                 timestamp = System.currentTimeMillis()
                             )
                             preferences.saveCalculationState(expr, formatted)
+                            if (unchangedDisplayState && WidgetSyncHelper.isWidgetCompatible(expr)) {
+                                WidgetSyncHelper.syncAppToWidget(
+                                    context = appContext,
+                                    expression = expr,
+                                    result = formatted,
+                                    hasError = false,
+                                    justCalculated = true
+                                )
+                            }
                         }
                     }
                     is EvaluationResult.Error -> {

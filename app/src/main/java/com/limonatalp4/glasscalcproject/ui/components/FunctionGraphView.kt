@@ -368,6 +368,11 @@ private val GRAPH_TOKEN_SCAN_REGEX = Regex(
 
 private val GRAPH_TRIG_WORD_REGEX = Regex("""\b(?:a?(?:sin|cos|tan))\b""")
 
+private val GRAPH_ROOT_OPERAND_SUFFIX_PATTERN =
+    """\s*((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e|x)\b"""
+private val GRAPH_CBRT_OPERAND_REGEX = Regex("³√$GRAPH_ROOT_OPERAND_SUFFIX_PATTERN")
+private val GRAPH_SQRT_OPERAND_REGEX = Regex("√$GRAPH_ROOT_OPERAND_SUFFIX_PATTERN")
+
 private val graphCurveTimeoutExecutor = ScheduledThreadPoolExecutor(1) { runnable ->
     Thread(runnable, "GlassCalc-GraphTimeout").apply { isDaemon = true }
 }.apply {
@@ -421,8 +426,9 @@ internal fun sanitizeForGraphParser(expr: String): String {
         .replace("÷", "/")
         .replace("⁄", "/")
         .let { ExpressionEvaluator.normalizeNthRoots(it) }
-        .replace("³√(", "root(3, ")
-        .replace(Regex("""³√([a-zA-Z0-9_.]+)"""), "root(3, $1)")
+        .replace(GRAPH_CBRT_OPERAND_REGEX, "cbrt($1)")
+        .replace("³√", "cbrt")
+        .replace(GRAPH_SQRT_OPERAND_REGEX, "sqrt($1)")
         .replace("√", "sqrt")
         .replace("²", "^2")
         .replace("³", "^3")
@@ -461,7 +467,7 @@ internal fun sanitizeForGraphParser(expr: String): String {
         }
     }
 
-    return s
+    return s.replace(Regex("""\bcbrt\("""), "root(3, ")
 }
 
 private fun expandSingleArgDerivatives(input: String): String {
@@ -1937,8 +1943,11 @@ fun FunctionGraphView(
                                 if (currentIsGraphLocked) return@IconButton
                                 val shift = (xMax - xMin) * 0.25
                                 if (shift.isFinite()) {
-                                    xMin = (xMin - shift).coerceIn(-1e7, 1e7)
-                                    xMax = (xMax - shift).coerceIn(-1e7, 1e7)
+                                    val minDx = -1e7 - xMin
+                                    val maxDx = 1e7 - xMax
+                                    val clampedDx = if (minDx <= maxDx) (-shift).coerceIn(minDx, maxDx) else 0.0
+                                    xMin += clampedDx
+                                    xMax += clampedDx
                                 }
                                 triggerClickHaptic()
                             },
@@ -1963,8 +1972,11 @@ fun FunctionGraphView(
                                 if (currentIsGraphLocked) return@IconButton
                                 val shift = (xMax - xMin) * 0.25
                                 if (shift.isFinite()) {
-                                    xMin = (xMin + shift).coerceIn(-1e7, 1e7)
-                                    xMax = (xMax + shift).coerceIn(-1e7, 1e7)
+                                    val minDx = -1e7 - xMin
+                                    val maxDx = 1e7 - xMax
+                                    val clampedDx = if (minDx <= maxDx) shift.coerceIn(minDx, maxDx) else 0.0
+                                    xMin += clampedDx
+                                    xMax += clampedDx
                                 }
                                 triggerClickHaptic()
                             },

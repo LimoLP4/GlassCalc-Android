@@ -148,8 +148,14 @@ object SafeMathEvaluator {
             cancelMxParserRun(token)
         }, timeoutMs, TimeUnit.MILLISECONDS)
         val future = try {
-            calculationWorkerExecutor.submit<Double> {
-                expression.calculate()
+            calculationWorkerExecutor.submit<Pair<Double, Boolean>> {
+                try {
+                    val raw = expression.calculate()
+                    val cancelled = timedOut.get() || mXparser.isCurrentCalculationCancelled()
+                    raw to cancelled
+                } finally {
+                    endMxParserRun(token)
+                }
             }
         } catch (t: Throwable) {
             timeoutTask.cancel(false)
@@ -157,17 +163,21 @@ object SafeMathEvaluator {
             throw t
         }
         return try {
-            val raw = future.get(timeoutMs + 150L, TimeUnit.MILLISECONDS)
-            val cancelled = timedOut.get() || mXparser.isCurrentCalculationCancelled()
-            raw to cancelled
+            val (raw, workerCancelled) = future.get(timeoutMs + 150L, TimeUnit.MILLISECONDS)
+            raw to (timedOut.get() || workerCancelled)
         } catch (_: TimeoutException) {
             timedOut.set(true)
             cancelMxParserRun(token)
             future.cancel(true)
             Double.NaN to true
+        } catch (ie: InterruptedException) {
+            timedOut.set(true)
+            cancelMxParserRun(token)
+            future.cancel(true)
+            Thread.currentThread().interrupt()
+            throw ie
         } finally {
             timeoutTask.cancel(false)
-            endMxParserRun(token)
         }
     }
 

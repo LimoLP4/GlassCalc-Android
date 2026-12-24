@@ -543,10 +543,17 @@ class CalculatorViewModelTest {
         assertEquals("−8", vm.expression.value)
         waitUntil { vm.result.value == "-8" }
 
-        // 4. onDelete removes " mod " token cleanly
+        // 4. onDelete removes " mod " and scientific function tokens cleanly
         vm.onDirectExpressionChange("10 mod ", 7)
         vm.onDelete()
         assertEquals("10", vm.expression.value)
+
+        listOf("asinh(", "log10(", "cbrt(", "floor(", "exp(").forEach { token ->
+            val expr = "2+$token"
+            vm.onDirectExpressionChange(expr, expr.length)
+            vm.onDelete()
+            assertEquals("2+", vm.expression.value)
+        }
     }
 
     @Test

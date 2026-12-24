@@ -2081,4 +2081,62 @@ class ExampleUnitTest {
             1e-6
         )
     }
+
+    @Test
+    fun testGraphAndCalculusRootNormalizationRegressions() {
+        assertEquals(
+            "root(3, x)",
+            com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("cbrt(x)")
+        )
+        assertEquals(
+            "sqrt(x)",
+            com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("√x")
+        )
+        assertEquals(
+            "root(3, 1e-3)",
+            com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("³√1e-3")
+        )
+        assertEquals(
+            2.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("cbrt(x)", 8.0, AngleMode.RAD)!!,
+            1e-6
+        )
+        assertEquals(
+            3.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("√x", 9.0, AngleMode.RAD)!!,
+            1e-6
+        )
+        assertEquals(
+            3.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("³√x", 27.0, AngleMode.RAD)!!,
+            1e-6
+        )
+        assertEquals(
+            0.1,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("³√1e-3", 0.0, AngleMode.RAD)!!,
+            1e-6
+        )
+
+        val intSqrt = evaluator.evaluate("int(√x; x; 0; 4)", AngleMode.RAD)
+        assertTrue(intSqrt is EvaluationResult.Success)
+        assertEquals(16.0 / 3.0, (intSqrt as EvaluationResult.Success).value, 1e-3)
+
+        val derSqrt = evaluator.evaluate("der(√x; x; 4)", AngleMode.RAD)
+        assertTrue(derSqrt is EvaluationResult.Success)
+        assertEquals(0.25, (derSqrt as EvaluationResult.Success).value, 1e-4)
+
+        val intCbrt = evaluator.evaluate("int(³√x; x; 0; 8)", AngleMode.RAD)
+        assertTrue(intCbrt is EvaluationResult.Success)
+        assertEquals(12.0, (intCbrt as EvaluationResult.Success).value, 0.05)
+
+        // SafeMathEvaluator should keep working cleanly across repeated evaluations and unsafe rejections
+        assertNull(
+            com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator.safeEvaluate("999999!")
+        )
+        assertEquals(
+            42.0,
+            com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator.safeEvaluate("6*7")!!,
+            1e-9
+        )
+    }
 }
