@@ -87,7 +87,7 @@ enum class SettingsHelpCard {
 
 enum class SettingsDevCard { SCREEN, API, PERFORMANCE, HAPTIC, CURRENCY_UPDATES, AUTO_RESULT, COPY_ON_EQUALS, LIFECYCLE, CLEAR_CACHE, RESET_STORAGE }
 
-enum class SettingsInfoCard { VERSION, GITHUB, FRANKFURTER_API, OSS, APACHE }
+enum class SettingsInfoCard { VERSION, GITHUB, FRANKFURTER_API, OSS, APACHE, SQLCIPHER }
 
 @Immutable
 data class SettingsSearchVisibility(
@@ -125,6 +125,7 @@ data class SettingsSearchVisibility(
     val showInfoFrankfurterCard: Boolean = true,
     val showInfoOssCard: Boolean,
     val showInfoApacheCard: Boolean,
+    val showInfoSqlCipherCard: Boolean = true,
     val matchingLanguages: List<Language>,
     val orderedHelpCards: List<SettingsHelpCard> = SettingsHelpCard.entries,
     val orderedDevCards: List<SettingsDevCard> = SettingsDevCard.entries,
@@ -171,7 +172,8 @@ data class SettingsSearchVisibility(
             showInfoGitHubCard ||
             showInfoFrankfurterCard ||
             showInfoOssCard ||
-            showInfoApacheCard
+            showInfoApacheCard ||
+            showInfoSqlCipherCard
 
     val hasAnyLanguageMatch: Boolean
         get() = matchingLanguages.isNotEmpty()
@@ -257,6 +259,7 @@ fun rememberSettingsSearchVisibility(
             showInfoFrankfurterCard = true,
             showInfoOssCard = true,
             showInfoApacheCard = true,
+            showInfoSqlCipherCard = true,
             matchingLanguages = Language.entries,
             orderedHelpCards = SettingsHelpCard.entries,
             orderedDevCards = SettingsDevCard.entries,
@@ -792,12 +795,23 @@ fun rememberSettingsSearchVisibility(
         secondaryTexts = listOf(legalAccordionTitle, infoTabTitle),
         keywordStrings = listOf(stringResource(R.string.settings_keywords_info_license), legalKeywords)
     )
+    val infoSqlCipherScore = scoreSettingsEntry(
+        tokens = tokens,
+        primaryNames = listOf("SQLCipher / OpenSSL / SQLite"),
+        secondaryTexts = listOf(legalAccordionTitle, infoTabTitle),
+        keywordStrings = listOf(
+            stringResource(R.string.settings_keywords_info_license),
+            legalKeywords,
+            "sqlcipher,zetetic,openssl,sqlite,bsd,ssleay,encryption,verschlüsselung"
+        )
+    )
     val scoredInfoCards = listOfNotNull(
         infoVersionScore?.let { Triple(SettingsInfoCard.VERSION, it, 0) },
         infoGitHubScore?.let { Triple(SettingsInfoCard.GITHUB, it, 1) },
         infoFrankfurterScore?.let { Triple(SettingsInfoCard.FRANKFURTER_API, it, 2) },
         infoOssScore?.let { Triple(SettingsInfoCard.OSS, it, 3) },
-        infoApacheScore?.let { Triple(SettingsInfoCard.APACHE, it, 4) }
+        infoApacheScore?.let { Triple(SettingsInfoCard.APACHE, it, 4) },
+        infoSqlCipherScore?.let { Triple(SettingsInfoCard.SQLCIPHER, it, 5) }
     ).sortedWith(compareBy<Triple<SettingsInfoCard, Int, Int>> { it.second }.thenBy { it.third })
     val orderedInfoCards = scoredInfoCards.map { it.first }
     val bestInfoScore = scoredInfoCards.minOfOrNull { it.second }
@@ -875,6 +889,7 @@ fun rememberSettingsSearchVisibility(
         showInfoFrankfurterCard = infoFrankfurterScore != null,
         showInfoOssCard = infoOssScore != null,
         showInfoApacheCard = infoApacheScore != null,
+        showInfoSqlCipherCard = infoSqlCipherScore != null,
         matchingLanguages = matchingLanguages,
         orderedHelpCards = orderedHelpCards,
         orderedDevCards = orderedDevCards,

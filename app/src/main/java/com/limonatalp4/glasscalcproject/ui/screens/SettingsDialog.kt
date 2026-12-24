@@ -344,6 +344,7 @@ fun SettingsDialog(
     // Accordion expansion states for Info tab
     var legalNoticesAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var apacheAccordionOpen by rememberSaveable { mutableStateOf(false) }
+    var sqlCipherAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var mxparserAccordionOpen by rememberSaveable { mutableStateOf(false) }
 
     // Accordion expansion states for Developer tab
@@ -724,9 +725,11 @@ fun SettingsDialog(
                                     glassProps = glassProps,
                                     legalNoticesAccordionOpen = isSearchActive || legalNoticesAccordionOpen,
                                     apacheAccordionOpen = apacheAccordionOpen,
+                                    sqlCipherAccordionOpen = sqlCipherAccordionOpen,
                                     mxparserAccordionOpen = mxparserAccordionOpen,
                                     onToggleLegalNotices = { legalNoticesAccordionOpen = !legalNoticesAccordionOpen },
                                     onToggleApache = { apacheAccordionOpen = !apacheAccordionOpen },
+                                    onToggleSqlCipher = { sqlCipherAccordionOpen = !sqlCipherAccordionOpen },
                                     onToggleMxparser = { mxparserAccordionOpen = !mxparserAccordionOpen },
                                     triggerHaptic = ::triggerHaptic,
                                     context = context,
@@ -4178,9 +4181,11 @@ private fun InformationSection(
     glassProps: com.limonatalp4.glasscalcproject.ui.theme.GlassThemeProperties,
     legalNoticesAccordionOpen: Boolean,
     apacheAccordionOpen: Boolean,
+    sqlCipherAccordionOpen: Boolean,
     mxparserAccordionOpen: Boolean,
     onToggleLegalNotices: () -> Unit,
     onToggleApache: () -> Unit,
+    onToggleSqlCipher: () -> Unit,
     onToggleMxparser: () -> Unit,
     triggerHaptic: () -> Unit,
     context: android.content.Context,
@@ -4194,6 +4199,7 @@ private fun InformationSection(
     val defaultLegalOrder = listOf(
         SettingsInfoCard.OSS,
         SettingsInfoCard.APACHE,
+        SettingsInfoCard.SQLCIPHER,
         SettingsInfoCard.FRANKFURTER_API
     )
     val legalCards = if (isSearchActive) {
@@ -4491,6 +4497,94 @@ private fun InformationSection(
                                     ) {
                                         Text(
                                             text = "Copyright 2026 limonatalp4\n\nLicensed under the Apache License, Version 2.0 (the \"License\"); you may not use this file except in compliance with the License. You may obtain a copy of the License at\n\n    http://www.apache.org/licenses/LICENSE-2.0\n\nUnless required by applicable law or agreed to in writing, software distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.",
+                                            fontSize = 11.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = colorScheme.primary,
+                                            modifier = Modifier.padding(top = 4.dp, end = 6.dp, bottom = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        SettingsInfoCard.SQLCIPHER -> {
+                            // SQLCipher (BSD 3-Clause), OpenSSL 1.1.1 (OpenSSL/SSLeay), and SQLite (Public Domain)
+                            val sqlCipherChevronRotation by animateFloatAsState(
+                                targetValue = if (sqlCipherAccordionOpen) 180f else 0f,
+                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                                label = "sqlcipher_chevron_rotation"
+                            )
+                            val sqlCipherCardInteraction = remember { MutableInteractionSource() }
+                            val sqlCipherPillInteraction = remember { MutableInteractionSource() }
+
+                            SettingsGlassCard(
+                                glassProps = glassProps,
+                                shape = GlassDialogDefaults.NestedPanelShape,
+                                backgroundColor = innerCardBg,
+                                borderStroke = innerCardBorder,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+                                onClick = {
+                                    triggerHaptic()
+                                    onToggleSqlCipher()
+                                },
+                                role = Role.Button,
+                                interactionSource = sqlCipherCardInteraction,
+                                modifier = Modifier.testTag("card_sqlcipher_license")
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "SQLCipher / OpenSSL / SQLite",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 12.dp)
+                                        )
+                                        IconButton(
+                                            onClick = {
+                                                triggerHaptic()
+                                                onToggleSqlCipher()
+                                            },
+                                            interactionSource = sqlCipherPillInteraction,
+                                            modifier = Modifier.testTag("btn_toggle_sqlcipher_license")
+                                        ) {
+                                            GlassSurface(
+                                                shape = CircleShape,
+                                                customBgColor = infoIconPillBg,
+                                                borderStroke = innerCardBorder,
+                                                enableBorderGlow = false,
+                                                modifier = Modifier
+                                                    .size(36.dp)
+                                                    .pressScale(sqlCipherPillInteraction)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.ExpandMore,
+                                                        contentDescription = "SQLCipher, OpenSSL, SQLite",
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier
+                                                            .size(18.dp)
+                                                            .graphicsLayer { rotationZ = sqlCipherChevronRotation }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    AnimatedVisibility(
+                                        visible = sqlCipherAccordionOpen,
+                                        enter = expandVertically() + fadeIn(),
+                                        exit = shrinkVertically() + fadeOut()
+                                    ) {
+                                        Text(
+                                            text = SQLCIPHER_THIRD_PARTY_NOTICE,
                                             fontSize = 11.sp,
                                             fontFamily = FontFamily.Monospace,
                                             color = colorScheme.primary,
@@ -4811,3 +4905,25 @@ private fun SettingsTabBar(
         animationLabelPrefix = "settings_tab"
     )
 }
+
+private const val SQLCIPHER_THIRD_PARTY_NOTICE = """SQLCipher (net.zetetic:android-database-sqlcipher:4.5.4)
+Copyright (c) 2008-2023, ZETETIC LLC
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+  * Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+  * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+  * Neither the name of the ZETETIC LLC nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY ZETETIC LLC ''AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL ZETETIC LLC BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+OpenSSL 1.1.1 (bundled with SQLCipher 4.5.4)
+This product includes software developed by the OpenSSL Project for use in the OpenSSL Toolkit. (http://www.openssl.org/)
+
+This product includes cryptographic software written by Eric Young (eay@cryptsoft.com).
+
+This product includes software written by Tim Hudson (tjh@cryptsoft.com).
+
+SQLite (bundled with SQLCipher)
+SQLite is in the Public Domain. (https://www.sqlite.org/)"""
+

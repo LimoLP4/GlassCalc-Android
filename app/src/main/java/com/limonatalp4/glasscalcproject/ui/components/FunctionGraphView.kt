@@ -710,7 +710,7 @@ internal fun evaluateFormulaAtX(
 
         val lower = resolvedExpr.lowercase(Locale.ROOT)
         val hasTrig = GRAPH_TRIG_WORD_REGEX.containsMatchIn(lower)
-        val isDeriv = resolvedExpr.startsWith("der(")
+        val hasDeriv = resolvedExpr.contains("der(")
         val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig) {
             AngleMode.DEG
         } else {
@@ -726,23 +726,21 @@ internal fun evaluateFormulaAtX(
         )
         if (y != null) return y
 
-        // Numerical central difference fallback if mXparser returned null/NaN for derivative
-        if (isDeriv) {
-            val match = Regex("""der\((.+),\s*([a-zA-Z_][a-zA-Z0-9_]*)\)""").matchEntire(resolvedExpr)
-            if (match != null) {
-                val fn = match.groupValues[1]
-                val varName = match.groupValues[2]
-                val h = 1e-5
-                val yCenter = SafeMathEvaluator.safeEvaluateWithVar(fn, varName, x, effectiveAngleMode)
-                    ?: return null
-                if (!SafeMathEvaluator.isSafeValue(yCenter)) return null
-                val yPlus = SafeMathEvaluator.safeEvaluateWithVar(fn, varName, x + h, effectiveAngleMode)
-                    ?: return null
-                val yMinus = SafeMathEvaluator.safeEvaluateWithVar(fn, varName, x - h, effectiveAngleMode)
-                    ?: return null
-                val deriv = (yPlus - yMinus) / (2.0 * h)
-                return if (SafeMathEvaluator.isSafeValue(deriv)) deriv else null
-            }
+        // Numerical central difference fallback if mXparser returned null/NaN for any derivative call
+        if (hasDeriv) {
+            val resolvedDerivExpr = replaceDerCallsNumerically(
+                expr = resolvedExpr,
+                x = x,
+                angleMode = effectiveAngleMode,
+                checkActive = checkActive
+            ) ?: return null
+            return SafeMathEvaluator.safeEvaluateWithVar(
+                sanitizedExpression = resolvedDerivExpr,
+                varName = "x",
+                x = x,
+                angleMode = effectiveAngleMode,
+                maxAbs = SafeMathEvaluator.MAX_SAFE_VALUE
+            )
         }
         null
     } catch (ce: CancellationException) {
@@ -752,6 +750,59 @@ internal fun evaluateFormulaAtX(
     } catch (_: Throwable) {
         null
     }
+}
+
+private fun replaceDerCallsNumerically(
+    expr: String,
+    x: Double,
+    angleMode: AngleMode,
+    checkActive: () -> Unit,
+    depth: Int = 0
+): String? {
+    if (depth > 8 || !expr.contains("der(")) return expr
+    val varPattern = Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""")
+    val sb = StringBuilder(expr.length)
+    var i = 0
+    while (i < expr.length) {
+        checkActive()
+        if (expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())) {
+            val openParen = i + 3
+            val closeParen = findClosingParen(expr, openParen)
+            if (closeParen == -1) return null
+            val args = splitTopLevelCommaArgs(expr.substring(openParen + 1, closeParen))
+            if (args.size != 2 || args[0].isBlank() || !varPattern.matches(args[1])) {
+                return null
+            }
+            val fnRaw = args[0]
+            val varName = args[1]
+            val h = 1e-5
+
+            val fnCenter = replaceDerCallsNumerically(fnRaw, x, angleMode, checkActive, depth + 1)
+                ?: return null
+            val yCenter = SafeMathEvaluator.safeEvaluateWithVar(fnCenter, varName, x, angleMode)
+                ?: return null
+            if (!SafeMathEvaluator.isSafeValue(yCenter)) return null
+
+            val fnPlus = replaceDerCallsNumerically(fnRaw, x + h, angleMode, checkActive, depth + 1)
+                ?: return null
+            val yPlus = SafeMathEvaluator.safeEvaluateWithVar(fnPlus, varName, x + h, angleMode)
+                ?: return null
+
+            val fnMinus = replaceDerCallsNumerically(fnRaw, x - h, angleMode, checkActive, depth + 1)
+                ?: return null
+            val yMinus = SafeMathEvaluator.safeEvaluateWithVar(fnMinus, varName, x - h, angleMode)
+                ?: return null
+
+            val deriv = (yPlus - yMinus) / (2.0 * h)
+            if (!SafeMathEvaluator.isSafeValue(deriv)) return null
+            sb.append('(').append(deriv).append(')')
+            i = closeParen + 1
+        } else {
+            sb.append(expr[i])
+            i++
+        }
+    }
+    return sb.toString()
 }
 
 internal fun computeGraphCurvePoints(

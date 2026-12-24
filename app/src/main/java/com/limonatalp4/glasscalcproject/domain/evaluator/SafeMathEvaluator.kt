@@ -6,6 +6,7 @@ import org.mariuszgromada.math.mxparser.Argument
 import org.mariuszgromada.math.mxparser.Expression
 import org.mariuszgromada.math.mxparser.License
 import org.mariuszgromada.math.mxparser.mXparser
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.ThreadPoolExecutor
@@ -34,7 +35,8 @@ object SafeMathEvaluator {
     const val MAX_SAFE_FACTORIAL: Double = 170.0
     private const val INTEGRATION_BATCH_SIZE: Int = 25
 
-    private val LITERAL_FACTORIAL_REGEX = Regex("""(\d+(?:\.\d+)?)\s*!""")
+    private val LITERAL_FACTORIAL_REGEX = Regex("""((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?)\s*!""")
+    private val PARENTHESIZED_FACTORIAL_REGEX = Regex("""\(\s*([+\-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?)\s*\)\s*!""")
 
     private val calculationTimeoutExecutor = ScheduledThreadPoolExecutor(1) { runnable ->
         Thread(runnable, "GlassCalc-EvalTimeout").apply { isDaemon = true }
@@ -54,6 +56,7 @@ object SafeMathEvaluator {
 
     private val mxParserTokenGen = AtomicLong(0L)
     private val activeMxParserToken = AtomicLong(0L)
+    private val stuckWorkerTokens = ConcurrentHashMap.newKeySet<Long>()
 
     /**
      * Begins an mXparser calculation run while holding [MxParserLock].
@@ -62,7 +65,9 @@ object SafeMathEvaluator {
     internal fun beginMxParserRun(): Long {
         val token = mxParserTokenGen.incrementAndGet()
         activeMxParserToken.set(token)
-        mXparser.resetCancelCurrentCalculationFlag()
+        if (stuckWorkerTokens.isEmpty()) {
+            mXparser.resetCancelCurrentCalculationFlag()
+        }
         return token
     }
 
@@ -77,11 +82,14 @@ object SafeMathEvaluator {
     }
 
     /**
-     * Ends an mXparser run, resetting the global cancel flag only if [token] is still active.
+     * Ends an mXparser run, resetting the global cancel flag only if [token] is still active
+     * and no timed-out worker is still unwinding.
      */
     internal fun endMxParserRun(token: Long) {
         if (token != 0L && activeMxParserToken.compareAndSet(token, 0L)) {
-            mXparser.resetCancelCurrentCalculationFlag()
+            if (stuckWorkerTokens.isEmpty()) {
+                mXparser.resetCancelCurrentCalculationFlag()
+            }
         }
     }
 
@@ -128,7 +136,12 @@ object SafeMathEvaluator {
      */
     fun hasUnsafeOperatorPattern(rawExpression: String): Boolean {
         if (rawExpression.contains("^^")) return true
-        return LITERAL_FACTORIAL_REGEX.findAll(rawExpression).any { match ->
+        val hasUnsafeLiteral = LITERAL_FACTORIAL_REGEX.findAll(rawExpression).any { match ->
+            val operand = match.groupValues[1].toDoubleOrNull() ?: return@any true
+            !operand.isFinite() || operand > MAX_SAFE_FACTORIAL
+        }
+        if (hasUnsafeLiteral) return true
+        return PARENTHESIZED_FACTORIAL_REGEX.findAll(rawExpression).any { match ->
             val operand = match.groupValues[1].toDoubleOrNull() ?: return@any true
             !operand.isFinite() || operand > MAX_SAFE_FACTORIAL
         }
@@ -140,6 +153,9 @@ object SafeMathEvaluator {
     ): Pair<Double, Boolean> {
         if (hasUnsafeOperatorPattern(expression.expressionString)) {
             return Double.NaN to false
+        }
+        if (stuckWorkerTokens.isNotEmpty()) {
+            return Double.NaN to true
         }
         val token = beginMxParserRun()
         val timedOut = AtomicBoolean(false)
@@ -154,6 +170,7 @@ object SafeMathEvaluator {
                     val cancelled = timedOut.get() || mXparser.isCurrentCalculationCancelled()
                     raw to cancelled
                 } finally {
+                    stuckWorkerTokens.remove(token)
                     endMxParserRun(token)
                 }
             }
@@ -168,12 +185,25 @@ object SafeMathEvaluator {
         } catch (_: TimeoutException) {
             timedOut.set(true)
             cancelMxParserRun(token)
-            future.cancel(true)
+            runCatching { future.get(250L, TimeUnit.MILLISECONDS) }
+            if (!future.isDone) {
+                stuckWorkerTokens.add(token)
+                future.cancel(true)
+                if (future.isDone) {
+                    stuckWorkerTokens.remove(token)
+                }
+            }
             Double.NaN to true
         } catch (ie: InterruptedException) {
             timedOut.set(true)
             cancelMxParserRun(token)
-            future.cancel(true)
+            if (!future.isDone) {
+                stuckWorkerTokens.add(token)
+                future.cancel(true)
+                if (future.isDone) {
+                    stuckWorkerTokens.remove(token)
+                }
+            }
             Thread.currentThread().interrupt()
             throw ie
         } finally {

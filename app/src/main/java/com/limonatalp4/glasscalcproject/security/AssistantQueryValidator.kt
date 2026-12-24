@@ -63,7 +63,7 @@ object AssistantQueryValidator {
         """\b($FUNCTION_NAMES_PATTERN)\s+\("""
     )
     private val SPACED_FUNCTION_ARG_REGEX = Regex(
-        """\b($FUNCTION_NAMES_PATTERN)\s+([+\-]?(?:\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?|pi|π|e))(?![a-zA-Z0-9_])"""
+        """\b($FUNCTION_NAMES_PATTERN)\s+([+\-]\s*(?:\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?|pi|π|e)|(?:\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?|pi|π|e))(?![a-zA-Z0-9_])"""
     )
     private val OPERATOR_COLLAPSE_REGEX = Regex("""([+\-*/^])\s*([+\-*/^])""")
     private val TRIPLE_OPERATOR_REGEX = Regex("""[+\-*/^](?:\s*[+\-*/^]){2,}""")
@@ -209,7 +209,9 @@ object AssistantQueryValidator {
             .replace(MULTI_SPACE_REGEX, " ")
             .trim()
             .replace(SPACED_FUNCTION_PAREN_REGEX, "$1(")
-            .replace(SPACED_FUNCTION_ARG_REGEX, "$1($2)")
+            .replace(SPACED_FUNCTION_ARG_REGEX) { match ->
+                "${match.groupValues[1]}(${match.groupValues[2].replace(" ", "")})"
+            }
 
         // Validate identifiers before stripping spaces so words like "sin foo" or "si n 30" never merge accidentally
         if (!areIdentifiersAllowed(expr)) {
@@ -250,7 +252,7 @@ object AssistantQueryValidator {
                 }
             }
         }
-        if (parenDepth != 0) {
+        if (parenDepth != 0 || compact.contains("()")) {
             return null
         }
 

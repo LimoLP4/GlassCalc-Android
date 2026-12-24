@@ -8,7 +8,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -41,25 +40,6 @@ class GlassCalcWidgetReceiver : GlanceAppWidgetReceiver() {
             return
         }
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
-        val pendingResult: PendingResult? = runCatching { goAsync() }.getOrNull()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                withTimeoutOrNull(8_000L) {
-                    val appContext = context.applicationContext ?: context
-                    val currentManager = AppWidgetManager.getInstance(appContext) ?: return@withTimeoutOrNull
-                    if (!isValidAppWidgetId(appContext, currentManager, appWidgetId)) {
-                        return@withTimeoutOrNull
-                    }
-                    val manager = GlanceAppWidgetManager(appContext)
-                    val glanceId = manager.getGlanceIdBy(appWidgetId)
-                    glanceAppWidget.update(appContext, glanceId)
-                }
-            } catch (_: Throwable) {
-                // Ignore if widget ID is not yet registered or was removed
-            } finally {
-                pendingResult?.let { runCatching { it.finish() } }
-            }
-        }
     }
 
     private fun filterValidAppWidgetIds(

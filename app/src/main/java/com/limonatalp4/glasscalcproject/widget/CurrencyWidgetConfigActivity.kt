@@ -189,11 +189,12 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                 mutableStateOf(CurrencyWidget.DEFAULT_TARGET_CURRENCY)
             }
             var initialLoaded by rememberSaveable { mutableStateOf(false) }
+            var userModifiedCurrencies by rememberSaveable { mutableStateOf(false) }
 
             LaunchedEffect(appWidgetId) {
                 if (!initialLoaded) {
                     val savedPair = loadExistingWidgetCurrencies(appContext, appWidgetId)
-                    if (savedPair != null) {
+                    if (savedPair != null && !userModifiedCurrencies) {
                         sourceCurrency = savedPair.first
                         targetCurrency = savedPair.second
                     }
@@ -222,18 +223,21 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                     rates = rates,
                     isSaving = isSaving,
                     onSelectSource = { chosen ->
+                        userModifiedCurrencies = true
                         if (chosen == targetCurrency) {
                             targetCurrency = sourceCurrency
                         }
                         sourceCurrency = chosen
                     },
                     onSelectTarget = { chosen ->
+                        userModifiedCurrencies = true
                         if (chosen == sourceCurrency) {
                             sourceCurrency = targetCurrency
                         }
                         targetCurrency = chosen
                     },
                     onSwap = {
+                        userModifiedCurrencies = true
                         val prevSource = sourceCurrency
                         sourceCurrency = targetCurrency
                         targetCurrency = prevSource

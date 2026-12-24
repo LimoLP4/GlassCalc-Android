@@ -262,4 +262,15 @@ class AssistantAndCurrencySyncTest {
         }
         assertNotNull(CurrencySyncScheduler)
     }
+
+    @Test
+    fun assistantSpacedUnaryAndEmptyParenthesesRegressionTest() {
+        assertEquals("sin(-30)", AssistantQueryValidator.validateAndSanitizeExpression("sin minus 30"))
+        assertEquals("sin(-30)", AssistantQueryValidator.validateAndSanitizeExpression("sin - 30"))
+        assertEquals("sin(30)-5", AssistantQueryValidator.validateAndSanitizeExpression("sin 30 minus 5"))
+        assertEquals("sin(-pi)", AssistantQueryValidator.validateAndSanitizeExpression("sin minus pi"))
+        assertNull(AssistantQueryValidator.validateAndSanitizeExpression("5()"))
+        assertNull(AssistantQueryValidator.validateAndSanitizeExpression("sin()"))
+        assertNull(AssistantQueryValidator.validateAndSanitizeExpression("sin ( )"))
+    }
 }

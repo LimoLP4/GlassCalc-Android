@@ -148,7 +148,11 @@ class CurrencyRepository(
                 val response = withContext(Dispatchers.IO) {
                     apiService.getLatestRates(base = DEFAULT_BASE)
                 }
-                val normalized = buildNormalizedRatesMap(response.base, response.rates)
+                val normalized = buildNormalizedRatesMap(
+                    base = response.base,
+                    rawRates = response.rates,
+                    amount = response.amount
+                )
                 val hasTargetRates = normalized.keys.any { !it.equals(response.base, ignoreCase = true) }
                 if (!hasTargetRates) {
                     throw IllegalStateException("Currency API returned no target exchange rates")
@@ -217,12 +221,20 @@ class CurrencyRepository(
                 .build()
         }
 
-        fun buildNormalizedRatesMap(base: String, rawRates: Map<String, Double>): Map<String, Double> {
+        fun buildNormalizedRatesMap(
+            base: String,
+            rawRates: Map<String, Double>,
+            amount: Double = 1.0
+        ): Map<String, Double> {
+            val scale = if (amount.isFinite() && amount > 0.0) amount else 1.0
             val map = LinkedHashMap<String, Double>(rawRates.size + 1)
             map[base.uppercase(Locale.ROOT)] = 1.0
             rawRates.forEach { (code, value) ->
                 if (value.isFinite() && value > 0.0) {
-                    map[code.uppercase(Locale.ROOT)] = value
+                    val normalizedRate = value / scale
+                    if (normalizedRate.isFinite() && normalizedRate > 0.0) {
+                        map[code.uppercase(Locale.ROOT)] = normalizedRate
+                    }
                 }
             }
             return map

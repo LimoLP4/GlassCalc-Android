@@ -6,6 +6,8 @@ import com.limonatalp4.glasscalcproject.domain.converter.UnitConverter
 import com.limonatalp4.glasscalcproject.domain.evaluator.EvaluationResult
 import com.limonatalp4.glasscalcproject.domain.evaluator.ExpressionEvaluator
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -1962,8 +1964,8 @@ class ExampleUnitTest {
 
     @Test
     fun testVersion141AndBackgroundSearchMatching() {
-        assertEquals(25, BuildConfig.VERSION_CODE)
-        assertEquals("1.4.2", BuildConfig.VERSION_NAME)
+        assertEquals(26, BuildConfig.VERSION_CODE)
+        assertEquals("1.4.3", BuildConfig.VERSION_NAME)
         assertTrue(
             com.limonatalp4.glasscalcproject.ui.components.matchesSettingsSearch(
                 query = "Hintergrundbild",
@@ -2188,5 +2190,58 @@ class ExampleUnitTest {
             rates = mapOf("EUR" to 1.0, "USD" to 1.2)
         )
         assertEquals("12,00", converted)
+    }
+
+    @Test
+    fun testAuditRound2RegressionFixes() {
+        // 1. Division by 0! evaluates to numerator (0! = 1), not division by zero
+        val divZeroFact = evaluator.evaluate("1/0!", AngleMode.RAD)
+        assertTrue(divZeroFact is EvaluationResult.Success)
+        assertEquals("1", (divZeroFact as EvaluationResult.Success).formatted)
+
+        val divTwoZeroFact = evaluator.evaluate("2/0!", AngleMode.RAD)
+        assertTrue(divTwoZeroFact is EvaluationResult.Success)
+        assertEquals("2", (divTwoZeroFact as EvaluationResult.Success).formatted)
+
+        val divZeroStillError = evaluator.evaluate("1/0", AngleMode.RAD)
+        assertTrue(divZeroStillError is EvaluationResult.Error)
+
+        // 2. Factorial overflow guards catch scientific notation and parenthesized literals
+        assertTrue(com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator.hasUnsafeOperatorPattern("1e5!"))
+        assertTrue(com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator.hasUnsafeOperatorPattern("(999999)!"))
+        assertTrue(com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator.hasUnsafeOperatorPattern("(1e5)!"))
+        assertFalse(com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator.hasUnsafeOperatorPattern("1e2!"))
+        assertFalse(com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator.hasUnsafeOperatorPattern("(5)!"))
+
+        // 3. Derivatives with nested integrals referencing the outer variable (and shadowing)
+        val ftcDeriv = evaluator.evaluate("der(∫(t; t; 0; x); x; 2)", AngleMode.RAD)
+        assertTrue(ftcDeriv is EvaluationResult.Success)
+        assertEquals(2.0, (ftcDeriv as EvaluationResult.Success).value, 1e-3)
+
+        val paramIntDeriv = evaluator.evaluate("der(∫(t*x; t; 0; 1); x; 2)", AngleMode.RAD)
+        assertTrue(paramIntDeriv is EvaluationResult.Success)
+        assertEquals(0.5, (paramIntDeriv as EvaluationResult.Success).value, 1e-3)
+
+        val shadowedDeriv = evaluator.evaluate("der(∫(x; x; 0; 1) + x; x; 2)", AngleMode.RAD)
+        assertTrue(shadowedDeriv is EvaluationResult.Success)
+        assertEquals(1.0, (shadowedDeriv as EvaluationResult.Success).value, 1e-3)
+
+        // 4. Graph derivative evaluation when der(...) is not at index 0
+        val graphDeriv = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "2*der(sin(x),x)+1",
+            x = 0.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull(graphDeriv)
+        assertEquals(3.0, graphDeriv!!, 1e-3)
+
+        // 5. CurrencyRepository scales rates by response amount
+        val scaledRates = com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository.buildNormalizedRatesMap(
+            base = "EUR",
+            rawRates = mapOf("USD" to 110.0),
+            amount = 100.0
+        )
+        assertEquals(1.0, scaledRates["EUR"]!!, 1e-9)
+        assertEquals(1.1, scaledRates["USD"]!!, 1e-9)
     }
 }

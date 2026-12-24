@@ -313,8 +313,8 @@ class ExpressionEvaluator {
                 maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
             )
 
-            // Check if dividing by literal 0 (e.g. /0 or /0.0, without blocking /0.5)
-            if (Regex("""/\s*0+(\.0+)?(?![\d.])""").containsMatchIn(sanitized)) {
+            // Check if dividing by literal 0 (e.g. /0 or /0.0, without blocking /0.5 or /0!)
+            if (Regex("""/\s*0+(\.0+)?(?![\d.]|\s*!)""").containsMatchIn(sanitized)) {
                 return EvaluationResult.Error(R.string.error_division_by_zero)
             }
 
@@ -374,6 +374,22 @@ class ExpressionEvaluator {
         var i = 0
         while (i < expr.length) {
             checkActive()
+            val derivTokenLen = when {
+                expr.startsWith("d/dx(", i) -> 5
+                expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()) -> 4
+                else -> 0
+            }
+            if (derivTokenLen > 0) {
+                val openParen = i + derivTokenLen - 1
+                val closeParen = findMatchingParen(expr, openParen)
+                if (closeParen == -1) {
+                    throw EvalStepException(R.string.error_syntax)
+                }
+                sb.append(expr, i, closeParen + 1)
+                i = closeParen + 1
+                continue
+            }
+
             val tokenLen = when {
                 expr.startsWith("∫(", i) -> 2
                 expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()) -> 4
@@ -519,32 +535,44 @@ class ExpressionEvaluator {
                     throw EvalStepException(R.string.error_not_defined)
                 }
 
-                val resolvedInnerIntegrals = resolveIntegrals(fnRaw, angleMode, depth + 1, checkActive)
-                val resolvedInnerDerivatives = resolveDerivatives(resolvedInnerIntegrals, angleMode, depth + 1, checkActive)
-                val sanitizedFn = sanitizeExpression(
-                    expr = resolveNthRoots(resolvedInnerDerivatives),
-                    allowedVariables = setOf(varName),
-                    maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
-                )
-                val (fPlus, fMinus) = synchronized(MxParserLock) {
-                    SafeMathEvaluator.applyAngleMode(angleMode)
-
-                    val arg = Argument("$varName = 0")
-                    val expression = Expression(sanitizedFn, arg)
-                    val h = 1e-6
-
-                    arg.argumentValue = x0 + h
-                    val plusVal = SafeMathEvaluator.safeCalculate(expression)
-                    arg.argumentValue = x0 - h
-                    val minusVal = SafeMathEvaluator.safeCalculate(expression)
+                val h = 1e-6
+                val (fPlus, fMinus) = if (containsNestedCalculus(fnRaw)) {
+                    val plusExpr = substituteFreeVariable(fnRaw, varName, "(${x0 + h})")
+                    val minusExpr = substituteFreeVariable(fnRaw, varName, "(${x0 - h})")
+                    val plusVal = when (val plusEval = evaluate(plusExpr, angleMode, depth + 1, checkActive)) {
+                        is EvaluationResult.Success -> plusEval.value
+                        is EvaluationResult.Error -> throw EvalStepException(plusEval.messageResId)
+                    }
+                    val minusVal = when (val minusEval = evaluate(minusExpr, angleMode, depth + 1, checkActive)) {
+                        is EvaluationResult.Success -> minusEval.value
+                        is EvaluationResult.Error -> throw EvalStepException(minusEval.messageResId)
+                    }
                     plusVal to minusVal
+                } else {
+                    val sanitizedFn = sanitizeExpression(
+                        expr = resolveNthRoots(fnRaw),
+                        allowedVariables = setOf(varName),
+                        maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
+                    )
+                    synchronized(MxParserLock) {
+                        SafeMathEvaluator.applyAngleMode(angleMode)
+
+                        val arg = Argument("$varName = 0")
+                        val expression = Expression(sanitizedFn, arg)
+
+                        arg.argumentValue = x0 + h
+                        val plusVal = SafeMathEvaluator.safeCalculate(expression)
+                        arg.argumentValue = x0 - h
+                        val minusVal = SafeMathEvaluator.safeCalculate(expression)
+                        plusVal to minusVal
+                    }
                 }
 
                 if (fPlus == null || fMinus == null) {
                     throw EvalStepException(R.string.error_not_defined)
                 }
 
-                val deriv = (fPlus - fMinus) / (2.0 * 1e-6)
+                val deriv = (fPlus - fMinus) / (2.0 * h)
                 if (!SafeMathEvaluator.isSafeValue(deriv)) {
                     throw EvalStepException(R.string.error_not_defined)
                 }
@@ -553,6 +581,120 @@ class ExpressionEvaluator {
                 i = closeParen + 1
             } else {
                 sb.append(expr[i])
+                i++
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun containsNestedCalculus(expr: String): Boolean {
+        var i = 0
+        while (i < expr.length) {
+            if (expr.startsWith("∫(", i) ||
+                expr.startsWith("d/dx(", i) ||
+                (expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())) ||
+                (expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()))
+            ) {
+                return true
+            }
+            i++
+        }
+        return false
+    }
+
+    private fun substituteFreeVariable(
+        expr: String,
+        varName: String,
+        replacement: String
+    ): String {
+        val sb = StringBuilder(expr.length + 16)
+        var i = 0
+        while (i < expr.length) {
+            val integralPrefix = when {
+                expr.startsWith("∫(", i) -> "∫("
+                expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()) -> "int("
+                else -> null
+            }
+            if (integralPrefix != null) {
+                val openParen = i + integralPrefix.length - 1
+                val closeParen = findMatchingParen(expr, openParen)
+                if (closeParen == -1) throw EvalStepException(R.string.error_syntax)
+                val args = splitTopLevelArgsForArity(expr.substring(openParen + 1, closeParen), VALID_INTEGRAL_ARITIES)
+                val rewrittenArgs = when (args.size) {
+                    4 -> {
+                        val boundVar = args[1].trim()
+                        val integrand = if (boundVar == varName) args[0] else substituteFreeVariable(args[0], varName, replacement)
+                        listOf(
+                            integrand,
+                            args[1],
+                            substituteFreeVariable(args[2], varName, replacement),
+                            substituteFreeVariable(args[3], varName, replacement)
+                        )
+                    }
+                    3 -> {
+                        val integrand = if (varName == "x") args[0] else substituteFreeVariable(args[0], varName, replacement)
+                        listOf(
+                            integrand,
+                            substituteFreeVariable(args[1], varName, replacement),
+                            substituteFreeVariable(args[2], varName, replacement)
+                        )
+                    }
+                    1 -> {
+                        val integrand = if (varName == "x") args[0] else substituteFreeVariable(args[0], varName, replacement)
+                        listOf(integrand)
+                    }
+                    else -> throw EvalStepException(R.string.error_syntax)
+                }
+                sb.append(integralPrefix).append(rewrittenArgs.joinToString(";")).append(')')
+                i = closeParen + 1
+                continue
+            }
+
+            val derivPrefix = when {
+                expr.startsWith("d/dx(", i) -> "d/dx("
+                expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()) -> "der("
+                else -> null
+            }
+            if (derivPrefix != null) {
+                val openParen = i + derivPrefix.length - 1
+                val closeParen = findMatchingParen(expr, openParen)
+                if (closeParen == -1) throw EvalStepException(R.string.error_syntax)
+                val args = splitTopLevelArgsForArity(expr.substring(openParen + 1, closeParen), VALID_DERIVATIVE_ARITIES)
+                val rewrittenArgs = when (args.size) {
+                    3 -> {
+                        val boundVar = args[1].trim()
+                        val body = if (boundVar == varName) args[0] else substituteFreeVariable(args[0], varName, replacement)
+                        listOf(
+                            body,
+                            args[1],
+                            substituteFreeVariable(args[2], varName, replacement)
+                        )
+                    }
+                    2 -> {
+                        val body = if (varName == "x") args[0] else substituteFreeVariable(args[0], varName, replacement)
+                        listOf(
+                            body,
+                            substituteFreeVariable(args[1], varName, replacement)
+                        )
+                    }
+                    else -> throw EvalStepException(R.string.error_syntax)
+                }
+                sb.append(derivPrefix).append(rewrittenArgs.joinToString(";")).append(')')
+                i = closeParen + 1
+                continue
+            }
+
+            val ch = expr[i]
+            if (ch.isLetter() || ch == '_') {
+                val start = i
+                i++
+                while (i < expr.length && (expr[i].isLetterOrDigit() || expr[i] == '_')) {
+                    i++
+                }
+                val ident = expr.substring(start, i)
+                sb.append(if (ident == varName) replacement else ident)
+            } else {
+                sb.append(ch)
                 i++
             }
         }
