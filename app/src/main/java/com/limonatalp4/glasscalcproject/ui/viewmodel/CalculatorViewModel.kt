@@ -65,8 +65,10 @@ import com.limonatalp4.glasscalcproject.lifecycle.AppLifecycleObserver
 import com.limonatalp4.glasscalcproject.widget.CurrencyWidget
 import com.limonatalp4.glasscalcproject.widget.GlassCalcWidget
 import com.limonatalp4.glasscalcproject.widget.WidgetSyncHelper
+import com.limonatalp4.glasscalcproject.widget.createLocalizedWidgetContext
 import com.limonatalp4.glasscalcproject.worker.CurrencySyncScheduler
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -403,6 +405,9 @@ class CalculatorViewModel @JvmOverloads constructor(
     private val _isLanguageLoaded = MutableStateFlow(false)
     val isLanguageLoaded: StateFlow<Boolean> = _isLanguageLoaded.asStateFlow()
 
+    private val _isAppIconLoaded = MutableStateFlow(false)
+    val isAppIconLoaded: StateFlow<Boolean> = _isAppIconLoaded.asStateFlow()
+
     private val _language = MutableStateFlow("SYSTEM")
     val language: StateFlow<String> = _language.asStateFlow()
 
@@ -417,9 +422,13 @@ class CalculatorViewModel @JvmOverloads constructor(
         resolveEffectiveLanguageTag("SYSTEM")
     )
 
+    private fun localizedStringContext(): Context =
+        createLocalizedWidgetContext(appContext, effectiveLanguage.value)
+
     fun setLanguage(languageTag: String) {
         val isSystem = languageTag.isBlank() || languageTag.equals("SYSTEM", ignoreCase = true)
         val normalizedTag = if (isSystem) "SYSTEM" else languageTag.trim().lowercase(Locale.ROOT)
+        val resolvedTag = resolveEffectiveLanguageTag(normalizedTag)
 
         _language.value = normalizedTag
         _systemLocaleRefreshTrigger.value += 1
@@ -434,10 +443,10 @@ class CalculatorViewModel @JvmOverloads constructor(
 
             withContext(Dispatchers.Main) {
                 try {
-                    if (isSystem) {
+                    if (isSystem && isSystemLocaleSupported()) {
                         AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
                     } else {
-                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(normalizedTag))
+                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(resolvedTag))
                     }
                 } catch (e: Throwable) {
                     Log.e("GlassCalc", "Fehler beim Setzen von setApplicationLocales", e)
@@ -446,7 +455,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             AppShortcutManager.updateDynamicShortcuts(
                 context = appContext,
                 activeIcon = currentAppIcon.value,
-                languageTag = normalizedTag
+                languageTag = resolvedTag
             )
             GlassCalcWidget.requestUpdateAll(appContext)
             CurrencyWidget.requestUpdateAll(appContext)
@@ -711,41 +720,67 @@ class CalculatorViewModel @JvmOverloads constructor(
 
         // Load and observe saved language from DataStore
         viewModelScope.launch(GlassCalcDispatchers.io) {
+            var previousEffectiveLang: String? = null
             preferences.languageFlow.collect { savedLang ->
                 val normalized = if (savedLang.isBlank() || savedLang.equals("SYSTEM", ignoreCase = true)) {
                     "SYSTEM"
                 } else {
                     savedLang
                 }
+                val resolved = resolveEffectiveLanguageTag(normalized)
                 _language.value = normalized
                 _isLanguageLoaded.value = true
+                if (previousEffectiveLang != null && previousEffectiveLang != resolved) {
+                    AppShortcutManager.updateDynamicShortcuts(
+                        context = appContext,
+                        activeIcon = currentAppIcon.value,
+                        languageTag = resolved
+                    )
+                }
+                previousEffectiveLang = resolved
             }
         }
 
+        // Track when initial saved app icon preference has loaded
+        viewModelScope.launch(GlassCalcDispatchers.io) {
+            runCatching { preferences.appIconFlow.first() }
+            _isAppIconLoaded.value = true
+        }
+
+        val initialSavedStateRestored = CompletableDeferred<Unit>()
+
         // Load saved state once from DataStore crash-safe (skip if warm-start SavedStateHandle already restored it)
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching {
-                val (savedExpr, savedRes) = preferences.savedStateFlow.first()
-                if (savedExpr.isNotEmpty() && !hasRestoredWarmStartState) {
-                    synchronized(displayStateLock) {
-                        if (_displayState.value.expression.isEmpty() && inputRevision.get() == 0L) {
-                            inputRevision.incrementAndGet()
-                            publishDisplayStateLocked(
-                                CalculatorDisplayState(
-                                    expression = savedExpr,
-                                    cursorPosition = savedExpr.length,
-                                    result = savedRes,
-                                    errorMessage = null
+            try {
+                if (!hasRestoredWarmStartState) {
+                    val (savedExpr, savedRes) = preferences.savedStateFlow.first()
+                    if (savedExpr.isNotEmpty()) {
+                        synchronized(displayStateLock) {
+                            if (_displayState.value.expression.isEmpty() && inputRevision.get() == 0L) {
+                                inputRevision.incrementAndGet()
+                                publishDisplayStateLocked(
+                                    CalculatorDisplayState(
+                                        expression = savedExpr,
+                                        cursorPosition = savedExpr.length,
+                                        result = savedRes,
+                                        errorMessage = null
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+            } finally {
+                initialSavedStateRestored.complete(Unit)
             }
         }
 
         // Synchronize widget-compatible expressions and AC/clear to Glance widget off the Main thread
         viewModelScope.launch(GlassCalcDispatchers.io) {
+            initialSavedStateRestored.await()
             var lastSyncedExpr: String? = null
             var lastSyncedResult: String? = null
             var lastSyncedError: Boolean? = null
@@ -935,14 +970,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
         viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
-                val savedDisplayFont = preferences.displayFontFlow.first()
-                if (!hasLocalDisplayFontChange) {
-                    _displayFont.value = savedDisplayFont
-                }
-            }
-        }
-        viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching {
+                var effectiveDisplayFont = preferences.displayFontFlow.first()
                 val savedCustomPath = preferences.customFontPathFlow.first()
                 val savedCustomName = preferences.customFontNameFlow.first()
                 if (!hasLocalCustomFontChange && !savedCustomPath.isNullOrBlank()) {
@@ -955,12 +983,18 @@ class CalculatorViewModel @JvmOverloads constructor(
                             _customFontFamily.value = loaded
                         } else {
                             preferences.setCustomFont(null, null)
-                            if (_displayFont.value == DisplayFont.CUSTOM) {
-                                _displayFont.value = DisplayFont.SYSTEM_DEFAULT
+                            if (effectiveDisplayFont == DisplayFont.CUSTOM) {
+                                effectiveDisplayFont = DisplayFont.SYSTEM_DEFAULT
                                 preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
                             }
                         }
                     }
+                } else if (!hasLocalCustomFontChange && effectiveDisplayFont == DisplayFont.CUSTOM) {
+                    effectiveDisplayFont = DisplayFont.SYSTEM_DEFAULT
+                    preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
+                }
+                if (!hasLocalDisplayFontChange) {
+                    _displayFont.value = effectiveDisplayFont
                 }
             }
         }
@@ -1355,19 +1389,80 @@ class CalculatorViewModel @JvmOverloads constructor(
         tryLivePreview(expr = snapshot.expression, targetRevision = rev)
     }
 
+    private fun hasTopLevelAddSub(expr: String): Boolean {
+        var depth = 0
+        for (i in expr.indices) {
+            when (val ch = expr[i]) {
+                '(' -> depth++
+                ')' -> if (depth > 0) depth--
+                '+', '-', '−' -> if (depth == 0 && i > 0) {
+                    val prev = expr[i - 1]
+                    if (prev !in setOf('(', '+', '-', '−', '×', '÷', '*', '/', '⁄', '^', ';', 'e', 'E')) {
+                        return true
+                    }
+                }
+            }
+        }
+        return false
+    }
+
+    private fun isWrappedNegativeGroup(expr: String): Boolean {
+        if ((!expr.startsWith("−(") && !expr.startsWith("-(")) || !expr.endsWith(")")) return false
+        var depth = 0
+        for (i in 1 until expr.length) {
+            when (expr[i]) {
+                '(' -> depth++
+                ')' -> {
+                    depth--
+                    if (depth == 0) return i == expr.length - 1
+                }
+            }
+        }
+        return false
+    }
+
     fun onToggleSign() {
         cancelPendingEquals()
         val (snapshot, rev) = updateDisplayState { current ->
+            val wasJustCalculated = justCalculated
             justCalculated = false
-            val curr = current.expression
-            val pos = current.cursorPosition.coerceIn(0, curr.length)
 
-            val (nextExpr, nextPos) = if (curr.isEmpty()) {
-                "−" to 1
-            } else if (curr.startsWith("−") || curr.startsWith("-")) {
-                curr.substring(1) to (pos - 1).coerceAtLeast(0)
-            } else {
-                "−$curr" to (pos + 1)
+            val chainingRes = if (wasJustCalculated) getValidChainingResultLocked(current) else null
+            if (chainingRes != null) {
+                val normalized = chainingRes.replace("-", "−")
+                val nextExpr = when {
+                    normalized == "0" -> "−"
+                    normalized.startsWith("−") -> normalized.drop(1)
+                    else -> "−$normalized"
+                }
+                return@updateDisplayState current.copy(
+                    expression = nextExpr,
+                    cursorPosition = nextExpr.length,
+                    errorMessage = null
+                )
+            }
+
+            val curr = if (wasJustCalculated) "" else current.expression
+            val pos = if (wasJustCalculated) 0 else current.cursorPosition.coerceIn(0, curr.length)
+
+            val (nextExpr, nextPos) = when {
+                curr.isEmpty() -> "−" to 1
+                isWrappedNegativeGroup(curr) -> {
+                    val unwrapped = curr.substring(2, curr.length - 1)
+                    val targetPos = if (pos == curr.length) unwrapped.length else (pos - 2).coerceIn(0, unwrapped.length)
+                    unwrapped to targetPos
+                }
+                hasTopLevelAddSub(curr) -> {
+                    val wrapped = "−($curr)"
+                    val targetPos = if (pos == curr.length) wrapped.length else (pos + 2).coerceIn(0, wrapped.length)
+                    wrapped to targetPos
+                }
+                curr.startsWith("−") || curr.startsWith("-") -> {
+                    curr.substring(1) to (pos - 1).coerceAtLeast(0)
+                }
+                else -> {
+                    "−$curr" to (pos + 1)
+                }
             }
             current.copy(
                 expression = nextExpr,
@@ -1392,7 +1487,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 val funcs = listOf(
                     "arcsin(", "arccos(", "arctan(",
                     "sinh(", "cosh(", "tanh(",
-                    "d/dx(", "der(", "int(", "∫(", "abs(", "mod(", "sqrt(", "log(", "ln(",
+                    "d/dx(", "der(", "int(", "∫(", "abs(", " mod ", "mod(", "sqrt(", "log(", "ln(",
                     "sin(", "cos(", "tan(", "³√(", "ⁿ√(", "√("
                 )
                 var deletedLen = 1
@@ -1509,7 +1604,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                         }
                     }
                     is EvaluationResult.Error -> {
-                        val msg = appContext.getString(eval.messageResId)
+                        val msg = localizedStringContext().getString(eval.messageResId)
                         synchronized(displayStateLock) {
                             if (inputRevision.get() == targetRev && _displayState.value.expression.trim() == expr) {
                                 publishDisplayStateLocked(
@@ -1721,28 +1816,31 @@ class CalculatorViewModel @JvmOverloads constructor(
                         preferences.setCustomBackgroundUri(copyResult.uriString)
                     }
                     BackgroundCopyResult.TooLarge -> {
+                        val msg = localizedStringContext().getString(R.string.bg_image_error_too_large)
                         withContext(Dispatchers.Main) {
                             Toast.makeText(
                                 appContext,
-                                appContext.getString(R.string.bg_image_error_too_large),
+                                msg,
                                 Toast.LENGTH_LONG
                             ).show()
                         }
                     }
                     BackgroundCopyResult.InvalidImage -> {
+                        val msg = localizedStringContext().getString(R.string.bg_image_error_invalid)
                         withContext(Dispatchers.Main) {
                             Toast.makeText(
                                 appContext,
-                                appContext.getString(R.string.bg_image_error_invalid),
+                                msg,
                                 Toast.LENGTH_LONG
                             ).show()
                         }
                     }
                     BackgroundCopyResult.ReadError -> {
+                        val msg = localizedStringContext().getString(R.string.bg_image_error_read)
                         withContext(Dispatchers.Main) {
                             Toast.makeText(
                                 appContext,
-                                appContext.getString(R.string.bg_image_error_read),
+                                msg,
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -1891,10 +1989,11 @@ class CalculatorViewModel @JvmOverloads constructor(
             val hasExplicitUnsupportedExtension = originalName.contains('.') && !hasSupportedExtension
 
             if (hasExplicitUnsupportedExtension && !isFontMime) {
+                val msg = localizedStringContext().getString(R.string.font_import_error_invalid)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
                         appContext,
-                        appContext.getString(R.string.font_import_error_invalid),
+                        msg,
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -1947,10 +2046,11 @@ class CalculatorViewModel @JvmOverloads constructor(
 
             if (exceededLimit) {
                 runCatching { destFile.delete() }
+                val msg = localizedStringContext().getString(R.string.font_import_error_invalid)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
                         appContext,
-                        appContext.getString(R.string.font_import_error_invalid),
+                        msg,
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -1959,10 +2059,11 @@ class CalculatorViewModel @JvmOverloads constructor(
 
             if (!copySuccess || !destFile.exists() || copiedBytes <= 0L || destFile.length() == 0L) {
                 runCatching { destFile.delete() }
+                val msg = localizedStringContext().getString(R.string.font_import_error_read)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
                         appContext,
-                        appContext.getString(R.string.font_import_error_read),
+                        msg,
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -1975,10 +2076,11 @@ class CalculatorViewModel @JvmOverloads constructor(
 
             if (!isValidHeader || loadedFamily == null) {
                 runCatching { destFile.delete() }
+                val msg = localizedStringContext().getString(R.string.font_import_error_invalid)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
                         appContext,
-                        appContext.getString(R.string.font_import_error_invalid),
+                        msg,
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -1996,7 +2098,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             } else {
                 originalName.trim()
             }.ifBlank {
-                appContext.getString(R.string.font_custom)
+                localizedStringContext().getString(R.string.font_custom)
             }
 
             if (!isActive) {
@@ -2012,10 +2114,11 @@ class CalculatorViewModel @JvmOverloads constructor(
             preferences.setCustomFont(destFile.absolutePath, fontTitle)
             preferences.setDisplayFont(DisplayFont.CUSTOM)
 
+            val successMsg = localizedStringContext().getString(R.string.font_import_success, fontTitle)
             withContext(Dispatchers.Main) {
                 Toast.makeText(
                     appContext,
-                    appContext.getString(R.string.font_import_success, fontTitle),
+                    successMsg,
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -2360,6 +2463,9 @@ class CalculatorViewModel @JvmOverloads constructor(
         currencyRepository.clearInMemoryState()
         _selectedAppIconOverride.value = AppIconOption.CLASSIC
         pendingAppIconToApply = AppIconOption.CLASSIC
+        _language.value = "SYSTEM"
+        _systemLocaleRefreshTrigger.value += 1
+        val resetEffectiveLang = resolveEffectiveLanguageTag("SYSTEM")
         updateDisplayState {
             justCalculated = false
             CalculatorDisplayState(
@@ -2389,6 +2495,11 @@ class CalculatorViewModel @JvmOverloads constructor(
                 result = "0",
                 hasError = false,
                 justCalculated = false
+            )
+            AppShortcutManager.updateDynamicShortcuts(
+                context = appContext,
+                activeIcon = currentAppIcon.value,
+                languageTag = resetEffectiveLang
             )
             CurrencyWidget.requestUpdateAll(appContext)
         }

@@ -10,6 +10,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.limonatalp4.glasscalcproject.MainActivity
 import com.limonatalp4.glasscalcproject.R
+import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
 
 class GlassCalcTileService : TileService() {
 
@@ -61,11 +62,12 @@ class GlassCalcTileService : TileService() {
 
     private fun launchCalculator() {
         val existingTask = findExistingCalculatorTask()
-        val launchIntent = Intent(this, MainActivity::class.java).apply {
+        val launcherComponent = AppShortcutManager.resolveActiveLauncherComponent(this)
+        val launchIntent = Intent(Intent.ACTION_MAIN).apply {
+            component = launcherComponent
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP
-            action = Intent.ACTION_MAIN
             addCategory(Intent.CATEGORY_LAUNCHER)
         }
 

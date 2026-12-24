@@ -81,14 +81,10 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -222,7 +218,6 @@ fun CalculatorScreen(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val currentAppIcon by viewModel.currentAppIcon.collectAsState()
-    val coroutineScope = rememberCoroutineScope()
     var isDrawerOpen by rememberSaveable { mutableStateOf(false) }
     var loadedIconOption by remember { mutableStateOf<com.limonatalp4.glasscalcproject.data.model.AppIconOption?>(null) }
     val appIconBitmap by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(
@@ -244,6 +239,7 @@ fun CalculatorScreen(
     }
     var lastActiveScreenTag by rememberSaveable { mutableStateOf("nav_item_calculator") }
     var openedFromDrawer by rememberSaveable { mutableStateOf(false) }
+    var pendingDrawerNavTag by remember { mutableStateOf<String?>(null) }
     val menuVisibleState = remember { androidx.compose.animation.core.MutableTransitionState(isDrawerOpen) }
 
     val isScientificExpanded by viewModel.isScientificExpanded.collectAsState()
@@ -329,6 +325,7 @@ fun CalculatorScreen(
         val destination = pendingShortcutDestination ?: return@LaunchedEffect
         focusManager.clearFocus()
         keyboardController?.hide()
+        pendingDrawerNavTag = null
         isDrawerOpen = false
         isHistoryOpen = false
         isSettingsOpen = false
@@ -379,6 +376,17 @@ fun CalculatorScreen(
         keyboardController?.hide()
         if (!isDrawerOpen) {
             formulaSearchQuery = ""
+        }
+    }
+
+    LaunchedEffect(menuVisibleState.isIdle, menuVisibleState.currentState, pendingDrawerNavTag) {
+        val targetTag = pendingDrawerNavTag ?: return@LaunchedEffect
+        if (menuVisibleState.isIdle && !menuVisibleState.currentState) {
+            pendingDrawerNavTag = null
+            isHistoryOpen = (targetTag == "nav_item_history")
+            isUnitConverterOpen = (targetTag == "nav_item_converter")
+            isGraphOpen = (targetTag == "nav_item_graph")
+            isSettingsOpen = (targetTag == "nav_item_settings")
         }
     }
 
@@ -758,6 +766,7 @@ fun CalculatorScreen(
                     HapticUtil.performAppHaptic(context, rootView, hapticFeedbackEnabled, hapticIntensity)
                     focusManager.clearFocus()
                     keyboardController?.hide()
+                    pendingDrawerNavTag = null
                     isDrawerOpen = false
                     openedFromDrawer = false
                     lastActiveScreenTag = "nav_item_calculator"
@@ -785,6 +794,7 @@ fun CalculatorScreen(
                                 HapticUtil.performAppHaptic(context, rootView, hapticFeedbackEnabled, hapticIntensity)
                                 focusManager.clearFocus()
                                 keyboardController?.hide()
+                                pendingDrawerNavTag = null
                                 isDrawerOpen = false
                                 openedFromDrawer = false
                                 lastActiveScreenTag = "nav_item_calculator"
@@ -903,6 +913,7 @@ fun CalculatorScreen(
                                 HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)
                                 focusManager.clearFocus()
                                 keyboardController?.hide()
+                                pendingDrawerNavTag = null
                                 isDrawerOpen = false
                                 openedFromDrawer = false
                                 lastActiveScreenTag = "nav_item_calculator"
@@ -975,13 +986,13 @@ fun CalculatorScreen(
                                     }
 
                                     // 2: Standalone floating close X button (36.dp visual, 48.dp touch target)
-                                    Box(
+                                    IconButton(
+                                        onClick = closeDrawer,
+                                        interactionSource = closeBtnInteraction,
                                         modifier = Modifier
                                             .size(48.dp)
-                                            .pointerInput(context, view, hapticFeedbackEnabled, hapticIntensity) {
-                                                detectTapGestures(onTap = { closeDrawer() })
-                                            },
-                                        contentAlignment = Alignment.Center
+                                            .semantics { contentDescription = closeDrawerCd }
+                                            .testTag("btn_close_drawer")
                                     ) {
                                         GlassSurface(
                                             shape = GlassDialogDefaults.UnifiedPillShape,
@@ -991,11 +1002,6 @@ fun CalculatorScreen(
                                             modifier = Modifier
                                                 .size(36.dp)
                                                 .pressScale(closeBtnInteraction)
-                                                .semantics { contentDescription = closeDrawerCd }
-                                                .testTag("btn_close_drawer"),
-                                            onClick = closeDrawer,
-                                            role = Role.Button,
-                                            interactionSource = closeBtnInteraction
                                         ) {
                                             Box(
                                                 modifier = Modifier.fillMaxSize(),
@@ -1212,6 +1218,7 @@ fun CalculatorScreen(
                                             keyboardController?.hide()
                                             viewModel.insertFormula(formula.insertExpression)
                                             formulaSearchQuery = ""
+                                            pendingDrawerNavTag = null
                                             isDrawerOpen = false
                                         }
                                     )
@@ -1313,16 +1320,9 @@ fun CalculatorScreen(
                                                         selectedNavTag = tag
                                                         lastActiveScreenTag = tag
                                                         openedFromDrawer = tag != "nav_item_calculator"
+                                                        pendingDrawerNavTag = tag
                                                         isDrawerOpen = false
                                                         menuVisibleState.targetState = false
-                                                        coroutineScope.launch {
-                                                            snapshotFlow { menuVisibleState.isIdle && !menuVisibleState.currentState }
-                                                                .first { it }
-                                                            isHistoryOpen = (tag == "nav_item_history")
-                                                            isUnitConverterOpen = (tag == "nav_item_converter")
-                                                            isGraphOpen = (tag == "nav_item_graph")
-                                                            isSettingsOpen = (tag == "nav_item_settings")
-                                                        }
                                                     },
                                                     shape = innerPillShape,
                                                     color = Color.Transparent,

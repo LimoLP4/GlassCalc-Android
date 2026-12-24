@@ -249,7 +249,12 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                                     appWidgetId = appWidgetId,
                                     sourceCurrency = sourceCurrency,
                                     targetCurrency = targetCurrency,
-                                    cachedRates = rates
+                                    cachedRates = rates,
+                                    ratesFetchedAtMillis = if (repoRatesState.hasRates) {
+                                        repoRatesState.fetchedAtMillis
+                                    } else {
+                                        cachedRates?.fetchedAtMillis ?: 0L
+                                    }
                                 )
                             } finally {
                                 if (!isFinishing) {
@@ -271,7 +276,8 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
         appWidgetId: Int,
         sourceCurrency: String,
         targetCurrency: String,
-        cachedRates: Map<String, Double>
+        cachedRates: Map<String, Double>,
+        ratesFetchedAtMillis: Long
     ): Boolean {
         val languageTag = try {
             withTimeoutOrNull(1500L) {
@@ -289,10 +295,18 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
         val updated = try {
             val manager = GlanceAppWidgetManager(context)
             val glanceId = manager.getGlanceIdBy(appWidgetId)
-            val effectiveRates = cachedRates.ifEmpty {
+            val cachedRecord = if (cachedRates.isEmpty() || ratesFetchedAtMillis <= 0L) {
                 withTimeoutOrNull(1500L) {
-                    GlassCalcPreferences(context).cachedCurrencyRatesFlow.first()?.rates
-                }.orEmpty()
+                    GlassCalcPreferences(context).cachedCurrencyRatesFlow.first()
+                }
+            } else {
+                null
+            }
+            val effectiveRates = cachedRates.ifEmpty { cachedRecord?.rates.orEmpty() }
+            val effectiveFetchedAtMillis = if (ratesFetchedAtMillis > 0L) {
+                ratesFetchedAtMillis
+            } else {
+                cachedRecord?.fetchedAtMillis ?: 0L
             }
 
             updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
@@ -303,6 +317,8 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                 prefs.toMutablePreferences().apply {
                     this[CurrencyWidget.KEY_SOURCE_CURRENCY] = sourceCurrency
                     this[CurrencyWidget.KEY_TARGET_CURRENCY] = targetCurrency
+                    this[CurrencyWidget.KEY_IS_LOADING] = false
+                    this[CurrencyWidget.KEY_IS_OFFLINE] = false
                     if (effectiveRates.isNotEmpty()) {
                         if (activeField == CurrencyWidget.FIELD_SOURCE) {
                             this[CurrencyWidget.KEY_TARGET_AMOUNT] = CurrencyWidgetHelper.computeCurrencyConversion(
@@ -328,6 +344,7 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                             this[CurrencyWidget.KEY_RATE_INFO] =
                                 "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(unitRate)} $targetCurrency"
                             this[CurrencyWidget.KEY_IS_ERROR] = false
+                            this[CurrencyWidget.KEY_RATES_FETCHED_AT] = effectiveFetchedAtMillis
                         }
                     } else {
                         this[CurrencyWidget.KEY_RATE_INFO] =

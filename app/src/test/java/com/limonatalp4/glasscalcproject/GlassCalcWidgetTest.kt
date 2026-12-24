@@ -1704,4 +1704,116 @@ class GlassCalcWidgetTest {
         assertEquals(enConfigTitle, unsupportedContext.getString(R.string.widget_currency_config_title))
         assertEquals(enConvert, unsupportedContext.getString(R.string.widget_currency_convert))
     }
+
+    @Test
+    fun widgetToggleSignRecoversCleanlyFromErrorWithoutLeakingErrorText() {
+        val nextExpr = WidgetExpressionHelper.toggleSign(
+            currentExpr = "5÷0",
+            currentResult = "Division durch Null",
+            justCalculated = false,
+            hasError = true
+        )
+        assertEquals("−", nextExpr)
+
+        val resolvedFromError = WidgetToggleSignAction.resolveNextResultAfterToggleSign(
+            nextExpr = nextExpr,
+            preview = WidgetExpressionHelper.evaluatePreviewOrNull(nextExpr),
+            hasError = true,
+            currentResult = "Division durch Null"
+        )
+        assertEquals("0", resolvedFromError)
+
+        val resolvedEmpty = WidgetToggleSignAction.resolveNextResultAfterToggleSign(
+            nextExpr = "",
+            preview = null,
+            hasError = true,
+            currentResult = "Division durch Null"
+        )
+        assertEquals("0", resolvedEmpty)
+
+        val resolvedNormal = WidgetToggleSignAction.resolveNextResultAfterToggleSign(
+            nextExpr = "−8",
+            preview = "−8",
+            hasError = false,
+            currentResult = "8"
+        )
+        assertEquals("−8", resolvedNormal)
+    }
+
+    @Test
+    fun currencyWidgetClearsStaleOfflineErrorFlagsAndRefreshesStaleHighEndCache() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val localizedContext = com.limonatalp4.glasscalcproject.widget.createLocalizedWidgetContext(context, "de")
+
+        val stalePrefs = androidx.datastore.preferences.core.preferencesOf(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_CURRENCY to "EUR",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_CURRENCY to "USD",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_AMOUNT to "100",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_AMOUNT to "105",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_ACTIVE_FIELD to
+                com.limonatalp4.glasscalcproject.widget.CurrencyWidget.FIELD_SOURCE,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_OFFLINE to true,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_ERROR to true,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATES_FETCHED_AT to 1_000L
+        )
+        val newerRates = com.limonatalp4.glasscalcproject.data.preferences.CachedCurrencyRates(
+            base = "EUR",
+            date = "2026-12-23",
+            rates = mapOf("EUR" to 1.0, "USD" to 1.15),
+            fetchedAtMillis = 2_000L
+        )
+
+        val resolvedSourceActive = com.limonatalp4.glasscalcproject.widget.resolveCurrencyDisplayState(
+            localizedContext = localizedContext,
+            widgetPrefs = stalePrefs,
+            cachedRates = newerRates
+        )
+        assertFalse(resolvedSourceActive.isOffline)
+        assertFalse(resolvedSourceActive.isError)
+        assertEquals("100", resolvedSourceActive.sourceAmount)
+        assertEquals("115", resolvedSourceActive.targetAmount)
+        assertEquals("1 EUR = 1,15 USD", resolvedSourceActive.rateInfo)
+
+        val targetActivePrefs = androidx.datastore.preferences.core.preferencesOf(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_CURRENCY to "EUR",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_CURRENCY to "USD",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_AMOUNT to "50",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_AMOUNT to "115",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_ACTIVE_FIELD to
+                com.limonatalp4.glasscalcproject.widget.CurrencyWidget.FIELD_TARGET,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATES_FETCHED_AT to 1_000L
+        )
+        val resolvedTargetActive = com.limonatalp4.glasscalcproject.widget.resolveCurrencyDisplayState(
+            localizedContext = localizedContext,
+            widgetPrefs = targetActivePrefs,
+            cachedRates = newerRates
+        )
+        assertEquals("100", resolvedTargetActive.sourceAmount)
+        assertEquals("115", resolvedTargetActive.targetAmount)
+
+        // HIGH_END freshness window is 30 min (< CurrencyRepository CACHE_TTL_MS = 60 min):
+        // 45-minute-old rates must trigger forceRefresh = true instead of reusing stale cache.
+        val nowMs = 100_000_000L
+        val fortyFiveMinOld = newerRates.copy(fetchedAtMillis = nowMs - (45L * 60L * 1000L))
+        val tenMinOld = newerRates.copy(fetchedAtMillis = nowMs - (10L * 60L * 1000L))
+        val highEndWindowMs = com.limonatalp4.glasscalcproject.widget.CurrencyWidgetPerformancePolicy.HIGH_END_CACHE_FRESH_MS
+
+        val staleDecision = com.limonatalp4.glasscalcproject.widget.resolveConvertCacheDecision(
+            cachedRates = fortyFiveMinOld,
+            hadError = false,
+            nowMs = nowMs,
+            cacheFreshWindowMs = highEndWindowMs
+        )
+        assertTrue(staleDecision.forceRefresh)
+        assertNull(staleDecision.freshCachedRates)
+
+        val freshDecision = com.limonatalp4.glasscalcproject.widget.resolveConvertCacheDecision(
+            cachedRates = tenMinOld,
+            hadError = false,
+            nowMs = nowMs,
+            cacheFreshWindowMs = highEndWindowMs
+        )
+        assertFalse(freshDecision.forceRefresh)
+        assertNotNull(freshDecision.freshCachedRates)
+    }
 }

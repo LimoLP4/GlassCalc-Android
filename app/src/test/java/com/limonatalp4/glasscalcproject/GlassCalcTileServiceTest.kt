@@ -8,6 +8,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.test.core.app.ApplicationProvider
 import com.limonatalp4.glasscalcproject.service.GlassCalcTileService
+import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -24,7 +25,7 @@ class GlassCalcTileServiceTest {
 
     @Test
     @Config(sdk = [33])
-    fun onClickOnApi33StartsMainActivityAndCollapsesImmediately() {
+    fun onClickOnApi33StartsExportedLauncherAliasAndCollapsesImmediately() {
         val controller = Robolectric.buildService(GlassCalcTileService::class.java).create()
         val service = controller.get()
 
@@ -37,8 +38,13 @@ class GlassCalcTileServiceTest {
 
         val app = ApplicationProvider.getApplicationContext<Application>()
         val startedIntent = Shadows.shadowOf(app).nextStartedActivity
-        assertNotNull("Expected MainActivity to be started on single tile click", startedIntent)
-        assertEquals(MainActivity::class.java.name, startedIntent.component?.className)
+        assertNotNull("Expected launcher alias to be started on single tile click", startedIntent)
+        val expectedComponent = AppShortcutManager.resolveActiveLauncherComponent(app)
+        assertEquals(expectedComponent, startedIntent.component)
+        assertTrue(
+            "Tile launch target must be exported so SystemUI on API < 34 can start it",
+            app.packageManager.getActivityInfo(startedIntent.component!!, 0).exported
+        )
         assertEquals(Intent.ACTION_MAIN, startedIntent.action)
         assertTrue(startedIntent.categories?.contains(Intent.CATEGORY_LAUNCHER) == true)
         assertTrue((startedIntent.flags and Intent.FLAG_ACTIVITY_NEW_TASK) != 0)
@@ -48,7 +54,7 @@ class GlassCalcTileServiceTest {
 
     @Test
     @Config(sdk = [35])
-    fun onClickOnApi35StartsPendingIntentForMainActivityImmediately() {
+    fun onClickOnApi35StartsPendingIntentForExportedLauncherAliasImmediately() {
         val controller = Robolectric.buildService(GlassCalcTileService::class.java).create()
         val service = controller.get()
 
@@ -81,10 +87,12 @@ class GlassCalcTileServiceTest {
         service.onClick()
         service.onClick()
 
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val expectedComponent = AppShortcutManager.resolveActiveLauncherComponent(app)
         assertEquals(2, capturedPendingIntents.size)
         capturedPendingIntents.forEach { pendingIntent ->
             val savedIntent = Shadows.shadowOf(pendingIntent).savedIntent
-            assertEquals(MainActivity::class.java.name, savedIntent.component?.className)
+            assertEquals(expectedComponent, savedIntent.component)
             assertEquals(Intent.ACTION_MAIN, savedIntent.action)
             assertTrue(savedIntent.categories?.contains(Intent.CATEGORY_LAUNCHER) == true)
             assertTrue((savedIntent.flags and Intent.FLAG_ACTIVITY_NEW_TASK) != 0)

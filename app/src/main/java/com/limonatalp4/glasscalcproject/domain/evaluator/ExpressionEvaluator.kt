@@ -67,6 +67,210 @@ class ExpressionEvaluator {
         private val SCIENTIFIC_FORMAT = ThreadLocal.withInitial {
             DecimalFormat("0.######E0", DecimalFormatSymbols(Locale.US))
         }
+
+        /**
+         * Resolves n-th roots in both infix and prefix forms:
+         * - Prefix: ⁿ√(n; x) -> ((x)^(1/(n)))
+         * - Infix:  nⁿ√(x) or nⁿ√x or (expr)ⁿ√(x) -> ((x)^(1/(n)))
+         */
+        internal fun normalizeNthRoots(expr: String): String {
+            var current = expr
+            var guard = 0
+            while (guard++ < 32) {
+                val idx = current.indexOf("ⁿ√")
+                if (idx == -1) break
+
+                val afterToken = idx + 2
+                if (afterToken >= current.length) {
+                    throw IllegalArgumentException("Missing right operand for n-th root")
+                }
+
+                // Check if there is an index operand directly before ⁿ√
+                val beforeOperandStart = findLeftOperandStart(current, idx)
+                if (beforeOperandStart < idx) {
+                    val nExpr = current.substring(beforeOperandStart, idx)
+                    val (xExpr, afterRight) = extractRightOperand(current, afterToken)
+                    val replacement = "(($xExpr)^(1/($nExpr)))"
+                    current = current.substring(0, beforeOperandStart) + replacement + current.substring(afterRight)
+                } else if (current[afterToken] == '(') {
+                    val closeParen = findMatchingParen(current, afterToken)
+                    if (closeParen == -1) throw IllegalArgumentException("Unclosed parenthesis in n-th root")
+                    val inner = current.substring(afterToken + 1, closeParen)
+                    val args = splitTopLevelArgsForArity(inner, VALID_NTH_ROOT_ARITIES)
+                    if (args.size != 2 || args[0].isBlank() || args[1].isBlank()) {
+                        throw IllegalArgumentException("Invalid arguments for n-th root")
+                    }
+                    val replacement = "((${args[1]})^(1/(${args[0]})))"
+                    current = current.substring(0, idx) + replacement + current.substring(closeParen + 1)
+                } else {
+                    throw IllegalArgumentException("Missing index operand for n-th root")
+                }
+            }
+            return current
+        }
+
+        private fun findLeftOperandStart(expr: String, opStart: Int): Int {
+            var pos = opStart - 1
+            while (pos >= 0 && expr[pos] == ' ') pos--
+            if (pos < 0) return opStart
+
+            if (expr[pos] == ')') {
+                var depth = 1
+                pos--
+                while (pos >= 0 && depth > 0) {
+                    when (expr[pos]) {
+                        ')' -> depth++
+                        '(' -> depth--
+                    }
+                    if (depth > 0) pos--
+                }
+                return if (depth == 0) pos else opStart
+            }
+
+            if (expr[pos].isDigit() || expr[pos] == ',' || expr[pos] == '.' || expr[pos] == 'π' || expr[pos] == 'e') {
+                while (pos > 0 && (expr[pos - 1].isDigit() || expr[pos - 1] == ',' || expr[pos - 1] == '.')) {
+                    pos--
+                }
+                return pos
+            }
+
+            if (expr[pos].isLetter()) {
+                while (pos > 0 && expr[pos - 1].isLetterOrDigit()) {
+                    pos--
+                }
+                return pos
+            }
+
+            return opStart
+        }
+
+        private fun extractRightOperand(expr: String, start: Int): Pair<String, Int> {
+            var pos = start
+            while (pos < expr.length && expr[pos] == ' ') pos++
+            if (pos >= expr.length) throw IllegalArgumentException("Missing right operand for n-th root")
+
+            if (expr[pos] == '(') {
+                val close = findMatchingParen(expr, pos)
+                if (close == -1) throw IllegalArgumentException("Unclosed parenthesis in n-th root")
+                return expr.substring(pos + 1, close) to (close + 1)
+            }
+
+            var end = pos
+            if (expr[end] == '-' || expr[end] == '−') end++
+            while (end < expr.length && (expr[end].isLetterOrDigit() || expr[end] == ',' || expr[end] == '.' || expr[end] == 'π')) {
+                end++
+            }
+            if (end == pos) throw IllegalArgumentException("Missing right operand for n-th root")
+            return expr.substring(pos, end) to end
+        }
+
+        internal fun findMatchingParen(expr: String, openParenIndex: Int): Int {
+            var depth = 1
+            var i = openParenIndex + 1
+            while (i < expr.length) {
+                when (expr[i]) {
+                    '(' -> depth++
+                    ')' -> {
+                        depth--
+                        if (depth == 0) return i
+                    }
+                }
+                i++
+            }
+            return -1
+        }
+
+        private val VALID_NTH_ROOT_ARITIES = setOf(2)
+        private val VALID_INTEGRAL_ARITIES = setOf(1, 3, 4)
+        private val VALID_DERIVATIVE_ARITIES = setOf(2, 3)
+        private val ROOT_OPERAND_SUFFIX_PATTERN =
+            """\s*((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e)\b"""
+        private val CBRT_OPERAND_REGEX = Regex("³√$ROOT_OPERAND_SUFFIX_PATTERN")
+        private val SQRT_OPERAND_REGEX = Regex("√$ROOT_OPERAND_SUFFIX_PATTERN")
+
+        internal fun splitTopLevelArgsForArity(inner: String, validArities: Set<Int>): List<String> {
+            val primary = splitTopLevelArgs(inner, treatDigitCommaAsDecimal = true)
+            if (primary.size in validArities || containsTopLevelChar(inner, ';')) {
+                return primary
+            }
+            val commaSplit = splitTopLevelArgs(inner, treatDigitCommaAsDecimal = false)
+            return if (commaSplit.size in validArities) commaSplit else primary
+        }
+
+        internal fun splitTopLevelArgs(
+            inner: String,
+            treatDigitCommaAsDecimal: Boolean = true
+        ): List<String> {
+            val hasTopLevelSemicolon = containsTopLevelChar(inner, ';')
+            val result = mutableListOf<String>()
+            val current = StringBuilder()
+            var depth = 0
+
+            for (idx in inner.indices) {
+                val ch = inner[idx]
+                when (ch) {
+                    '(' -> {
+                        depth++
+                        current.append(ch)
+                    }
+                    ')' -> {
+                        depth--
+                        current.append(ch)
+                    }
+                    ';' -> {
+                        if (depth == 0) {
+                            result.add(current.toString().trim())
+                            current.clear()
+                        } else {
+                            current.append(ch)
+                        }
+                    }
+                    ',' -> {
+                        val keepAsDecimal = hasTopLevelSemicolon ||
+                            (treatDigitCommaAsDecimal && isDecimalComma(inner, idx))
+                        if (depth == 0 && !keepAsDecimal) {
+                            result.add(current.toString().trim())
+                            current.clear()
+                        } else {
+                            current.append(ch)
+                        }
+                    }
+                    else -> current.append(ch)
+                }
+            }
+            result.add(current.toString().trim())
+            return result
+        }
+
+        private fun containsTopLevelChar(text: String, target: Char): Boolean {
+            var depth = 0
+            for (ch in text) {
+                when (ch) {
+                    '(' -> depth++
+                    ')' -> depth--
+                    target -> if (depth == 0) return true
+                }
+            }
+            return false
+        }
+
+        private fun isDecimalComma(text: String, commaIndex: Int): Boolean {
+            val prev = text.getOrNull(commaIndex - 1) ?: return false
+            val next = text.getOrNull(commaIndex + 1) ?: return false
+            if (!prev.isDigit() || !next.isDigit()) return false
+
+            var left = commaIndex - 1
+            while (left >= 0 && (text[left].isDigit() || text[left] == ',' || text[left] == '.')) {
+                if ((text[left] == ',' || text[left] == '.') && left != commaIndex) return false
+                left--
+            }
+            var right = commaIndex + 1
+            while (right < text.length && (text[right].isDigit() || text[right] == ',' || text[right] == '.')) {
+                if ((text[right] == ',' || text[right] == '.') && right != commaIndex) return false
+                right++
+            }
+            return true
+        }
     }
 
     suspend fun evaluateCancellable(
@@ -184,7 +388,7 @@ class ExpressionEvaluator {
                 }
 
                 val inner = expr.substring(openParen + 1, closeParen)
-                val args = splitTopLevelArgs(inner)
+                val args = splitTopLevelArgsForArity(inner, VALID_INTEGRAL_ARITIES)
                 val (integrandRaw, varName, lowerRaw, upperRaw) = when (args.size) {
                     4 -> Quad(args[0], args[1].trim(), args[2], args[3])
                     3 -> Quad(args[0], "x", args[1], args[2])
@@ -291,7 +495,7 @@ class ExpressionEvaluator {
                 }
 
                 val inner = expr.substring(openParen + 1, closeParen)
-                val args = splitTopLevelArgs(inner)
+                val args = splitTopLevelArgsForArity(inner, VALID_DERIVATIVE_ARITIES)
                 val (fnRaw, varName, pointRaw) = when (args.size) {
                     3 -> Triple(args[0], args[1].trim(), args[2])
                     2 -> Triple(args[0], "x", args[1])
@@ -353,175 +557,7 @@ class ExpressionEvaluator {
         return sb.toString()
     }
 
-    /**
-     * Resolves n-th roots in both infix and prefix forms:
-     * - Prefix: ⁿ√(n; x) -> ((x)^(1/(n)))
-     * - Infix:  nⁿ√(x) or nⁿ√x or (expr)ⁿ√(x) -> ((x)^(1/(n)))
-     */
-    private fun resolveNthRoots(expr: String): String {
-        var current = expr
-        var guard = 0
-        while (guard++ < 32) {
-            val idx = current.indexOf("ⁿ√")
-            if (idx == -1) break
-
-            val afterToken = idx + 2
-            if (afterToken >= current.length) {
-                throw EvalStepException(R.string.error_syntax)
-            }
-
-            // Check if there is an index operand directly before ⁿ√
-            val beforeOperandStart = findLeftOperandStart(current, idx)
-            if (beforeOperandStart < idx) {
-                val nExpr = current.substring(beforeOperandStart, idx)
-                val (xExpr, afterRight) = extractRightOperand(current, afterToken)
-                val replacement = "(($xExpr)^(1/($nExpr)))"
-                current = current.substring(0, beforeOperandStart) + replacement + current.substring(afterRight)
-            } else if (current[afterToken] == '(') {
-                val closeParen = findMatchingParen(current, afterToken)
-                if (closeParen == -1) throw EvalStepException(R.string.error_syntax)
-                val inner = current.substring(afterToken + 1, closeParen)
-                val args = splitTopLevelArgs(inner)
-                if (args.size != 2 || args[0].isBlank() || args[1].isBlank()) {
-                    throw EvalStepException(R.string.error_syntax)
-                }
-                val replacement = "((${args[1]})^(1/(${args[0]})))"
-                current = current.substring(0, idx) + replacement + current.substring(closeParen + 1)
-            } else {
-                throw EvalStepException(R.string.error_syntax)
-            }
-        }
-        return current
-    }
-
-    private fun findLeftOperandStart(expr: String, opStart: Int): Int {
-        var pos = opStart - 1
-        while (pos >= 0 && expr[pos] == ' ') pos--
-        if (pos < 0) return opStart
-
-        if (expr[pos] == ')') {
-            var depth = 1
-            pos--
-            while (pos >= 0 && depth > 0) {
-                when (expr[pos]) {
-                    ')' -> depth++
-                    '(' -> depth--
-                }
-                if (depth > 0) pos--
-            }
-            return if (depth == 0) pos else opStart
-        }
-
-        if (expr[pos].isDigit() || expr[pos] == ',' || expr[pos] == '.' || expr[pos] == 'π' || expr[pos] == 'e') {
-            while (pos > 0 && (expr[pos - 1].isDigit() || expr[pos - 1] == ',' || expr[pos - 1] == '.')) {
-                pos--
-            }
-            return pos
-        }
-
-        if (expr[pos].isLetter()) {
-            while (pos > 0 && expr[pos - 1].isLetterOrDigit()) {
-                pos--
-            }
-            return pos
-        }
-
-        return opStart
-    }
-
-    private fun extractRightOperand(expr: String, start: Int): Pair<String, Int> {
-        var pos = start
-        while (pos < expr.length && expr[pos] == ' ') pos++
-        if (pos >= expr.length) throw EvalStepException(R.string.error_syntax)
-
-        if (expr[pos] == '(') {
-            val close = findMatchingParen(expr, pos)
-            if (close == -1) throw EvalStepException(R.string.error_syntax)
-            return expr.substring(pos + 1, close) to (close + 1)
-        }
-
-        var end = pos
-        if (expr[end] == '-' || expr[end] == '−') end++
-        while (end < expr.length && (expr[end].isLetterOrDigit() || expr[end] == ',' || expr[end] == '.' || expr[end] == 'π')) {
-            end++
-        }
-        if (end == pos) throw EvalStepException(R.string.error_syntax)
-        return expr.substring(pos, end) to end
-    }
-
-    private fun findMatchingParen(expr: String, openParenIndex: Int): Int {
-        var depth = 1
-        var i = openParenIndex + 1
-        while (i < expr.length) {
-            when (expr[i]) {
-                '(' -> depth++
-                ')' -> {
-                    depth--
-                    if (depth == 0) return i
-                }
-            }
-            i++
-        }
-        return -1
-    }
-
-    private fun splitTopLevelArgs(inner: String): List<String> {
-        val hasTopLevelSemicolon = containsTopLevelChar(inner, ';')
-        val result = mutableListOf<String>()
-        val current = StringBuilder()
-        var depth = 0
-
-        for (idx in inner.indices) {
-            val ch = inner[idx]
-            when (ch) {
-                '(' -> {
-                    depth++
-                    current.append(ch)
-                }
-                ')' -> {
-                    depth--
-                    current.append(ch)
-                }
-                ';' -> {
-                    if (depth == 0) {
-                        result.add(current.toString().trim())
-                        current.clear()
-                    } else {
-                        current.append(ch)
-                    }
-                }
-                ',' -> {
-                    if (depth == 0 && !hasTopLevelSemicolon && !isDecimalComma(inner, idx)) {
-                        result.add(current.toString().trim())
-                        current.clear()
-                    } else {
-                        current.append(ch)
-                    }
-                }
-                else -> current.append(ch)
-            }
-        }
-        result.add(current.toString().trim())
-        return result
-    }
-
-    private fun containsTopLevelChar(text: String, target: Char): Boolean {
-        var depth = 0
-        for (ch in text) {
-            when (ch) {
-                '(' -> depth++
-                ')' -> depth--
-                target -> if (depth == 0) return true
-            }
-        }
-        return false
-    }
-
-    private fun isDecimalComma(text: String, commaIndex: Int): Boolean {
-        val prev = text.getOrNull(commaIndex - 1) ?: return false
-        val next = text.getOrNull(commaIndex + 1) ?: return false
-        return prev.isDigit() && next.isDigit()
-    }
+    private fun resolveNthRoots(expr: String): String = normalizeNthRoots(expr)
 
     private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
@@ -541,10 +577,12 @@ class ExpressionEvaluator {
             .replace("−", "-")
             .replace(",", ".")
             .replace("π", "pi")
+            .replace(CBRT_OPERAND_REGEX, "cbrt($1)")
+            .replace("³√", "cbrt")
+            .replace(SQRT_OPERAND_REGEX, "sqrt($1)")
+            .replace("√", "sqrt")
             .replace("²", "^2")
             .replace("³", "^3")
-            .replace("³√", "cbrt")
-            .replace("√", "sqrt")
             .replace("arcsin", "asin")
             .replace("arccos", "acos")
             .replace("arctan", "atan")
@@ -565,7 +603,7 @@ class ExpressionEvaluator {
             }
         }
 
-        return normalized
+        return normalized.replace(Regex("""\bcbrt\("""), "root(3, ")
     }
 
     fun formatResult(value: Double): String {

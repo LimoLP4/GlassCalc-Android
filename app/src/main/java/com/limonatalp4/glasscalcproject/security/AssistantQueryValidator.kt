@@ -46,7 +46,25 @@ object AssistantQueryValidator {
         """^[0-9a-zA-Z.,+\-−×*÷/^%!()π√\s]+$"""
     )
 
-    private val IDENTIFIER_SCAN_REGEX = Regex("""([a-zA-Z_][a-zA-Z0-9_]*)""")
+    private val TOKEN_SCAN_REGEX = Regex(
+        """(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?|([a-zA-Z_][a-zA-Z0-9_]*)"""
+    )
+    private val SPOKEN_ROOT_PREFIX_REGEX = Regex(
+        """\b(?:quadratwurzel aus|wurzel aus|square root of)\b"""
+    )
+    private val SINGLE_OPERAND_REGEX = Regex(
+        """^\s*([+\-]?(?:\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?|pi|π|e))(?![a-zA-Z0-9_])"""
+    )
+    private val FUNCTION_NAMES_PATTERN = ALLOWED_IDENTIFIERS
+        .filter { it != "pi" && it != "e" }
+        .sortedByDescending { it.length }
+        .joinToString("|")
+    private val SPACED_FUNCTION_PAREN_REGEX = Regex(
+        """\b($FUNCTION_NAMES_PATTERN)\s+\("""
+    )
+    private val SPACED_FUNCTION_ARG_REGEX = Regex(
+        """\b($FUNCTION_NAMES_PATTERN)\s+([+\-]?(?:\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?|pi|π|e))(?![a-zA-Z0-9_])"""
+    )
     private val OPERATOR_COLLAPSE_REGEX = Regex("""([+\-*/^])\s*([+\-*/^])""")
     private val TRIPLE_OPERATOR_REGEX = Regex("""[+\-*/^](?:\s*[+\-*/^]){2,}""")
     private val MULTI_SPACE_REGEX = Regex("""\s+""")
@@ -168,10 +186,6 @@ object AssistantQueryValidator {
 
         // Normalize spoken math phrases to canonical operators
         expr = expr
-            .replace(Regex("""\b(quadratwurzel aus|wurzel aus|square root of)\s+(\d+(?:[.,]\d+)?)""")) { match ->
-                "sqrt(${match.groupValues[2]})"
-            }
-            .replace(Regex("""\b(quadratwurzel|wurzel|square root)\b"""), "sqrt")
             .replace(Regex("""\b(geteilt durch|divided by|durch|over)\b"""), "/")
             .replace(Regex("""\b(multipliziert mit|multiplied by|mal|times)\b"""), "*")
             .replace(Regex("""\b(plus|add|und)\b"""), "+")
@@ -185,8 +199,17 @@ object AssistantQueryValidator {
             .replace("×", "*")
             .replace("÷", "/")
             .replace("−", "-")
+            .let { normalizeSpokenRoots(it) }
+            .replace(Regex("""\b(quadratwurzel|wurzel|square root)\b"""), "sqrt")
             .replace(MULTI_SPACE_REGEX, " ")
             .trim()
+            .replace(SPACED_FUNCTION_PAREN_REGEX, "$1(")
+            .replace(SPACED_FUNCTION_ARG_REGEX, "$1($2)")
+
+        // Validate identifiers before stripping spaces so words like "sin foo" or "si n 30" never merge accidentally
+        if (!areIdentifiersAllowed(expr)) {
+            return null
+        }
 
         // Remove spaces around operators for clean calculator display formatting (e.g. "15 * 4" -> "15*4")
         val compact = expr.replace(" ", "")
@@ -206,12 +229,8 @@ object AssistantQueryValidator {
             return null
         }
 
-        // Validate every alphabetical identifier against ALLOWED_IDENTIFIERS
-        val identifiersValid = IDENTIFIER_SCAN_REGEX.findAll(compact).all { match ->
-            val ident = match.groupValues[1]
-            ident in ALLOWED_IDENTIFIERS
-        }
-        if (!identifiersValid) {
+        // Validate every alphabetical identifier against ALLOWED_IDENTIFIERS after compaction as well
+        if (!areIdentifiersAllowed(compact)) {
             return null
         }
 
@@ -254,6 +273,55 @@ object AssistantQueryValidator {
             .replace('/', '÷')
 
         return uiFormatted
+    }
+
+    private fun areIdentifiersAllowed(text: String): Boolean {
+        return TOKEN_SCAN_REGEX.findAll(text).all { match ->
+            val ident = match.groups[1]?.value ?: return@all true
+            ident in ALLOWED_IDENTIFIERS
+        }
+    }
+
+    private fun normalizeSpokenRoots(input: String): String {
+        var current = input
+        var searchStart = 0
+        while (searchStart < current.length) {
+            val match = SPOKEN_ROOT_PREFIX_REGEX.find(current, searchStart) ?: break
+            var argStart = match.range.last + 1
+            while (argStart < current.length && current[argStart].isWhitespace()) {
+                argStart++
+            }
+            if (argStart < current.length && current[argStart] == '(') {
+                var depth = 1
+                var cursor = argStart + 1
+                while (cursor < current.length && depth > 0) {
+                    when (current[cursor]) {
+                        '(' -> depth++
+                        ')' -> depth--
+                    }
+                    cursor++
+                }
+                if (depth == 0) {
+                    val inner = current.substring(argStart, cursor)
+                    val replacement = "sqrt$inner"
+                    current = current.substring(0, match.range.first) + replacement + current.substring(cursor)
+                    searchStart = match.range.first + replacement.length
+                    continue
+                }
+            } else {
+                val operandMatch = SINGLE_OPERAND_REGEX.find(current.substring(match.range.last + 1))
+                if (operandMatch != null) {
+                    val operand = operandMatch.groupValues[1]
+                    val endIdx = match.range.last + 1 + operandMatch.range.last + 1
+                    val replacement = "sqrt($operand)"
+                    current = current.substring(0, match.range.first) + replacement + current.substring(endIdx)
+                    searchStart = match.range.first + replacement.length
+                    continue
+                }
+            }
+            searchStart = match.range.last + 1
+        }
+        return current
     }
 
     private fun extractRawQuery(intent: Intent, data: Uri?): String? {

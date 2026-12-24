@@ -119,17 +119,20 @@ object AppShortcutManager {
         context: Context,
         explicitIcon: AppIconOption? = null
     ): ComponentName {
-        if (explicitIcon != null) {
-            return ComponentName(context, explicitIcon.aliasClassName)
-        }
         val pm = context.packageManager
-        val enabledOption = AppIconOption.entries.firstOrNull { option ->
-            runCatching {
+        fun isComponentEnabled(option: AppIconOption): Boolean {
+            return runCatching {
                 val state = pm.getComponentEnabledSetting(ComponentName(context, option.aliasClassName))
                 state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
                     (option == AppIconOption.CLASSIC && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
             }.getOrDefault(false)
-        } ?: AppIconOption.CLASSIC
+        }
+        if (explicitIcon != null && isComponentEnabled(explicitIcon)) {
+            return ComponentName(context, explicitIcon.aliasClassName)
+        }
+        val enabledOption = AppIconOption.entries.firstOrNull { isComponentEnabled(it) }
+            ?: explicitIcon
+            ?: AppIconOption.CLASSIC
         return ComponentName(context, enabledOption.aliasClassName)
     }
 }

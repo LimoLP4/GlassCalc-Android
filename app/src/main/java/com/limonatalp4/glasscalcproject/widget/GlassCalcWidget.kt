@@ -1137,7 +1137,12 @@ class WidgetToggleSignAction : ActionCallback {
             WidgetExpressionHelper.evaluatePreviewOrNull(nextExpr, settings.angleMode)
         }
 
-        val nextResult = preview ?: currentResult
+        val nextResult = resolveNextResultAfterToggleSign(
+            nextExpr = nextExpr,
+            preview = preview,
+            hasError = hasError,
+            currentResult = currentResult
+        )
         val isError = false
         val isCalculated = false
 
@@ -1157,6 +1162,20 @@ class WidgetToggleSignAction : ActionCallback {
             hasError = isError,
             justCalculated = isCalculated
         )
+    }
+
+    companion object {
+        internal fun resolveNextResultAfterToggleSign(
+            nextExpr: String,
+            preview: String?,
+            hasError: Boolean,
+            currentResult: String
+        ): String = when {
+            nextExpr.isEmpty() -> "0"
+            preview != null -> preview
+            hasError -> "0"
+            else -> currentResult
+        }
     }
 }
 

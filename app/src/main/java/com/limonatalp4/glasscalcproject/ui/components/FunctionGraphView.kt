@@ -91,6 +91,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.limonatalp4.glasscalcproject.data.model.AngleMode
 import com.limonatalp4.glasscalcproject.domain.concurrency.GlassCalcDispatchers
+import com.limonatalp4.glasscalcproject.domain.evaluator.ExpressionEvaluator
 import com.limonatalp4.glasscalcproject.domain.evaluator.MxParserLock
 import com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator
 import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
@@ -255,6 +256,16 @@ fun defaultBoundsForPreset(
             val lower = expression.lowercase(Locale.ROOT)
             if (lower.contains("^2") || lower.contains("²") || lower.contains("x*x")) {
                 GraphBounds(-10.0, 10.0, -20.0, 20.0)
+            } else if (angleMode == AngleMode.DEG && (
+                expression.isBlank() ||
+                    !expression.contains("x", ignoreCase = true) ||
+                    GRAPH_TRIG_WORD_REGEX.containsMatchIn(lower) ||
+                    lower.contains("arcsin") ||
+                    lower.contains("arccos") ||
+                    lower.contains("arctan")
+                )
+            ) {
+                GraphBounds(-360.0, 360.0, -0.05, 0.05)
             } else {
                 GraphBounds(-6.28, 6.28, -2.0, 2.0)
             }
@@ -355,6 +366,8 @@ private val GRAPH_TOKEN_SCAN_REGEX = Regex(
     """(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|([a-zA-Z_][a-zA-Z0-9_]*)"""
 )
 
+private val GRAPH_TRIG_WORD_REGEX = Regex("""\b(?:a?(?:sin|cos|tan))\b""")
+
 private val graphCurveTimeoutExecutor = ScheduledThreadPoolExecutor(1) { runnable ->
     Thread(runnable, "GlassCalc-GraphTimeout").apply { isDaemon = true }
 }.apply {
@@ -407,6 +420,7 @@ internal fun sanitizeForGraphParser(expr: String): String {
         .replace("×", "*")
         .replace("÷", "/")
         .replace("⁄", "/")
+        .let { ExpressionEvaluator.normalizeNthRoots(it) }
         .replace("³√(", "root(3, ")
         .replace(Regex("""³√([a-zA-Z0-9_.]+)"""), "root(3, $1)")
         .replace("√", "sqrt")
@@ -521,20 +535,6 @@ internal fun resolveActiveFormula(preset: GraphPreset, expression: String): Stri
         GraphPreset.SQUARE -> "x^2"
         else -> preset.formula
     }
-}
-
-internal fun isWithinDomain(sanitizedExpr: String, x: Double): Boolean {
-    val lower = sanitizedExpr.lowercase(Locale.ROOT)
-    if (lower.contains("asin") || lower.contains("acos") || lower.contains("arcsin") || lower.contains("arccos")) {
-        if (x < -1.0 || x > 1.0) return false
-    }
-    if (lower.contains("log10") || lower.contains("log(") || lower.contains("ln(")) {
-        if (x <= 0.0) return false
-    }
-    if (lower.contains("sqrt") || lower.contains("√")) {
-        if (x < 0.0) return false
-    }
-    return true
 }
 
 private data class ParsedGraphIntegral(
@@ -683,14 +683,13 @@ internal fun evaluateFormulaAtX(
 
     return try {
         val sanitizedExpr = sanitizeForGraphParser(formula)
-        if (!isWithinDomain(sanitizedExpr, x)) return null
         val resolvedExpr = resolveGraphIntegralsAtX(sanitizedExpr, x, angleMode, checkActive)
             ?: return null
 
         val lower = resolvedExpr.lowercase(Locale.ROOT)
-        val hasTrig = lower.contains("sin") || lower.contains("cos") || lower.contains("tan")
+        val hasTrig = GRAPH_TRIG_WORD_REGEX.containsMatchIn(lower)
         val isDeriv = resolvedExpr.startsWith("der(")
-        val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig && !isDeriv) {
+        val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig) {
             AngleMode.DEG
         } else {
             AngleMode.RAD
@@ -815,8 +814,8 @@ internal fun computeGraphCurvePoints(
         val calculatedList = ArrayList<Pair<Double, Double>>(xSamples.size)
         val isDeriv = sanitizedExpr.startsWith("der(")
         val derivMatch = if (isDeriv) Regex("""der\((.+),\s*([a-zA-Z_][a-zA-Z0-9_]*)\)""").matchEntire(sanitizedExpr) else null
-        val hasTrig = lowerSanitized.contains("sin") || lowerSanitized.contains("cos") || lowerSanitized.contains("tan")
-        val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig && !isDeriv) AngleMode.DEG else AngleMode.RAD
+        val hasTrig = GRAPH_TRIG_WORD_REGEX.containsMatchIn(lowerSanitized)
+        val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig) AngleMode.DEG else AngleMode.RAD
         val h = 1e-5
         val batchSize = 15
 
@@ -846,7 +845,7 @@ internal fun computeGraphCurvePoints(
                             throw GraphCurveTimeoutException()
                         }
                         val x = xSamples[idx]
-                        if (!SafeMathEvaluator.isSafeValue(x) || !isWithinDomain(sanitizedExpr, x)) {
+                        if (!SafeMathEvaluator.isSafeValue(x)) {
                             calculatedList.add(Pair(x, Double.NaN))
                             continue
                         }

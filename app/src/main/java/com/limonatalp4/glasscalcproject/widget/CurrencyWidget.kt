@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
@@ -119,10 +120,7 @@ class CurrencyWidget : GlanceAppWidget() {
             val widgetPrefs = currentState<Preferences>()
             val sourceCurrency = widgetPrefs[KEY_SOURCE_CURRENCY] ?: DEFAULT_SOURCE_CURRENCY
             val targetCurrency = widgetPrefs[KEY_TARGET_CURRENCY] ?: DEFAULT_TARGET_CURRENCY
-            val sourceAmount = widgetPrefs[KEY_SOURCE_AMOUNT] ?: DEFAULT_SOURCE_AMOUNT
             val activeField = widgetPrefs[KEY_ACTIVE_FIELD] ?: FIELD_SOURCE
-            val isOffline = widgetPrefs[KEY_IS_OFFLINE] ?: false
-            val isError = widgetPrefs[KEY_IS_ERROR] ?: false
 
             val localizedContext = remember(appContext, appSettings.languageTag) {
                 createLocalizedWidgetContext(appContext, appSettings.languageTag)
@@ -134,33 +132,16 @@ class CurrencyWidget : GlanceAppWidget() {
                 CurrencyWidgetPerformancePolicy.resolveProfile(appContext, appSettings)
             }
 
-            val cachedRateMap = cachedRates?.rates.orEmpty()
-            val storedTargetAmount = widgetPrefs[KEY_TARGET_AMOUNT]
-            val targetAmount = storedTargetAmount ?: run {
-                if (cachedRateMap.isNotEmpty()) {
-                    CurrencyWidgetHelper.computeCurrencyConversion(
-                        amountText = sourceAmount,
-                        fromCurrency = sourceCurrency,
-                        toCurrency = targetCurrency,
-                        rates = cachedRateMap
-                    ) ?: "—"
-                } else {
-                    "—"
-                }
-            }
-
-            val rateInfo = widgetPrefs[KEY_RATE_INFO] ?: run {
-                val unitRate = if (cachedRateMap.isNotEmpty()) {
-                    CurrencyRepository.formatExchangeRate(sourceCurrency, targetCurrency, cachedRateMap)
-                } else {
-                    null
-                }
-                if (unitRate != null) {
-                    "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(unitRate)} $targetCurrency"
-                } else {
-                    resolveWidgetString(localizedContext, R.string.widget_currency_name)
-                }
-            }
+            val resolvedState = resolveCurrencyDisplayState(
+                localizedContext = localizedContext,
+                widgetPrefs = widgetPrefs,
+                cachedRates = cachedRates
+            )
+            val sourceAmount = resolvedState.sourceAmount
+            val targetAmount = resolvedState.targetAmount
+            val rateInfo = resolvedState.rateInfo
+            val isOffline = resolvedState.isOffline
+            val isError = resolvedState.isError
 
             CompositionLocalProvider(LocalContext provides localizedContext) {
                 if (themeStyle.colorProviders != null) {
@@ -271,6 +252,8 @@ class CurrencyWidget : GlanceAppWidget() {
         val KEY_RATE_INFO = stringPreferencesKey("currency_widget_rate_info")
         val KEY_IS_OFFLINE = booleanPreferencesKey("currency_widget_is_offline")
         val KEY_IS_ERROR = booleanPreferencesKey("currency_widget_is_error")
+        val KEY_IS_LOADING = booleanPreferencesKey("currency_widget_is_loading")
+        val KEY_RATES_FETCHED_AT = longPreferencesKey("currency_widget_rates_fetched_at")
 
         val PARAM_FIELD = ActionParameters.Key<Int>("currency_field")
         val PARAM_KEY = ActionParameters.Key<String>("currency_key")
@@ -438,6 +421,118 @@ internal object CurrencyWidgetPerformancePolicy {
         lastPassiveUpdateMillis.set(0L)
         lastQuickCalcPassiveUpdateMillis.set(0L)
     }
+}
+
+internal data class ResolvedCurrencyDisplayState(
+    val sourceAmount: String,
+    val targetAmount: String,
+    val rateInfo: String,
+    val isOffline: Boolean,
+    val isError: Boolean
+)
+
+internal fun resolveCurrencyDisplayState(
+    localizedContext: Context,
+    widgetPrefs: Preferences,
+    cachedRates: CachedCurrencyRates?
+): ResolvedCurrencyDisplayState {
+    val sourceCurrency = widgetPrefs[CurrencyWidget.KEY_SOURCE_CURRENCY]
+        ?: CurrencyWidget.DEFAULT_SOURCE_CURRENCY
+    val targetCurrency = widgetPrefs[CurrencyWidget.KEY_TARGET_CURRENCY]
+        ?: CurrencyWidget.DEFAULT_TARGET_CURRENCY
+    val rawSourceAmount = widgetPrefs[CurrencyWidget.KEY_SOURCE_AMOUNT]
+        ?: CurrencyWidget.DEFAULT_SOURCE_AMOUNT
+    val rawTargetAmount = widgetPrefs[CurrencyWidget.KEY_TARGET_AMOUNT]
+    val activeField = widgetPrefs[CurrencyWidget.KEY_ACTIVE_FIELD]
+        ?: CurrencyWidget.FIELD_SOURCE
+    val storedIsOffline = widgetPrefs[CurrencyWidget.KEY_IS_OFFLINE] ?: false
+    val storedIsError = widgetPrefs[CurrencyWidget.KEY_IS_ERROR] ?: false
+    val isLoading = widgetPrefs[CurrencyWidget.KEY_IS_LOADING] ?: false
+    val storedRatesFetchedAt = widgetPrefs[CurrencyWidget.KEY_RATES_FETCHED_AT] ?: 0L
+
+    val cachedRateMap = cachedRates?.rates.orEmpty()
+    val cachedRatesFetchedAt = cachedRates?.fetchedAtMillis ?: 0L
+    val hasNewerCachedRates = cachedRateMap.isNotEmpty() && cachedRatesFetchedAt > storedRatesFetchedAt
+    val isOffline = if (hasNewerCachedRates || isLoading) false else storedIsOffline
+    val isError = if (hasNewerCachedRates || isLoading) false else storedIsError
+
+    val sourceAmount: String
+    val targetAmount: String
+    if (cachedRateMap.isNotEmpty() && !isError) {
+        if (activeField == CurrencyWidget.FIELD_SOURCE) {
+            sourceAmount = rawSourceAmount
+            targetAmount = CurrencyWidgetHelper.computeCurrencyConversion(
+                amountText = rawSourceAmount,
+                fromCurrency = sourceCurrency,
+                toCurrency = targetCurrency,
+                rates = cachedRateMap
+            ) ?: rawTargetAmount ?: "—"
+        } else {
+            val effectiveTarget = rawTargetAmount ?: "—"
+            targetAmount = effectiveTarget
+            sourceAmount = CurrencyWidgetHelper.computeCurrencyConversion(
+                amountText = effectiveTarget,
+                fromCurrency = targetCurrency,
+                toCurrency = sourceCurrency,
+                rates = cachedRateMap
+            ) ?: rawSourceAmount
+        }
+    } else {
+        sourceAmount = rawSourceAmount
+        targetAmount = rawTargetAmount ?: "—"
+    }
+
+    val rateInfo = when {
+        isLoading -> resolveWidgetString(localizedContext, R.string.widget_currency_loading)
+        isError -> widgetPrefs[CurrencyWidget.KEY_RATE_INFO]
+            ?: resolveWidgetString(localizedContext, R.string.widget_currency_error)
+        isOffline -> resolveWidgetString(
+            localizedContext,
+            R.string.widget_currency_offline,
+            cachedRates?.date?.ifBlank { "—" } ?: "—"
+        )
+        cachedRateMap.isNotEmpty() -> {
+            val unitRate = CurrencyRepository.formatExchangeRate(sourceCurrency, targetCurrency, cachedRateMap)
+            if (unitRate != null) {
+                "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(unitRate)} $targetCurrency"
+            } else {
+                resolveWidgetString(localizedContext, R.string.widget_currency_name)
+            }
+        }
+        else -> widgetPrefs[CurrencyWidget.KEY_RATE_INFO]
+            ?: resolveWidgetString(localizedContext, R.string.widget_currency_name)
+    }
+
+    return ResolvedCurrencyDisplayState(
+        sourceAmount = sourceAmount,
+        targetAmount = targetAmount,
+        rateInfo = rateInfo,
+        isOffline = isOffline,
+        isError = isError
+    )
+}
+
+internal data class ConvertCacheDecision(
+    val forceRefresh: Boolean,
+    val freshCachedRates: CachedCurrencyRates?
+)
+
+internal fun resolveConvertCacheDecision(
+    cachedRates: CachedCurrencyRates?,
+    hadError: Boolean,
+    nowMs: Long,
+    cacheFreshWindowMs: Long
+): ConvertCacheDecision {
+    val cacheAgeMs = cachedRates?.let { nowMs - it.fetchedAtMillis } ?: Long.MAX_VALUE
+    val cacheMissingOrStale = cachedRates == null ||
+        cachedRates.rates.isEmpty() ||
+        cacheAgeMs !in 0L until cacheFreshWindowMs
+    val forceRefresh = hadError || cacheMissingOrStale
+    val freshCachedRates = cachedRates?.takeIf { !forceRefresh }
+    return ConvertCacheDecision(
+        forceRefresh = forceRefresh,
+        freshCachedRates = freshCachedRates
+    )
 }
 
 internal object CurrencyWidgetHelper {
@@ -1207,6 +1302,7 @@ class CycleCurrencyAction : ActionCallback {
             prefs.toMutablePreferences().apply {
                 this[CurrencyWidget.KEY_SOURCE_CURRENCY] = nextSource
                 this[CurrencyWidget.KEY_TARGET_CURRENCY] = nextTarget
+                this[CurrencyWidget.KEY_IS_LOADING] = false
                 if (rates.isNotEmpty()) {
                     if (activeField == CurrencyWidget.FIELD_SOURCE) {
                         this[CurrencyWidget.KEY_TARGET_AMOUNT] = CurrencyWidgetHelper.computeCurrencyConversion(
@@ -1228,6 +1324,8 @@ class CycleCurrencyAction : ActionCallback {
                         this[CurrencyWidget.KEY_RATE_INFO] =
                             "1 $nextSource = ${CurrencyWidgetHelper.formatRate(rate)} $nextTarget"
                         this[CurrencyWidget.KEY_IS_ERROR] = false
+                        this[CurrencyWidget.KEY_IS_OFFLINE] = false
+                        this[CurrencyWidget.KEY_RATES_FETCHED_AT] = cached?.fetchedAtMillis ?: 0L
                     }
                 } else {
                     if (activeField == CurrencyWidget.FIELD_SOURCE) {
@@ -1236,6 +1334,7 @@ class CycleCurrencyAction : ActionCallback {
                         this[CurrencyWidget.KEY_SOURCE_AMOUNT] = "—"
                     }
                     this[CurrencyWidget.KEY_RATE_INFO] = ""
+                    this[CurrencyWidget.KEY_IS_OFFLINE] = false
                 }
             }
         }
@@ -1264,6 +1363,7 @@ class SwapCurrencyAction : ActionCallback {
             prefs.toMutablePreferences().apply {
                 this[CurrencyWidget.KEY_SOURCE_CURRENCY] = newSource
                 this[CurrencyWidget.KEY_TARGET_CURRENCY] = newTarget
+                this[CurrencyWidget.KEY_IS_LOADING] = false
                 if (rates.isNotEmpty()) {
                     if (activeField == CurrencyWidget.FIELD_SOURCE) {
                         this[CurrencyWidget.KEY_TARGET_AMOUNT] = CurrencyWidgetHelper.computeCurrencyConversion(
@@ -1285,11 +1385,14 @@ class SwapCurrencyAction : ActionCallback {
                         this[CurrencyWidget.KEY_RATE_INFO] =
                             "1 $newSource = ${CurrencyWidgetHelper.formatRate(rate)} $newTarget"
                         this[CurrencyWidget.KEY_IS_ERROR] = false
+                        this[CurrencyWidget.KEY_IS_OFFLINE] = false
+                        this[CurrencyWidget.KEY_RATES_FETCHED_AT] = cached?.fetchedAtMillis ?: 0L
                     }
                 } else {
                     this[CurrencyWidget.KEY_SOURCE_AMOUNT] = targetAmount.takeIf { it != "—" } ?: sourceAmount
                     this[CurrencyWidget.KEY_TARGET_AMOUNT] = if (targetAmount == "—") "—" else sourceAmount
                     this[CurrencyWidget.KEY_RATE_INFO] = ""
+                    this[CurrencyWidget.KEY_IS_OFFLINE] = false
                 }
             }
         }
@@ -1315,9 +1418,14 @@ class CurrencyKeyAction : ActionCallback {
             val currentTarget = prefs[CurrencyWidget.KEY_TARGET_AMOUNT] ?: "0"
 
             prefs.toMutablePreferences().apply {
+                this[CurrencyWidget.KEY_IS_LOADING] = false
+                if (rates.isNotEmpty()) {
+                    this[CurrencyWidget.KEY_IS_ERROR] = false
+                    this[CurrencyWidget.KEY_RATES_FETCHED_AT] = cached?.fetchedAtMillis ?: 0L
+                }
                 if (key == "C") {
                     this[CurrencyWidget.KEY_SOURCE_AMOUNT] = "0"
-                    this[CurrencyWidget.KEY_TARGET_AMOUNT] = "0"
+                    this[CurrencyWidget.KEY_TARGET_AMOUNT] = if (rates.isNotEmpty()) "0" else "—"
                     return@apply
                 }
                 if (activeField == CurrencyWidget.FIELD_SOURCE) {
@@ -1365,38 +1473,44 @@ class ConvertCurrencyAction : ActionCallback {
         val localizedContext = createLocalizedWidgetContext(appContext, settings.languageTag)
         val preferences = GlassCalcPreferences(appContext)
         val cachedRates = loadCachedRatesMap(appContext)
-        val cacheAgeMs = cachedRates?.let { System.currentTimeMillis() - it.fetchedAtMillis } ?: Long.MAX_VALUE
         val cacheFreshWindowMs = CurrencyWidgetPerformancePolicy.cacheFreshnessWindowMs(profile)
+        val nowMs = System.currentTimeMillis()
 
-        var forceRefresh = false
-        var hadError = false
+        var decision = ConvertCacheDecision(forceRefresh = true, freshCachedRates = null)
         updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
-            hadError = prefs[CurrencyWidget.KEY_IS_ERROR] ?: false
-            forceRefresh = hadError
+            val hadError = prefs[CurrencyWidget.KEY_IS_ERROR] ?: false
+            decision = resolveConvertCacheDecision(
+                cachedRates = cachedRates,
+                hadError = hadError,
+                nowMs = nowMs,
+                cacheFreshWindowMs = cacheFreshWindowMs
+            )
             prefs.toMutablePreferences().apply {
-                if (hadError || cachedRates == null || cacheAgeMs !in 0L until cacheFreshWindowMs) {
+                if (decision.forceRefresh) {
+                    this[CurrencyWidget.KEY_IS_LOADING] = true
                     this[CurrencyWidget.KEY_RATE_INFO] =
                         resolveWidgetString(localizedContext, R.string.widget_currency_loading)
+                } else {
+                    this[CurrencyWidget.KEY_IS_LOADING] = false
                 }
                 this[CurrencyWidget.KEY_IS_ERROR] = false
             }
         }
 
-        val freshCachedRates = cachedRates?.takeIf {
-            !hadError &&
-                it.rates.isNotEmpty() &&
-                cacheAgeMs in 0L until cacheFreshWindowMs
-        }
+        val forceRefresh = decision.forceRefresh
+        val freshCachedRates = decision.freshCachedRates
 
         val resolvedRates: Map<String, Double>
         val isOfflineFallback: Boolean
         val rateDate: String
+        val resolvedFetchedAtMillis: Long
         val hasRates: Boolean
 
         if (freshCachedRates != null) {
             resolvedRates = freshCachedRates.rates
             isOfflineFallback = false
             rateDate = freshCachedRates.date
+            resolvedFetchedAtMillis = freshCachedRates.fetchedAtMillis
             hasRates = true
         } else {
             CurrencyWidget().update(appContext, glanceId)
@@ -1424,16 +1538,19 @@ class ConvertCurrencyAction : ActionCallback {
                 resolvedRates = fetchedState.rates
                 isOfflineFallback = fetchedState.isOfflineFallback
                 rateDate = fetchedState.date
+                resolvedFetchedAtMillis = fetchedState.fetchedAtMillis
                 hasRates = true
             } else if (cachedRates != null && cachedRates.rates.isNotEmpty()) {
                 resolvedRates = cachedRates.rates
                 isOfflineFallback = true
                 rateDate = cachedRates.date
+                resolvedFetchedAtMillis = cachedRates.fetchedAtMillis
                 hasRates = true
             } else {
                 resolvedRates = emptyMap()
                 isOfflineFallback = false
                 rateDate = ""
+                resolvedFetchedAtMillis = 0L
                 hasRates = false
             }
         }
@@ -1446,6 +1563,7 @@ class ConvertCurrencyAction : ActionCallback {
             val targetAmount = prefs[CurrencyWidget.KEY_TARGET_AMOUNT] ?: "0"
 
             prefs.toMutablePreferences().apply {
+                this[CurrencyWidget.KEY_IS_LOADING] = false
                 if (hasRates) {
                     if (activeField == CurrencyWidget.FIELD_SOURCE) {
                         this[CurrencyWidget.KEY_TARGET_AMOUNT] = CurrencyWidgetHelper.computeCurrencyConversion(
@@ -1465,6 +1583,7 @@ class ConvertCurrencyAction : ActionCallback {
                     val rate = CurrencyRepository.formatExchangeRate(sourceCurrency, targetCurrency, resolvedRates)
                     this[CurrencyWidget.KEY_IS_OFFLINE] = isOfflineFallback
                     this[CurrencyWidget.KEY_IS_ERROR] = false
+                    this[CurrencyWidget.KEY_RATES_FETCHED_AT] = resolvedFetchedAtMillis
                     this[CurrencyWidget.KEY_RATE_INFO] = when {
                         isOfflineFallback -> resolveWidgetString(
                             localizedContext,

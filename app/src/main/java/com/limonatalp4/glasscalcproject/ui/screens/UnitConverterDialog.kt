@@ -1137,7 +1137,7 @@ private fun CurrencyRateStatusPill(
                         )
                     } else if (ratesState.hasRates) {
                         val unitRate = UnitConverter.convertCurrency(1.0, currentPair, isForward, ratesState.rates)
-                        val dateLabel = ratesState.date.ifBlank { CurrencyRepository.DEFAULT_BASE }
+                        val dateLabel = ratesState.date.ifBlank { "—" }
                         val statusMessage = if (ratesState.isOfflineFallback) {
                             stringResource(R.string.currency_cached_offline, fromUnit, unitRate, toUnit, dateLabel)
                         } else {

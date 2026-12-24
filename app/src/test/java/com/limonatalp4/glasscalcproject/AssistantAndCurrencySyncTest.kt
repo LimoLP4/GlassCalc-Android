@@ -79,6 +79,34 @@ class AssistantAndCurrencySyncTest {
             "sqrt(16)+2^3",
             AssistantQueryValidator.validateAndSanitizeExpression("Quadratwurzel aus 16 plus 2 hoch 3")
         )
+        assertEquals(
+            "sin(30)",
+            AssistantQueryValidator.validateAndSanitizeExpression("sin 30")
+        )
+        assertEquals(
+            "sqrt(16)",
+            AssistantQueryValidator.validateAndSanitizeExpression("sqrt 16")
+        )
+        assertEquals(
+            "1e5+2",
+            AssistantQueryValidator.validateAndSanitizeExpression("1e5 + 2")
+        )
+        assertEquals(
+            "2.5e-3",
+            AssistantQueryValidator.validateAndSanitizeExpression("2.5E-3")
+        )
+        assertEquals(
+            "sqrt(9+16)",
+            AssistantQueryValidator.validateAndSanitizeExpression("wurzel aus (9 plus 16)")
+        )
+        assertEquals(
+            "sqrt(pi)",
+            AssistantQueryValidator.validateAndSanitizeExpression("square root of pi")
+        )
+        assertEquals(
+            "√16",
+            AssistantQueryValidator.validateAndSanitizeExpression("√16")
+        )
     }
 
     @Test

@@ -33,6 +33,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.limonatalp4.glasscalcproject.security.AssistantQueryValidator
 import com.limonatalp4.glasscalcproject.ui.screens.CalculatorScreen
@@ -90,11 +92,17 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        // Update dynamic launcher shortcuts off the Main Thread after initial UI setup
+        // Update dynamic launcher shortcuts off the Main Thread once saved language and app icon have loaded
         lifecycleScope.launch(Dispatchers.IO) {
+            combine(
+                calculatorViewModel.isLanguageLoaded,
+                calculatorViewModel.isAppIconLoaded
+            ) { langLoaded, iconLoaded -> langLoaded && iconLoaded }
+                .first { it }
             AppShortcutManager.updateDynamicShortcuts(
-                this@MainActivity,
-                calculatorViewModel.currentAppIcon.value
+                context = this@MainActivity,
+                activeIcon = calculatorViewModel.currentAppIcon.value,
+                languageTag = calculatorViewModel.effectiveLanguage.value
             )
         }
     }
@@ -232,8 +240,8 @@ fun GlassCalcAppRoot(
             val currentLocales = AppCompatDelegate.getApplicationLocales()
             val isSystemSelected = selectedLanguage.isBlank() || selectedLanguage.equals("SYSTEM", ignoreCase = true)
 
-            if (isSystemSelected) {
-                // Systemsprache ist aktiv: manuelle Locales restlos auf System leeren
+            if (isSystemSelected && CalculatorViewModel.isSystemLocaleSupported()) {
+                // Unterstützte Systemsprache ist aktiv: manuelle Locales restlos auf System leeren
                 if (!currentLocales.isEmpty) {
                     AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
                 }

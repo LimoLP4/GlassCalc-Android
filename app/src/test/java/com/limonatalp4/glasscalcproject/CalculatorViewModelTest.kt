@@ -511,4 +511,69 @@ class CalculatorViewModelTest {
         assertFalse(offlineNoCacheRepo.ratesState.value.hasRates)
         assertTrue(offlineNoCacheRepo.ratesState.value.hasError)
     }
+
+    @Test
+    fun testColdStartRestoresSavedStateWithoutWipingAndToggleSignAndModDelete() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+
+        // 1. Cold-start restoration keeps persisted expression intact instead of racing to "" / "0"
+        prefs.saveCalculationState("12+34", "46")
+        val vm = CalculatorViewModel(app)
+        waitUntil { vm.expression.value == "12+34" && vm.result.value == "46" }
+        assertEquals("12+34", vm.expression.value)
+        assertEquals("46", vm.result.value)
+        assertEquals("12+34" to "46", prefs.savedStateFlow.first())
+
+        // 2. onToggleSign on multi-term expression wraps/unwraps cleanly and evaluates correctly
+        vm.setAutoResultEnabled(true)
+        waitUntil { vm.isAutoResultEnabled.value }
+        vm.onDirectExpressionChange("5+3", 3)
+        vm.onToggleSign()
+        assertEquals("−(5+3)", vm.expression.value)
+        waitUntil { vm.result.value == "-8" }
+        vm.onToggleSign()
+        assertEquals("5+3", vm.expression.value)
+        waitUntil { vm.result.value == "8" }
+
+        // 3. onToggleSign immediately after onEquals chains from the result
+        vm.onEquals()
+        waitUntil { vm.result.value == "8" && vm.history.value.isNotEmpty() }
+        vm.onToggleSign()
+        assertEquals("−8", vm.expression.value)
+        waitUntil { vm.result.value == "-8" }
+
+        // 4. onDelete removes " mod " token cleanly
+        vm.onDirectExpressionChange("10 mod ", 7)
+        vm.onDelete()
+        assertEquals("10", vm.expression.value)
+    }
+
+    @Test
+    fun testMissingCustomFontFallsBackToSystemDefaultAndShortcutResolvesEnabledAlias() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+
+        // Missing custom font file on startup must cleanly fall back to SYSTEM_DEFAULT
+        prefs.setDisplayFont(com.limonatalp4.glasscalcproject.data.model.DisplayFont.CUSTOM)
+        prefs.setCustomFont("/nonexistent/path/missing.ttf", "MissingFont")
+        val vm = CalculatorViewModel(app)
+        waitUntil {
+            runBlocking {
+                prefs.customFontPathFlow.first() == null &&
+                    prefs.displayFontFlow.first() == com.limonatalp4.glasscalcproject.data.model.DisplayFont.SYSTEM_DEFAULT
+            }
+        }
+        assertEquals(com.limonatalp4.glasscalcproject.data.model.DisplayFont.SYSTEM_DEFAULT, vm.displayFont.value)
+        assertNull(vm.customFontFamily.value)
+
+        // Shortcut manager never returns a disabled explicit alias when another alias is enabled
+        AppIconManager.applyAppIcon(app, AppIconOption.BLUE)
+        val resolved = com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager.resolveActiveLauncherComponent(
+            context = app,
+            explicitIcon = AppIconOption.CLASSIC
+        )
+        assertEquals(AppIconOption.BLUE.aliasClassName, resolved.className)
+    }
 }
+

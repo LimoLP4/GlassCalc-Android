@@ -476,6 +476,30 @@ class ExampleUnitTest {
         assertTrue(prefixRoot is EvaluationResult.Success)
         assertEquals(4.0, (prefixRoot as EvaluationResult.Success).value, 1e-6)
 
+        val commaPrefixRoot = evaluator.evaluate("ⁿ√(3,27)")
+        assertTrue(commaPrefixRoot is EvaluationResult.Success)
+        assertEquals(3.0, (commaPrefixRoot as EvaluationResult.Success).value, 1e-6)
+
+        val bareSqrt = evaluator.evaluate("√16")
+        assertTrue(bareSqrt is EvaluationResult.Success)
+        assertEquals(4.0, (bareSqrt as EvaluationResult.Success).value, 1e-6)
+
+        val cbrtParen = evaluator.evaluate("³√(27)")
+        assertTrue(cbrtParen is EvaluationResult.Success)
+        assertEquals(3.0, (cbrtParen as EvaluationResult.Success).value, 1e-6)
+
+        val bareCbrt = evaluator.evaluate("³√27")
+        assertTrue(bareCbrt is EvaluationResult.Success)
+        assertEquals(3.0, (bareCbrt as EvaluationResult.Success).value, 1e-6)
+
+        val namedCbrt = evaluator.evaluate("cbrt(27)")
+        assertTrue(namedCbrt is EvaluationResult.Success)
+        assertEquals(3.0, (namedCbrt as EvaluationResult.Success).value, 1e-6)
+
+        val nestedCbrt = evaluator.evaluate("³√(2+25)")
+        assertTrue(nestedCbrt is EvaluationResult.Success)
+        assertEquals(3.0, (nestedCbrt as EvaluationResult.Success).value, 1e-6)
+
         // Fraction slash and decimal denominator
         val frac = evaluator.evaluate("3/4")
         assertTrue(frac is EvaluationResult.Success)
@@ -492,6 +516,16 @@ class ExampleUnitTest {
         val cubicInt = evaluator.evaluate("∫(x^2; 0; 3)")
         assertTrue(cubicInt is EvaluationResult.Success)
         assertEquals(9.0, (cubicInt as EvaluationResult.Success).value, 1e-5)
+
+        // Comma-separated integer bounds: ∫(x^2,0,1) = 1/3
+        val commaInt = evaluator.evaluate("∫(x^2,0,1)")
+        assertTrue(commaInt is EvaluationResult.Success)
+        assertEquals(1.0 / 3.0, (commaInt as EvaluationResult.Success).value, 1e-5)
+
+        // Single-argument integral containing multiple decimal commas still keeps 1 arg: ∫_0^1 (0.5+0.2) dx = 0.7
+        val decimalCommaInt = evaluator.evaluate("∫(0,5+0,2)")
+        assertTrue(decimalCommaInt is EvaluationResult.Success)
+        assertEquals(0.7, (decimalCommaInt as EvaluationResult.Success).value, 1e-6)
 
         // Reversed bounds: ∫_3^0 x^2 dx = -9
         val reversedInt = evaluator.evaluate("∫(x^2; 3; 0)")
@@ -522,6 +556,11 @@ class ExampleUnitTest {
         val deriv = evaluator.evaluate("d/dx(x^3; 2)")
         assertTrue(deriv is EvaluationResult.Success)
         assertEquals(12.0, (deriv as EvaluationResult.Success).value, 1e-4)
+
+        // Comma-separated derivative: d/dx(x^2,2) = 4
+        val commaDeriv = evaluator.evaluate("d/dx(x^2,2)")
+        assertTrue(commaDeriv is EvaluationResult.Success)
+        assertEquals(4.0, (commaDeriv as EvaluationResult.Success).value, 1e-4)
     }
 
     @Test
@@ -1986,8 +2025,60 @@ class ExampleUnitTest {
         assertEquals(1.10, parsedV1?.rates?.get("USD") ?: 0.0, 1e-4)
         assertEquals(160.5, parsedV1?.rates?.get("JPY") ?: 0.0, 1e-4)
     }
+
+    @Test
+    fun testGraphShiftedDomainsNthRootAndDegDerivative() {
+        // Shifted/composed expressions must evaluate cleanly over their true mathematical domain
+        assertEquals(
+            2.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("sqrt(x + 4)", 0.0, AngleMode.RAD)!!,
+            1e-6
+        )
+        assertEquals(
+            Math.sqrt(2.0),
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("sqrt(x + 4)", -2.0, AngleMode.RAD)!!,
+            1e-6
+        )
+        assertEquals(
+            0.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("ln(x + 5)", -4.0, AngleMode.RAD)!!,
+            1e-6
+        )
+        assertEquals(
+            Math.log(5.0),
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("ln(x^2 + 1)", -2.0, AngleMode.RAD)!!,
+            1e-6
+        )
+        assertEquals(
+            -Math.PI / 2.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("arcsin(x / 2)", -2.0, AngleMode.RAD)!!,
+            1e-4
+        )
+        assertNull(
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("sqrt(x + 4)", -5.0, AngleMode.RAD)
+        )
+
+        // n-th root normalization in graph expressions
+        assertEquals(
+            2.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("3ⁿ√(x)", 8.0, AngleMode.RAD)!!,
+            1e-6
+        )
+        assertEquals(
+            3.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("ⁿ√(4; x)", 81.0, AngleMode.RAD)!!,
+            1e-6
+        )
+
+        // Derivative respects AngleMode.DEG (d/dx sin_deg(x) at x=0 is pi/180)
+        val degDeriv = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("der(sin(x), x)", 0.0, AngleMode.DEG)!!
+        assertEquals(Math.PI / 180.0, degDeriv, 1e-4)
+
+        // Hyperbolic trig must not be treated as DEG trig
+        assertEquals(
+            Math.sinh(2.0),
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("sinh(x)", 2.0, AngleMode.DEG)!!,
+            1e-6
+        )
+    }
 }
-
-
-
-
