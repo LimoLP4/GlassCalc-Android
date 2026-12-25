@@ -2604,6 +2604,7 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     fun resetApp() {
         previewJob?.cancel()
+        appStopSaveJob?.cancel()
         cancelPendingEquals()
         fontImportJob?.cancel()
         backgroundImageJob?.cancel()

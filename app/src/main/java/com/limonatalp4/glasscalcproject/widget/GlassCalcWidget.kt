@@ -934,6 +934,9 @@ internal object WidgetExpressionHelper {
                 return baseExpr
             }
             val lastChar = baseExpr.lastOrNull()?.toString()
+            if (lastChar == "%") {
+                return baseExpr
+            }
             return if (baseExpr.isEmpty() || (lastChar != null && isBinaryOperator(lastChar))) {
                 "${baseExpr}0,"
             } else {

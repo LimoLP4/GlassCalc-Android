@@ -158,13 +158,19 @@ class CurrencyRepository(
                     throw IllegalStateException("Currency API returned no target exchange rates")
                 }
                 val fetchedAt = System.currentTimeMillis()
-                withContext(Dispatchers.IO) {
-                    preferences.saveCachedCurrencyRates(
-                        base = response.base,
-                        date = response.date,
-                        rates = normalized,
-                        fetchedAtMillis = fetchedAt
-                    )
+                try {
+                    withContext(Dispatchers.IO) {
+                        preferences.saveCachedCurrencyRates(
+                            base = response.base,
+                            date = response.date,
+                            rates = normalized,
+                            fetchedAtMillis = fetchedAt
+                        )
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    // Cache persistence failure should not discard freshly fetched live rates.
                 }
                 _ratesState.value = CurrencyRatesUiState(
                     rates = normalized,
@@ -228,12 +234,15 @@ class CurrencyRepository(
         ): Map<String, Double> {
             val scale = if (amount.isFinite() && amount > 0.0) amount else 1.0
             val map = LinkedHashMap<String, Double>(rawRates.size + 1)
-            map[base.uppercase(Locale.ROOT)] = 1.0
+            val baseUpper = base.uppercase(Locale.ROOT)
+            map[baseUpper] = 1.0
             rawRates.forEach { (code, value) ->
+                val codeUpper = code.uppercase(Locale.ROOT)
+                if (codeUpper == baseUpper) return@forEach
                 if (value.isFinite() && value > 0.0) {
                     val normalizedRate = value / scale
                     if (normalizedRate.isFinite() && normalizedRate > 0.0) {
-                        map[code.uppercase(Locale.ROOT)] = normalizedRate
+                        map[codeUpper] = normalizedRate
                     }
                 }
             }

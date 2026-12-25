@@ -3335,7 +3335,10 @@ private fun DeveloperOptionsSection(
                                                     }
                                                 },
                                                 onValueChangeFinished = {
-                                                    onSetSimulatedApi(true, currentSliderApi.roundToInt())
+                                                    val finishedApi = currentSliderApi.roundToInt()
+                                                    if (!simulatedApiEnabled || finishedApi != effectiveApi) {
+                                                        onSetSimulatedApi(true, finishedApi)
+                                                    }
                                                 },
                                                 valueRange = sliderMin..sliderMax,
                                                 steps = sliderSteps,

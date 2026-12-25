@@ -1379,14 +1379,12 @@ class CycleCurrencyAction : ActionCallback {
                             rates = rates
                         ) ?: "—"
                     } else {
-                        CurrencyWidgetHelper.computeCurrencyConversion(
+                        this[CurrencyWidget.KEY_SOURCE_AMOUNT] = CurrencyWidgetHelper.computeCurrencyConversion(
                             amountText = targetAmount,
                             fromCurrency = nextTarget,
                             toCurrency = nextSource,
                             rates = rates
-                        )?.let { convertedSource ->
-                            this[CurrencyWidget.KEY_SOURCE_AMOUNT] = convertedSource
-                        }
+                        ) ?: "—"
                     }
                     val rate = CurrencyRepository.formatExchangeRate(nextSource, nextTarget, rates)
                     if (rate != null) {
@@ -1411,10 +1409,13 @@ class CycleCurrencyAction : ActionCallback {
                 } else {
                     if (activeField == CurrencyWidget.FIELD_SOURCE) {
                         this[CurrencyWidget.KEY_TARGET_AMOUNT] = "—"
+                    } else {
+                        this[CurrencyWidget.KEY_SOURCE_AMOUNT] = "—"
                     }
                     this[CurrencyWidget.KEY_RATE_INFO] = ""
                     this[CurrencyWidget.KEY_IS_ERROR] = false
                     this[CurrencyWidget.KEY_IS_OFFLINE] = false
+                    this[CurrencyWidget.KEY_RATES_FETCHED_AT] = 0L
                 }
             }
         }
@@ -1492,6 +1493,7 @@ class SwapCurrencyAction : ActionCallback {
                     this[CurrencyWidget.KEY_RATE_INFO] = ""
                     this[CurrencyWidget.KEY_IS_ERROR] = false
                     this[CurrencyWidget.KEY_IS_OFFLINE] = false
+                    this[CurrencyWidget.KEY_RATES_FETCHED_AT] = 0L
                 }
             }
         }
@@ -1539,9 +1541,10 @@ class CurrencyKeyAction : ActionCallback {
                     this[CurrencyWidget.KEY_RATES_FETCHED_AT] = cached?.fetchedAtMillis ?: 0L
                 } else {
                     this[CurrencyWidget.KEY_IS_OFFLINE] = false
-                    if (wasError) {
-                        this[CurrencyWidget.KEY_RATE_INFO] = ""
-                    }
+                    this[CurrencyWidget.KEY_RATES_FETCHED_AT] = 0L
+                }
+                if (wasError) {
+                    this[CurrencyWidget.KEY_RATE_INFO] = ""
                 }
                 if (key == "C") {
                     this[CurrencyWidget.KEY_SOURCE_AMOUNT] = "0"
@@ -1564,15 +1567,15 @@ class CurrencyKeyAction : ActionCallback {
                 } else {
                     val nextTarget = CurrencyWidgetHelper.applyKeypadToken(currentTarget, key)
                     this[CurrencyWidget.KEY_TARGET_AMOUNT] = nextTarget
-                    if (rates.isNotEmpty()) {
+                    this[CurrencyWidget.KEY_SOURCE_AMOUNT] = if (rates.isNotEmpty()) {
                         CurrencyWidgetHelper.computeCurrencyConversion(
                             amountText = nextTarget,
                             fromCurrency = targetCurrency,
                             toCurrency = sourceCurrency,
                             rates = rates
-                        )?.let { convertedSource ->
-                            this[CurrencyWidget.KEY_SOURCE_AMOUNT] = convertedSource
-                        }
+                        ) ?: "—"
+                    } else {
+                        "—"
                     }
                 }
             }
@@ -1716,6 +1719,7 @@ class ConvertCurrencyAction : ActionCallback {
                 } else {
                     this[CurrencyWidget.KEY_IS_OFFLINE] = false
                     this[CurrencyWidget.KEY_IS_ERROR] = true
+                    this[CurrencyWidget.KEY_RATES_FETCHED_AT] = 0L
                     this[CurrencyWidget.KEY_RATE_INFO] =
                         resolveWidgetString(localizedContext, R.string.widget_currency_error)
                 }

@@ -197,9 +197,14 @@ object AssistantQueryValidator {
             }
         }
         val suffixes = listOf(" ist", " equals", " bitte", " please")
-        for (suffix in suffixes) {
-            if (expr.endsWith(suffix)) {
-                expr = expr.removeSuffix(suffix).trim()
+        changed = true
+        while (changed) {
+            changed = false
+            for (suffix in suffixes) {
+                if (expr.endsWith(suffix)) {
+                    expr = expr.removeSuffix(suffix).trim()
+                    changed = true
+                }
             }
         }
 

@@ -2605,4 +2605,49 @@ class ExampleUnitTest {
         assertNotNull("Expected valid value for ³√−(x+5) at x=3", cbrtNegParenGraph)
         assertEquals(-2.0, cbrtNegParenGraph!!, 1e-6)
     }
+
+    @Test
+    fun testRound6WidgetPercentCommaBaseRateAndStackedSuffixes() {
+        assertEquals(
+            "50%",
+            com.limonatalp4.glasscalcproject.widget.WidgetExpressionHelper.appendToken(
+                currentExpr = "50%",
+                currentResult = "",
+                justCalculated = false,
+                hasError = false,
+                key = ","
+            )
+        )
+        assertEquals(
+            "50%+0,",
+            com.limonatalp4.glasscalcproject.widget.WidgetExpressionHelper.appendToken(
+                currentExpr = "50%+",
+                currentResult = "",
+                justCalculated = false,
+                hasError = false,
+                key = ","
+            )
+        )
+
+        val normalized = com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository.buildNormalizedRatesMap(
+            base = "EUR",
+            rawRates = mapOf("eur" to 1.25, "USD" to 1.1),
+            amount = 1.0
+        )
+        assertEquals(1.0, normalized["EUR"]!!, 1e-9)
+        assertEquals(1.1, normalized["USD"]!!, 1e-9)
+
+        assertEquals(
+            "5+5",
+            com.limonatalp4.glasscalcproject.security.AssistantQueryValidator.validateAndSanitizeExpression(
+                "5 + 5 ist bitte"
+            )
+        )
+        assertEquals(
+            "10+2",
+            com.limonatalp4.glasscalcproject.security.AssistantQueryValidator.validateAndSanitizeExpression(
+                "10 + 2 equals please"
+            )
+        )
+    }
 }
