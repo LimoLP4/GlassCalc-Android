@@ -1835,7 +1835,7 @@ private fun PortraitCalculatorLayout(
             deterministicMainBtnSize
         }
 
-        val fullWidthSciBtnSize = ((innerWidth - sciSpacing * 4) / 5f).coerceIn(
+        val fullWidthSciBtnSize = ((innerWidth - sciSpacing * 5) / 5f).coerceIn(
             if (innerWidth >= 234.dp) 42.dp else 36.dp,
             64.dp
         )

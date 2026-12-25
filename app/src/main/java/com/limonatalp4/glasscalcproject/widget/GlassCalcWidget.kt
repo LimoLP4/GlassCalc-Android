@@ -953,6 +953,38 @@ internal object WidgetExpressionHelper {
         return baseExpr + key
     }
 
+    private fun hasTopLevelAddSub(expr: String): Boolean {
+        var depth = 0
+        for (i in expr.indices) {
+            when (expr[i]) {
+                '(' -> depth++
+                ')' -> if (depth > 0) depth--
+                '+', '-', '−' -> if (depth == 0 && i > 0) {
+                    val prev = expr[i - 1]
+                    if (prev !in setOf('(', '+', '-', '−', '×', '÷', '*', '/', '⁄', '^', ';', 'e', 'E')) {
+                        return true
+                    }
+                }
+            }
+        }
+        return false
+    }
+
+    private fun isWrappedNegativeGroup(expr: String): Boolean {
+        if ((!expr.startsWith("−(") && !expr.startsWith("-(")) || !expr.endsWith(")")) return false
+        var depth = 0
+        for (i in 1 until expr.length) {
+            when (expr[i]) {
+                '(' -> depth++
+                ')' -> {
+                    depth--
+                    if (depth == 0) return i == expr.length - 1
+                }
+            }
+        }
+        return false
+    }
+
     fun toggleSign(
         currentExpr: String,
         currentResult: String,
@@ -960,15 +992,20 @@ internal object WidgetExpressionHelper {
         hasError: Boolean
     ): String {
         if (hasError) return "−"
-        val source = if (justCalculated && currentResult.isNotEmpty()) {
-            currentResult.replace("-", "−")
-        } else {
-            currentExpr
+        if (justCalculated && currentResult.isNotEmpty()) {
+            val normalized = currentResult.replace("-", "−")
+            return when {
+                normalized == "0" -> "−"
+                normalized.startsWith("−") || normalized.startsWith("-") -> normalized.drop(1)
+                else -> "−$normalized"
+            }
         }
         return when {
-            source.isEmpty() -> "−"
-            source.startsWith("−") || source.startsWith("-") -> source.drop(1)
-            else -> "−$source"
+            currentExpr.isEmpty() -> "−"
+            isWrappedNegativeGroup(currentExpr) -> currentExpr.substring(2, currentExpr.length - 1)
+            hasTopLevelAddSub(currentExpr) -> "−($currentExpr)"
+            currentExpr.startsWith("−") || currentExpr.startsWith("-") -> currentExpr.drop(1)
+            else -> "−$currentExpr"
         }
     }
 
@@ -1021,11 +1058,9 @@ internal suspend fun resolveWidgetActionState(
             GlassCalcPreferences(appContext).savedStateFlow.first()
         }
     }.getOrNull()
-    val isCompatible = initialCalculation != null &&
-        WidgetSyncHelper.isWidgetCompatible(initialCalculation.first)
-    return if (isCompatible) {
+    return if (initialCalculation != null && WidgetSyncHelper.isWidgetCompatible(initialCalculation.first)) {
         ResolvedWidgetActionState(
-            expression = initialCalculation!!.first,
+            expression = initialCalculation.first,
             result = initialCalculation.second,
             justCalculated = snapshot[GlassCalcWidget.KEY_JUST_CALCULATED] ?: false,
             hasError = snapshot[GlassCalcWidget.KEY_HAS_ERROR] ?: false

@@ -457,6 +457,8 @@ fun GlassCalculatorButton(
         }
         .pointerInput(Unit) {
             coroutineScope {
+                val pointerScope = this
+                var longPressResetJob: Job? = null
                 awaitPointerEventScope {
                     while (isActive) {
                         var downChange: PointerInputChange? = null
@@ -504,7 +506,8 @@ fun GlassCalculatorButton(
                                 if (currentHapticActive) {
                                     HapticUtil.performAppLongPressHaptic(context, view, true, currentHapticIntensity)
                                 }
-                                launch {
+                                longPressResetJob?.cancel()
+                                longPressResetJob = pointerScope.launch {
                                     delay(250L)
                                     isLongPressTriggered = false
                                 }

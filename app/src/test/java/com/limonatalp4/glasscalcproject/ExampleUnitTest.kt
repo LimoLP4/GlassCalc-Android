@@ -2398,4 +2398,42 @@ class ExampleUnitTest {
             }
         )
     }
+
+    @Test
+    fun testFormatTinyNumbersNestedCalculusAndZeroPowerDiv() {
+        // 1. formatResult preserves scientific notation for 0 < |x| < 1e-9 (including physical constants h, G, k)
+        assertEquals("0", evaluator.formatResult(0.0))
+        assertEquals("6.62607E-34", evaluator.formatResult(6.62607015E-34))
+        assertEquals("6.6743E-11", evaluator.formatResult(6.67430E-11))
+        assertEquals("1.380649E-23", evaluator.formatResult(1.380649E-23))
+        assertEquals("1E-10", evaluator.formatResult(1e-10))
+        assertEquals("5", evaluator.formatResult(5.0))
+
+        val tinyDiv = evaluator.evaluate("1/10^10", AngleMode.RAD)
+        assertTrue(tinyDiv is EvaluationResult.Success)
+        assertTrue((tinyDiv as EvaluationResult.Success).formatted != "0")
+        assertEquals(1e-10, tinyDiv.value, 1e-18)
+
+        // 2. Nested derivative inside integral binds the integration variable properly
+        val nestedDerivInt = evaluator.evaluate("∫(d/dx(t^2; t; x); 0; 2)", AngleMode.RAD)
+        assertTrue("Expected success for ∫(d/dx(t^2; t; x); 0; 2) but got $nestedDerivInt", nestedDerivInt is EvaluationResult.Success)
+        assertEquals(4.0, (nestedDerivInt as EvaluationResult.Success).value, 1e-3)
+
+        val shadowedNested = evaluator.evaluate("∫(d/dx(x^2; x; 2); 0; 3)", AngleMode.RAD)
+        assertTrue("Expected success for shadowed nested derivative but got $shadowedNested", shadowedNested is EvaluationResult.Success)
+        assertEquals(12.0, (shadowedNested as EvaluationResult.Success).value, 1e-3)
+
+        // 3. Literal division by 0^positive reports division by zero while 0^0 remains valid
+        val divZeroPow = evaluator.evaluate("1/0^2", AngleMode.RAD)
+        assertTrue(divZeroPow is EvaluationResult.Error)
+        assertEquals(R.string.error_division_by_zero, (divZeroPow as EvaluationResult.Error).messageResId)
+
+        val divZeroPosDecimalPow = evaluator.evaluate("1/0^0.5", AngleMode.RAD)
+        assertTrue(divZeroPosDecimalPow is EvaluationResult.Error)
+        assertEquals(R.string.error_division_by_zero, (divZeroPosDecimalPow as EvaluationResult.Error).messageResId)
+
+        val divZeroToZero = evaluator.evaluate("1/0^0", AngleMode.RAD)
+        assertTrue(divZeroToZero is EvaluationResult.Success)
+        assertEquals(1.0, (divZeroToZero as EvaluationResult.Success).value, 1e-9)
+    }
 }

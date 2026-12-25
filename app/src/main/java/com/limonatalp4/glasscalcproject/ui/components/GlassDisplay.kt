@@ -843,7 +843,7 @@ private fun GlassDisplayContent(
         {
             val exprSnap = currentExpression
             val resSnap = currentResult
-            val textToCopy = if (resSnap.isNotEmpty() && resSnap != "0") resSnap else if (exprSnap.isNotEmpty()) exprSnap else resSnap
+            val textToCopy = if (resSnap.isNotEmpty() && (resSnap != "0" || exprSnap.isNotEmpty())) resSnap else exprSnap
             if (textToCopy.isNotEmpty()) {
                 try {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -1648,6 +1648,7 @@ private fun DisplayExpressionField(
             onDone = { currentOnDoneEvaluate() }
         )
     }
+    var selectionOverride by remember { mutableStateOf<Pair<Pair<String, Int>, TextRange>?>(null) }
     val onTextValueChange = remember {
         { newValue: TextFieldValue ->
             val (filteredText, filteredCursor) = filterCalculatorExpression(
@@ -1655,6 +1656,7 @@ private fun DisplayExpressionField(
                 cursorPosition = newValue.selection.start
             )
             if (!canAcceptDirectInputProvider()) {
+                selectionOverride = null
                 // Während des Soft-IME-Teardowns dürfen veraltete TextField-Callbacks den Keypad-Input nicht überschreiben
                 if (filteredText == currentExpression && filteredCursor != currentCursorPosition) {
                     currentOnCursorPositionChanged(filteredCursor)
@@ -1662,18 +1664,39 @@ private fun DisplayExpressionField(
                 return@remember
             }
             if (filteredText != currentExpression) {
+                selectionOverride = null
                 currentOnExpressionChange(filteredText, filteredCursor)
-            } else if (filteredCursor != currentCursorPosition) {
-                currentOnCursorPositionChanged(filteredCursor)
+            } else if (!newValue.selection.collapsed) {
+                val start = newValue.selection.start.coerceIn(0, filteredText.length)
+                val end = newValue.selection.end.coerceIn(0, filteredText.length)
+                selectionOverride = (filteredText to start) to TextRange(start, end)
+                if (start != currentCursorPosition) {
+                    currentOnCursorPositionChanged(start)
+                }
+            } else {
+                selectionOverride = null
+                if (filteredCursor != currentCursorPosition) {
+                    currentOnCursorPositionChanged(filteredCursor)
+                }
             }
         }
     }
 
     val safeSelection = cursorPosition.coerceIn(0, expression.length)
-    val textFieldValue = remember(expression, safeSelection) {
+    val effectiveSelection = selectionOverride?.let { (anchor, range) ->
+        if (anchor.first == expression && anchor.second == safeSelection) {
+            TextRange(
+                range.start.coerceIn(0, expression.length),
+                range.end.coerceIn(0, expression.length)
+            )
+        } else {
+            null
+        }
+    } ?: TextRange(safeSelection)
+    val textFieldValue = remember(expression, effectiveSelection) {
         TextFieldValue(
             text = expression,
-            selection = TextRange(safeSelection)
+            selection = effectiveSelection
         )
     }
 
@@ -1770,6 +1793,9 @@ private fun DisplayExpressionField(
                         .heightIn(min = exprMinHeight)
                         .focusRequester(focusRequester)
                         .onFocusChanged { focusState ->
+                            if (!focusState.isFocused) {
+                                selectionOverride = null
+                            }
                             currentOnFocusChanged(focusState.isFocused)
                         }
                         .semantics { contentDescription = expressionCd }

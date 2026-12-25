@@ -53,6 +53,11 @@ class ExpressionEvaluator {
             """(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|([a-zA-Z_][a-zA-Z0-9_]*)"""
         )
 
+        private val DIV_BY_ZERO_REGEX = Regex("""/\s*0+(\.0+)?(?![\d.]|\s*[!^])""")
+        private val DIV_BY_ZERO_POS_POWER_REGEX = Regex(
+            """/\s*0+(\.0+)?\s*\^\s*(?:\(\s*)?[+]?(?:0*[1-9]\d*(?:\.\d+)?|0+\.0*[1-9]\d*)(?:\s*\))?(?![\d.])"""
+        )
+
         init {
             try {
                 License.iConfirmNonCommercialUse("limonatalp4")
@@ -374,8 +379,10 @@ class ExpressionEvaluator {
                 maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
             )
 
-            // Check if dividing by literal 0 (e.g. /0 or /0.0, without blocking /0.5, /0!, or /0^0)
-            if (Regex("""/\s*0+(\.0+)?(?![\d.]|\s*[!^])""").containsMatchIn(sanitized)) {
+            // Check if dividing by literal 0 (e.g. /0, /0.0, or /0^2, without blocking /0.5, /0!, or /0^0)
+            if (DIV_BY_ZERO_REGEX.containsMatchIn(sanitized) ||
+                DIV_BY_ZERO_POS_POWER_REGEX.containsMatchIn(sanitized)
+            ) {
                 return EvaluationResult.Error(R.string.error_division_by_zero)
             }
 
@@ -494,22 +501,34 @@ class ExpressionEvaluator {
                     is EvaluationResult.Error -> throw EvalStepException(upperEval.messageResId)
                 }
 
-                val resolvedInnerIntegrals = resolveIntegrals(integrandRaw, angleMode, depth + 1, checkActive)
-                val resolvedInnerDerivatives = resolveDerivatives(resolvedInnerIntegrals, angleMode, depth + 1, checkActive)
-                val resolvedInnerRoots = resolveNthRoots(resolvedInnerDerivatives)
+                val integralValue = if (containsNestedDerivative(integrandRaw)) {
+                    simpsonIntegrateNested(
+                        integrandRaw = integrandRaw,
+                        varName = varName,
+                        a = lowerVal,
+                        b = upperVal,
+                        angleMode = angleMode,
+                        depth = depth + 1,
+                        checkActive = checkActive
+                    )
+                } else {
+                    val resolvedInnerIntegrals = resolveIntegrals(integrandRaw, angleMode, depth + 1, checkActive)
+                    val resolvedInnerDerivatives = resolveDerivatives(resolvedInnerIntegrals, angleMode, depth + 1, checkActive)
+                    val resolvedInnerRoots = resolveNthRoots(resolvedInnerDerivatives)
 
-                val integralValue = simpsonIntegrate(
-                    integrandSanitized = sanitizeExpression(
-                        expr = resolvedInnerRoots,
-                        allowedVariables = setOf(varName),
-                        maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
-                    ),
-                    varName = varName,
-                    a = lowerVal,
-                    b = upperVal,
-                    angleMode = angleMode,
-                    checkActive = checkActive
-                )
+                    simpsonIntegrate(
+                        integrandSanitized = sanitizeExpression(
+                            expr = resolvedInnerRoots,
+                            allowedVariables = setOf(varName),
+                            maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
+                        ),
+                        varName = varName,
+                        a = lowerVal,
+                        b = upperVal,
+                        angleMode = angleMode,
+                        checkActive = checkActive
+                    )
+                }
 
                 sb.append('(').append(integralValue).append(')')
                 i = closeParen + 1
@@ -539,6 +558,51 @@ class ExpressionEvaluator {
             maxAbs = SafeMathEvaluator.MAX_SAFE_VALUE,
             checkActive = checkActive
         ) ?: throw EvalStepException(R.string.error_not_defined)
+    }
+
+    private fun simpsonIntegrateNested(
+        integrandRaw: String,
+        varName: String,
+        a: Double,
+        b: Double,
+        angleMode: AngleMode,
+        depth: Int,
+        checkActive: () -> Unit
+    ): Double {
+        if (!SafeMathEvaluator.isSafeValue(a) || !SafeMathEvaluator.isSafeValue(b)) {
+            throw EvalStepException(R.string.error_not_defined)
+        }
+        if (a == b) return 0.0
+        if (depth > MAX_RECURSION_DEPTH) throw EvalStepException(R.string.error_syntax)
+
+        val steps = if (depth <= 1) 32 else 16
+        val h = (b - a) / steps.toDouble()
+        var sum = 0.0
+
+        for (k in 0..steps) {
+            checkActive()
+            val xVal = if (k == steps) b else a + k * h
+            val substituted = substituteFreeVariable(integrandRaw, varName, "($xVal)")
+            val y = when (val evalRes = evaluate(substituted, angleMode, depth, checkActive)) {
+                is EvaluationResult.Success -> evalRes.value
+                is EvaluationResult.Error -> throw EvalStepException(evalRes.messageResId)
+            }
+            if (!SafeMathEvaluator.isSafeValue(y)) {
+                throw EvalStepException(R.string.error_not_defined)
+            }
+            val weight = when {
+                k == 0 || k == steps -> 1.0
+                k % 2 == 1 -> 4.0
+                else -> 2.0
+            }
+            sum += weight * y
+        }
+
+        val result = (h / 3.0) * sum
+        if (!SafeMathEvaluator.isSafeValue(result)) {
+            throw EvalStepException(R.string.error_not_defined)
+        }
+        return if (abs(result) < 1e-12) 0.0 else result
     }
 
     /**
@@ -646,6 +710,19 @@ class ExpressionEvaluator {
             }
         }
         return sb.toString()
+    }
+
+    private fun containsNestedDerivative(expr: String): Boolean {
+        var i = 0
+        while (i < expr.length) {
+            if (expr.startsWith("d/dx(", i) ||
+                (expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()))
+            ) {
+                return true
+            }
+            i++
+        }
+        return false
     }
 
     private fun containsNestedCalculus(expr: String): Boolean {
@@ -828,14 +905,15 @@ class ExpressionEvaluator {
 
     fun formatResult(value: Double): String {
         if (value.isNaN() || value.isInfinite()) return "Error"
-        // Whole number check
-        if (abs(value - round(value)) < 1e-9 && abs(value) < 1e12) {
-            return round(value).toLong().toString()
-        }
-        // Huge or very tiny numbers
-        if (abs(value) >= 1e12 || (abs(value) < 1e-6 && abs(value) > 0)) {
+        if (value == 0.0) return "0"
+        // Huge or very tiny numbers (checked before integer rounding so 0 < |x| < 1e-9 is not rounded to "0")
+        if (abs(value) >= 1e12 || abs(value) < 1e-6) {
             val formatter = SCIENTIFIC_FORMAT.get() ?: DecimalFormat("0.######E0", DecimalFormatSymbols(Locale.US))
             return formatter.format(value)
+        }
+        // Whole number check
+        if (abs(value - round(value)) < 1e-9) {
+            return round(value).toLong().toString()
         }
         val formatter = DECIMAL_FORMAT.get() ?: DecimalFormat("#,##0.########", DecimalFormatSymbols(Locale.GERMANY)).apply {
             isGroupingUsed = false

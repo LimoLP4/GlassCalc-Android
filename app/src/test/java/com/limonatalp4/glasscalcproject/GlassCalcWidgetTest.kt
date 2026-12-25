@@ -1926,4 +1926,39 @@ class GlassCalcWidgetTest {
             blankRateDisplay.rateInfo
         )
     }
+
+    @Test
+    fun widgetToggleSignWrapsAndUnwrapsCompoundExpressions() {
+        val wrapped = WidgetExpressionHelper.toggleSign(
+            currentExpr = "5+3",
+            currentResult = "8",
+            justCalculated = false,
+            hasError = false
+        )
+        assertEquals("−(5+3)", wrapped)
+
+        val unwrapped = WidgetExpressionHelper.toggleSign(
+            currentExpr = wrapped,
+            currentResult = "-8",
+            justCalculated = false,
+            hasError = false
+        )
+        assertEquals("5+3", unwrapped)
+
+        val singleNeg = WidgetExpressionHelper.toggleSign(
+            currentExpr = "42",
+            currentResult = "42",
+            justCalculated = false,
+            hasError = false
+        )
+        assertEquals("−42", singleNeg)
+
+        val singlePos = WidgetExpressionHelper.toggleSign(
+            currentExpr = singleNeg,
+            currentResult = "-42",
+            justCalculated = false,
+            hasError = false
+        )
+        assertEquals("42", singlePos)
+    }
 }
