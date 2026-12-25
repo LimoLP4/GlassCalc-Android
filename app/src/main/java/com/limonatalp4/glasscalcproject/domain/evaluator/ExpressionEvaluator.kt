@@ -127,15 +127,37 @@ class ExpressionEvaluator {
                 return if (depth == 0) pos else opStart
             }
 
-            if (expr[pos].isDigit() || expr[pos] == ',' || expr[pos] == '.' || expr[pos] == 'π' || expr[pos] == 'e') {
+            if (expr[pos].isDigit() || expr[pos] == ',' || expr[pos] == '.') {
                 while (pos > 0 && (expr[pos - 1].isDigit() || expr[pos - 1] == ',' || expr[pos - 1] == '.')) {
                     pos--
+                }
+                val expSignIdx = if (pos >= 2 && (expr[pos - 1] == '+' || expr[pos - 1] == '-' || expr[pos - 1] == '−')) {
+                    pos - 1
+                } else {
+                    null
+                }
+                val eIdx = (expSignIdx ?: pos) - 1
+                if (eIdx >= 1 && (expr[eIdx] == 'e' || expr[eIdx] == 'E') &&
+                    (expr[eIdx - 1].isDigit() || expr[eIdx - 1] == '.' || expr[eIdx - 1] == ',')
+                ) {
+                    pos = eIdx - 1
+                    while (pos > 0 && (expr[pos - 1].isDigit() || expr[pos - 1] == ',' || expr[pos - 1] == '.')) {
+                        pos--
+                    }
                 }
                 return pos
             }
 
-            if (expr[pos].isLetter()) {
-                while (pos > 0 && expr[pos - 1].isLetterOrDigit()) {
+            if (expr[pos] == 'π') {
+                return pos
+            }
+
+            if (expr[pos] == 'e' && (pos == 0 || !expr[pos - 1].isLetterOrDigit())) {
+                return pos
+            }
+
+            if (expr[pos].isLetter() && expr[pos] != 'ⁿ') {
+                while (pos > 0 && expr[pos - 1].isLetterOrDigit() && expr[pos - 1] != 'ⁿ') {
                     pos--
                 }
                 return pos
@@ -157,10 +179,28 @@ class ExpressionEvaluator {
 
             var end = pos
             if (expr[end] == '-' || expr[end] == '−') end++
-            while (end < expr.length && (expr[end].isLetterOrDigit() || expr[end] == ',' || expr[end] == '.' || expr[end] == 'π')) {
-                end++
+            val bodyStart = end
+            while (end < expr.length) {
+                val ch = expr[end]
+                if ((ch.isLetterOrDigit() && ch != 'ⁿ') || ch == ',' || ch == '.' || ch == 'π') {
+                    if ((ch == 'e' || ch == 'E') &&
+                        end > bodyStart &&
+                        (expr[end - 1].isDigit() || expr[end - 1] == '.' || expr[end - 1] == ',')
+                    ) {
+                        val afterE = expr.getOrNull(end + 1)
+                        if ((afterE == '+' || afterE == '-' || afterE == '−') &&
+                            expr.getOrNull(end + 2)?.isDigit() == true
+                        ) {
+                            end += 2
+                            continue
+                        }
+                    }
+                    end++
+                } else {
+                    break
+                }
             }
-            if (end == pos) throw IllegalArgumentException("Missing right operand for n-th root")
+            if (end == bodyStart) throw IllegalArgumentException("Missing right operand for n-th root")
             return expr.substring(pos, end) to end
         }
 

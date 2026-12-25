@@ -395,7 +395,7 @@ private fun extractDeclaredCalculusVariables(expr: String): Set<String> {
                 val args = splitTopLevelCommaArgs(expr.substring(openParen + 1, closeParen))
                 val candidateVar = when {
                     isInt && args.size == 4 -> args[1].trim()
-                    isDer && args.size == 2 -> args[1].trim()
+                    isDer && args.size in 2..3 -> args[1].trim()
                     else -> null
                 }
                 if (candidateVar != null &&
@@ -426,6 +426,11 @@ internal fun sanitizeForGraphParser(expr: String): String {
         .replace("÷", "/")
         .replace("⁄", "/")
         .let { ExpressionEvaluator.normalizeNthRoots(it) }
+        .replace("∫(", "int(")
+        .replace("d/dx(", "der(")
+
+    s = s.replace(Regex("""(?<=\d),(?=\d)"""), ".")
+    s = s.replace(";", ",")
 
     val declaredCalcVars = extractDeclaredCalculusVariables(s)
     val cbrtRegex = if (declaredCalcVars.isEmpty()) {
@@ -463,11 +468,6 @@ internal fun sanitizeForGraphParser(expr: String): String {
         .replace(Regex("""(?<![a-zA-Z0-9_])log\("""), "log10(")
         .let { SafeMathEvaluator.replaceAbsoluteValueBars(it) }
         .replace(Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])"""), "#")
-        .replace("∫(", "int(")
-        .replace("d/dx(", "der(")
-
-    s = s.replace(Regex("""(?<=\d),(?=\d)"""), ".")
-    s = s.replace(";", ",")
 
     s = expandSingleArgDerivatives(s)
 

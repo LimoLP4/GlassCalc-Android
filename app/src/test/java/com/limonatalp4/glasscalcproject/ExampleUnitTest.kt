@@ -2244,4 +2244,55 @@ class ExampleUnitTest {
         assertEquals(1.0, scaledRates["EUR"]!!, 1e-9)
         assertEquals(1.1, scaledRates["USD"]!!, 1e-9)
     }
+
+    @Test
+    fun testAuditRound3RegressionFixes() {
+        // 1. n-th root normalization handles scientific notation operands, nested roots, and bare minus errors
+        assertEquals("((1024)^(1/(1e1)))", ExpressionEvaluator.normalizeNthRoots("1e1ⁿ√1024"))
+        assertEquals("((4e-2)^(1/(2)))", ExpressionEvaluator.normalizeNthRoots("2ⁿ√4e-2"))
+        assertEquals("((64)^(1/(((3)^(1/(2))))))", ExpressionEvaluator.normalizeNthRoots("2ⁿ√3ⁿ√64"))
+
+        val sciLeftRoot = evaluator.evaluate("1e1ⁿ√1024", AngleMode.RAD)
+        assertTrue(sciLeftRoot is EvaluationResult.Success)
+        assertEquals(2.0, (sciLeftRoot as EvaluationResult.Success).value, 1e-6)
+
+        val sciRightRoot = evaluator.evaluate("2ⁿ√4e-2", AngleMode.RAD)
+        assertTrue(sciRightRoot is EvaluationResult.Success)
+        assertEquals(0.2, (sciRightRoot as EvaluationResult.Success).value, 1e-6)
+
+        val bareMinusRoot = evaluator.evaluate("2ⁿ√-", AngleMode.RAD)
+        assertTrue(bareMinusRoot is EvaluationResult.Error)
+
+        // 2. Graph parser normalizes Unicode ∫, d/dx, semicolons, and decimal commas before root & variable extraction
+        val sanitizedUnicodeIntegral = com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("∫(√t; t; 0; x)")
+        assertTrue(sanitizedUnicodeIntegral.contains("int("))
+        assertTrue(sanitizedUnicodeIntegral.contains("sqrt(t)"))
+
+        val sanitizedSemicolonCbrt = com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("int(³√t; t; 0,5; x)")
+        assertTrue(sanitizedSemicolonCbrt.contains("root(3, t)"))
+        assertTrue(sanitizedSemicolonCbrt.contains("0.5"))
+
+        val evaluatedUnicodeIntegral = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "∫(√t; t; 0; 4)",
+            x = 0.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull(evaluatedUnicodeIntegral)
+        assertEquals(16.0 / 3.0, evaluatedUnicodeIntegral!!, 1e-2)
+
+        val evaluatedUnicodeDeriv = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "2*d/dx(sin(x); x)",
+            x = 0.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull(evaluatedUnicodeDeriv)
+        assertEquals(2.0, evaluatedUnicodeDeriv!!, 1e-3)
+
+        // 3. UnitConverter negative input parsing and sign toggle helpers
+        assertEquals(-40.5, com.limonatalp4.glasscalcproject.ui.screens.parseUnitConverterInput("−40,5")!!, 1e-9)
+        assertEquals("-20", com.limonatalp4.glasscalcproject.ui.screens.toggleUnitConverterInputSign("20"))
+        assertEquals("20", com.limonatalp4.glasscalcproject.ui.screens.toggleUnitConverterInputSign("-20"))
+        assertEquals("20", com.limonatalp4.glasscalcproject.ui.screens.toggleUnitConverterInputSign("−20"))
+        assertEquals("-", com.limonatalp4.glasscalcproject.ui.screens.toggleUnitConverterInputSign(""))
+    }
 }

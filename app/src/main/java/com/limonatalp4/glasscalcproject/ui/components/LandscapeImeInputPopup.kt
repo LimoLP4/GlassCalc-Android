@@ -53,12 +53,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -113,9 +117,29 @@ fun LandscapeImeInputPopup(
         val beforeCursor = expression.substring(0, safeCursor)
         val afterCursor = expression.substring(safeCursor)
         val scrollState = rememberScrollState()
+        val density = LocalDensity.current
+        var viewportWidthPx by remember { mutableIntStateOf(0) }
+        var beforeCursorWidthPx by remember { mutableIntStateOf(0) }
+        val effectiveCursorEndPx = if (beforeCursor.isEmpty()) 0 else beforeCursorWidthPx
 
-        LaunchedEffect(expression, safeCursor) {
-            scrollState.animateScrollTo(scrollState.maxValue)
+        LaunchedEffect(expression, safeCursor, scrollState.maxValue, viewportWidthPx, effectiveCursorEndPx) {
+            if (safeCursor >= expression.length) {
+                scrollState.animateScrollTo(scrollState.maxValue)
+            } else if (viewportWidthPx > 0) {
+                val marginPx = with(density) { 24.dp.roundToPx() }
+                val targetStart = (effectiveCursorEndPx - marginPx).coerceAtLeast(0)
+                val targetEnd = (effectiveCursorEndPx + marginPx).coerceAtMost(scrollState.maxValue + viewportWidthPx)
+                val currentStart = scrollState.value
+                val currentEnd = currentStart + viewportWidthPx
+                val targetScroll = when {
+                    targetStart < currentStart -> targetStart
+                    targetEnd > currentEnd -> (targetEnd - viewportWidthPx).coerceAtLeast(0)
+                    else -> currentStart
+                }.coerceIn(0, scrollState.maxValue)
+                if (targetScroll != currentStart) {
+                    scrollState.animateScrollTo(targetScroll)
+                }
+            }
         }
 
         val infiniteTransition = rememberInfiniteTransition(label = "ime_popup_cursor_blink")
@@ -263,6 +287,7 @@ fun LandscapeImeInputPopup(
                     Row(
                         modifier = Modifier
                             .weight(1f)
+                            .onSizeChanged { viewportWidthPx = it.width }
                             .horizontalScroll(scrollState)
                             .semantics { contentDescription = exprCd }
                             .testTag("ime_popup_expression_text"),
@@ -292,7 +317,8 @@ fun LandscapeImeInputPopup(
                                     fontSize = 20.sp,
                                     color = colorScheme.primary,
                                     maxLines = 1,
-                                    softWrap = false
+                                    softWrap = false,
+                                    modifier = Modifier.onSizeChanged { beforeCursorWidthPx = it.width }
                                 )
                             }
                             Box(

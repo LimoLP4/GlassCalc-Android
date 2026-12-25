@@ -90,6 +90,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -164,6 +165,18 @@ import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticFeedbackEnabled
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticIntensity
 import kotlinx.coroutines.delay
+
+internal fun parseUnitConverterInput(raw: String): Double? =
+    raw.trim().replace(",", ".").replace("−", "-").toDoubleOrNull()
+
+internal fun toggleUnitConverterInputSign(current: String): String {
+    val trimmed = current.trim()
+    return when {
+        trimmed.startsWith("-") || trimmed.startsWith("−") -> trimmed.drop(1)
+        trimmed.isEmpty() -> "-"
+        else -> "-$trimmed"
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -292,7 +305,7 @@ fun UnitConverterDialog(
     }
 
     val convertedResult = remember(inputValue, currentPair, isForward, currencyRatesState.rates) {
-        val num = inputValue.replace(",", ".").toDoubleOrNull()
+        val num = parseUnitConverterInput(inputValue)
         if (num != null) {
             if (currentPair.category == UnitCategory.CURRENCY) {
                 UnitConverter.convertCurrency(num, currentPair, isForward, currencyRatesState.rates)
@@ -778,13 +791,19 @@ fun UnitConverterDialog(
                                     inputFocusRequester.requestFocus()
                                 }
                                 .padding(
-                                    horizontal = GlassDialogDefaults.PillHorizontalPadding,
-                                    vertical = 12.dp
+                                    start = GlassDialogDefaults.PillHorizontalPadding,
+                                    end = if (currentCategory != UnitCategory.CURRENCY) 6.dp else GlassDialogDefaults.PillHorizontalPadding,
+                                    top = if (currentCategory != UnitCategory.CURRENCY) 2.dp else 12.dp,
+                                    bottom = if (currentCategory != UnitCategory.CURRENCY) 2.dp else 12.dp
                                 ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(
+                                        vertical = if (currentCategory != UnitCategory.CURRENCY) 10.dp else 0.dp
+                                    ),
                                 contentAlignment = Alignment.CenterStart
                             ) {
                                 val inputValueCd = stringResource(R.string.cd_converter_input_value, fromUnit)
@@ -810,14 +829,71 @@ fun UnitConverterDialog(
                                         .testTag("input_converter_value")
                                 )
                             }
-                            Spacer(modifier = Modifier.width(10.dp))
+                            if (currentCategory != UnitCategory.CURRENCY) {
+                                Spacer(modifier = Modifier.width(4.dp))
+                                val signToggleInteraction = remember { MutableInteractionSource() }
+                                val signToggleCd = stringResource(R.string.cd_btn_toggle_sign)
+                                val isNegative = inputValue.trimStart().let {
+                                    it.startsWith("-") || it.startsWith("−")
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .clickable(
+                                            interactionSource = signToggleInteraction,
+                                            indication = ripple(bounded = true),
+                                            role = Role.Button
+                                        ) {
+                                            triggerHaptic()
+                                            inputValue = toggleUnitConverterInputSign(inputValue)
+                                        }
+                                        .semantics { contentDescription = signToggleCd }
+                                        .testTag("btn_converter_toggle_sign"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    GlassSurface(
+                                        modifier = Modifier
+                                            .size(width = 36.dp, height = 30.dp)
+                                            .pressScale(signToggleInteraction),
+                                        shape = GlassDialogDefaults.PillShape,
+                                        customBgColor = GlassDialogDefaults.pillOptionBackgroundColor(selected = isNegative),
+                                        borderStroke = if (isNegative) {
+                                            GlassDialogDefaults.activeGlassBorderStroke(glassProps)
+                                        } else {
+                                            GlassDialogDefaults.hairlineBorderStroke(glassProps)
+                                        },
+                                        enableBorderGlow = false
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "±",
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = primaryColor
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                            } else {
+                                Spacer(modifier = Modifier.width(10.dp))
+                            }
                             Text(
                                 text = fromUnit,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colorScheme.primary,
                                 maxLines = 1,
-                                softWrap = false
+                                softWrap = false,
+                                modifier = if (currentCategory != UnitCategory.CURRENCY) {
+                                    Modifier.padding(end = 10.dp)
+                                } else {
+                                    Modifier
+                                }
                             )
                         }
 

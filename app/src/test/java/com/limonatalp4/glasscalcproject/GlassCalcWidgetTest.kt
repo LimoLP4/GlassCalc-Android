@@ -25,7 +25,9 @@ import com.limonatalp4.glasscalcproject.widget.WidgetExpressionHelper
 import com.limonatalp4.glasscalcproject.widget.WidgetSyncHelper
 import com.limonatalp4.glasscalcproject.widget.WidgetToggleSignAction
 import com.limonatalp4.glasscalcproject.widget.resolveWidgetThemeStyle
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -1815,5 +1817,56 @@ class GlassCalcWidgetTest {
         )
         assertFalse(freshDecision.forceRefresh)
         assertNotNull(freshDecision.freshCachedRates)
+    }
+
+    @Test
+    fun currencyWidgetPreservesOfflineStateUntilNewerRatesAndSerializesActions() = runBlocking {
+        val sameTimestampRates = com.limonatalp4.glasscalcproject.data.preferences.CachedCurrencyRates(
+            base = "EUR",
+            date = "2026-12-23",
+            rates = mapOf("EUR" to 1.0, "USD" to 1.15),
+            fetchedAtMillis = 1_000L
+        )
+        assertTrue(
+            com.limonatalp4.glasscalcproject.widget.resolveEffectiveWidgetOfflineState(
+                wasOffline = true,
+                storedRatesFetchedAt = 1_000L,
+                cachedRates = sameTimestampRates
+            )
+        )
+        assertFalse(
+            com.limonatalp4.glasscalcproject.widget.resolveEffectiveWidgetOfflineState(
+                wasOffline = true,
+                storedRatesFetchedAt = 1_000L,
+                cachedRates = sameTimestampRates.copy(fetchedAtMillis = 2_000L)
+            )
+        )
+        assertFalse(
+            com.limonatalp4.glasscalcproject.widget.resolveEffectiveWidgetOfflineState(
+                wasOffline = false,
+                storedRatesFetchedAt = 1_000L,
+                cachedRates = sameTimestampRates
+            )
+        )
+
+        val trace = mutableListOf<String>()
+        coroutineScope {
+            val jobs = (1..4).map { index ->
+                launch(kotlinx.coroutines.Dispatchers.Default) {
+                    GlassCalcWidget.withSerializedWidgetAction {
+                        trace.add("start-$index")
+                        kotlinx.coroutines.delay(5L)
+                        trace.add("end-$index")
+                    }
+                }
+            }
+            jobs.forEach { it.join() }
+        }
+        assertEquals(8, trace.size)
+        for (i in trace.indices step 2) {
+            val startId = trace[i].removePrefix("start-")
+            val endId = trace[i + 1].removePrefix("end-")
+            assertEquals("Serialized widget actions must never interleave", startId, endId)
+        }
     }
 }

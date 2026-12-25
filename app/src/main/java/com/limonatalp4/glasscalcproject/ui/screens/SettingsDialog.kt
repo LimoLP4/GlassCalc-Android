@@ -3289,7 +3289,7 @@ private fun DeveloperOptionsSection(
                                             checked = simulatedApiEnabled,
                                             onCheckedChange = { checked ->
                                                 triggerHaptic()
-                                                onSetSimulatedApi(checked, currentSliderApi.toInt())
+                                                onSetSimulatedApi(checked, currentSliderApi.roundToInt())
                                             },
                                             glassProps = glassProps,
                                             modifier = Modifier.testTag("switch_simulate_api")

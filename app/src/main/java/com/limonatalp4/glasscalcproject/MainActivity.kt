@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.os.LocaleListCompat
@@ -210,6 +211,8 @@ fun GlassCalcAppRoot(
         effectiveApiLevel = effectiveApi
     )
     val desiredWallpaperTheme = isLiveWallpaperActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val currentUseSystemLiveWallpaper by rememberUpdatedState(useSystemLiveWallpaper)
+    val currentEffectiveApi by rememberUpdatedState(effectiveApi)
 
     // Sync Power Save Mode and refresh live wallpaper verification whenever the app starts or resumes
     DisposableEffect(lifecycleOwner, viewModel, activity, appliedWallpaperTheme, initialWindowBackground) {
@@ -218,9 +221,14 @@ fun GlassCalcAppRoot(
                 viewModel.refreshPowerSaveMode()
                 val latestStatus = viewModel.refreshSystemLiveWallpaperStatus()
                 if (activity != null && appliedWallpaperTheme) {
+                    val shouldShowWallpaper = SystemLiveWallpaperHelper.shouldRenderLiveWallpaper(
+                        useSystemLiveWallpaper = currentUseSystemLiveWallpaper,
+                        status = latestStatus,
+                        effectiveApiLevel = currentEffectiveApi
+                    ) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                     applyWallpaperWindowState(
                         activity = activity,
-                        showSystemWallpaper = latestStatus.canActivate,
+                        showSystemWallpaper = shouldShowWallpaper,
                         fallbackBackground = initialWindowBackground
                     )
                     activity.window?.decorView?.invalidate()
