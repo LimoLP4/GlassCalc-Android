@@ -2634,6 +2634,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         _customAccentColor.value = null
         _customBackgroundUri.value = null
         _useSystemLiveWallpaper.value = false
+        refreshSystemLiveWallpaperStatus(Build.VERSION.SDK_INT)
         _isBackgroundImageLoading.value = false
         _suggestedBackgroundAccentColor.value = null
         _backgroundDominantColor.value = null

@@ -818,11 +818,19 @@ fun GlassCalcTheme(
     ) {
         BorderGlowSettings(
             mode = borderGlowMode,
-            intensity = borderGlowIntensity.coerceIn(0f, 1f),
-            speed = borderGlowSpeed.coerceIn(
-                GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
-                GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
-            ),
+            intensity = if (borderGlowIntensity.isFinite()) {
+                borderGlowIntensity.coerceIn(0f, 1f)
+            } else {
+                GlassCalcPreferences.DEFAULT_BORDER_GLOW_INTENSITY
+            },
+            speed = if (borderGlowSpeed.isFinite()) {
+                borderGlowSpeed.coerceIn(
+                    GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
+                    GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
+                )
+            } else {
+                GlassCalcPreferences.DEFAULT_BORDER_GLOW_SPEED
+            },
             isAllowedByPerformance = isGlowAllowedByPerf,
             isAnimationPaused = glowPauseReason != BorderGlowPauseReason.NONE,
             pauseReason = glowPauseReason,

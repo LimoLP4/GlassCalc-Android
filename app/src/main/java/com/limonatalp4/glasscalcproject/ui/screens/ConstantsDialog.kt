@@ -83,7 +83,8 @@ val MATH_CONSTANTS = listOf(
 @Composable
 fun ConstantsDialog(
     onSelectConstant: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onBackPressed: (() -> Unit)? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val glassProps = LocalGlassProperties.current
@@ -100,7 +101,13 @@ fun ConstantsDialog(
     val dialogTransition = rememberDialogTransitionController(onDismiss)
 
     BasicAlertDialog(
-        onDismissRequest = dialogTransition.dismiss,
+        onDismissRequest = {
+            if (onBackPressed != null) {
+                dialogTransition.dismissWith(onBackPressed)
+            } else {
+                dialogTransition.dismiss()
+            }
+        },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false

@@ -1586,7 +1586,16 @@ fun CalculatorScreen(
                     focusManager.clearFocus()
                     keyboardController?.hide()
                     showConstantsDialog = false
-                }
+                    openedFromDrawer = false
+                },
+                onBackPressed = if (openedFromDrawer) {
+                    {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        showConstantsDialog = false
+                        isDrawerOpen = true
+                    }
+                } else null
             )
         }
 

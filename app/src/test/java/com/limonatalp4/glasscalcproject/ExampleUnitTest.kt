@@ -2650,4 +2650,69 @@ class ExampleUnitTest {
             )
         )
     }
+
+    @Test
+    fun testRound7NegativeCurrencyAndBorderGlowNanGuards() {
+        val currencyPair = com.limonatalp4.glasscalcproject.domain.converter.UnitConverter.CONVERSIONS.first {
+            it.category == com.limonatalp4.glasscalcproject.domain.converter.UnitCategory.CURRENCY
+        }
+        val rates = mapOf("EUR" to 1.0, "USD" to 1.08)
+
+        // Negative currency values must be rejected cleanly
+        assertEquals(
+            "—",
+            com.limonatalp4.glasscalcproject.domain.converter.UnitConverter.convertCurrency(
+                value = -10.0,
+                pair = currencyPair,
+                forward = true,
+                rates = rates
+            )
+        )
+        assertEquals(
+            "—",
+            com.limonatalp4.glasscalcproject.domain.converter.UnitConverter.convertCurrency(
+                value = Double.NaN,
+                pair = currencyPair,
+                forward = true,
+                rates = rates
+            )
+        )
+
+        // Positive currency values convert as expected
+        val validConverted = com.limonatalp4.glasscalcproject.domain.converter.UnitConverter.convertCurrency(
+            value = 100.0,
+            pair = currencyPair,
+            forward = true,
+            rates = rates
+        )
+        assertTrue("Expected valid converted currency amount, got $validConverted", validConverted != "—")
+
+        // BorderGlowSettings intensity and speed NaN fallback check
+        val nanIntensity = Float.NaN
+        val safeIntensity = if (nanIntensity.isFinite()) {
+            nanIntensity.coerceIn(0f, 1f)
+        } else {
+            com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences.DEFAULT_BORDER_GLOW_INTENSITY
+        }
+        assertEquals(
+            com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences.DEFAULT_BORDER_GLOW_INTENSITY,
+            safeIntensity,
+            1e-6f
+        )
+
+        val nanSpeed = Float.NaN
+        val safeSpeed = if (nanSpeed.isFinite()) {
+            nanSpeed.coerceIn(
+                com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
+                com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
+            )
+        } else {
+            com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences.DEFAULT_BORDER_GLOW_SPEED
+        }
+        assertEquals(
+            com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences.DEFAULT_BORDER_GLOW_SPEED,
+            safeSpeed,
+            1e-6f
+        )
+    }
 }

@@ -404,6 +404,11 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                             this[CurrencyWidget.KEY_RATES_FETCHED_AT] = 0L
                         }
                     } else {
+                        if (activeField == CurrencyWidget.FIELD_SOURCE) {
+                            this[CurrencyWidget.KEY_TARGET_AMOUNT] = "—"
+                        } else {
+                            this[CurrencyWidget.KEY_SOURCE_AMOUNT] = "—"
+                        }
                         this[CurrencyWidget.KEY_RATE_INFO] =
                             resolveWidgetString(localizedContext, R.string.widget_currency_name)
                         this[CurrencyWidget.KEY_IS_ERROR] = false

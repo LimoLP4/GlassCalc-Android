@@ -913,7 +913,7 @@ object UnitConverter {
         forward: Boolean,
         rates: Map<String, Double>
     ): String {
-        if (!value.isFinite() || rates.isEmpty()) return "—"
+        if (!value.isFinite() || rates.isEmpty() || value < 0.0) return "—"
         val fromCode = (if (forward) pair.unitFrom else pair.unitTo).uppercase(Locale.ROOT)
         val toCode = (if (forward) pair.unitTo else pair.unitFrom).uppercase(Locale.ROOT)
         val fromRate = rates[fromCode] ?: return "—"
