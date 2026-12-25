@@ -250,9 +250,44 @@ class ExpressionEvaluator {
         private val VALID_INTEGRAL_ARITIES = setOf(1, 3, 4)
         private val VALID_DERIVATIVE_ARITIES = setOf(2, 3)
         private val ROOT_OPERAND_SUFFIX_PATTERN =
-            """\s*((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e)\b"""
+            """\s*([+-]?(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e))\b"""
         private val CBRT_OPERAND_REGEX = Regex("³√$ROOT_OPERAND_SUFFIX_PATTERN")
         private val SQRT_OPERAND_REGEX = Regex("√$ROOT_OPERAND_SUFFIX_PATTERN")
+
+        internal fun wrapSignedParenthesizedRoots(expr: String): String {
+            if (!expr.contains("√")) return expr
+            val sb = StringBuilder(expr.length + 12)
+            var i = 0
+            while (i < expr.length) {
+                val isCbrt = expr.startsWith("³√", i)
+                val isSqrt = !isCbrt && expr[i] == '√'
+                if (isCbrt || isSqrt) {
+                    val tokenLen = if (isCbrt) 2 else 1
+                    var pos = i + tokenLen
+                    while (pos < expr.length && expr[pos].isWhitespace()) pos++
+                    if (pos < expr.length && (expr[pos] == '+' || expr[pos] == '-')) {
+                        val sign = expr[pos]
+                        var afterSign = pos + 1
+                        while (afterSign < expr.length && expr[afterSign].isWhitespace()) afterSign++
+                        if (afterSign < expr.length && expr[afterSign] == '(') {
+                            val closeParen = findMatchingParen(expr, afterSign)
+                            if (closeParen != -1) {
+                                val fn = if (isCbrt) "cbrt" else "sqrt"
+                                val inner = wrapSignedParenthesizedRoots(
+                                    expr.substring(afterSign + 1, closeParen)
+                                )
+                                sb.append(fn).append('(').append(sign).append('(').append(inner).append("))")
+                                i = closeParen + 1
+                                continue
+                            }
+                        }
+                    }
+                }
+                sb.append(expr[i])
+                i++
+            }
+            return sb.toString()
+        }
 
         internal fun splitTopLevelArgsForArity(inner: String, validArities: Set<Int>): List<String> {
             val primary = splitTopLevelArgs(inner, treatDigitCommaAsDecimal = true)
@@ -501,7 +536,11 @@ class ExpressionEvaluator {
                     is EvaluationResult.Error -> throw EvalStepException(upperEval.messageResId)
                 }
 
-                val integralValue = if (containsNestedDerivative(integrandRaw)) {
+                val needsNestedEvaluation = containsNestedDerivative(integrandRaw) ||
+                    (containsNestedIntegral(integrandRaw) &&
+                        substituteFreeVariable(integrandRaw, varName, "0") != integrandRaw)
+
+                val integralValue = if (needsNestedEvaluation) {
                     simpsonIntegrateNested(
                         integrandRaw = integrandRaw,
                         varName = varName,
@@ -526,6 +565,7 @@ class ExpressionEvaluator {
                         a = lowerVal,
                         b = upperVal,
                         angleMode = angleMode,
+                        maxSteps = if (depth == 0) SafeMathEvaluator.MAX_INTEGRAL_STEPS else 200,
                         checkActive = checkActive
                     )
                 }
@@ -546,6 +586,7 @@ class ExpressionEvaluator {
         a: Double,
         b: Double,
         angleMode: AngleMode,
+        maxSteps: Int = SafeMathEvaluator.MAX_INTEGRAL_STEPS,
         checkActive: () -> Unit
     ): Double {
         return SafeMathEvaluator.integrateBounded(
@@ -554,7 +595,7 @@ class ExpressionEvaluator {
             a = a,
             b = b,
             angleMode = angleMode,
-            maxSteps = SafeMathEvaluator.MAX_INTEGRAL_STEPS,
+            maxSteps = maxSteps,
             maxAbs = SafeMathEvaluator.MAX_SAFE_VALUE,
             checkActive = checkActive
         ) ?: throw EvalStepException(R.string.error_not_defined)
@@ -725,13 +766,11 @@ class ExpressionEvaluator {
         return false
     }
 
-    private fun containsNestedCalculus(expr: String): Boolean {
+    private fun containsNestedIntegral(expr: String): Boolean {
         var i = 0
         while (i < expr.length) {
             if (expr.startsWith("∫(", i) ||
-                expr.startsWith("d/dx(", i) ||
-                (expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())) ||
-                (expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()))
+                (expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()))
             ) {
                 return true
             }
@@ -739,6 +778,9 @@ class ExpressionEvaluator {
         }
         return false
     }
+
+    private fun containsNestedCalculus(expr: String): Boolean =
+        containsNestedIntegral(expr) || containsNestedDerivative(expr)
 
     private fun substituteFreeVariable(
         expr: String,
@@ -860,7 +902,7 @@ class ExpressionEvaluator {
                 .sortedByDescending { it.length }
                 .joinToString("|") { Regex.escape(it) }
             val pattern = if (escapedVars.isNotEmpty()) {
-                """\s*((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e|$escapedVars)\b"""
+                """\s*([+-]?(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e|$escapedVars))\b"""
             } else {
                 ROOT_OPERAND_SUFFIX_PATTERN
             }
@@ -874,6 +916,7 @@ class ExpressionEvaluator {
             .replace("−", "-")
             .replace(",", ".")
             .replace("π", "pi")
+            .let { wrapSignedParenthesizedRoots(it) }
             .replace(cbrtRegex, "cbrt($1)")
             .replace("³√", "cbrt")
             .replace(sqrtRegex, "sqrt($1)")

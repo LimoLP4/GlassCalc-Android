@@ -669,6 +669,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             CurrencySyncScheduler.MIN_INTERVAL_HOURS,
             CurrencySyncScheduler.MAX_INTERVAL_HOURS
         )
+        if (clamped == _currencySyncIntervalHours.value) return
         hasLocalCurrencySyncIntervalChange = true
         _currencySyncIntervalHours.value = clamped
         val enabled = _currencySyncEnabled.value

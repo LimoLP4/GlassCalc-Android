@@ -325,8 +325,11 @@ fun BorderGlowSettingsContent(
                             isDraggingIntensity = true
                             val safeVal = if (value.isFinite()) value.coerceIn(0f, 1f) else sliderIntensity
                             val snapped = ((safeVal * 20f).roundToInt() / 20f).coerceIn(0f, 1f)
+                            val changed = snapped != sliderIntensity
                             sliderIntensity = snapped
-                            onIntensityChange(snapped)
+                            if (changed) {
+                                onIntensityChange(snapped)
+                            }
                             val bucket = (snapped * 20f).roundToInt()
                             if (bucket != lastIntensityBucket) {
                                 lastIntensityBucket = bucket
@@ -335,7 +338,10 @@ fun BorderGlowSettingsContent(
                         },
                         onValueChangeFinished = {
                             isDraggingIntensity = false
-                            onIntensityChange(sliderIntensity.coerceIn(0f, 1f))
+                            val finalIntensity = sliderIntensity.coerceIn(0f, 1f)
+                            if (finalIntensity != safeCurrentIntensity) {
+                                onIntensityChange(finalIntensity)
+                            }
                         },
                         valueRange = 0f..1f,
                         steps = 19,
@@ -427,8 +433,11 @@ fun BorderGlowSettingsContent(
                                 GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
                                 GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
                             )
+                            val changed = snapped != sliderSpeed
                             sliderSpeed = snapped
-                            onSpeedChange(snapped)
+                            if (changed) {
+                                onSpeedChange(snapped)
+                            }
                             val bucket = (snapped * 10f).roundToInt()
                             if (bucket != lastSpeedBucket) {
                                 lastSpeedBucket = bucket
@@ -437,12 +446,13 @@ fun BorderGlowSettingsContent(
                         },
                         onValueChangeFinished = {
                             isDraggingSpeed = false
-                            onSpeedChange(
-                                sliderSpeed.coerceIn(
-                                    GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
-                                    GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
-                                )
+                            val finalSpeed = sliderSpeed.coerceIn(
+                                GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
+                                GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
                             )
+                            if (finalSpeed != safeCurrentSpeed) {
+                                onSpeedChange(finalSpeed)
+                            }
                         },
                         valueRange = GlassCalcPreferences.MIN_BORDER_GLOW_SPEED..GlassCalcPreferences.MAX_BORDER_GLOW_SPEED,
                         steps = 15,

@@ -1960,5 +1960,48 @@ class GlassCalcWidgetTest {
             hasError = false
         )
         assertEquals("42", singlePos)
+
+        // Wrapped groups created by widget ± must remain widget-compatible
+        assertTrue(WidgetSyncHelper.isWidgetCompatible(wrapped))
+        assertTrue(WidgetSyncHelper.isWidgetCompatible("−(5+3)+1"))
+        assertTrue(WidgetSyncHelper.isWidgetCompatible("−(−(5+3)+1)"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("−(sin(30))"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("−(2+3)4"))
+        assertFalse(WidgetSyncHelper.isWidgetCompatible("(2+3)*4"))
+
+        // Non-operator input stays inside the wrapper; binary operators apply outside it
+        assertEquals(
+            "−(5+32)",
+            WidgetExpressionHelper.appendToken(wrapped, "-8", justCalculated = false, hasError = false, key = "2")
+        )
+        assertEquals(
+            "−(5+3)+",
+            WidgetExpressionHelper.appendToken(wrapped, "-8", justCalculated = false, hasError = false, key = "+")
+        )
+
+        // Backspace keeps parentheses balanced at every step
+        assertEquals("−(5+)", WidgetExpressionHelper.backspace("−(5+3)"))
+        assertEquals("−5", WidgetExpressionHelper.backspace("−(5+)"))
+        assertEquals("−", WidgetExpressionHelper.backspace("−5"))
+        assertEquals("", WidgetExpressionHelper.backspace("−"))
+        assertEquals("−(5+3)", WidgetExpressionHelper.backspace("−(5+3)+"))
+    }
+
+    @Test
+    fun widgetLaunchExpressionValidationMatchesWidgetSyncHelper() {
+        assertEquals("−(5+3)", MainActivity.validateWidgetLaunchExpression("−(5+3)"))
+        assertEquals("−(5+3)+1", MainActivity.validateWidgetLaunchExpression("  −(5+3)+1  "))
+        assertEquals("−(−(5+3)+1)", MainActivity.validateWidgetLaunchExpression("−(−(5+3)+1)"))
+        assertEquals("1,23E-8", MainActivity.validateWidgetLaunchExpression("1,23E-8"))
+        assertEquals("12+3×4", MainActivity.validateWidgetLaunchExpression("12+3×4"))
+
+        assertNull(MainActivity.validateWidgetLaunchExpression(null))
+        assertNull(MainActivity.validateWidgetLaunchExpression(""))
+        assertNull(MainActivity.validateWidgetLaunchExpression("   "))
+        assertNull(MainActivity.validateWidgetLaunchExpression("sin(30)"))
+        assertNull(MainActivity.validateWidgetLaunchExpression("(2+3)*4"))
+        assertNull(MainActivity.validateWidgetLaunchExpression("−(2+3)4"))
+        assertNull(MainActivity.validateWidgetLaunchExpression("1".repeat(65)))
+        assertNull(MainActivity.validateWidgetLaunchExpression("1\n2"))
     }
 }

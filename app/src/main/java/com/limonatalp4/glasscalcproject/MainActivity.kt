@@ -44,6 +44,7 @@ import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
 import com.limonatalp4.glasscalcproject.ui.util.SystemLiveWallpaperHelper
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
 import com.limonatalp4.glasscalcproject.widget.GlassCalcWidget
+import com.limonatalp4.glasscalcproject.widget.WidgetSyncHelper
 
 class MainActivity : AppCompatActivity() {
 
@@ -137,13 +138,7 @@ class MainActivity : AppCompatActivity() {
         incomingIntent.removeExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT)
         setIntent(incomingIntent)
 
-        val validatedExpression = rawWidgetExpression
-            ?.trim()
-            ?.takeIf {
-                it.isNotEmpty() &&
-                    it.length <= MAX_WIDGET_EXPRESSION_LENGTH &&
-                    WIDGET_EXPRESSION_REGEX.matches(it)
-            }
+        val validatedExpression = validateWidgetLaunchExpression(rawWidgetExpression)
             ?: return
 
         val validatedResult = rawWidgetResult
@@ -166,12 +161,19 @@ class MainActivity : AppCompatActivity() {
         private const val KEY_LIVE_WALLPAPER_ENABLED = "live_wallpaper_enabled"
         private const val MAX_WIDGET_EXPRESSION_LENGTH = 64
         private const val MAX_WIDGET_RESULT_LENGTH = 40
-        private val WIDGET_EXPRESSION_REGEX = Regex(
-            """^(?:[0-9.,+\-−×*÷/%\s]|(?<=\d)[eE](?=[+\-−]?\d))+$"""
-        )
         private val WIDGET_RESULT_REGEX = Regex(
             """^[+\-−]?\d+(?:[.,]\d+)?(?:[eE][+\-−]?\d+)?$"""
         )
+
+        internal fun validateWidgetLaunchExpression(rawWidgetExpression: String?): String? {
+            return rawWidgetExpression
+                ?.trim()
+                ?.takeIf {
+                    it.isNotEmpty() &&
+                        it.length <= MAX_WIDGET_EXPRESSION_LENGTH &&
+                        WidgetSyncHelper.isWidgetCompatible(it)
+                }
+        }
     }
 }
 

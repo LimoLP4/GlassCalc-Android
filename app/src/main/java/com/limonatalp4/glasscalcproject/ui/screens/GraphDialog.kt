@@ -91,7 +91,7 @@ fun GraphDialog(
                 dialogTransition.dismiss()
             }
         },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         modifier = Modifier.testTag("dialog_graph")
     ) {
         Box(modifier = Modifier.fillMaxSize()) {

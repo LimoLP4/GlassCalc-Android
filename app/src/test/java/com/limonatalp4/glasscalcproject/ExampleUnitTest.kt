@@ -2436,4 +2436,173 @@ class ExampleUnitTest {
         assertTrue(divZeroToZero is EvaluationResult.Success)
         assertEquals(1.0, (divZeroToZero as EvaluationResult.Success).value, 1e-9)
     }
+
+    @Test
+    fun testGraphCommaCalculusNestedDerivativesAndOutOfDomainViewport() {
+        // Comma-separated calculus args without spaces must not be rewritten into decimals
+        val derivAtTwo = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "d/dx(x^2,2)",
+            x = 5.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected valid value for d/dx(x^2,2)", derivAtTwo)
+        assertEquals(4.0, derivAtTwo!!, 1e-3)
+
+        val commaInt = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "∫(x^2,0,1)",
+            x = 5.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected valid value for ∫(x^2,0,1)", commaInt)
+        assertEquals(1.0 / 3.0, commaInt!!, 1e-3)
+
+        // Nested derivatives inside integrals work in the graph evaluator
+        val nestedConst = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "∫(d/dx(t^2; t; x); 0; 2)",
+            x = 3.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected valid value for ∫(d/dx(t^2; t; x); 0; 2)", nestedConst)
+        assertEquals(4.0, nestedConst!!, 1e-3)
+
+        val nestedParam = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "∫(d/dx(t^2; t; x); t; 0; 2)",
+            x = 3.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected valid value for ∫(d/dx(t^2; t; x); t; 0; 2)", nestedParam)
+        assertEquals(12.0, nestedParam!!, 1e-3)
+
+        val nestedCommaNoSpace = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "∫(d/dx(t^2,t,x),0,2)",
+            x = 1.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected valid value for ∫(d/dx(t^2,t,x),0,2)", nestedCommaNoSpace)
+        assertEquals(4.0, nestedCommaNoSpace!!, 1e-3)
+
+        // Out-of-domain viewport for valid sqrt(x) returns non-empty NaN points (no invalid-expression error)
+        val outOfDomainSqrt = com.limonatalp4.glasscalcproject.ui.components.computeGraphCurvePoints(
+            preset = com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+            expression = "sqrt(x)",
+            angleMode = AngleMode.RAD,
+            xMin = -10.0,
+            xMax = -1.0
+        )
+        assertTrue("Expected non-empty sample list for valid sqrt(x) outside domain", outOfDomainSqrt.isNotEmpty())
+        assertTrue(outOfDomainSqrt.all { (_, y) -> y.isNaN() })
+
+        // Malformed integral syntax still returns emptyList (shows invalid-expression error)
+        val badIntegral = com.limonatalp4.glasscalcproject.ui.components.computeGraphCurvePoints(
+            preset = com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+            expression = "∫(x^2, 0)",
+            angleMode = AngleMode.RAD,
+            xMin = -5.0,
+            xMax = 5.0
+        )
+        assertTrue("Expected emptyList for malformed integral syntax", badIntegral.isEmpty())
+    }
+
+    @Test
+    fun testUnitConverterNormalizesNegativeZero() {
+        val mToFt = UnitConverter.CONVERSIONS
+            .first { it.unitFrom == "m" && it.unitTo == "ft" }
+        assertEquals("0", UnitConverter.convert(-0.0, mToFt, forward = true))
+
+        val eurToUsd = UnitConverter.CONVERSIONS
+            .first { it.category == UnitCategory.CURRENCY && it.unitFrom == "EUR" && it.unitTo == "USD" }
+        assertEquals(
+            "0,00",
+            UnitConverter.convertCurrency(
+                value = -0.0,
+                pair = eurToUsd,
+                forward = true,
+                rates = mapOf("EUR" to 1.0, "USD" to 1.1)
+            )
+        )
+    }
+
+    @Test
+    fun testNestedDoubleIntegralsAndSignedRoots() {
+        val evaluator = ExpressionEvaluator()
+
+        val doubleVarUpper = evaluator.evaluate("∫(∫(t; t; 0; x); x; 0; 2)", AngleMode.RAD)
+        assertTrue("Expected Success for ∫(∫(t; t; 0; x); x; 0; 2), got $doubleVarUpper", doubleVarUpper is EvaluationResult.Success)
+        assertEquals(4.0 / 3.0, (doubleVarUpper as EvaluationResult.Success).value, 1e-3)
+
+        val doubleProduct = evaluator.evaluate("∫(∫(t*x; t; 0; 1); x; 0; 2)", AngleMode.RAD)
+        assertTrue("Expected Success for ∫(∫(t*x; t; 0; 1); x; 0; 2), got $doubleProduct", doubleProduct is EvaluationResult.Success)
+        assertEquals(1.0, (doubleProduct as EvaluationResult.Success).value, 1e-3)
+
+        val doubleConstInner = evaluator.evaluate("∫(∫(t; t; 0; 1); x; 0; 2)", AngleMode.RAD)
+        assertTrue("Expected Success for ∫(∫(t; t; 0; 1); x; 0; 2), got $doubleConstInner", doubleConstInner is EvaluationResult.Success)
+        assertEquals(1.0, (doubleConstInner as EvaluationResult.Success).value, 1e-3)
+
+        val cbrtNegUnicode = evaluator.evaluate("³√−8", AngleMode.RAD)
+        assertTrue("Expected Success for ³√−8, got $cbrtNegUnicode", cbrtNegUnicode is EvaluationResult.Success)
+        assertEquals(-2.0, (cbrtNegUnicode as EvaluationResult.Success).value, 1e-6)
+
+        val cbrtNegInExpr = evaluator.evaluate("1+³√-8", AngleMode.RAD)
+        assertTrue("Expected Success for 1+³√-8, got $cbrtNegInExpr", cbrtNegInExpr is EvaluationResult.Success)
+        assertEquals(-1.0, (cbrtNegInExpr as EvaluationResult.Success).value, 1e-6)
+
+        val cbrtBinaryMinus = evaluator.evaluate("³√9-1", AngleMode.RAD)
+        assertTrue("Expected Success for ³√9-1, got $cbrtBinaryMinus", cbrtBinaryMinus is EvaluationResult.Success)
+        assertEquals(Math.cbrt(9.0) - 1.0, (cbrtBinaryMinus as EvaluationResult.Success).value, 1e-6)
+
+        val cbrtNegParen = evaluator.evaluate("³√−(5+3)", AngleMode.RAD)
+        assertTrue("Expected Success for ³√−(5+3), got $cbrtNegParen", cbrtNegParen is EvaluationResult.Success)
+        assertEquals(-2.0, (cbrtNegParen as EvaluationResult.Success).value, 1e-6)
+
+        val cbrtPos = evaluator.evaluate("³√+8", AngleMode.RAD)
+        assertTrue("Expected Success for ³√+8, got $cbrtPos", cbrtPos is EvaluationResult.Success)
+        assertEquals(2.0, (cbrtPos as EvaluationResult.Success).value, 1e-6)
+    }
+
+    @Test
+    fun testGraphNestedIntegralsAndSignedRoots() {
+        val doubleGraphIntegral = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "int(int(t, t, 0, u), u, 0, x)",
+            x = 2.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected valid value for int(int(t, t, 0, u), u, 0, x) at x=2", doubleGraphIntegral)
+        assertEquals(4.0 / 3.0, doubleGraphIntegral!!, 1e-3)
+
+        val doubleCurve = com.limonatalp4.glasscalcproject.ui.components.computeGraphCurvePoints(
+            preset = com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+            expression = "int(int(t, t, 0, u), u, 0, x)",
+            angleMode = AngleMode.RAD,
+            xMin = 0.0,
+            xMax = 2.0
+        )
+        assertTrue("Expected non-empty curve points for nested integral", doubleCurve.isNotEmpty())
+        val lastFinite = doubleCurve.lastOrNull { it.second.isFinite() }
+        assertNotNull("Expected finite endpoint for nested integral curve", lastFinite)
+        assertEquals(4.0 / 3.0, lastFinite!!.second, 1e-2)
+
+        val cbrtNegVar = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "³√−x",
+            x = 8.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected valid value for ³√−x at x=8", cbrtNegVar)
+        assertEquals(-2.0, cbrtNegVar!!, 1e-6)
+
+        val sqrtNegVar = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "√−x",
+            x = -9.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected valid value for √−x at x=-9", sqrtNegVar)
+        assertEquals(3.0, sqrtNegVar!!, 1e-6)
+
+        val cbrtNegParenGraph = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "³√−(x+5)",
+            x = 3.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected valid value for ³√−(x+5) at x=3", cbrtNegParenGraph)
+        assertEquals(-2.0, cbrtNegParenGraph!!, 1e-6)
+    }
 }

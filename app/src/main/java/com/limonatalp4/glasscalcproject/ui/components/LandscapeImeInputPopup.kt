@@ -212,6 +212,12 @@ fun LandscapeImeInputPopup(
                     .widthIn(max = 720.dp)
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
                     .testTag("landscape_ime_input_popup"),
                 glassState = glassState,
                 shape = CircleShape,

@@ -916,6 +916,18 @@ internal object WidgetExpressionHelper {
             else -> currentExpr
         }
 
+        if (!isBinaryOperator(key) && isWrappedNegativeGroup(baseExpr)) {
+            val inner = baseExpr.substring(2, baseExpr.length - 1)
+            val updatedInner = appendToken(
+                currentExpr = inner,
+                currentResult = "",
+                justCalculated = false,
+                hasError = false,
+                key = key
+            )
+            return if (hasTopLevelAddSub(updatedInner)) "−($updatedInner)" else "−$updatedInner"
+        }
+
         if (key == ",") {
             val lastNumberSegment = baseExpr.takeLastWhile { it.isDigit() || it == ',' || it == '.' }
             if (lastNumberSegment.contains(',') || lastNumberSegment.contains('.')) {
@@ -951,6 +963,20 @@ internal object WidgetExpressionHelper {
         }
 
         return baseExpr + key
+    }
+
+    fun backspace(currentExpr: String): String {
+        if (currentExpr.isEmpty()) return ""
+        if (isWrappedNegativeGroup(currentExpr)) {
+            val inner = currentExpr.substring(2, currentExpr.length - 1)
+            val nextInner = inner.dropLast(1)
+            return when {
+                nextInner.isEmpty() -> "−"
+                hasTopLevelAddSub(nextInner) -> "−($nextInner)"
+                else -> "−$nextInner"
+            }
+        }
+        return currentExpr.dropLast(1)
     }
 
     private fun hasTopLevelAddSub(expr: String): Boolean {
@@ -1146,7 +1172,7 @@ class WidgetBackspaceAction : ActionCallback {
             val currentExpr = state.expression
             val currentResult = state.result
             val hasError = state.hasError
-            val nextExpr = if (currentExpr.isNotEmpty()) currentExpr.dropLast(1) else ""
+            val nextExpr = WidgetExpressionHelper.backspace(currentExpr)
             val preview = withContext(Dispatchers.Default) {
                 WidgetExpressionHelper.evaluatePreviewOrNull(nextExpr, settings.angleMode)
             }

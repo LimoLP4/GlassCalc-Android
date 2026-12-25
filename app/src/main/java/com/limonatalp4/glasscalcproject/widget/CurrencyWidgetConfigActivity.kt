@@ -400,11 +400,15 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                             this[CurrencyWidget.KEY_RATE_INFO] =
                                 resolveWidgetString(localizedContext, R.string.widget_currency_name)
                             this[CurrencyWidget.KEY_IS_ERROR] = false
+                            this[CurrencyWidget.KEY_IS_OFFLINE] = false
+                            this[CurrencyWidget.KEY_RATES_FETCHED_AT] = 0L
                         }
                     } else {
                         this[CurrencyWidget.KEY_RATE_INFO] =
                             resolveWidgetString(localizedContext, R.string.widget_currency_name)
                         this[CurrencyWidget.KEY_IS_ERROR] = false
+                        this[CurrencyWidget.KEY_IS_OFFLINE] = false
+                        this[CurrencyWidget.KEY_RATES_FETCHED_AT] = 0L
                     }
                 }
             }

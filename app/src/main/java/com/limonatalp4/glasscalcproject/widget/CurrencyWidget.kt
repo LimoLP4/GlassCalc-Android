@@ -486,6 +486,7 @@ internal fun resolveCurrencyDisplayState(
     val rateInfo = when {
         isLoading -> resolveWidgetString(localizedContext, R.string.widget_currency_loading)
         isError -> widgetPrefs[CurrencyWidget.KEY_RATE_INFO]
+            ?.takeIf { it.isNotBlank() }
             ?: resolveWidgetString(localizedContext, R.string.widget_currency_error)
         isOffline -> resolveWidgetString(
             localizedContext,

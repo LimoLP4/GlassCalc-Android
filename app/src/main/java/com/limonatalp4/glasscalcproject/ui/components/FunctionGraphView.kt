@@ -383,7 +383,7 @@ internal fun containsGraphVariableX(expr: String): Boolean =
     expr.isNotBlank() && GRAPH_VAR_X_REGEX.containsMatchIn(expr)
 
 private val GRAPH_ROOT_OPERAND_SUFFIX_PATTERN =
-    """\s*((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e|x)\b"""
+    """\s*([+-]?(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e|x))\b"""
 private val GRAPH_CBRT_OPERAND_REGEX = Regex("³√$GRAPH_ROOT_OPERAND_SUFFIX_PATTERN")
 private val GRAPH_SQRT_OPERAND_REGEX = Regex("√$GRAPH_ROOT_OPERAND_SUFFIX_PATTERN")
 
@@ -443,7 +443,7 @@ internal fun sanitizeForGraphParser(expr: String): String {
         .replace("∫(", "int(")
         .replace("d/dx(", "der(")
 
-    s = s.replace(Regex("""(?<=\d),(?=\d)"""), ".")
+    s = normalizeGraphCalculusAndDecimals(s)
     s = s.replace(";", ",")
 
     val declaredCalcVars = extractDeclaredCalculusVariables(s)
@@ -451,16 +451,17 @@ internal fun sanitizeForGraphParser(expr: String): String {
         GRAPH_CBRT_OPERAND_REGEX
     } else {
         val extraVars = declaredCalcVars.joinToString("|") { Regex.escape(it) }
-        Regex("""³√\s*((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e|x|$extraVars)\b""")
+        Regex("""³√\s*([+-]?(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e|x|$extraVars))\b""")
     }
     val sqrtRegex = if (declaredCalcVars.isEmpty()) {
         GRAPH_SQRT_OPERAND_REGEX
     } else {
         val extraVars = declaredCalcVars.joinToString("|") { Regex.escape(it) }
-        Regex("""√\s*((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e|x|$extraVars)\b""")
+        Regex("""√\s*([+-]?(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e|x|$extraVars))\b""")
     }
 
     s = s
+        .let { ExpressionEvaluator.wrapSignedParenthesizedRoots(it) }
         .replace(cbrtRegex, "cbrt($1)")
         .replace("³√", "cbrt")
         .replace(sqrtRegex, "sqrt($1)")
@@ -574,6 +575,207 @@ internal fun resolveActiveFormula(preset: GraphPreset, expression: String): Stri
     }
 }
 
+private val GRAPH_DECIMAL_COMMA_REGEX = Regex("""(?<=\d),(?=\d)""")
+private val GRAPH_VALID_INTEGRAL_ARITIES = setOf(1, 3, 4)
+private val GRAPH_VALID_DERIVATIVE_ARITIES = setOf(2, 3)
+private val GRAPH_DERIV_CALL_REGEX = Regex("""(?<![a-zA-Z0-9_])der\(""")
+private val GRAPH_VAR_NAME_REGEX = Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""")
+
+private fun normalizeGraphCalculusAndDecimals(expr: String): String {
+    val sb = StringBuilder(expr.length)
+    var i = 0
+    while (i < expr.length) {
+        val prefixLen = when {
+            expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()) -> 4
+            expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()) -> 4
+            else -> 0
+        }
+        if (prefixLen > 0) {
+            val prefix = expr.substring(i, i + prefixLen)
+            val openParen = i + prefixLen - 1
+            val closeParen = findClosingParen(expr, openParen)
+            if (closeParen == -1) {
+                sb.append(expr.substring(i).replace(GRAPH_DECIMAL_COMMA_REGEX, "."))
+                return sb.toString()
+            }
+            val inner = expr.substring(openParen + 1, closeParen)
+            val validArities = if (prefix == "int(") {
+                GRAPH_VALID_INTEGRAL_ARITIES
+            } else {
+                GRAPH_VALID_DERIVATIVE_ARITIES
+            }
+            val args = ExpressionEvaluator.splitTopLevelArgsForArity(inner, validArities)
+            val normalizedArgs = args.map { arg -> normalizeGraphCalculusAndDecimals(arg) }
+            sb.append(prefix).append(normalizedArgs.joinToString(",")).append(')')
+            i = closeParen + 1
+        } else {
+            val nextCall = findNextCalculusCallStart(expr, i)
+            val chunkEnd = if (nextCall == -1) expr.length else nextCall
+            sb.append(expr.substring(i, chunkEnd).replace(GRAPH_DECIMAL_COMMA_REGEX, "."))
+            i = chunkEnd
+        }
+    }
+    return sb.toString()
+}
+
+private fun findNextCalculusCallStart(expr: String, fromIndex: Int): Int {
+    var i = fromIndex
+    while (i < expr.length) {
+        val isInt = expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())
+        val isDer = expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())
+        if (isInt || isDer) return i
+        i++
+    }
+    return -1
+}
+
+private fun containsNestedGraphDerivative(expr: String): Boolean =
+    GRAPH_DERIV_CALL_REGEX.containsMatchIn(expr)
+
+private fun containsNestedGraphIntegral(expr: String): Boolean {
+    var i = 0
+    while (i < expr.length) {
+        if (expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())) {
+            return true
+        }
+        i++
+    }
+    return false
+}
+
+private fun containsNestedGraphCalculus(expr: String): Boolean =
+    containsNestedGraphIntegral(expr) || containsNestedGraphDerivative(expr)
+
+private fun hasNestedGraphIntegralCall(sanitizedExpr: String): Boolean {
+    var i = 0
+    while (i < sanitizedExpr.length) {
+        if (sanitizedExpr.startsWith("int(", i) && (i == 0 || !sanitizedExpr[i - 1].isLetterOrDigit())) {
+            val openParen = i + 3
+            val closeParen = findClosingParen(sanitizedExpr, openParen)
+            if (closeParen == -1) return false
+            val parsed = parseIntegralCall(sanitizedExpr.substring(openParen + 1, closeParen))
+            if (parsed != null && containsNestedGraphIntegral(parsed.integrand)) {
+                return true
+            }
+            i = closeParen + 1
+        } else {
+            i++
+        }
+    }
+    return false
+}
+
+private fun substituteFreeGraphVariable(
+    expr: String,
+    varName: String,
+    replacement: String
+): String? {
+    val sb = StringBuilder(expr.length + 16)
+    var i = 0
+    while (i < expr.length) {
+        val isInt = expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())
+        val isDer = expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())
+        if (isInt) {
+            val openParen = i + 3
+            val closeParen = findClosingParen(expr, openParen)
+            if (closeParen == -1) return null
+            val args = splitTopLevelCommaArgs(expr.substring(openParen + 1, closeParen))
+            val rewritten = when (args.size) {
+                4 -> {
+                    val boundVar = args[1].trim()
+                    val integrand = if (boundVar == varName) args[0] else (substituteFreeGraphVariable(args[0], varName, replacement) ?: return null)
+                    val lower = substituteFreeGraphVariable(args[2], varName, replacement) ?: return null
+                    val upper = substituteFreeGraphVariable(args[3], varName, replacement) ?: return null
+                    listOf(integrand, args[1], lower, upper)
+                }
+                3 -> {
+                    val integrand = if (varName == "x") args[0] else (substituteFreeGraphVariable(args[0], varName, replacement) ?: return null)
+                    val lower = substituteFreeGraphVariable(args[1], varName, replacement) ?: return null
+                    val upper = substituteFreeGraphVariable(args[2], varName, replacement) ?: return null
+                    listOf(integrand, lower, upper)
+                }
+                1 -> {
+                    val integrand = if (varName == "x") args[0] else (substituteFreeGraphVariable(args[0], varName, replacement) ?: return null)
+                    listOf(integrand)
+                }
+                else -> return null
+            }
+            sb.append("int(").append(rewritten.joinToString(",")).append(')')
+            i = closeParen + 1
+            continue
+        }
+        if (isDer) {
+            val openParen = i + 3
+            val closeParen = findClosingParen(expr, openParen)
+            if (closeParen == -1) return null
+            val args = splitTopLevelCommaArgs(expr.substring(openParen + 1, closeParen))
+            val rewritten = when {
+                args.size == 3 -> {
+                    val boundVar = args[1].trim()
+                    val body = if (boundVar == varName) args[0] else (substituteFreeGraphVariable(args[0], varName, replacement) ?: return null)
+                    val point = substituteFreeGraphVariable(args[2], varName, replacement) ?: return null
+                    listOf(body, args[1], point)
+                }
+                args.size == 2 && GRAPH_VAR_NAME_REGEX.matches(args[1].trim()) -> {
+                    val boundVar = args[1].trim()
+                    if (boundVar == varName) {
+                        listOf(args[0], boundVar, replacement)
+                    } else {
+                        val body = substituteFreeGraphVariable(args[0], varName, replacement) ?: return null
+                        listOf(body, boundVar)
+                    }
+                }
+                args.size == 2 -> {
+                    val body = if (varName == "x") args[0] else (substituteFreeGraphVariable(args[0], varName, replacement) ?: return null)
+                    val point = substituteFreeGraphVariable(args[1], varName, replacement) ?: return null
+                    listOf(body, point)
+                }
+                else -> return null
+            }
+            sb.append("der(").append(rewritten.joinToString(",")).append(')')
+            i = closeParen + 1
+            continue
+        }
+        val ch = expr[i]
+        if (ch.isLetter() || ch == '_') {
+            val start = i
+            i++
+            while (i < expr.length && (expr[i].isLetterOrDigit() || expr[i] == '_')) {
+                i++
+            }
+            val ident = expr.substring(start, i)
+            sb.append(if (ident == varName) replacement else ident)
+        } else {
+            sb.append(ch)
+            i++
+        }
+    }
+    return sb.toString()
+}
+
+private fun hasValidGraphIntegralSyntax(sanitizedExpr: String): Boolean {
+    if (!sanitizedExpr.contains("int(")) return true
+    var i = 0
+    while (i < sanitizedExpr.length) {
+        if (sanitizedExpr.startsWith("int(", i) && (i == 0 || !sanitizedExpr[i - 1].isLetterOrDigit())) {
+            val openParen = i + 3
+            val closeParen = findClosingParen(sanitizedExpr, openParen)
+            if (closeParen == -1) return false
+            val parsed = parseIntegralCall(sanitizedExpr.substring(openParen + 1, closeParen)) ?: return false
+            if (!hasValidGraphIntegralSyntax(parsed.integrand) ||
+                !hasValidGraphIntegralSyntax(parsed.lowerExpr) ||
+                !hasValidGraphIntegralSyntax(parsed.upperExpr)
+            ) {
+                return false
+            }
+            i = closeParen + 1
+        } else {
+            i++
+        }
+    }
+    return true
+}
+
 private data class ParsedGraphIntegral(
     val integrand: String,
     val varName: String,
@@ -654,7 +856,8 @@ private fun extractTopLevelCumulativeIntegral(sanitizedExpr: String): ParsedGrap
     if (!parsed.upperExpr.trim().equals("x", ignoreCase = true)) return null
     if (containsGraphVariableX(parsed.lowerExpr) ||
         parsed.lowerExpr.contains("int(") ||
-        parsed.lowerExpr.contains("der(")
+        parsed.lowerExpr.contains("der(") ||
+        containsNestedGraphCalculus(parsed.integrand)
     ) {
         return null
     }
@@ -664,16 +867,80 @@ private fun extractTopLevelCumulativeIntegral(sanitizedExpr: String): ParsedGrap
     return parsed
 }
 
+private fun simpsonIntegrateNestedGraph(
+    integrandSanitized: String,
+    varName: String,
+    a: Double,
+    b: Double,
+    outerX: Double,
+    angleMode: AngleMode,
+    depth: Int,
+    checkActive: () -> Unit
+): Double? {
+    if (!SafeMathEvaluator.isSafeValue(a) || !SafeMathEvaluator.isSafeValue(b)) return null
+    if (a == b) return 0.0
+    if (depth > 8) return null
+
+    val steps = if (depth <= 1) 16 else 12
+    val h = (b - a) / steps.toDouble()
+    var sum = 0.0
+    val baseIntegrand = if (varName != "x") {
+        substituteFreeGraphVariable(integrandSanitized, "x", "($outerX)") ?: return null
+    } else {
+        integrandSanitized
+    }
+
+    for (k in 0..steps) {
+        checkActive()
+        val sampleVarVal = if (k == steps) b else a + k * h
+        val substituted = substituteFreeGraphVariable(baseIntegrand, varName, "($sampleVarVal)")
+            ?: return null
+        val withIntegrals = resolveGraphIntegralsAtX(
+            substituted, sampleVarVal, angleMode, checkActive, depth + 1
+        ) ?: return null
+        val hasTrig = GRAPH_TRIG_WORD_REGEX.containsMatchIn(withIntegrals.lowercase(Locale.ROOT))
+        val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig) AngleMode.DEG else AngleMode.RAD
+        val withDerivs = if (containsNestedGraphDerivative(withIntegrals)) {
+            replaceDerCallsNumerically(withIntegrals, sampleVarVal, effectiveAngleMode, checkActive, depth + 1)
+                ?: return null
+        } else {
+            withIntegrals
+        }
+        val y = SafeMathEvaluator.safeEvaluateWithVar(
+            sanitizedExpression = withDerivs,
+            varName = "x",
+            x = sampleVarVal,
+            angleMode = effectiveAngleMode,
+            maxAbs = SafeMathEvaluator.MAX_SAFE_VALUE
+        ) ?: return null
+        if (!SafeMathEvaluator.isSafeValue(y)) return null
+        val weight = when {
+            k == 0 || k == steps -> 1.0
+            k % 2 == 1 -> 4.0
+            else -> 2.0
+        }
+        sum += weight * y
+    }
+
+    val result = (h / 3.0) * sum
+    if (!SafeMathEvaluator.isSafeValue(result)) return null
+    return if (abs(result) < 1e-12) 0.0 else result
+}
+
 /**
  * Resolves any bounded int(...) tokens at a given x using SafeMathEvaluator.integrateBounded,
  * strictly enforcing max 1000 subintervals, overflow checks, and pole/singularity detection.
+ * Integrands or bounds containing nested der(...) calls are evaluated with variable-shadowing-safe
+ * numerical integration.
  */
 private fun resolveGraphIntegralsAtX(
     sanitizedExpr: String,
     x: Double,
     angleMode: AngleMode,
-    checkActive: () -> Unit = {}
+    checkActive: () -> Unit = {},
+    depth: Int = 0
 ): String? {
+    if (depth > 8) return null
     if (!sanitizedExpr.contains("int(")) return sanitizedExpr
     val sb = StringBuilder()
     var i = 0
@@ -685,28 +952,60 @@ private fun resolveGraphIntegralsAtX(
             if (closeParen == -1) return null
             val parsed = parseIntegralCall(sanitizedExpr.substring(openParen + 1, closeParen)) ?: return null
 
-            val resolvedInnerIntegrand = resolveGraphIntegralsAtX(parsed.integrand, x, angleMode, checkActive)
+            val resolvedLowerRaw = resolveGraphIntegralsAtX(parsed.lowerExpr, x, angleMode, checkActive, depth + 1)
                 ?: return null
-            val resolvedLower = resolveGraphIntegralsAtX(parsed.lowerExpr, x, angleMode, checkActive)
+            val resolvedUpperRaw = resolveGraphIntegralsAtX(parsed.upperExpr, x, angleMode, checkActive, depth + 1)
                 ?: return null
-            val resolvedUpper = resolveGraphIntegralsAtX(parsed.upperExpr, x, angleMode, checkActive)
-                ?: return null
+
+            val resolvedLower = if (containsNestedGraphDerivative(resolvedLowerRaw)) {
+                replaceDerCallsNumerically(resolvedLowerRaw, x, angleMode, checkActive, depth + 1)
+                    ?: return null
+            } else {
+                resolvedLowerRaw
+            }
+            val resolvedUpper = if (containsNestedGraphDerivative(resolvedUpperRaw)) {
+                replaceDerCallsNumerically(resolvedUpperRaw, x, angleMode, checkActive, depth + 1)
+                    ?: return null
+            } else {
+                resolvedUpperRaw
+            }
 
             val lowerVal = SafeMathEvaluator.safeEvaluateWithVar(resolvedLower, "x", x, angleMode)
                 ?: return null
             val upperVal = SafeMathEvaluator.safeEvaluateWithVar(resolvedUpper, "x", x, angleMode)
                 ?: return null
 
-            val integralValue = SafeMathEvaluator.integrateBounded(
-                integrandSanitized = resolvedInnerIntegrand,
-                varName = parsed.varName,
-                a = lowerVal,
-                b = upperVal,
-                angleMode = angleMode,
-                maxSteps = SafeMathEvaluator.MAX_INTEGRAL_STEPS,
-                maxAbs = SafeMathEvaluator.MAX_SAFE_VALUE,
-                checkActive = checkActive
-            ) ?: return null
+            val needsNestedEvaluation = containsNestedGraphDerivative(parsed.integrand) ||
+                (containsNestedGraphIntegral(parsed.integrand) &&
+                    substituteFreeGraphVariable(parsed.integrand, parsed.varName, "0")
+                        .let { it == null || it != parsed.integrand })
+
+            val integralValue = if (needsNestedEvaluation) {
+                simpsonIntegrateNestedGraph(
+                    integrandSanitized = parsed.integrand,
+                    varName = parsed.varName,
+                    a = lowerVal,
+                    b = upperVal,
+                    outerX = x,
+                    angleMode = angleMode,
+                    depth = depth + 1,
+                    checkActive = checkActive
+                ) ?: return null
+            } else {
+                val resolvedInnerIntegrand = resolveGraphIntegralsAtX(
+                    parsed.integrand, x, angleMode, checkActive, depth + 1
+                ) ?: return null
+                SafeMathEvaluator.integrateBounded(
+                    integrandSanitized = resolvedInnerIntegrand,
+                    varName = parsed.varName,
+                    a = lowerVal,
+                    b = upperVal,
+                    angleMode = angleMode,
+                    maxSteps = if (depth == 0) SafeMathEvaluator.MAX_INTEGRAL_STEPS else 40,
+                    maxAbs = SafeMathEvaluator.MAX_SAFE_VALUE,
+                    checkActive = checkActive
+                ) ?: return null
+            }
 
             sb.append('(').append(integralValue).append(')')
             i = closeParen + 1
@@ -905,8 +1204,17 @@ internal fun computeGraphCurvePoints(
         }
 
         val containsNonCumulativeIntegral = sanitizedExpr.contains("int(")
-        val maxPoints = if (containsNonCumulativeIntegral) 180 else 1000
-        val minPoints = if (containsNonCumulativeIntegral) 80 else 300
+        val hasNestedIntegral = containsNonCumulativeIntegral && hasNestedGraphIntegralCall(sanitizedExpr)
+        val maxPoints = when {
+            hasNestedIntegral -> 48
+            containsNonCumulativeIntegral -> 180
+            else -> 1000
+        }
+        val minPoints = when {
+            hasNestedIntegral -> 24
+            containsNonCumulativeIntegral -> 80
+            else -> 300
+        }
         val steps = (xSpan * 50).let { if (it.isFinite()) it.toInt() else maxPoints }
             .coerceIn(minPoints, maxPoints)
 
@@ -926,6 +1234,9 @@ internal fun computeGraphCurvePoints(
         xSamples.sort()
 
         if (containsNonCumulativeIntegral) {
+            if (!hasValidGraphIntegralSyntax(sanitizedExpr)) {
+                return emptyList()
+            }
             val calculatedList = ArrayList<Pair<Double, Double>>(xSamples.size)
             for (x in xSamples) {
                 checkBudget()
@@ -2056,9 +2367,7 @@ fun FunctionGraphView(
                 val hasCurveError = remember(cachedPoints, lastCurveSource, isComputingCurve) {
                     lastCurveSource != null &&
                         !isComputingCurve &&
-                        cachedPoints.none { (x, y) ->
-                            SafeMathEvaluator.isSafeValue(x) && SafeMathEvaluator.isSafeValue(y)
-                        }
+                        cachedPoints.isEmpty()
                 }
 
                 if (hasCurveError) {

@@ -1895,8 +1895,11 @@ private fun AppearanceSection(
                                 onValueChange = { newValue ->
                                     isDraggingScrim = true
                                     val clamped = newValue.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
+                                    val changed = clamped != sliderScrim
                                     sliderScrim = clamped
-                                    onBackgroundScrimAlphaChange(clamped)
+                                    if (changed) {
+                                        onBackgroundScrimAlphaChange(clamped)
+                                    }
                                     val bucket = (clamped * 20f).roundToInt()
                                     if (bucket != lastHapticBucket) {
                                         lastHapticBucket = bucket
@@ -1905,9 +1908,10 @@ private fun AppearanceSection(
                                 },
                                 onValueChangeFinished = {
                                     isDraggingScrim = false
-                                    onBackgroundScrimAlphaChange(
-                                        sliderScrim.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
-                                    )
+                                    val finalScrim = sliderScrim.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
+                                    if (finalScrim != backgroundScrimAlpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)) {
+                                        onBackgroundScrimAlphaChange(finalScrim)
+                                    }
                                 },
                                 valueRange = 0f..GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA,
                                 colors = SliderDefaults.colors(
@@ -3540,10 +3544,12 @@ private fun DeveloperOptionsSection(
                                                     }
                                                 },
                                                 onValueChangeFinished = {
-                                                    onSetPerformanceProfile(
-                                                        true,
-                                                        PerformanceTier.fromLevel(sliderPerfLevel.roundToInt().coerceIn(0, 2))
+                                                    val finishedTier = PerformanceTier.fromLevel(
+                                                        sliderPerfLevel.roundToInt().coerceIn(0, 2)
                                                     )
+                                                    if (!performanceProfile.isManualOverride || finishedTier != performanceProfile.manualTier) {
+                                                        onSetPerformanceProfile(true, finishedTier)
+                                                    }
                                                 },
                                                 valueRange = 0f..2f,
                                                 steps = 1,
@@ -3711,7 +3717,10 @@ private fun DeveloperOptionsSection(
                                                 }
                                             },
                                             onValueChangeFinished = {
-                                                onSetHapticIntensity(sliderIntensity.roundToInt().coerceIn(1, 10))
+                                                val finishedLevel = sliderIntensity.roundToInt().coerceIn(1, 10)
+                                                if (finishedLevel != hapticIntensity.coerceIn(1, 10)) {
+                                                    onSetHapticIntensity(finishedLevel)
+                                                }
                                             },
                                             valueRange = 1f..10f,
                                             steps = 8,
@@ -3872,9 +3881,10 @@ private fun DeveloperOptionsSection(
                                                 }
                                             },
                                             onValueChangeFinished = {
-                                                onSetCurrencySyncIntervalHours(
-                                                    sliderCurrencySyncHours.roundToInt().coerceIn(1, 24)
-                                                )
+                                                val finishedHours = sliderCurrencySyncHours.roundToInt().coerceIn(1, 24)
+                                                if (finishedHours != currencySyncIntervalHours) {
+                                                    onSetCurrencySyncIntervalHours(finishedHours)
+                                                }
                                             },
                                             valueRange = 1f..24f,
                                             steps = 22,

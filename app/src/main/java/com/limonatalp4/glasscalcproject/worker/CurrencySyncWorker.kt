@@ -56,6 +56,7 @@ class CurrencySyncWorker(
                 if (cached != null && cached.rates.isNotEmpty()) {
                     val ageMs = System.currentTimeMillis() - cached.fetchedAtMillis
                     if (ageMs in 0L until CurrencyWidgetPerformancePolicy.LOW_END_CACHE_FRESH_MS) {
+                        CurrencyWidget.updateAllWidgets(applicationContext, force = false)
                         return Result.success()
                     }
                 }

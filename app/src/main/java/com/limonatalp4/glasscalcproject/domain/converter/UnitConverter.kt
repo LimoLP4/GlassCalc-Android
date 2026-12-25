@@ -894,8 +894,9 @@ object UnitConverter {
 
     fun convert(value: Double, pair: ConversionPair, forward: Boolean): String {
         if (!value.isFinite()) return "—"
-        val res = if (forward) pair.formulaFromTo(value) else pair.formulaToFrom(value)
-        if (!res.isFinite()) return "—"
+        val rawRes = if (forward) pair.formulaFromTo(value) else pair.formulaToFrom(value)
+        if (!rawRes.isFinite()) return "—"
+        val res = if (rawRes == 0.0) 0.0 else rawRes
         if (abs(res) >= 1e12 || (abs(res) < 1e-6 && res != 0.0)) {
             val formatter = SCIENTIFIC_FORMAT.get() ?: DecimalFormat("0.######E0", DecimalFormatSymbols(Locale.US))
             return formatter.format(res)
@@ -918,8 +919,9 @@ object UnitConverter {
         val fromRate = rates[fromCode] ?: return "—"
         val toRate = rates[toCode] ?: return "—"
         if (!fromRate.isFinite() || !toRate.isFinite() || fromRate <= 0.0 || toRate <= 0.0) return "—"
-        val res = value * (toRate / fromRate)
-        if (!res.isFinite()) return "—"
+        val rawRes = value * (toRate / fromRate)
+        if (!rawRes.isFinite()) return "—"
+        val res = if (rawRes == 0.0) 0.0 else rawRes
         if (abs(res) >= 1e12 || (abs(res) < 1e-6 && res != 0.0)) {
             val formatter = SCIENTIFIC_FORMAT.get() ?: DecimalFormat("0.######E0", DecimalFormatSymbols(Locale.US))
             return formatter.format(res)

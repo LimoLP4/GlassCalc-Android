@@ -1648,7 +1648,7 @@ private fun DisplayExpressionField(
             onDone = { currentOnDoneEvaluate() }
         )
     }
-    var selectionOverride by remember { mutableStateOf<Pair<Pair<String, Int>, TextRange>?>(null) }
+    var selectionOverride by remember { mutableStateOf<Triple<String, Pair<Int, Int>, TextRange>?>(null) }
     val onTextValueChange = remember {
         { newValue: TextFieldValue ->
             val (filteredText, filteredCursor) = filterCalculatorExpression(
@@ -1669,7 +1669,8 @@ private fun DisplayExpressionField(
             } else if (!newValue.selection.collapsed) {
                 val start = newValue.selection.start.coerceIn(0, filteredText.length)
                 val end = newValue.selection.end.coerceIn(0, filteredText.length)
-                selectionOverride = (filteredText to start) to TextRange(start, end)
+                val prevCursor = currentCursorPosition.coerceIn(0, filteredText.length)
+                selectionOverride = Triple(filteredText, prevCursor to start, TextRange(start, end))
                 if (start != currentCursorPosition) {
                     currentOnCursorPositionChanged(start)
                 }
@@ -1683,8 +1684,8 @@ private fun DisplayExpressionField(
     }
 
     val safeSelection = cursorPosition.coerceIn(0, expression.length)
-    val effectiveSelection = selectionOverride?.let { (anchor, range) ->
-        if (anchor.first == expression && anchor.second == safeSelection) {
+    val effectiveSelection = selectionOverride?.let { (anchorText, anchorCursors, range) ->
+        if (anchorText == expression && (safeSelection == anchorCursors.second || safeSelection == anchorCursors.first)) {
             TextRange(
                 range.start.coerceIn(0, expression.length),
                 range.end.coerceIn(0, expression.length)
@@ -1734,12 +1735,13 @@ private fun DisplayExpressionField(
         val exprVisualTransformation = remember(expression, lineBreaks) {
             buildMathExpressionVisualTransformation(expression, lineBreaks)
         }
-        val transformedCursor = remember(safeSelection, exprVisualTransformation) {
+        val activeCursorOffset = effectiveSelection.end.coerceIn(0, expression.length)
+        val transformedCursor = remember(activeCursorOffset, exprVisualTransformation) {
             var breaksBeforeOrAt = 0
             for (b in lineBreaks) {
-                if (b <= safeSelection) breaksBeforeOrAt++ else break
+                if (b <= activeCursorOffset) breaksBeforeOrAt++ else break
             }
-            safeSelection + breaksBeforeOrAt
+            activeCursorOffset + breaksBeforeOrAt
         }
         val maxViewportPx = with(density) { maxViewportHeight.toPx() }
 
