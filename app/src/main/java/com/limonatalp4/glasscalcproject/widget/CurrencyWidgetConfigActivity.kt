@@ -248,6 +248,11 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                         isSaving = true
                         coroutineScope.launch {
                             val usingRepoRates = repoRatesState.hasRates
+                            val freshWindowMs = CurrencyWidgetPerformancePolicy.cacheFreshnessWindowMs(performanceProfile)
+                            val cachedRecord = cachedRates
+                            val isCachedFresh = cachedRecord != null &&
+                                cachedRecord.rates.isNotEmpty() &&
+                                (System.currentTimeMillis() - cachedRecord.fetchedAtMillis) in 0L until freshWindowMs
                             val saved = try {
                                 applyConfigurationAndFinish(
                                     context = appContext,
@@ -258,18 +263,19 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                                     ratesFetchedAtMillis = if (usingRepoRates) {
                                         repoRatesState.fetchedAtMillis
                                     } else {
-                                        cachedRates?.fetchedAtMillis ?: 0L
+                                        cachedRecord?.fetchedAtMillis ?: 0L
                                     },
                                     isOfflineRates = if (usingRepoRates) {
                                         repoRatesState.isOfflineFallback
                                     } else {
-                                        cachedRates?.rates?.isNotEmpty() == true
+                                        cachedRecord?.rates?.isNotEmpty() == true && !isCachedFresh
                                     },
                                     rateDate = if (usingRepoRates) {
                                         repoRatesState.date
                                     } else {
-                                        cachedRates?.date.orEmpty()
-                                    }
+                                        cachedRecord?.date.orEmpty()
+                                    },
+                                    cacheFreshWindowMs = freshWindowMs
                                 )
                             } finally {
                                 if (!isFinishing) {
@@ -294,7 +300,8 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
         cachedRates: Map<String, Double>,
         ratesFetchedAtMillis: Long,
         isOfflineRates: Boolean = false,
-        rateDate: String = ""
+        rateDate: String = "",
+        cacheFreshWindowMs: Long = CurrencyRepository.CACHE_TTL_MS
     ): Boolean {
         val languageTag = try {
             withTimeoutOrNull(1500L) {
@@ -325,10 +332,13 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
             } else {
                 cachedRecord?.fetchedAtMillis ?: 0L
             }
+            val isCachedRecordFresh = cachedRecord != null &&
+                cachedRecord.rates.isNotEmpty() &&
+                (System.currentTimeMillis() - cachedRecord.fetchedAtMillis) in 0L until cacheFreshWindowMs
             val effectiveOffline = when {
                 effectiveRates.isEmpty() -> false
                 cachedRates.isNotEmpty() -> isOfflineRates
-                else -> cachedRecord?.rates?.isNotEmpty() == true
+                else -> cachedRecord?.rates?.isNotEmpty() == true && !isCachedRecordFresh
             }
             val effectiveDate = rateDate.ifBlank { cachedRecord?.date.orEmpty() }
 
@@ -382,10 +392,15 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                             }
                             this[CurrencyWidget.KEY_IS_ERROR] = false
                             this[CurrencyWidget.KEY_RATES_FETCHED_AT] = effectiveFetchedAtMillis
+                        } else {
+                            this[CurrencyWidget.KEY_RATE_INFO] =
+                                resolveWidgetString(localizedContext, R.string.widget_currency_name)
+                            this[CurrencyWidget.KEY_IS_ERROR] = false
                         }
                     } else {
                         this[CurrencyWidget.KEY_RATE_INFO] =
                             resolveWidgetString(localizedContext, R.string.widget_currency_name)
+                        this[CurrencyWidget.KEY_IS_ERROR] = false
                     }
                 }
             }

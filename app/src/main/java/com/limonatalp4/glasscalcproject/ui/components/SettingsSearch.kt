@@ -462,6 +462,7 @@ fun rememberSettingsSearchVisibility(
 
     val helpTabTitle = stringResource(R.string.title_help)
     val mathExamplesLabel = stringResource(R.string.help_math_examples_label)
+    val appTipsLabel = stringResource(R.string.help_app_tips_label)
 
     val arithmeticScore = scoreSettingsEntry(
         tokens = tokens,
@@ -546,7 +547,7 @@ fun rememberSettingsSearchVisibility(
         secondaryTexts = listOf(
             stringResource(R.string.help_accordion_history_desc),
             stringResource(R.string.help_accordion_history_examples),
-            mathExamplesLabel,
+            appTipsLabel,
             helpTabTitle
         ),
         keywordStrings = listOf(stringResource(R.string.settings_keywords_help_history))
@@ -557,7 +558,7 @@ fun rememberSettingsSearchVisibility(
         secondaryTexts = listOf(
             stringResource(R.string.help_accordion_input_desc),
             stringResource(R.string.help_accordion_input_examples),
-            mathExamplesLabel,
+            appTipsLabel,
             helpTabTitle
         ),
         keywordStrings = listOf(stringResource(R.string.settings_keywords_help_input))
@@ -568,7 +569,7 @@ fun rememberSettingsSearchVisibility(
         secondaryTexts = listOf(
             stringResource(R.string.help_accordion_widgets_desc),
             stringResource(R.string.help_accordion_widgets_examples),
-            mathExamplesLabel,
+            appTipsLabel,
             helpTabTitle
         ),
         keywordStrings = listOf(stringResource(R.string.settings_keywords_help_widgets))
@@ -579,7 +580,7 @@ fun rememberSettingsSearchVisibility(
         secondaryTexts = listOf(
             stringResource(R.string.help_accordion_design_desc),
             stringResource(R.string.help_accordion_design_examples),
-            mathExamplesLabel,
+            appTipsLabel,
             helpTabTitle
         ),
         keywordStrings = listOf(stringResource(R.string.settings_keywords_help_design))
@@ -590,7 +591,7 @@ fun rememberSettingsSearchVisibility(
         secondaryTexts = listOf(
             stringResource(R.string.help_accordion_tips_desc),
             stringResource(R.string.help_accordion_tips_examples),
-            mathExamplesLabel,
+            appTipsLabel,
             helpTabTitle
         ),
         keywordStrings = listOf(stringResource(R.string.settings_keywords_help_tips))

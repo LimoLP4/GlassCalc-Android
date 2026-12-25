@@ -5,6 +5,7 @@
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.limonatalp4.glasscalcproject"
             android:targetClass="com.limonatalp4.glasscalcproject.MainActivityAssistant">
+            <url-template android:value="glasscalc://calculate{?query}" />
             <parameter
                 android:name="calculationExpression"
                 android:key="query" />
@@ -16,6 +17,7 @@
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.limonatalp4.glasscalcproject"
             android:targetClass="com.limonatalp4.glasscalcproject.MainActivityAssistant">
+            <url-template android:value="glasscalc://exchange_rate{?from_currency,to_currency}" />
             <parameter
                 android:name="fromCurrency"
                 android:key="from_currency" />

@@ -24,6 +24,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +43,7 @@ import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -229,6 +231,8 @@ fun GlassCalculatorButton(
     val perfProfile = LocalPerformanceProfile.current
     val tiltProvider = LocalDeviceTiltProvider.current
     val view = LocalView.current
+    val density = LocalDensity.current
+    val minTouchPx = remember(density) { with(density) { 48.dp.toPx() } }
     var isLongPressTriggered by remember { mutableStateOf(false) }
 
     val localHapticEnabled = LocalHapticFeedbackEnabled.current
@@ -532,11 +536,13 @@ fun GlassCalculatorButton(
                                     break
                                 }
                                 val delta = change.position - downPos
-                                val outOfBounds = change.position.x < -touchSlop ||
-                                    change.position.x > width + touchSlop ||
-                                    change.position.y < -touchSlop ||
-                                    change.position.y > height + touchSlop
-                                if (outOfBounds || delta.getDistance() > touchSlop * 2.5f) {
+                                val extraX = maxOf(touchSlop, ((minTouchPx - width) / 2f).coerceAtLeast(0f))
+                                val extraY = maxOf(touchSlop, ((minTouchPx - height) / 2f).coerceAtLeast(0f))
+                                val outOfBounds = change.position.x < -extraX ||
+                                    change.position.x > width + extraX ||
+                                    change.position.y < -extraY ||
+                                    change.position.y > height + extraY
+                                if (outOfBounds || delta.getDistance() > maxOf(touchSlop * 2.5f, minTouchPx * 0.65f)) {
                                     isCancelled = true
                                     break
                                 }
@@ -571,6 +577,7 @@ fun GlassCalculatorButton(
     // Äußerer rechteckiger Touch-Container: umfasst die gesamte Tasten-Zelle inklusive Ecken und Rand
     Box(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .aspectRatio(1f)
             .then(touchModifier)
             .testTag(testTag),

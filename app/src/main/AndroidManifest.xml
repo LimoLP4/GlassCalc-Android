@@ -51,6 +51,11 @@
                 <data android:host="calculate" />
                 <data android:host="exchange_rate" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="actions.intent.CALCULATE" />
+                <action android:name="actions.intent.GET_EXCHANGE_RATE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity-alias>
 
         <activity-alias

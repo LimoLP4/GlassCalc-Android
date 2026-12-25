@@ -2362,4 +2362,40 @@ class ExampleUnitTest {
             )
         )
     }
+
+    @Test
+    fun testPointDerivativeAndErrorGraphCurveState() {
+        val derivBounds = com.limonatalp4.glasscalcproject.ui.components.defaultBoundsForPreset(
+            preset = com.limonatalp4.glasscalcproject.ui.components.GraphPreset.DERIV,
+            angleMode = AngleMode.DEG,
+            expression = "d/dx(x^3; 2)"
+        )
+        assertEquals(-20.0, derivBounds.yMin, 1e-6)
+        assertEquals(20.0, derivBounds.yMax, 1e-6)
+
+        val pointDerivCurve = com.limonatalp4.glasscalcproject.ui.components.computeGraphCurvePoints(
+            preset = com.limonatalp4.glasscalcproject.ui.components.GraphPreset.DERIV,
+            expression = "d/dx(x^3; 2)",
+            angleMode = AngleMode.DEG,
+            xMin = derivBounds.xMin,
+            xMax = derivBounds.xMax
+        )
+        assertTrue(pointDerivCurve.isNotEmpty())
+        assertTrue(pointDerivCurve.all { it.second.isFinite() })
+        assertEquals(12.0, pointDerivCurve.first().second, 1e-3)
+
+        val invalidCurve = com.limonatalp4.glasscalcproject.ui.components.computeGraphCurvePoints(
+            preset = com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+            expression = "1++",
+            angleMode = AngleMode.DEG,
+            xMin = -10.0,
+            xMax = 10.0
+        )
+        assertTrue(
+            invalidCurve.none { (x, y) ->
+                com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator.isSafeValue(x) &&
+                    com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator.isSafeValue(y)
+            }
+        )
+    }
 }

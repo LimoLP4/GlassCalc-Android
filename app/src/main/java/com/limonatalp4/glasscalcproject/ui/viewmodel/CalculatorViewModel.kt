@@ -717,6 +717,11 @@ class CalculatorViewModel @JvmOverloads constructor(
     private val historyClearEpoch = AtomicLong(0L)
     private var previewJob: Job? = null
     private var equalsJob: Job? = null
+    @Volatile
+    private var hasStoppedOnce = false
+    @Volatile
+    private var stopInputRevision = 0L
+    private var appStopSaveJob: Job? = null
     private var backgroundImageJob: Job? = null
     private var scrimPersistJob: Job? = null
     private var borderGlowIntensityPersistJob: Job? = null
@@ -861,22 +866,26 @@ class CalculatorViewModel @JvmOverloads constructor(
             runCatching {
                 historyRepository.migrateLegacyHistoryIfNeeded()
             }
-            historyRepository.historyFlow.collect { stored ->
-                if (!isHistoryCleared || stored.isNotEmpty()) {
-                    if (stored.isNotEmpty()) {
-                        isHistoryCleared = false
-                    }
-                    val merged = synchronized(displayStateLock) {
-                        val pendingOptimistic = _history.value.filter { opt ->
-                            opt.id < 0 && stored.none {
-                                it.expression.trim() == opt.expression.trim() && it.result.trim() == opt.result.trim()
-                            }
-                        }
-                        if (pendingOptimistic.isEmpty()) stored else (pendingOptimistic + stored).take(20)
-                    }
-                    _history.value = merged
+            historyRepository.historyFlow
+                .catch { t ->
+                    Log.e("GlassCalc", "Fehler beim Beobachten des Verlaufs", t)
                 }
-            }
+                .collect { stored ->
+                    if (!isHistoryCleared || stored.isNotEmpty()) {
+                        if (stored.isNotEmpty()) {
+                            isHistoryCleared = false
+                        }
+                        val merged = synchronized(displayStateLock) {
+                            val pendingOptimistic = _history.value.filter { opt ->
+                                opt.id < 0 && stored.none {
+                                    it.expression.trim() == opt.expression.trim() && it.result.trim() == opt.result.trim()
+                                }
+                            }
+                            if (pendingOptimistic.isEmpty()) stored else (pendingOptimistic + stored).take(20)
+                        }
+                        _history.value = merged
+                    }
+                }
         }
 
         // Register with ProcessLifecycleObserver
@@ -1183,8 +1192,13 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     fun onAppStop() {
         // Save current calculation state crash-safely on ON_STOP
-        val snapshot = synchronized(displayStateLock) { _displayState.value }
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        val (snapshot, revAtStop) = synchronized(displayStateLock) {
+            _displayState.value to inputRevision.get()
+        }
+        stopInputRevision = revAtStop
+        hasStoppedOnce = true
+        appStopSaveJob?.cancel()
+        appStopSaveJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.saveCalculationState(snapshot.expression, snapshot.result)
         }
         // Launcher-<activity-alias> erst im Hintergrund umschalten, damit die laufende Activity nicht zerstört wird
@@ -1209,18 +1223,82 @@ class CalculatorViewModel @JvmOverloads constructor(
         // Re-check device locale and power save mode in case system settings changed while in background
         _systemLocaleRefreshTrigger.value += 1
         refreshPowerSaveMode()
+        if (!hasStoppedOnce) {
+            return
+        }
+        val expectedRevision = stopInputRevision
+        if (inputRevision.get() != expectedRevision) {
+            return
+        }
         viewModelScope.launch(GlassCalcDispatchers.io) {
             try {
+                appStopSaveJob?.join()
                 val (rawSavedExpr, savedRes) = preferences.savedStateFlow.first()
                 val savedExpr = rawSavedExpr.trim()
-                val currentExpr = synchronized(displayStateLock) { _displayState.value.expression.trim() }
-                val canOverwriteCurrent = currentExpr.isEmpty() || WidgetSyncHelper.isWidgetCompatible(currentExpr)
-                if (canOverwriteCurrent && savedExpr != currentExpr && WidgetSyncHelper.isWidgetCompatible(savedExpr)) {
+                if (!WidgetSyncHelper.isWidgetCompatible(savedExpr)) return@launch
+
+                var shouldSyncClearedToWidget = false
+                var restoredFromWidget = false
+                var restoredExpr = ""
+                var restoredResult = "0"
+                var restoredRev = 0L
+
+                synchronized(displayStateLock) {
+                    if (inputRevision.get() != expectedRevision) return@launch
+                    val currentExpr = _displayState.value.expression.trim()
+                    val canOverwriteCurrent = currentExpr.isEmpty() || WidgetSyncHelper.isWidgetCompatible(currentExpr)
+                    if (!canOverwriteCurrent || savedExpr == currentExpr) return@launch
+
                     if (savedExpr.isEmpty() && currentExpr.isNotEmpty()) {
-                        onClearAll()
+                        previewJob?.cancel()
+                        cancelPendingEquals()
+                        justCalculated = false
+                        inputRevision.incrementAndGet()
+                        publishDisplayStateLocked(
+                            CalculatorDisplayState(
+                                expression = "",
+                                cursorPosition = 0,
+                                result = "0",
+                                errorMessage = null
+                            )
+                        )
+                        shouldSyncClearedToWidget = true
                     } else if (savedExpr.isNotEmpty()) {
-                        importFromWidget(savedExpr, savedRes)
+                        val cleanedResult = savedRes.trim()
+                            .takeIf { it.isNotEmpty() && !it.equals("Error", ignoreCase = true) }
+                            ?: "0"
+                        previewJob?.cancel()
+                        cancelPendingEquals()
+                        justCalculated = false
+                        restoredRev = inputRevision.incrementAndGet()
+                        restoredExpr = savedExpr
+                        restoredResult = cleanedResult
+                        publishDisplayStateLocked(
+                            CalculatorDisplayState(
+                                expression = savedExpr,
+                                cursorPosition = savedExpr.length,
+                                result = cleanedResult,
+                                errorMessage = null
+                            )
+                        )
+                        restoredFromWidget = true
                     }
+                }
+
+                if (shouldSyncClearedToWidget) {
+                    WidgetSyncHelper.syncAppToWidget(
+                        context = appContext,
+                        expression = "",
+                        result = "0",
+                        hasError = false,
+                        justCalculated = false
+                    )
+                } else if (restoredFromWidget) {
+                    tryLivePreview(
+                        expr = restoredExpr,
+                        targetRevision = restoredRev,
+                        preserveNonOpResult = true
+                    )
                 }
             } catch (ce: CancellationException) {
                 throw ce
@@ -1642,11 +1720,17 @@ class CalculatorViewModel @JvmOverloads constructor(
 
                         withContext(NonCancellable + GlassCalcDispatchers.io) {
                             if (historyClearEpoch.get() == clearEpochAtCommit) {
-                                historyRepository.addEntry(
-                                    expression = expr,
-                                    result = formatted,
-                                    timestamp = System.currentTimeMillis()
-                                )
+                                try {
+                                    historyRepository.addEntry(
+                                        expression = expr,
+                                        result = formatted,
+                                        timestamp = System.currentTimeMillis()
+                                    )
+                                } catch (ce: CancellationException) {
+                                    throw ce
+                                } catch (t: Throwable) {
+                                    Log.e("GlassCalc", "Fehler beim Speichern des Verlaufseintrags", t)
+                                }
                             }
                             preferences.saveCalculationState(expr, formatted)
                             if (unchangedDisplayState && WidgetSyncHelper.isWidgetCompatible(expr)) {
@@ -1700,8 +1784,8 @@ class CalculatorViewModel @JvmOverloads constructor(
             }
             return
         }
-        // Live preview only if expression has operators/functions/constants (evaluated asynchronously on Math worker pool)
-        val hasOp = trimmedExpr.any { it in "+-−*÷×/⁄^%!scl∫√ⁿeπdat;²³" }
+        // Live preview only if expression has operators/functions/constants/parentheses (evaluated asynchronously on Math worker pool)
+        val hasOp = trimmedExpr.any { it in "+-−*÷×/⁄^%!scl∫√ⁿeπdat;²³()" }
         if (!hasOp) {
             if (!preserveNonOpResult && (_isAutoResultEnabled.value || forceReevaluate)) {
                 synchronized(displayStateLock) {
@@ -2497,7 +2581,13 @@ class CalculatorViewModel @JvmOverloads constructor(
         isHistoryCleared = true
         _history.value = emptyList()
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            historyRepository.clearHistory()
+            try {
+                historyRepository.clearHistory()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.e("GlassCalc", "Fehler beim Löschen des Verlaufs", t)
+            }
         }
     }
 
@@ -2584,7 +2674,13 @@ class CalculatorViewModel @JvmOverloads constructor(
         viewModelScope.launch(GlassCalcDispatchers.io) {
             deleteCustomFontFiles()
             deleteCustomBackgroundFiles()
-            historyRepository.clearHistory()
+            try {
+                historyRepository.clearHistory()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.e("GlassCalc", "Fehler beim Löschen des Verlaufs während Reset", t)
+            }
             preferences.resetAll()
             withContext(Dispatchers.Main) {
                 try {

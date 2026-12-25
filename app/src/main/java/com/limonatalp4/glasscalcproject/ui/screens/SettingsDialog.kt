@@ -345,7 +345,6 @@ fun SettingsDialog(
     var legalNoticesAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var apacheAccordionOpen by rememberSaveable { mutableStateOf(false) }
     var sqlCipherAccordionOpen by rememberSaveable { mutableStateOf(false) }
-    var mxparserAccordionOpen by rememberSaveable { mutableStateOf(false) }
 
     // Accordion expansion states for Developer tab
     var devSystemApiAccordionOpen by rememberSaveable { mutableStateOf(false) }
@@ -726,11 +725,9 @@ fun SettingsDialog(
                                     legalNoticesAccordionOpen = isSearchActive || legalNoticesAccordionOpen,
                                     apacheAccordionOpen = apacheAccordionOpen,
                                     sqlCipherAccordionOpen = sqlCipherAccordionOpen,
-                                    mxparserAccordionOpen = mxparserAccordionOpen,
                                     onToggleLegalNotices = { legalNoticesAccordionOpen = !legalNoticesAccordionOpen },
                                     onToggleApache = { apacheAccordionOpen = !apacheAccordionOpen },
                                     onToggleSqlCipher = { sqlCipherAccordionOpen = !sqlCipherAccordionOpen },
-                                    onToggleMxparser = { mxparserAccordionOpen = !mxparserAccordionOpen },
                                     triggerHaptic = ::triggerHaptic,
                                     context = context,
                                     searchVisibility = searchVisibility,
@@ -4182,11 +4179,9 @@ private fun InformationSection(
     legalNoticesAccordionOpen: Boolean,
     apacheAccordionOpen: Boolean,
     sqlCipherAccordionOpen: Boolean,
-    mxparserAccordionOpen: Boolean,
     onToggleLegalNotices: () -> Unit,
     onToggleApache: () -> Unit,
     onToggleSqlCipher: () -> Unit,
-    onToggleMxparser: () -> Unit,
     triggerHaptic: () -> Unit,
     context: android.content.Context,
     searchVisibility: SettingsSearchVisibility? = null,

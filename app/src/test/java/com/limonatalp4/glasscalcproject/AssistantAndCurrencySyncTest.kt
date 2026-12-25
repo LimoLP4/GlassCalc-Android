@@ -273,4 +273,42 @@ class AssistantAndCurrencySyncTest {
         assertNull(AssistantQueryValidator.validateAndSanitizeExpression("sin()"))
         assertNull(AssistantQueryValidator.validateAndSanitizeExpression("sin ( )"))
     }
+
+    @Test
+    fun assistantAppActionsViewWithoutUriAndManifestFiltersWork() {
+        val viewQueryIntent = Intent(Intent.ACTION_VIEW).apply {
+            putExtra(AssistantQueryValidator.EXTRA_QUERY, "9 mal 7")
+        }
+        assertEquals(
+            ValidatedAssistantAction.Calculate("9×7"),
+            AssistantQueryValidator.parseAndValidateIntent(viewQueryIntent)
+        )
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val assistantComponent = ComponentName(context.packageName, "${context.packageName}.MainActivityAssistant")
+        val viewExchangeNoUri = Intent(Intent.ACTION_VIEW).apply {
+            component = assistantComponent
+        }
+        assertEquals(
+            ValidatedAssistantAction.OpenExchangeRate,
+            AssistantQueryValidator.parseAndValidateIntent(viewExchangeNoUri)
+        )
+
+        AssistantQueryValidator.clearAssistantIntentPayload(viewQueryIntent)
+        assertEquals(Intent.ACTION_MAIN, viewQueryIntent.action)
+        assertFalse(viewQueryIntent.hasExtra(AssistantQueryValidator.EXTRA_QUERY))
+
+        val pm = context.packageManager
+        val calcIntentResolve = pm.queryIntentActivities(
+            Intent("actions.intent.CALCULATE").setPackage(context.packageName),
+            0
+        )
+        assertTrue(calcIntentResolve.any { it.activityInfo.name.endsWith("MainActivityAssistant") })
+
+        val fxIntentResolve = pm.queryIntentActivities(
+            Intent("actions.intent.GET_EXCHANGE_RATE").setPackage(context.packageName),
+            0
+        )
+        assertTrue(fxIntentResolve.any { it.activityInfo.name.endsWith("MainActivityAssistant") })
+    }
 }

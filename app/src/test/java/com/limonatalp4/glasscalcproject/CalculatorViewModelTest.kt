@@ -658,5 +658,29 @@ class CalculatorViewModelTest {
             activityController.destroy()
         }
     }
+
+    @Test
+    fun testAppStartDoesNotOverwriteFreshInputAndParenthesesLivePreview() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        prefs.saveCalculationState("99", "99")
+
+        val vm = CalculatorViewModel(app)
+        vm.setAutoResultEnabled(true)
+        waitUntil { vm.isAutoResultEnabled.value }
+
+        // Simulating cold start: handleAssistantAction + immediate onAppStart must not revert to "99"
+        vm.handleAssistantAction(com.limonatalp4.glasscalcproject.security.ValidatedAssistantAction.Calculate("4×5"))
+        vm.onAppStart()
+        waitUntil { vm.expression.value == "4×5" && vm.result.value == "20" }
+        assertEquals("4×5", vm.expression.value)
+        assertEquals("20", vm.result.value)
+
+        // Parentheses implicit multiplication triggers live preview
+        vm.onClearAll()
+        vm.onDirectExpressionChange("2(3)", 4)
+        waitUntil { vm.result.value == "6" }
+        assertEquals("6", vm.result.value)
+    }
 }
 

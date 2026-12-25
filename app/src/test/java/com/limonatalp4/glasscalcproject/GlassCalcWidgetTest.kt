@@ -1910,5 +1910,20 @@ class GlassCalcWidgetTest {
             "125",
             currencyPrefs[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_AMOUNT]
         )
+
+        val blankRatePrefs = androidx.datastore.preferences.core.mutablePreferencesOf(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATE_INFO to "   ",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_ERROR to false
+        )
+        val blankRateDisplay = com.limonatalp4.glasscalcproject.widget.resolveCurrencyDisplayState(
+            localizedContext = context,
+            widgetPrefs = blankRatePrefs,
+            cachedRates = null
+        )
+        assertFalse(blankRateDisplay.isError)
+        assertEquals(
+            context.getString(R.string.widget_currency_name),
+            blankRateDisplay.rateInfo
+        )
     }
 }

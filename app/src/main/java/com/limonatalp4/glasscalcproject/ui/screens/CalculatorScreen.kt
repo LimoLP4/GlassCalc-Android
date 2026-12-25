@@ -71,6 +71,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -326,6 +327,7 @@ fun CalculatorScreen(
         focusManager.clearFocus()
         keyboardController?.hide()
         pendingDrawerNavTag = null
+        openedFromDrawer = false
         isDrawerOpen = false
         isHistoryOpen = false
         isSettingsOpen = false
@@ -1219,6 +1221,8 @@ fun CalculatorScreen(
                                             viewModel.insertFormula(formula.insertExpression)
                                             formulaSearchQuery = ""
                                             pendingDrawerNavTag = null
+                                            openedFromDrawer = false
+                                            lastActiveScreenTag = "nav_item_calculator"
                                             isDrawerOpen = false
                                         }
                                     )
@@ -1831,7 +1835,10 @@ private fun PortraitCalculatorLayout(
             deterministicMainBtnSize
         }
 
-        val fullWidthSciBtnSize = ((innerWidth - sciSpacing * 4) / 5f).coerceIn(36.dp, 64.dp)
+        val fullWidthSciBtnSize = ((innerWidth - sciSpacing * 4) / 5f).coerceIn(
+            if (innerWidth >= 234.dp) 42.dp else 36.dp,
+            64.dp
+        )
 
         val totalMainHeight = effectiveMainBtnSize * 5 + spacing * 4
         val totalSciHeight = if (isScientificExpanded) {
@@ -2331,6 +2338,7 @@ private fun ScientificKeyboardGrid(
         if (cellSize != null) Modifier.size(cellSize) else null
     }
     fun RowScope.buttonModifier(): Modifier = sizedButtonModifier ?: Modifier
+        .minimumInteractiveComponentSize()
         .weight(1f, fill = false)
         .sizeIn(maxWidth = 56.dp, maxHeight = 56.dp)
         .aspectRatio(1f)

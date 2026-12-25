@@ -76,6 +76,7 @@ object AssistantQueryValidator {
         val data: Uri? = intent.data
         val host = data?.host?.lowercase(Locale.ROOT)
         val scheme = data?.scheme?.lowercase(Locale.ROOT)
+        val isAssistantComponent = intent.component?.className?.endsWith("MainActivityAssistant") == true
 
         if (action == ACTION_ASSISTANT_EXCHANGE_RATE ||
             (scheme == "glasscalc" && host == "exchange_rate")
@@ -90,8 +91,14 @@ object AssistantQueryValidator {
             return ValidatedAssistantAction.OpenExchangeRate
         }
 
+        if (isAssistantComponent && action == Intent.ACTION_VIEW && data == null && rawQuery.isNullOrBlank()) {
+            return ValidatedAssistantAction.OpenExchangeRate
+        }
+
+        val isActionViewExtraQuery = action == Intent.ACTION_VIEW && data == null
         val isExplicitAssistantCalculate = action == ACTION_ASSISTANT_CALCULATE ||
-            (scheme == "glasscalc" && host == "calculate")
+            (scheme == "glasscalc" && host == "calculate") ||
+            isActionViewExtraQuery
 
         if (!isExplicitAssistantCalculate || rawQuery.isNullOrBlank()) {
             return null
@@ -108,9 +115,18 @@ object AssistantQueryValidator {
 
     fun clearAssistantIntentPayload(intent: Intent?) {
         if (intent == null) return
+        val hasQueryExtra = intent.hasExtra(EXTRA_QUERY) ||
+            intent.hasExtra(EXTRA_CALCULATION_EXPRESSION) ||
+            intent.hasExtra("expression") ||
+            intent.hasExtra("q") ||
+            intent.hasExtra("text") ||
+            intent.hasExtra(EXTRA_FROM_CURRENCY) ||
+            intent.hasExtra(EXTRA_TO_CURRENCY)
         if (intent.action == ACTION_ASSISTANT_CALCULATE ||
             intent.action == ACTION_ASSISTANT_EXCHANGE_RATE ||
-            intent.data?.scheme.equals("glasscalc", ignoreCase = true)
+            intent.data?.scheme.equals("glasscalc", ignoreCase = true) ||
+            (intent.action == Intent.ACTION_VIEW && intent.data == null &&
+                (hasQueryExtra || intent.component?.className?.endsWith("MainActivityAssistant") == true))
         ) {
             intent.action = Intent.ACTION_MAIN
             intent.data = null

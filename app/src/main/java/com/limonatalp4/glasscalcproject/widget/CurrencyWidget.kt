@@ -501,6 +501,7 @@ internal fun resolveCurrencyDisplayState(
             }
         }
         else -> widgetPrefs[CurrencyWidget.KEY_RATE_INFO]
+            ?.takeIf { it.isNotBlank() }
             ?: resolveWidgetString(localizedContext, R.string.widget_currency_name)
     }
 
@@ -1377,12 +1378,14 @@ class CycleCurrencyAction : ActionCallback {
                             rates = rates
                         ) ?: "—"
                     } else {
-                        this[CurrencyWidget.KEY_SOURCE_AMOUNT] = CurrencyWidgetHelper.computeCurrencyConversion(
+                        CurrencyWidgetHelper.computeCurrencyConversion(
                             amountText = targetAmount,
                             fromCurrency = nextTarget,
                             toCurrency = nextSource,
                             rates = rates
-                        ) ?: "—"
+                        )?.let { convertedSource ->
+                            this[CurrencyWidget.KEY_SOURCE_AMOUNT] = convertedSource
+                        }
                     }
                     val rate = CurrencyRepository.formatExchangeRate(nextSource, nextTarget, rates)
                     if (rate != null) {
@@ -1407,10 +1410,9 @@ class CycleCurrencyAction : ActionCallback {
                 } else {
                     if (activeField == CurrencyWidget.FIELD_SOURCE) {
                         this[CurrencyWidget.KEY_TARGET_AMOUNT] = "—"
-                    } else {
-                        this[CurrencyWidget.KEY_SOURCE_AMOUNT] = "—"
                     }
                     this[CurrencyWidget.KEY_RATE_INFO] = ""
+                    this[CurrencyWidget.KEY_IS_ERROR] = false
                     this[CurrencyWidget.KEY_IS_OFFLINE] = false
                 }
             }
@@ -1487,6 +1489,7 @@ class SwapCurrencyAction : ActionCallback {
                     this[CurrencyWidget.KEY_SOURCE_AMOUNT] = targetAmount.takeIf { it != "—" } ?: sourceAmount
                     this[CurrencyWidget.KEY_TARGET_AMOUNT] = if (targetAmount == "—") "—" else sourceAmount
                     this[CurrencyWidget.KEY_RATE_INFO] = ""
+                    this[CurrencyWidget.KEY_IS_ERROR] = false
                     this[CurrencyWidget.KEY_IS_OFFLINE] = false
                 }
             }
@@ -1526,12 +1529,18 @@ class CurrencyKeyAction : ActionCallback {
             val storedFetchedAt = prefs[CurrencyWidget.KEY_RATES_FETCHED_AT] ?: 0L
             val isOffline = resolveEffectiveWidgetOfflineState(wasOffline, storedFetchedAt, cached)
 
+            val wasError = prefs[CurrencyWidget.KEY_IS_ERROR] ?: false
             prefs.toMutablePreferences().apply {
                 this[CurrencyWidget.KEY_IS_LOADING] = false
+                this[CurrencyWidget.KEY_IS_ERROR] = false
                 if (rates.isNotEmpty()) {
-                    this[CurrencyWidget.KEY_IS_ERROR] = false
                     this[CurrencyWidget.KEY_IS_OFFLINE] = isOffline
                     this[CurrencyWidget.KEY_RATES_FETCHED_AT] = cached?.fetchedAtMillis ?: 0L
+                } else {
+                    this[CurrencyWidget.KEY_IS_OFFLINE] = false
+                    if (wasError) {
+                        this[CurrencyWidget.KEY_RATE_INFO] = ""
+                    }
                 }
                 if (key == "C") {
                     this[CurrencyWidget.KEY_SOURCE_AMOUNT] = "0"
@@ -1554,15 +1563,15 @@ class CurrencyKeyAction : ActionCallback {
                 } else {
                     val nextTarget = CurrencyWidgetHelper.applyKeypadToken(currentTarget, key)
                     this[CurrencyWidget.KEY_TARGET_AMOUNT] = nextTarget
-                    this[CurrencyWidget.KEY_SOURCE_AMOUNT] = if (rates.isNotEmpty()) {
+                    if (rates.isNotEmpty()) {
                         CurrencyWidgetHelper.computeCurrencyConversion(
                             amountText = nextTarget,
                             fromCurrency = targetCurrency,
                             toCurrency = sourceCurrency,
                             rates = rates
-                        ) ?: "—"
-                    } else {
-                        "—"
+                        )?.let { convertedSource ->
+                            this[CurrencyWidget.KEY_SOURCE_AMOUNT] = convertedSource
+                        }
                     }
                 }
             }

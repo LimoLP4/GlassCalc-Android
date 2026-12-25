@@ -124,7 +124,28 @@ class ExpressionEvaluator {
                     }
                     if (depth > 0) pos--
                 }
-                return if (depth == 0) pos else opStart
+                if (depth != 0) return opStart
+                val openParenPos = pos
+                var identStart = openParenPos
+                while (identStart > 0 && (expr[identStart - 1].isLetterOrDigit() || expr[identStart - 1] == '_') && expr[identStart - 1] != 'ⁿ') {
+                    identStart--
+                }
+                while (identStart < openParenPos && expr[identStart].isDigit()) {
+                    identStart++
+                }
+                if (identStart < openParenPos) {
+                    return identStart
+                }
+                if (openParenPos > 0 && expr[openParenPos - 1] == '√') {
+                    return if (openParenPos > 1 && expr[openParenPos - 2] == '³') {
+                        openParenPos - 2
+                    } else if (openParenPos > 1 && expr[openParenPos - 2] == 'ⁿ') {
+                        openParenPos
+                    } else {
+                        openParenPos - 1
+                    }
+                }
+                return openParenPos
             }
 
             if (expr[pos].isDigit() || expr[pos] == ',' || expr[pos] == '.') {
@@ -353,8 +374,8 @@ class ExpressionEvaluator {
                 maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
             )
 
-            // Check if dividing by literal 0 (e.g. /0 or /0.0, without blocking /0.5 or /0!)
-            if (Regex("""/\s*0+(\.0+)?(?![\d.]|\s*!)""").containsMatchIn(sanitized)) {
+            // Check if dividing by literal 0 (e.g. /0 or /0.0, without blocking /0.5, /0!, or /0^0)
+            if (Regex("""/\s*0+(\.0+)?(?![\d.]|\s*[!^])""").containsMatchIn(sanitized)) {
                 return EvaluationResult.Error(R.string.error_division_by_zero)
             }
 

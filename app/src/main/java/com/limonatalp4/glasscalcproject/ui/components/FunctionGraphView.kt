@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -81,6 +82,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
@@ -254,7 +256,15 @@ fun defaultBoundsForPreset(
         }
         GraphPreset.DERIV -> {
             val lower = expression.lowercase(Locale.ROOT)
-            if (lower.contains("^2") || lower.contains("²") || lower.contains("x*x")) {
+            val isNonTrig = !GRAPH_TRIG_WORD_REGEX.containsMatchIn(lower) &&
+                !lower.contains("arcsin") &&
+                !lower.contains("arccos") &&
+                !lower.contains("arctan")
+            if (lower.contains("^2") ||
+                lower.contains("²") ||
+                lower.contains("x*x") ||
+                (isNonTrig && (lower.contains("^3") || lower.contains("³") || lower.contains(";")))
+            ) {
                 GraphBounds(-10.0, 10.0, -20.0, 20.0)
             } else if (angleMode == AngleMode.DEG && (
                 expression.isBlank() ||
@@ -784,27 +794,53 @@ private fun replaceDerCallsNumerically(
             val closeParen = findClosingParen(expr, openParen)
             if (closeParen == -1) return null
             val args = splitTopLevelCommaArgs(expr.substring(openParen + 1, closeParen))
-            if (args.size != 2 || args[0].isBlank() || !varPattern.matches(args[1])) {
+            if (args.isEmpty() || args[0].isBlank()) {
                 return null
             }
             val fnRaw = args[0]
-            val varName = args[1]
+            val varName: String
+            val evalAt: Double
+            when {
+                args.size == 2 && varPattern.matches(args[1]) -> {
+                    varName = args[1]
+                    evalAt = x
+                }
+                args.size == 2 -> {
+                    val resolvedPointExpr = replaceDerCallsNumerically(
+                        args[1], x, angleMode, checkActive, depth + 1
+                    ) ?: return null
+                    evalAt = SafeMathEvaluator.safeEvaluateWithVar(
+                        resolvedPointExpr, "x", x, angleMode
+                    ) ?: return null
+                    varName = "x"
+                }
+                args.size == 3 && varPattern.matches(args[1]) && args[2].isNotBlank() -> {
+                    val resolvedPointExpr = replaceDerCallsNumerically(
+                        args[2], x, angleMode, checkActive, depth + 1
+                    ) ?: return null
+                    evalAt = SafeMathEvaluator.safeEvaluateWithVar(
+                        resolvedPointExpr, "x", x, angleMode
+                    ) ?: return null
+                    varName = args[1]
+                }
+                else -> return null
+            }
             val h = 1e-5
 
-            val fnCenter = replaceDerCallsNumerically(fnRaw, x, angleMode, checkActive, depth + 1)
+            val fnCenter = replaceDerCallsNumerically(fnRaw, evalAt, angleMode, checkActive, depth + 1)
                 ?: return null
-            val yCenter = SafeMathEvaluator.safeEvaluateWithVar(fnCenter, varName, x, angleMode)
+            val yCenter = SafeMathEvaluator.safeEvaluateWithVar(fnCenter, varName, evalAt, angleMode)
                 ?: return null
             if (!SafeMathEvaluator.isSafeValue(yCenter)) return null
 
-            val fnPlus = replaceDerCallsNumerically(fnRaw, x + h, angleMode, checkActive, depth + 1)
+            val fnPlus = replaceDerCallsNumerically(fnRaw, evalAt + h, angleMode, checkActive, depth + 1)
                 ?: return null
-            val yPlus = SafeMathEvaluator.safeEvaluateWithVar(fnPlus, varName, x + h, angleMode)
+            val yPlus = SafeMathEvaluator.safeEvaluateWithVar(fnPlus, varName, evalAt + h, angleMode)
                 ?: return null
 
-            val fnMinus = replaceDerCallsNumerically(fnRaw, x - h, angleMode, checkActive, depth + 1)
+            val fnMinus = replaceDerCallsNumerically(fnRaw, evalAt - h, angleMode, checkActive, depth + 1)
                 ?: return null
-            val yMinus = SafeMathEvaluator.safeEvaluateWithVar(fnMinus, varName, x - h, angleMode)
+            val yMinus = SafeMathEvaluator.safeEvaluateWithVar(fnMinus, varName, evalAt - h, angleMode)
                 ?: return null
 
             val deriv = (yPlus - yMinus) / (2.0 * h)
@@ -901,16 +937,19 @@ internal fun computeGraphCurvePoints(
 
         val calculatedList = ArrayList<Pair<Double, Double>>(xSamples.size)
         val hasAnyDeriv = Regex("""(?<![a-zA-Z0-9_])der\(""").containsMatchIn(sanitizedExpr)
-        val singleDerivArgs: Pair<String, String>? = if (
+        val singleDerivSpec: Triple<String, String, String?>? = if (
             sanitizedExpr.startsWith("der(") &&
             findClosingParen(sanitizedExpr, 3) == sanitizedExpr.length - 1
         ) {
             val varPattern = Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""")
             val parts = splitTopLevelCommaArgs(sanitizedExpr.substring(4, sanitizedExpr.length - 1))
-            if (parts.size == 2 && parts[0].isNotBlank() && varPattern.matches(parts[1])) {
-                parts[0] to parts[1]
-            } else {
-                null
+            when {
+                parts.isEmpty() || parts[0].isBlank() -> null
+                parts.size == 2 && varPattern.matches(parts[1]) -> Triple(parts[0], parts[1], null)
+                parts.size == 2 -> Triple(parts[0], "x", parts[1])
+                parts.size == 3 && varPattern.matches(parts[1]) && parts[2].isNotBlank() ->
+                    Triple(parts[0], parts[1], parts[2])
+                else -> null
             }
         } else {
             null
@@ -939,8 +978,10 @@ internal fun computeGraphCurvePoints(
 
                     val argX = Argument("x = 0")
                     val expr = Expression(sanitizedExpr, argX)
-                    val subArg = singleDerivArgs?.let { Argument("${it.second} = 0") }
-                    val subExpr = singleDerivArgs?.let { Expression(it.first, subArg) }
+                    val subArg = singleDerivSpec?.let { Argument("${it.second} = 0") }
+                    val subExpr = singleDerivSpec?.let { Expression(it.first, subArg) }
+                    val pointArgX = singleDerivSpec?.third?.let { Argument("x = 0") }
+                    val pointExpr = singleDerivSpec?.third?.let { Expression(it, pointArgX) }
 
                     for (idx in startIdx until endIdx) {
                         if (curveTimedOut.get()) {
@@ -956,17 +997,25 @@ internal fun computeGraphCurvePoints(
                         var y = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false)
 
                         if (y == null && subExpr != null && subArg != null) {
-                            subArg.argumentValue = x
-                            val yCenter = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
-                            if (yCenter != null) {
-                                subArg.argumentValue = x + h
-                                val yPlus = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
-                                subArg.argumentValue = x - h
-                                val yMinus = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
-                                if (yPlus != null && yMinus != null) {
-                                    val deriv = (yPlus - yMinus) / (2.0 * h)
-                                    if (SafeMathEvaluator.isSafeValue(deriv)) {
-                                        y = deriv
+                            val evalAt = if (pointExpr != null && pointArgX != null) {
+                                pointArgX.argumentValue = x
+                                SafeMathEvaluator.safeCalculateDirect(pointExpr, checkPattern = false)
+                            } else {
+                                x
+                            }
+                            if (evalAt != null && SafeMathEvaluator.isSafeValue(evalAt)) {
+                                subArg.argumentValue = evalAt
+                                val yCenter = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
+                                if (yCenter != null) {
+                                    subArg.argumentValue = evalAt + h
+                                    val yPlus = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
+                                    subArg.argumentValue = evalAt - h
+                                    val yMinus = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
+                                    if (yPlus != null && yMinus != null) {
+                                        val deriv = (yPlus - yMinus) / (2.0 * h)
+                                        if (SafeMathEvaluator.isSafeValue(deriv)) {
+                                            y = deriv
+                                        }
                                     }
                                 }
                             }
@@ -1301,7 +1350,12 @@ fun FunctionGraphView(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: Throwable) {
-                // Keep UI stable if evaluation fails
+                withContext(Dispatchers.Main.immediate) {
+                    if (!currentIsGraphLocked || cachedPoints.isEmpty() || lastCurveSource != curveSource) {
+                        cachedPoints = emptyList()
+                        lastCurveSource = curveSource
+                    }
+                }
             } finally {
                 indicatorJob.cancel()
                 withContext(Dispatchers.Main.immediate + NonCancellable) {
@@ -1999,7 +2053,49 @@ fun FunctionGraphView(
                     }
                 }
 
-                if (point1 == null || point2 == null) {
+                val hasCurveError = remember(cachedPoints, lastCurveSource, isComputingCurve) {
+                    lastCurveSource != null &&
+                        !isComputingCurve &&
+                        cachedPoints.none { (x, y) ->
+                            SafeMathEvaluator.isSafeValue(x) && SafeMathEvaluator.isSafeValue(y)
+                        }
+                }
+
+                if (hasCurveError) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 16.dp)
+                            .clip(GlassDialogDefaults.UnifiedPillShape)
+                            .background(GlassDialogDefaults.dialogShellBackgroundColor(glassProps).copy(alpha = 0.88f))
+                            .border(
+                                width = 1.dp,
+                                color = colorScheme.error.copy(alpha = 0.45f),
+                                shape = GlassDialogDefaults.UnifiedPillShape
+                            )
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .testTag("graph_error_indicator")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = colorScheme.error,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.error_invalid_expression),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colorScheme.onSurface,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else if (point1 == null || point2 == null) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
