@@ -975,7 +975,7 @@ fun CalculatorScreen(
                                                 text = stringResource(R.string.app_name),
                                                 fontSize = 17.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = activeAccent,
+                                                color = drawerColorScheme.primary,
                                                 letterSpacing = 0.2.sp,
                                                 textAlign = TextAlign.Center,
                                                 maxLines = 1,
@@ -1294,18 +1294,18 @@ fun CalculatorScreen(
                                                 val menuItemInteraction = remember { MutableInteractionSource() }
                                                 val iconTint by animateColorAsState(
                                                     targetValue = if (isSelected) {
-                                                        activeAccent
+                                                        drawerColorScheme.primary
                                                     } else {
-                                                        activeAccent.copy(alpha = 0.88f)
+                                                        drawerColorScheme.primary.copy(alpha = 0.88f)
                                                     },
                                                     animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
                                                     label = "nav_icon_tint_$tag"
                                                 )
                                                 val labelColor by animateColorAsState(
                                                     targetValue = if (isSelected) {
-                                                        activeAccent
+                                                        drawerColorScheme.primary
                                                     } else {
-                                                        activeAccent.copy(alpha = 0.86f)
+                                                        drawerColorScheme.primary.copy(alpha = 0.86f)
                                                     },
                                                     animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
                                                     label = "nav_label_color_$tag"
@@ -1946,6 +1946,122 @@ private fun PortraitCalculatorLayout(
     }
 }
 
+internal data class LandscapePaneMetrics(
+    val effectiveHeight: Dp,
+    val verticalCushion: Dp,
+    val paneSpacing: Dp,
+    val mainSpacing: Dp,
+    val sciSpacing: Dp,
+    val fittedMainBtn: Dp,
+    val mainGridWidth: Dp,
+    val fittedSciBtn: Dp,
+    val sciGridWidth: Dp,
+    val hasSciSlot: Boolean,
+    val displayWidth: Dp,
+    val displayHeight: Dp
+)
+
+internal fun resolveLandscapePaneMetrics(
+    totalAvailWidth: Dp,
+    totalAvailHeight: Dp,
+    isExpandedTablet: Boolean,
+    isScientificExpanded: Boolean,
+    layoutDisplayHeight: Dp
+): LandscapePaneMetrics {
+    val verticalCushion = if (isExpandedTablet) 8.dp else 6.dp
+    val effectiveHeight = (totalAvailHeight - verticalCushion * 2).coerceAtLeast(180.dp)
+    val basePaneSpacing = if (isExpandedTablet) 16.dp else 12.dp
+    val baseMainSpacing = if (isExpandedTablet) 8.dp else 6.dp
+    val baseSciSpacing = if (isExpandedTablet) 6.dp else 4.dp
+
+    val minThreePaneWidth = if (isExpandedTablet) 630.dp else 560.dp
+    val hasSciSlot = isScientificExpanded || totalAvailWidth >= minThreePaneWidth
+    val gapCount = if (hasSciSlot) 2 else 1
+
+    val paneSpacing = when {
+        totalAvailWidth < 400.dp -> 4.dp
+        totalAvailWidth < 500.dp -> 8.dp
+        else -> basePaneSpacing
+    }
+    val mainSpacing = if (totalAvailWidth < 440.dp) 4.dp else baseMainSpacing
+    val sciSpacing = if (totalAvailWidth < 480.dp) 3.dp else baseSciSpacing
+
+    val actualUsableW = (totalAvailWidth - paneSpacing * gapCount).coerceAtLeast(120.dp)
+
+    val maxMainBtnCap = if (isExpandedTablet) 84.dp else 62.dp
+    val maxSciBtnCap = if (isExpandedTablet) 68.dp else 50.dp
+    val mainFromH = ((effectiveHeight - mainSpacing * 4) / 5f).coerceIn(36.dp, maxMainBtnCap)
+    val sciFromH = ((effectiveHeight - sciSpacing * 6) / 6f).coerceIn(34.dp, maxSciBtnCap)
+
+    val rawMainW = mainFromH * 4 + mainSpacing * 3
+    val rawSciW = (sciFromH + sciSpacing) * 5
+
+    val idealMinDisplayW = if (isExpandedTablet) 260.dp else 184.dp
+    val maxDisplayW = if (isExpandedTablet) 420.dp else 320.dp
+    val minDisplayFraction = if (hasSciSlot) 0.30f else 0.36f
+    val effectiveMinDisplayW = minOf(idealMinDisplayW, actualUsableW * minDisplayFraction)
+    val desiredDisplayW = (actualUsableW * (if (hasSciSlot) 0.34f else 0.42f))
+        .coerceIn(effectiveMinDisplayW, maxDisplayW)
+
+    val availForGrids = (actualUsableW - desiredDisplayW).coerceAtLeast(actualUsableW * 0.56f)
+    val totalRawGridsW = if (hasSciSlot) rawMainW + rawSciW else rawMainW
+
+    val gridScale = if (totalRawGridsW > availForGrids && totalRawGridsW > 0.dp) {
+        (availForGrids / totalRawGridsW).coerceIn(0f, 1.0f)
+    } else {
+        1.0f
+    }
+
+    var fittedMainBtn = minOf(
+        mainFromH,
+        ((rawMainW * gridScale - mainSpacing * 3) / 4f).coerceAtLeast(20.dp)
+    )
+    var mainGridWidth = fittedMainBtn * 4 + mainSpacing * 3
+
+    var fittedSciBtn = minOf(
+        sciFromH,
+        ((rawSciW * gridScale) / 5f - sciSpacing).coerceAtLeast(18.dp)
+    )
+    var sciGridWidth = (fittedSciBtn + sciSpacing) * 5
+
+    val occupiedByGrids = mainGridWidth + (if (hasSciSlot) sciGridWidth else 0.dp)
+    if (occupiedByGrids > actualUsableW - effectiveMinDisplayW) {
+        val targetGridsW = (actualUsableW - effectiveMinDisplayW).coerceAtLeast(60.dp)
+        val extraScale = (targetGridsW / occupiedByGrids).coerceIn(0f, 1.0f)
+        fittedMainBtn = ((mainGridWidth * extraScale - mainSpacing * 3) / 4f).coerceAtLeast(16.dp)
+        mainGridWidth = fittedMainBtn * 4 + mainSpacing * 3
+        if (hasSciSlot) {
+            fittedSciBtn = ((sciGridWidth * extraScale) / 5f - sciSpacing).coerceAtLeast(14.dp)
+            sciGridWidth = (fittedSciBtn + sciSpacing) * 5
+        }
+    }
+
+    val finalOccupiedByGrids = mainGridWidth + (if (hasSciSlot) sciGridWidth else 0.dp)
+    val remainingDisplayW = (actualUsableW - finalOccupiedByGrids).coerceAtLeast(60.dp)
+    val displayWidth = remainingDisplayW.coerceAtMost(maxDisplayW)
+
+    val displayHeight = if (isExpandedTablet) {
+        (effectiveHeight * 0.48f).coerceIn(layoutDisplayHeight, 240.dp)
+    } else {
+        (effectiveHeight * 0.62f).coerceIn(layoutDisplayHeight, 210.dp)
+    }
+
+    return LandscapePaneMetrics(
+        effectiveHeight = effectiveHeight,
+        verticalCushion = verticalCushion,
+        paneSpacing = paneSpacing,
+        mainSpacing = mainSpacing,
+        sciSpacing = sciSpacing,
+        fittedMainBtn = fittedMainBtn,
+        mainGridWidth = mainGridWidth,
+        fittedSciBtn = fittedSciBtn,
+        sciGridWidth = sciGridWidth,
+        hasSciSlot = hasSciSlot,
+        displayWidth = displayWidth,
+        displayHeight = displayHeight
+    )
+}
+
 @Composable
 private fun LandscapeCalculatorLayout(
     layout: ResolvedCalculatorLayout,
@@ -1971,64 +2087,21 @@ private fun LandscapeCalculatorLayout(
             ),
         contentAlignment = Alignment.Center
     ) {
-        val totalAvailWidth = maxWidth
+        val metrics = resolveLandscapePaneMetrics(
+            totalAvailWidth = maxWidth,
+            totalAvailHeight = maxHeight,
+            isExpandedTablet = isExpandedTablet,
+            isScientificExpanded = isScientificExpanded,
+            layoutDisplayHeight = layout.displayHeight
+        )
         val totalAvailHeight = maxHeight
-        val verticalCushion = if (isExpandedTablet) 8.dp else 6.dp
-        val effectiveHeight = (totalAvailHeight - verticalCushion * 2).coerceAtLeast(180.dp)
-        val paneSpacing = if (isExpandedTablet) 16.dp else 12.dp
-        val mainSpacing = if (isExpandedTablet) 8.dp else 6.dp
-        val sciSpacing = if (isExpandedTablet) 6.dp else 4.dp
-
-        // 3-Spalten-Aufteilung: Display links, Ziffernblock daneben, reservierter Platz rechts für Scientific
-        val usableForPanes = (totalAvailWidth - paneSpacing * 2).coerceAtLeast(320.dp)
-
-        val maxMainBtnCap = if (isExpandedTablet) 84.dp else 62.dp
-        val maxSciBtnCap = if (isExpandedTablet) 68.dp else 50.dp
-        val mainFromH = ((effectiveHeight - mainSpacing * 4) / 5f).coerceIn(36.dp, maxMainBtnCap)
-        val sciFromH = ((effectiveHeight - sciSpacing * 6) / 6f).coerceIn(34.dp, maxSciBtnCap)
-
-        val minDisplayW = if (isExpandedTablet) 260.dp else 184.dp
-        val maxDisplayW = if (isExpandedTablet) 420.dp else 320.dp
-        val desiredDisplayW = (usableForPanes * 0.34f).coerceIn(minDisplayW, maxDisplayW)
-
-        val availForBothGrids = (usableForPanes - desiredDisplayW).coerceAtLeast(240.dp)
-        val rawMainW = mainFromH * 4 + mainSpacing * 3
-        val rawSciW = (sciFromH + sciSpacing) * 5
-        val totalRawGridsW = rawMainW + rawSciW
-
-        val widthScale = if (totalRawGridsW > availForBothGrids && totalRawGridsW > 0.dp) {
-            (availForBothGrids / totalRawGridsW).coerceIn(0.60f, 1.0f)
-        } else {
-            1.0f
-        }
-
-        val fittedMainBtn = minOf(
-            mainFromH,
-            ((rawMainW * widthScale - mainSpacing * 3) / 4f)
-        ).coerceAtLeast(34.dp)
-        val mainGridWidth = fittedMainBtn * 4 + mainSpacing * 3
-
-        val fittedSciBtn = minOf(
-            sciFromH,
-            ((rawSciW * widthScale) / 5f - sciSpacing)
-        ).coerceAtLeast(30.dp)
-        val sciGridWidth = (fittedSciBtn + sciSpacing) * 5
-
-        // Feste Display-Abmessungen (unabhängig vom IME-Status für starre Bounds)
-        val displayWidth = (usableForPanes - mainGridWidth - sciGridWidth)
-            .coerceIn(minDisplayW, maxDisplayW)
-        val displayHeight = if (isExpandedTablet) {
-            (effectiveHeight * 0.48f).coerceIn(layout.displayHeight, 240.dp)
-        } else {
-            (effectiveHeight * 0.62f).coerceIn(layout.displayHeight, 210.dp)
-        }
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = totalAvailHeight)
-                .padding(vertical = verticalCushion),
-            horizontalArrangement = Arrangement.spacedBy(paneSpacing, Alignment.CenterHorizontally),
+                .padding(vertical = metrics.verticalCushion),
+            horizontalArrangement = Arrangement.spacedBy(metrics.paneSpacing, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Links: Rechenfeld (feste Breite & Höhe)
@@ -2040,60 +2113,62 @@ private fun LandscapeCalculatorLayout(
                 onExpressionChange = actions.onExpressionChange,
                 onEvaluate = actions.onEquals,
                 onToggleAngleMode = actions.onToggleAngleMode,
-                isCompact = displayHeight < 130.dp || displayWidth < 260.dp,
+                isCompact = metrics.displayHeight < 130.dp || metrics.displayWidth < 260.dp,
                 isPowerSaveMode = isPowerSaveMode,
                 isLowPerformanceMode = isLowPerformanceMode,
                 displayFontFamily = displayFontFamily,
                 glassState = glassState,
                 isCalculatingFlow = isCalculatingFlow,
                 modifier = Modifier
-                    .width(displayWidth)
-                    .height(displayHeight)
+                    .width(metrics.displayWidth)
+                    .height(metrics.displayHeight)
             )
 
             // Mitte / Rechts: Zahlentastenfeld mit voller nutzbarer Höhe
             MainKeyboardGrid(
                 actions = actions,
                 glassState = glassState,
-                buttonSize = fittedMainBtn,
-                spacing = mainSpacing,
+                buttonSize = metrics.fittedMainBtn,
+                spacing = metrics.mainSpacing,
                 topPadding = 0.dp,
-                modifier = Modifier.width(mainGridWidth)
+                modifier = Modifier.width(metrics.mainGridWidth)
             )
 
             // Rechts: Reservierter Bereich für das aufklappbare wissenschaftliche Tastenfeld
-            Box(
-                modifier = Modifier
-                    .width(sciGridWidth)
-                    .heightIn(max = effectiveHeight),
-                contentAlignment = Alignment.Center
-            ) {
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = isScientificExpanded,
-                    enter = if (layout.enableReducedAnimations) {
-                        androidx.compose.animation.EnterTransition.None
-                    } else {
-                        expandHorizontally(
-                            expandFrom = Alignment.Start,
-                            animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
-                        ) + fadeIn(animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing))
-                    },
-                    exit = if (layout.enableReducedAnimations) {
-                        androidx.compose.animation.ExitTransition.None
-                    } else {
-                        shrinkHorizontally(
-                            shrinkTowards = Alignment.Start,
-                            animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
-                        ) + fadeOut(animationSpec = tween(durationMillis = 120, easing = FastOutLinearInEasing))
-                    }
+            if (metrics.hasSciSlot) {
+                Box(
+                    modifier = Modifier
+                        .width(metrics.sciGridWidth)
+                        .heightIn(max = metrics.effectiveHeight),
+                    contentAlignment = Alignment.Center
                 ) {
-                    ScientificKeyboardGrid(
-                        actions = actions,
-                        glassState = glassState,
-                        buttonSize = fittedSciBtn,
-                        spacing = sciSpacing,
-                        modifier = Modifier.width(sciGridWidth)
-                    )
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = isScientificExpanded,
+                        enter = if (layout.enableReducedAnimations) {
+                            androidx.compose.animation.EnterTransition.None
+                        } else {
+                            expandHorizontally(
+                                expandFrom = Alignment.Start,
+                                animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
+                            ) + fadeIn(animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing))
+                        },
+                        exit = if (layout.enableReducedAnimations) {
+                            androidx.compose.animation.ExitTransition.None
+                        } else {
+                            shrinkHorizontally(
+                                shrinkTowards = Alignment.Start,
+                                animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
+                            ) + fadeOut(animationSpec = tween(durationMillis = 120, easing = FastOutLinearInEasing))
+                        }
+                    ) {
+                        ScientificKeyboardGrid(
+                            actions = actions,
+                            glassState = glassState,
+                            buttonSize = metrics.fittedSciBtn,
+                            spacing = metrics.sciSpacing,
+                            modifier = Modifier.width(metrics.sciGridWidth)
+                        )
+                    }
                 }
             }
         }

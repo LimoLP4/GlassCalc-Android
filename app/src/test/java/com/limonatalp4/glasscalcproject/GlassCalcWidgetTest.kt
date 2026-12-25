@@ -1869,4 +1869,46 @@ class GlassCalcWidgetTest {
             assertEquals("Serialized widget actions must never interleave", startId, endId)
         }
     }
+
+    @Test
+    fun widgetActionStatePreservesInitialSavedStateAndSelectFieldTransfersConvertedAmount() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val preferences = GlassCalcPreferences(context)
+        preferences.saveCalculationState("12+8", "20")
+
+        val uninitializedPrefs = androidx.datastore.preferences.core.emptyPreferences()
+        val resolved = com.limonatalp4.glasscalcproject.widget.resolveWidgetActionState(
+            context = context,
+            snapshot = uninitializedPrefs
+        )
+        assertEquals("12+8", resolved.expression)
+        assertEquals("20", resolved.result)
+
+        val rates = com.limonatalp4.glasscalcproject.data.preferences.CachedCurrencyRates(
+            base = "EUR",
+            date = "2026-12-24",
+            rates = mapOf("EUR" to 1.0, "USD" to 1.25),
+            fetchedAtMillis = 5_000L
+        )
+        val currencyPrefs = androidx.datastore.preferences.core.mutablePreferencesOf(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_CURRENCY to "EUR",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_CURRENCY to "USD",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_AMOUNT to "100",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_ACTIVE_FIELD to
+                com.limonatalp4.glasscalcproject.widget.CurrencyWidget.FIELD_SOURCE
+        )
+        com.limonatalp4.glasscalcproject.widget.applySelectCurrencyFieldState(
+            mutablePrefs = currencyPrefs,
+            selectedField = com.limonatalp4.glasscalcproject.widget.CurrencyWidget.FIELD_TARGET,
+            cachedRates = rates
+        )
+        assertEquals(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.FIELD_TARGET,
+            currencyPrefs[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_ACTIVE_FIELD]
+        )
+        assertEquals(
+            "125",
+            currencyPrefs[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_AMOUNT]
+        )
+    }
 }

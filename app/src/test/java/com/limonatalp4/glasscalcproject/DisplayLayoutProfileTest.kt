@@ -256,4 +256,29 @@ class DisplayLayoutProfileTest {
             }
         }
     }
+
+    @Test
+    fun testLandscapePaneMetricsNeverOverflowOnNarrowAndSplitScreenWidths() {
+        val widths = listOf(360.dp, 420.dp, 500.dp, 640.dp, 851.dp, 1280.dp)
+        for (width in widths) {
+            for (expandedSci in listOf(false, true)) {
+                val metrics = com.limonatalp4.glasscalcproject.ui.screens.resolveLandscapePaneMetrics(
+                    totalAvailWidth = width,
+                    totalAvailHeight = 320.dp,
+                    isExpandedTablet = width >= 840.dp,
+                    isScientificExpanded = expandedSci,
+                    layoutDisplayHeight = 110.dp
+                )
+                val gapCount = if (metrics.hasSciSlot) 2 else 1
+                val totalUsedWidth = metrics.displayWidth +
+                    metrics.mainGridWidth +
+                    (if (metrics.hasSciSlot) metrics.sciGridWidth else 0.dp) +
+                    metrics.paneSpacing * gapCount
+                assertTrue(
+                    "Landscape width $width (sci=$expandedSci) overflowed: used=$totalUsedWidth",
+                    totalUsedWidth <= width + 0.5.dp
+                )
+            }
+        }
+    }
 }

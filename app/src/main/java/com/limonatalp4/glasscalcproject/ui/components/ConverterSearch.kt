@@ -494,6 +494,7 @@ fun UnitSuggestionsDropdown(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .clip(GlassDialogDefaults.UnifiedPillShape)
                                 .clickable {
                                     onSelectSuggestion(suggestion)

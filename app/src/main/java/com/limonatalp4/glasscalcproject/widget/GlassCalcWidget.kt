@@ -995,6 +995,51 @@ internal object WidgetExpressionHelper {
     }
 }
 
+internal data class ResolvedWidgetActionState(
+    val expression: String,
+    val result: String,
+    val justCalculated: Boolean,
+    val hasError: Boolean
+)
+
+internal suspend fun resolveWidgetActionState(
+    context: Context,
+    snapshot: Preferences
+): ResolvedWidgetActionState {
+    val rawExpr = snapshot[GlassCalcWidget.KEY_EXPRESSION]
+    if (rawExpr != null) {
+        return ResolvedWidgetActionState(
+            expression = rawExpr,
+            result = snapshot[GlassCalcWidget.KEY_RESULT] ?: "0",
+            justCalculated = snapshot[GlassCalcWidget.KEY_JUST_CALCULATED] ?: false,
+            hasError = snapshot[GlassCalcWidget.KEY_HAS_ERROR] ?: false
+        )
+    }
+    val appContext = context.applicationContext ?: context
+    val initialCalculation = runCatching {
+        withTimeoutOrNull(1500L) {
+            GlassCalcPreferences(appContext).savedStateFlow.first()
+        }
+    }.getOrNull()
+    val isCompatible = initialCalculation != null &&
+        WidgetSyncHelper.isWidgetCompatible(initialCalculation.first)
+    return if (isCompatible) {
+        ResolvedWidgetActionState(
+            expression = initialCalculation!!.first,
+            result = initialCalculation.second,
+            justCalculated = snapshot[GlassCalcWidget.KEY_JUST_CALCULATED] ?: false,
+            hasError = snapshot[GlassCalcWidget.KEY_HAS_ERROR] ?: false
+        )
+    } else {
+        ResolvedWidgetActionState(
+            expression = "",
+            result = "0",
+            justCalculated = false,
+            hasError = snapshot[GlassCalcWidget.KEY_HAS_ERROR] ?: false
+        )
+    }
+}
+
 class WidgetAppendKeyAction : ActionCallback {
     override suspend fun onAction(
         context: Context,
@@ -1006,10 +1051,11 @@ class WidgetAppendKeyAction : ActionCallback {
             val settings = resolveWidgetActionSettings(context)
 
             val snapshot = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
-            val currentExpr = snapshot[GlassCalcWidget.KEY_EXPRESSION] ?: ""
-            val currentResult = snapshot[GlassCalcWidget.KEY_RESULT] ?: "0"
-            val justCalculated = snapshot[GlassCalcWidget.KEY_JUST_CALCULATED] ?: false
-            val hasError = snapshot[GlassCalcWidget.KEY_HAS_ERROR] ?: false
+            val state = resolveWidgetActionState(context, snapshot)
+            val currentExpr = state.expression
+            val currentResult = state.result
+            val justCalculated = state.justCalculated
+            val hasError = state.hasError
 
             val nextExpr = WidgetExpressionHelper.appendToken(
                 currentExpr = currentExpr,
@@ -1061,9 +1107,10 @@ class WidgetBackspaceAction : ActionCallback {
             val settings = resolveWidgetActionSettings(context)
 
             val snapshot = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
-            val currentExpr = snapshot[GlassCalcWidget.KEY_EXPRESSION] ?: ""
-            val currentResult = snapshot[GlassCalcWidget.KEY_RESULT] ?: "0"
-            val hasError = snapshot[GlassCalcWidget.KEY_HAS_ERROR] ?: false
+            val state = resolveWidgetActionState(context, snapshot)
+            val currentExpr = state.expression
+            val currentResult = state.result
+            val hasError = state.hasError
             val nextExpr = if (currentExpr.isNotEmpty()) currentExpr.dropLast(1) else ""
             val preview = withContext(Dispatchers.Default) {
                 WidgetExpressionHelper.evaluatePreviewOrNull(nextExpr, settings.angleMode)
@@ -1135,10 +1182,11 @@ class WidgetToggleSignAction : ActionCallback {
             val settings = resolveWidgetActionSettings(context)
 
             val snapshot = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
-            val currentExpr = snapshot[GlassCalcWidget.KEY_EXPRESSION] ?: ""
-            val currentResult = snapshot[GlassCalcWidget.KEY_RESULT] ?: "0"
-            val justCalculated = snapshot[GlassCalcWidget.KEY_JUST_CALCULATED] ?: false
-            val hasError = snapshot[GlassCalcWidget.KEY_HAS_ERROR] ?: false
+            val state = resolveWidgetActionState(context, snapshot)
+            val currentExpr = state.expression
+            val currentResult = state.result
+            val justCalculated = state.justCalculated
+            val hasError = state.hasError
 
             val nextExpr = WidgetExpressionHelper.toggleSign(
                 currentExpr = currentExpr,
@@ -1204,7 +1252,8 @@ class WidgetEqualsAction : ActionCallback {
             val localizedContext = createLocalizedWidgetContext(context, settings.languageTag)
 
             val snapshot = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
-            val targetExpr = snapshot[GlassCalcWidget.KEY_EXPRESSION] ?: ""
+            val state = resolveWidgetActionState(context, snapshot)
+            val targetExpr = state.expression
             val evaluatedResult: String
             val isSuccess: Boolean
 
@@ -1213,6 +1262,7 @@ class WidgetEqualsAction : ActionCallback {
                 isSuccess = false
                 updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
                     prefs.toMutablePreferences().apply {
+                        this[GlassCalcWidget.KEY_EXPRESSION] = ""
                         this[GlassCalcWidget.KEY_RESULT] = "0"
                         this[GlassCalcWidget.KEY_JUST_CALCULATED] = false
                         this[GlassCalcWidget.KEY_HAS_ERROR] = false
@@ -1231,6 +1281,7 @@ class WidgetEqualsAction : ActionCallback {
 
                 updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
                     prefs.toMutablePreferences().apply {
+                        this[GlassCalcWidget.KEY_EXPRESSION] = targetExpr
                         this[GlassCalcWidget.KEY_RESULT] = evaluated
                         this[GlassCalcWidget.KEY_JUST_CALCULATED] = success
                         this[GlassCalcWidget.KEY_HAS_ERROR] = !success

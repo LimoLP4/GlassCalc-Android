@@ -77,6 +77,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -777,6 +778,7 @@ private fun GlassDisplayContent(
     val currentKeyboardActive by rememberUpdatedState(isKeyboardActive)
     var isTextFieldFocused by remember { mutableStateOf(false) }
     var keyboardRequestToken by remember { mutableIntStateOf(0) }
+    var suppressImeTeardownUntilMs by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(Unit) {
         withFrameNanos { }
@@ -812,6 +814,7 @@ private fun GlassDisplayContent(
             wasImeVisible = true
         } else if (wasImeVisible) {
             wasImeVisible = false
+            suppressImeTeardownUntilMs = android.os.SystemClock.uptimeMillis() + 300L
             isKeyboardActive = false
             focusManager.clearFocus()
         }
@@ -942,10 +945,12 @@ private fun GlassDisplayContent(
                 intensityLevel = currentHapticIntensity
             )
             if (currentKeyboardOpen) {
+                suppressImeTeardownUntilMs = android.os.SystemClock.uptimeMillis() + 300L
                 isKeyboardActive = false
                 keyboardController?.hide()
                 focusManager.clearFocus()
             } else {
+                suppressImeTeardownUntilMs = 0L
                 isKeyboardActive = true
                 runCatching { focusRequester.requestFocus() }
                 keyboardController?.show()
@@ -1114,7 +1119,14 @@ private fun GlassDisplayContent(
                         accentCursorColor = colorScheme.primary,
                         focusRequester = focusRequester,
                         isKeyboardActiveProvider = { currentKeyboardActive },
-                        isKeyboardOpenProvider = { currentKeyboardOpen },
+                        canAcceptDirectInputProvider = {
+                            shouldAcceptDisplayTextEdit(
+                                isKeyboardOpen = currentKeyboardOpen,
+                                isTextFieldFocused = isTextFieldFocused,
+                                nowUptimeMs = android.os.SystemClock.uptimeMillis(),
+                                suppressTeardownUntilMs = suppressImeTeardownUntilMs
+                            )
+                        },
                         isTextFieldFocused = isTextFieldFocused,
                         onFocusChanged = { focused ->
                             val hadFocus = isTextFieldFocused
@@ -1126,6 +1138,7 @@ private fun GlassDisplayContent(
                         onExpressionChange = { text, cursor -> currentOnExpressionChange(text, cursor) },
                         onCursorPositionChanged = { cursor -> currentOnCursorPositionChanged(cursor) },
                         onDoneEvaluate = {
+                            suppressImeTeardownUntilMs = android.os.SystemClock.uptimeMillis() + 300L
                             isKeyboardActive = false
                             focusManager.clearFocus()
                             keyboardController?.hide()
@@ -1544,6 +1557,13 @@ private fun DisplayStatusBar(
     }
 }
 
+internal fun shouldAcceptDisplayTextEdit(
+    isKeyboardOpen: Boolean,
+    isTextFieldFocused: Boolean,
+    nowUptimeMs: Long,
+    suppressTeardownUntilMs: Long
+): Boolean = isKeyboardOpen || (isTextFieldFocused && nowUptimeMs >= suppressTeardownUntilMs)
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun DisplayExpressionField(
@@ -1555,7 +1575,7 @@ private fun DisplayExpressionField(
     accentCursorColor: Color,
     focusRequester: FocusRequester,
     isKeyboardActiveProvider: () -> Boolean,
-    isKeyboardOpenProvider: () -> Boolean,
+    canAcceptDirectInputProvider: () -> Boolean,
     isTextFieldFocused: Boolean,
     onFocusChanged: (Boolean) -> Unit,
     onExpressionChange: (String, Int) -> Unit,
@@ -1634,8 +1654,8 @@ private fun DisplayExpressionField(
                 text = newValue.text,
                 cursorPosition = newValue.selection.start
             )
-            if (!isKeyboardOpenProvider()) {
-                // Bei geschlossenem System-Keyboard dürfen veraltete TextField-Callbacks den Keypad-Input nicht überschreiben
+            if (!canAcceptDirectInputProvider()) {
+                // Während des Soft-IME-Teardowns dürfen veraltete TextField-Callbacks den Keypad-Input nicht überschreiben
                 if (filteredText == currentExpression && filteredCursor != currentCursorPosition) {
                     currentOnCursorPositionChanged(filteredCursor)
                 }

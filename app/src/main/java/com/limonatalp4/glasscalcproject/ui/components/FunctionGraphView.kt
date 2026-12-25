@@ -367,6 +367,10 @@ private val GRAPH_TOKEN_SCAN_REGEX = Regex(
 )
 
 private val GRAPH_TRIG_WORD_REGEX = Regex("""\b(?:a?(?:sin|cos|tan))\b""")
+private val GRAPH_VAR_X_REGEX = Regex("""(?<![a-zA-Z_])x(?![a-zA-Z0-9_])""", RegexOption.IGNORE_CASE)
+
+internal fun containsGraphVariableX(expr: String): Boolean =
+    expr.isNotBlank() && GRAPH_VAR_X_REGEX.containsMatchIn(expr)
 
 private val GRAPH_ROOT_OPERAND_SUFFIX_PATTERN =
     """\s*((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|pi|e|x)\b"""
@@ -522,9 +526,10 @@ private fun expandSingleArgDerivatives(input: String): String {
 }
 
 internal fun resolveActiveFormula(preset: GraphPreset, expression: String): String {
+    val hasVarX = containsGraphVariableX(expression)
     return when (preset) {
         GraphPreset.CUSTOM -> {
-            if (expression.isNotBlank() && expression.contains("x", ignoreCase = true)) {
+            if (hasVarX) {
                 expression
             } else if (expression.isNotBlank()) {
                 "($expression) * sin(x)"
@@ -533,7 +538,7 @@ internal fun resolveActiveFormula(preset: GraphPreset, expression: String): Stri
             }
         }
         GraphPreset.DERIV -> {
-            if (expression.isNotBlank() && expression.contains("x", ignoreCase = true)) {
+            if (hasVarX) {
                 if (expression.contains("d/dx", ignoreCase = true) || expression.contains("der(", ignoreCase = true)) {
                     expression
                 } else {
@@ -544,7 +549,7 @@ internal fun resolveActiveFormula(preset: GraphPreset, expression: String): Stri
             }
         }
         GraphPreset.INTEGRAL -> {
-            if (expression.isNotBlank() && expression.contains("x", ignoreCase = true)) {
+            if (hasVarX) {
                 if (expression.contains("int(", ignoreCase = true) || expression.contains("∫", ignoreCase = true)) {
                     expression
                 } else {
@@ -637,6 +642,15 @@ private fun extractTopLevelCumulativeIntegral(sanitizedExpr: String): ParsedGrap
     if (findClosingParen(trimmed, 3) != trimmed.length - 1) return null
     val parsed = parseIntegralCall(trimmed.substring(4, trimmed.length - 1)) ?: return null
     if (!parsed.upperExpr.trim().equals("x", ignoreCase = true)) return null
+    if (containsGraphVariableX(parsed.lowerExpr) ||
+        parsed.lowerExpr.contains("int(") ||
+        parsed.lowerExpr.contains("der(")
+    ) {
+        return null
+    }
+    if (!parsed.varName.equals("x", ignoreCase = true) && containsGraphVariableX(parsed.integrand)) {
+        return null
+    }
     return parsed
 }
 
@@ -886,8 +900,21 @@ internal fun computeGraphCurvePoints(
         }
 
         val calculatedList = ArrayList<Pair<Double, Double>>(xSamples.size)
-        val isDeriv = sanitizedExpr.startsWith("der(")
-        val derivMatch = if (isDeriv) Regex("""der\((.+),\s*([a-zA-Z_][a-zA-Z0-9_]*)\)""").matchEntire(sanitizedExpr) else null
+        val hasAnyDeriv = Regex("""(?<![a-zA-Z0-9_])der\(""").containsMatchIn(sanitizedExpr)
+        val singleDerivArgs: Pair<String, String>? = if (
+            sanitizedExpr.startsWith("der(") &&
+            findClosingParen(sanitizedExpr, 3) == sanitizedExpr.length - 1
+        ) {
+            val varPattern = Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""")
+            val parts = splitTopLevelCommaArgs(sanitizedExpr.substring(4, sanitizedExpr.length - 1))
+            if (parts.size == 2 && parts[0].isNotBlank() && varPattern.matches(parts[1])) {
+                parts[0] to parts[1]
+            } else {
+                null
+            }
+        } else {
+            null
+        }
         val hasTrig = GRAPH_TRIG_WORD_REGEX.containsMatchIn(lowerSanitized)
         val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig) AngleMode.DEG else AngleMode.RAD
         val h = 1e-5
@@ -900,6 +927,7 @@ internal fun computeGraphCurvePoints(
                 checkBudget()
             }
             val endIdx = minOf(startIdx + batchSize, xSamples.size)
+            val fallbackIndices = if (hasAnyDeriv) ArrayList<Int>() else null
             synchronized(MxParserLock) {
                 if (curveTimedOut.get()) {
                     throw GraphCurveTimeoutException()
@@ -911,8 +939,8 @@ internal fun computeGraphCurvePoints(
 
                     val argX = Argument("x = 0")
                     val expr = Expression(sanitizedExpr, argX)
-                    val subArg = derivMatch?.let { Argument("${it.groupValues[2]} = 0") }
-                    val subExpr = derivMatch?.let { Expression(it.groupValues[1], subArg) }
+                    val subArg = singleDerivArgs?.let { Argument("${it.second} = 0") }
+                    val subExpr = singleDerivArgs?.let { Expression(it.first, subArg) }
 
                     for (idx in startIdx until endIdx) {
                         if (curveTimedOut.get()) {
@@ -944,11 +972,38 @@ internal fun computeGraphCurvePoints(
                             }
                         }
 
+                        if (y == null && fallbackIndices != null) {
+                            fallbackIndices.add(idx)
+                        }
                         calculatedList.add(Pair(x, y ?: Double.NaN))
                     }
                 } finally {
                     currentBatchToken.compareAndSet(token, 0L)
                     SafeMathEvaluator.endMxParserRun(token)
+                }
+            }
+            if (!fallbackIndices.isNullOrEmpty()) {
+                for (idx in fallbackIndices) {
+                    checkBudget()
+                    val x = xSamples[idx]
+                    val resolvedDerivExpr = replaceDerCallsNumerically(
+                        expr = sanitizedExpr,
+                        x = x,
+                        angleMode = effectiveAngleMode,
+                        checkActive = checkBudget
+                    )
+                    val fallbackY = resolvedDerivExpr?.let {
+                        SafeMathEvaluator.safeEvaluateWithVar(
+                            sanitizedExpression = it,
+                            varName = "x",
+                            x = x,
+                            angleMode = effectiveAngleMode,
+                            maxAbs = SafeMathEvaluator.MAX_SAFE_VALUE
+                        )
+                    }
+                    if (fallbackY != null) {
+                        calculatedList[idx] = Pair(x, fallbackY)
+                    }
                 }
             }
         }

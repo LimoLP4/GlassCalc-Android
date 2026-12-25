@@ -2294,5 +2294,72 @@ class ExampleUnitTest {
         assertEquals("20", com.limonatalp4.glasscalcproject.ui.screens.toggleUnitConverterInputSign("-20"))
         assertEquals("20", com.limonatalp4.glasscalcproject.ui.screens.toggleUnitConverterInputSign("−20"))
         assertEquals("-", com.limonatalp4.glasscalcproject.ui.screens.toggleUnitConverterInputSign(""))
+
+        // 4. Graph variable x word boundary (must not match 'exp' or 'max', must match '2x' and 'x')
+        assertEquals(
+            "(exp(1)) * sin(x)",
+            com.limonatalp4.glasscalcproject.ui.components.resolveActiveFormula(
+                com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+                "exp(1)"
+            )
+        )
+        assertEquals(
+            "(max(2;3)) * sin(x)",
+            com.limonatalp4.glasscalcproject.ui.components.resolveActiveFormula(
+                com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+                "max(2;3)"
+            )
+        )
+        assertEquals(
+            "2x+1",
+            com.limonatalp4.glasscalcproject.ui.components.resolveActiveFormula(
+                com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+                "2x+1"
+            )
+        )
+
+        // 5. Cumulative integral with x-dependent lower bound evaluates non-empty points matching evaluateFormulaAtX
+        val slidingIntegralPts = com.limonatalp4.glasscalcproject.ui.components.computeGraphCurvePoints(
+            preset = com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+            expression = "int(t; t; x-1; x)",
+            angleMode = AngleMode.RAD,
+            xMin = 0.0,
+            xMax = 4.0
+        )
+        assertTrue(slidingIntegralPts.any { it.second.isFinite() })
+        val samplePt = slidingIntegralPts[slidingIntegralPts.size / 2]
+        val tappedPt = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "int(t; t; x-1; x)",
+            x = samplePt.first,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull(tappedPt)
+        assertEquals(tappedPt!!, samplePt.second, 1e-4)
+
+        // 6. Display accepts focused direct edits (hardware keyboard / paste) outside IME teardown window
+        assertTrue(
+            com.limonatalp4.glasscalcproject.ui.components.shouldAcceptDisplayTextEdit(
+                isKeyboardOpen = false,
+                isTextFieldFocused = true,
+                nowUptimeMs = 1000L,
+                suppressTeardownUntilMs = 0L
+            )
+        )
+        assertFalse(
+            com.limonatalp4.glasscalcproject.ui.components.shouldAcceptDisplayTextEdit(
+                isKeyboardOpen = false,
+                isTextFieldFocused = true,
+                nowUptimeMs = 1100L,
+                suppressTeardownUntilMs = 1300L
+            )
+        )
+        assertTrue(
+            com.limonatalp4.glasscalcproject.ui.components.shouldAcceptDisplayTextEdit(
+                isKeyboardOpen = true,
+                isTextFieldFocused = false,
+                nowUptimeMs = 1100L,
+                suppressTeardownUntilMs = 1300L
+            )
+        )
     }
 }

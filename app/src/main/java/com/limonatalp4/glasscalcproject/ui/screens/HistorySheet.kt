@@ -310,6 +310,7 @@ fun HistorySheet(
                                         border = BorderStroke(0.75.dp, colorScheme.error.copy(alpha = 0.45f)),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                         modifier = Modifier
+                                            .heightIn(min = 48.dp)
                                             .pressScale(clearHistoryInteraction)
                                             .testTag("btn_clear_history")
                                     ) {

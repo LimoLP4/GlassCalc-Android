@@ -247,6 +247,7 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                         if (isSaving) return@CurrencyWidgetConfigScreen
                         isSaving = true
                         coroutineScope.launch {
+                            val usingRepoRates = repoRatesState.hasRates
                             val saved = try {
                                 applyConfigurationAndFinish(
                                     context = appContext,
@@ -254,10 +255,20 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                                     sourceCurrency = sourceCurrency,
                                     targetCurrency = targetCurrency,
                                     cachedRates = rates,
-                                    ratesFetchedAtMillis = if (repoRatesState.hasRates) {
+                                    ratesFetchedAtMillis = if (usingRepoRates) {
                                         repoRatesState.fetchedAtMillis
                                     } else {
                                         cachedRates?.fetchedAtMillis ?: 0L
+                                    },
+                                    isOfflineRates = if (usingRepoRates) {
+                                        repoRatesState.isOfflineFallback
+                                    } else {
+                                        cachedRates?.rates?.isNotEmpty() == true
+                                    },
+                                    rateDate = if (usingRepoRates) {
+                                        repoRatesState.date
+                                    } else {
+                                        cachedRates?.date.orEmpty()
                                     }
                                 )
                             } finally {
@@ -281,7 +292,9 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
         sourceCurrency: String,
         targetCurrency: String,
         cachedRates: Map<String, Double>,
-        ratesFetchedAtMillis: Long
+        ratesFetchedAtMillis: Long,
+        isOfflineRates: Boolean = false,
+        rateDate: String = ""
     ): Boolean {
         val languageTag = try {
             withTimeoutOrNull(1500L) {
@@ -312,6 +325,12 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
             } else {
                 cachedRecord?.fetchedAtMillis ?: 0L
             }
+            val effectiveOffline = when {
+                effectiveRates.isEmpty() -> false
+                cachedRates.isNotEmpty() -> isOfflineRates
+                else -> cachedRecord?.rates?.isNotEmpty() == true
+            }
+            val effectiveDate = rateDate.ifBlank { cachedRecord?.date.orEmpty() }
 
             updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
                 val activeField = prefs[CurrencyWidget.KEY_ACTIVE_FIELD] ?: CurrencyWidget.FIELD_SOURCE
@@ -322,7 +341,7 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                     this[CurrencyWidget.KEY_SOURCE_CURRENCY] = sourceCurrency
                     this[CurrencyWidget.KEY_TARGET_CURRENCY] = targetCurrency
                     this[CurrencyWidget.KEY_IS_LOADING] = false
-                    this[CurrencyWidget.KEY_IS_OFFLINE] = false
+                    this[CurrencyWidget.KEY_IS_OFFLINE] = effectiveOffline
                     if (effectiveRates.isNotEmpty()) {
                         if (activeField == CurrencyWidget.FIELD_SOURCE) {
                             this[CurrencyWidget.KEY_TARGET_AMOUNT] = CurrencyWidgetHelper.computeCurrencyConversion(
@@ -352,8 +371,15 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                             rates = effectiveRates
                         )
                         if (unitRate != null) {
-                            this[CurrencyWidget.KEY_RATE_INFO] =
+                            this[CurrencyWidget.KEY_RATE_INFO] = if (effectiveOffline) {
+                                resolveWidgetString(
+                                    localizedContext,
+                                    R.string.widget_currency_offline,
+                                    effectiveDate.ifBlank { "—" }
+                                )
+                            } else {
                                 "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(unitRate)} $targetCurrency"
+                            }
                             this[CurrencyWidget.KEY_IS_ERROR] = false
                             this[CurrencyWidget.KEY_RATES_FETCHED_AT] = effectiveFetchedAtMillis
                         }

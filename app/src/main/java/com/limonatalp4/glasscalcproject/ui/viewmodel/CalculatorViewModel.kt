@@ -71,6 +71,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -282,7 +283,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 errorMessage = null
             )
         }
-        tryLivePreview(expr = snapshot.expression, targetRevision = rev)
+        tryLivePreview(expr = snapshot.expression, targetRevision = rev, preserveNonOpResult = true)
         viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.saveCalculationState(snapshot.expression, snapshot.result)
         }
@@ -713,6 +714,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     private var justCalculated = savedStateHandle.get<Boolean>(STATE_KEY_JUST_CALCULATED) ?: false
     @Volatile
     private var isHistoryCleared = false
+    private val historyClearEpoch = AtomicLong(0L)
     private var previewJob: Job? = null
     private var equalsJob: Job? = null
     private var backgroundImageJob: Job? = null
@@ -864,7 +866,15 @@ class CalculatorViewModel @JvmOverloads constructor(
                     if (stored.isNotEmpty()) {
                         isHistoryCleared = false
                     }
-                    _history.value = stored
+                    val merged = synchronized(displayStateLock) {
+                        val pendingOptimistic = _history.value.filter { opt ->
+                            opt.id < 0 && stored.none {
+                                it.expression.trim() == opt.expression.trim() && it.result.trim() == opt.result.trim()
+                            }
+                        }
+                        if (pendingOptimistic.isEmpty()) stored else (pendingOptimistic + stored).take(20)
+                    }
+                    _history.value = merged
                 }
             }
         }
@@ -1596,9 +1606,22 @@ class CalculatorViewModel @JvmOverloads constructor(
                         val formatted = eval.formatted
                         var committed = false
                         var unchangedDisplayState = false
-                        synchronized(displayStateLock) {
+                        val clearEpochAtCommit = synchronized(displayStateLock) {
                             if (inputRevision.get() == targetRev && _displayState.value.expression.trim() == expr) {
                                 justCalculated = true
+                                val currentList = _history.value
+                                val isDuplicateLatest = currentList.firstOrNull()?.let {
+                                    it.expression.trim() == expr && it.result.trim() == formatted
+                                } ?: false
+                                if (!isDuplicateLatest) {
+                                    val historyItem = CalculationHistoryItem(
+                                        id = -tempHistoryIdGenerator.incrementAndGet(),
+                                        expression = expr,
+                                        result = formatted
+                                    )
+                                    isHistoryCleared = false
+                                    _history.value = (listOf(historyItem) + currentList).take(20)
+                                }
                                 val prevState = _displayState.value
                                 val nextState = prevState.copy(
                                     result = formatted,
@@ -1609,6 +1632,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                                 publishDisplayStateLocked(nextState)
                                 committed = true
                             }
+                            historyClearEpoch.get()
                         }
                         if (!committed) return@launch
 
@@ -1616,25 +1640,14 @@ class CalculatorViewModel @JvmOverloads constructor(
                             _copyOnEqualsEvents.tryEmit(formatted)
                         }
 
-                        val currentList = _history.value
-                        val isDuplicateLatest = currentList.firstOrNull()?.let {
-                            it.expression.trim() == expr && it.result.trim() == formatted
-                        } ?: false
-                        if (!isDuplicateLatest) {
-                            val historyItem = CalculationHistoryItem(
-                                id = -tempHistoryIdGenerator.incrementAndGet(),
-                                expression = expr,
-                                result = formatted
-                            )
-                            isHistoryCleared = false
-                            _history.value = (listOf(historyItem) + currentList).take(20)
-                        }
-                        withContext(GlassCalcDispatchers.io) {
-                            historyRepository.addEntry(
-                                expression = expr,
-                                result = formatted,
-                                timestamp = System.currentTimeMillis()
-                            )
+                        withContext(NonCancellable + GlassCalcDispatchers.io) {
+                            if (historyClearEpoch.get() == clearEpochAtCommit) {
+                                historyRepository.addEntry(
+                                    expression = expr,
+                                    result = formatted,
+                                    timestamp = System.currentTimeMillis()
+                                )
+                            }
                             preferences.saveCalculationState(expr, formatted)
                             if (unchangedDisplayState && WidgetSyncHelper.isWidgetCompatible(expr)) {
                                 WidgetSyncHelper.syncAppToWidget(
@@ -1673,28 +1686,61 @@ class CalculatorViewModel @JvmOverloads constructor(
     private fun tryLivePreview(
         expr: String = _displayState.value.expression,
         targetRevision: Long = inputRevision.get(),
-        overrideAngleMode: AngleMode = angleMode.value
+        overrideAngleMode: AngleMode = angleMode.value,
+        forceReevaluate: Boolean = false,
+        preserveNonOpResult: Boolean = false
     ) {
         previewJob?.cancel()
         val trimmedExpr = expr.trim()
         if (trimmedExpr.isEmpty()) {
             synchronized(displayStateLock) {
                 if (inputRevision.get() == targetRevision) {
-                    publishDisplayStateLocked(_displayState.value.copy(result = "0"))
+                    publishDisplayStateLocked(_displayState.value.copy(result = "0", errorMessage = null))
                 }
             }
             return
         }
         // Live preview only if expression has operators/functions/constants (evaluated asynchronously on Math worker pool)
         val hasOp = trimmedExpr.any { it in "+-−*÷×/⁄^%!scl∫√ⁿeπdat;²³" }
-        if (hasOp && _isAutoResultEnabled.value) {
+        if (!hasOp) {
+            if (!preserveNonOpResult && (_isAutoResultEnabled.value || forceReevaluate)) {
+                synchronized(displayStateLock) {
+                    if (inputRevision.get() == targetRevision && _displayState.value.expression.trim() == trimmedExpr) {
+                        if (!justCalculated || _displayState.value.errorMessage != null) {
+                            justCalculated = false
+                            publishDisplayStateLocked(
+                                _displayState.value.copy(result = "0", errorMessage = null)
+                            )
+                        }
+                    }
+                }
+            }
+            return
+        }
+        if (_isAutoResultEnabled.value || forceReevaluate) {
             previewJob = viewModelScope.launch(GlassCalcDispatchers.mathCompute) {
                 val eval = evaluator.evaluateCancellable(trimmedExpr, overrideAngleMode)
                 if (!isActive) return@launch
-                if (eval is EvaluationResult.Success) {
-                    synchronized(displayStateLock) {
-                        if (inputRevision.get() == targetRevision && _displayState.value.expression.trim() == trimmedExpr) {
-                            publishDisplayStateLocked(_displayState.value.copy(result = eval.formatted))
+                synchronized(displayStateLock) {
+                    if (inputRevision.get() == targetRevision && _displayState.value.expression.trim() == trimmedExpr) {
+                        when (eval) {
+                            is EvaluationResult.Success -> {
+                                publishDisplayStateLocked(
+                                    _displayState.value.copy(
+                                        result = eval.formatted,
+                                        errorMessage = null
+                                    )
+                                )
+                            }
+                            is EvaluationResult.Error -> {
+                                justCalculated = false
+                                publishDisplayStateLocked(
+                                    _displayState.value.copy(
+                                        result = "0",
+                                        errorMessage = null
+                                    )
+                                )
+                            }
                         }
                     }
                 }
@@ -1713,15 +1759,25 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun toggleAngleMode() {
+        cancelPendingEquals()
         val next = if (angleMode.value == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
         viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setAngleMode(next)
             GlassCalcWidget.requestUpdateAll(appContext)
         }
-        val (expr, rev) = synchronized(displayStateLock) {
-            _displayState.value.expression to inputRevision.get()
+        val (snapshot, rev, hasDisplayedResultOrError) = synchronized(displayStateLock) {
+            val cur = _displayState.value
+            val displayed = justCalculated ||
+                cur.errorMessage != null ||
+                (cur.result.isNotBlank() && cur.result != "0")
+            Triple(cur, inputRevision.get(), displayed)
         }
-        tryLivePreview(expr = expr, targetRevision = rev, overrideAngleMode = next)
+        tryLivePreview(
+            expr = snapshot.expression,
+            targetRevision = rev,
+            overrideAngleMode = next,
+            forceReevaluate = hasDisplayedResultOrError
+        )
     }
 
     fun setTheme(theme: AppTheme) {
@@ -2437,6 +2493,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun clearHistory() {
+        historyClearEpoch.incrementAndGet()
         isHistoryCleared = true
         _history.value = emptyList()
         viewModelScope.launch(GlassCalcDispatchers.io) {
@@ -2463,6 +2520,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         borderGlowIntensityPersistJob?.cancel()
         borderGlowSpeedPersistJob?.cancel()
         accentPersistJob?.cancel()
+        historyClearEpoch.incrementAndGet()
         isHistoryCleared = true
         _history.value = emptyList()
         _isGraphLocked.value = false
@@ -2528,6 +2586,17 @@ class CalculatorViewModel @JvmOverloads constructor(
             deleteCustomBackgroundFiles()
             historyRepository.clearHistory()
             preferences.resetAll()
+            withContext(Dispatchers.Main) {
+                try {
+                    if (isSystemLocaleSupported()) {
+                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
+                    } else {
+                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(resetEffectiveLang))
+                    }
+                } catch (e: Throwable) {
+                    Log.e("GlassCalc", "Fehler beim Zurücksetzen von setApplicationLocales", e)
+                }
+            }
             CurrencySyncScheduler.schedule(
                 context = appContext,
                 enabled = true,

@@ -151,7 +151,12 @@ class CalculatorViewModelTest {
             vm.currentAppIcon.value == AppIconOption.MATERIAL_YOU &&
                 pm.getComponentEnabledSetting(
                     ComponentName(app, AppIconOption.MATERIAL_YOU.aliasClassName)
-                ) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                ) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED &&
+                AppIconOption.entries.filter { it != AppIconOption.MATERIAL_YOU }.all { otherOption ->
+                    pm.getComponentEnabledSetting(
+                        ComponentName(app, otherOption.aliasClassName)
+                    ) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                }
         }
 
         AppIconOption.entries.forEach { option ->
@@ -185,7 +190,12 @@ class CalculatorViewModelTest {
                 vm.currentAppIcon.value == targetOption &&
                     pm.getComponentEnabledSetting(
                         ComponentName(app, targetOption.aliasClassName)
-                    ) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    ) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED &&
+                    AppIconOption.entries.filter { it != targetOption }.all { otherOption ->
+                        pm.getComponentEnabledSetting(
+                            ComponentName(app, otherOption.aliasClassName)
+                        ) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                    }
             }
             AppIconOption.entries.filter { it != targetOption }.forEach { otherOption ->
                 assertEquals(
@@ -202,7 +212,12 @@ class CalculatorViewModelTest {
             vm.currentAppIcon.value == AppIconOption.CLASSIC &&
                 pm.getComponentEnabledSetting(
                     ComponentName(app, AppIconOption.CLASSIC.aliasClassName)
-                ) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                ) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED &&
+                AppIconOption.entries.filter { it != AppIconOption.CLASSIC }.all { otherOption ->
+                    pm.getComponentEnabledSetting(
+                        ComponentName(app, otherOption.aliasClassName)
+                    ) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                }
         }
         AppIconOption.entries.filter { it != AppIconOption.CLASSIC }.forEach { option ->
             assertEquals(
@@ -581,6 +596,67 @@ class CalculatorViewModelTest {
             explicitIcon = AppIconOption.CLASSIC
         )
         assertEquals(AppIconOption.BLUE.aliasClassName, resolved.className)
+    }
+
+    @Test
+    fun testLivePreviewClearsStaleErrorsAndToggleAngleUpdatesWithoutAutoResultAndResetClearsLocale() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = CalculatorViewModel(app)
+
+        // 1. Live preview clears errorMessage on valid recovery and clears stale result on error
+        vm.setAutoResultEnabled(true)
+        waitUntil { vm.isAutoResultEnabled.value }
+        vm.onDirectExpressionChange("1/0", 3)
+        vm.onEquals()
+        waitUntil { vm.errorMessage.value != null && vm.result.value == "Error" }
+
+        vm.onDirectExpressionChange("1/2", 3)
+        waitUntil { vm.result.value == "0,5" && vm.errorMessage.value == null }
+        assertEquals("0,5", vm.result.value)
+        assertNull(vm.errorMessage.value)
+
+        // Incomplete expression clears stale "0.5" instead of leaving it behind
+        vm.onDelete()
+        assertEquals("1/", vm.expression.value)
+        waitUntil { vm.result.value == "0" && vm.errorMessage.value == null }
+
+        // 2. With auto-result disabled, toggleAngleMode() re-evaluates an already evaluated expression
+        vm.setAutoResultEnabled(false)
+        waitUntil { !vm.isAutoResultEnabled.value }
+        vm.onClearAll()
+        if (vm.angleMode.value != AngleMode.DEG) {
+            vm.toggleAngleMode()
+            waitUntil { vm.angleMode.value == AngleMode.DEG }
+        }
+        vm.onDirectExpressionChange("sin(90)", 7)
+        assertEquals("0", vm.result.value)
+        vm.onEquals()
+        waitUntil { vm.result.value == "1" }
+
+        vm.toggleAngleMode()
+        waitUntil { vm.angleMode.value == AngleMode.RAD && vm.result.value != "1" && vm.result.value != "0" }
+
+        // 3. resetApp() resets AppCompatDelegate application locales alongside language state
+        val activityController = org.robolectric.Robolectric.buildActivity(
+            androidx.appcompat.app.AppCompatActivity::class.java
+        ).apply {
+            get().setTheme(androidx.appcompat.R.style.Theme_AppCompat_NoActionBar)
+            create()
+        }
+        try {
+            vm.setLanguage("fr")
+            waitUntil {
+                vm.language.value == "fr" &&
+                    androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().toLanguageTags().contains("fr")
+            }
+            vm.resetApp()
+            waitUntil {
+                vm.language.value == "SYSTEM" &&
+                    !androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().toLanguageTags().contains("fr")
+            }
+        } finally {
+            activityController.destroy()
+        }
     }
 }
 
