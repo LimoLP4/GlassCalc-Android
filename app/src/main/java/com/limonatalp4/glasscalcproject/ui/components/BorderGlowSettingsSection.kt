@@ -338,7 +338,7 @@ fun BorderGlowSettingsContent(
                         },
                         onValueChangeFinished = {
                             isDraggingIntensity = false
-                            val finalIntensity = sliderIntensity.coerceIn(0f, 1f)
+                            val finalIntensity = if (sliderIntensity.isFinite()) sliderIntensity.coerceIn(0f, 1f) else safeCurrentIntensity
                             if (finalIntensity != safeCurrentIntensity) {
                                 onIntensityChange(finalIntensity)
                             }
@@ -446,10 +446,14 @@ fun BorderGlowSettingsContent(
                         },
                         onValueChangeFinished = {
                             isDraggingSpeed = false
-                            val finalSpeed = sliderSpeed.coerceIn(
-                                GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
-                                GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
-                            )
+                            val finalSpeed = if (sliderSpeed.isFinite()) {
+                                sliderSpeed.coerceIn(
+                                    GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
+                                    GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
+                                )
+                            } else {
+                                safeCurrentSpeed
+                            }
                             if (finalSpeed != safeCurrentSpeed) {
                                 onSpeedChange(finalSpeed)
                             }

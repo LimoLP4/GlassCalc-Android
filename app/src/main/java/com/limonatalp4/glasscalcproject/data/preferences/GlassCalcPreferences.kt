@@ -407,9 +407,14 @@ class GlassCalcPreferences(private val context: Context) {
     }
 
     suspend fun setBackgroundScrimAlpha(alpha: Float) {
+        val safeAlpha = if (alpha.isFinite()) {
+            alpha.coerceIn(0f, MAX_BACKGROUND_SCRIM_ALPHA)
+        } else {
+            DEFAULT_BACKGROUND_SCRIM_ALPHA
+        }
         try {
             context.dataStore.edit { prefs ->
-                prefs[PreferencesKeys.BACKGROUND_SCRIM_ALPHA] = alpha.coerceIn(0f, MAX_BACKGROUND_SCRIM_ALPHA)
+                prefs[PreferencesKeys.BACKGROUND_SCRIM_ALPHA] = safeAlpha
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -429,9 +434,14 @@ class GlassCalcPreferences(private val context: Context) {
     }
 
     suspend fun setBorderGlowIntensity(intensity: Float) {
+        val safeIntensity = if (intensity.isFinite()) {
+            intensity.coerceIn(0f, 1f)
+        } else {
+            DEFAULT_BORDER_GLOW_INTENSITY
+        }
         try {
             context.dataStore.edit { prefs ->
-                prefs[PreferencesKeys.BORDER_GLOW_INTENSITY] = intensity.coerceIn(0f, 1f)
+                prefs[PreferencesKeys.BORDER_GLOW_INTENSITY] = safeIntensity
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -440,9 +450,14 @@ class GlassCalcPreferences(private val context: Context) {
     }
 
     suspend fun setBorderGlowSpeed(speed: Float) {
+        val safeSpeed = if (speed.isFinite()) {
+            speed.coerceIn(MIN_BORDER_GLOW_SPEED, MAX_BORDER_GLOW_SPEED)
+        } else {
+            DEFAULT_BORDER_GLOW_SPEED
+        }
         try {
             context.dataStore.edit { prefs ->
-                prefs[PreferencesKeys.BORDER_GLOW_SPEED] = speed.coerceIn(MIN_BORDER_GLOW_SPEED, MAX_BORDER_GLOW_SPEED)
+                prefs[PreferencesKeys.BORDER_GLOW_SPEED] = safeSpeed
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e

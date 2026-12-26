@@ -2326,6 +2326,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun setBackgroundScrimAlpha(alpha: Float) {
+        if (!alpha.isFinite()) return
         val clamped = alpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
         hasLocalBackgroundScrimChange = true
         _backgroundScrimAlpha.value = clamped
@@ -2345,6 +2346,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun setBorderGlowIntensity(intensity: Float) {
+        if (!intensity.isFinite()) return
         val clamped = intensity.coerceIn(0f, 1f)
         hasLocalBorderGlowIntensityChange = true
         _borderGlowIntensity.value = clamped
@@ -2355,6 +2357,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun setBorderGlowSpeed(speed: Float) {
+        if (!speed.isFinite()) return
         val clamped = speed.coerceIn(
             GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
             GlassCalcPreferences.MAX_BORDER_GLOW_SPEED

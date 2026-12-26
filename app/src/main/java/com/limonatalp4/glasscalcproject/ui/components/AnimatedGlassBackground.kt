@@ -53,6 +53,7 @@ fun resolveDynamicBackgroundScrimColor(
     isTiefschwarz: Boolean,
     scrimAlpha: Float
 ): Color {
+    if (!scrimAlpha.isFinite()) return Color.Transparent
     val clampedAlpha = scrimAlpha.coerceIn(0f, 0.85f)
     if (clampedAlpha <= 0.004f) return Color.Transparent
 

@@ -1894,7 +1894,11 @@ private fun AppearanceSection(
                                 value = sliderScrim,
                                 onValueChange = { newValue ->
                                     isDraggingScrim = true
-                                    val clamped = newValue.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
+                                    val clamped = if (newValue.isFinite()) {
+                                        newValue.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
+                                    } else {
+                                        sliderScrim
+                                    }
                                     val changed = clamped != sliderScrim
                                     sliderScrim = clamped
                                     if (changed) {
@@ -1908,7 +1912,11 @@ private fun AppearanceSection(
                                 },
                                 onValueChangeFinished = {
                                     isDraggingScrim = false
-                                    val finalScrim = sliderScrim.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
+                                    val finalScrim = if (sliderScrim.isFinite()) {
+                                        sliderScrim.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
+                                    } else {
+                                        backgroundScrimAlpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
+                                    }
                                     if (finalScrim != backgroundScrimAlpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)) {
                                         onBackgroundScrimAlphaChange(finalScrim)
                                     }

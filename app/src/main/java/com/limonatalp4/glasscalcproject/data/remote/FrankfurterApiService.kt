@@ -110,7 +110,7 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                 val ratesMap = LinkedHashMap<String, Double>()
                 while (reader.hasNext()) {
                     when (reader.nextName()) {
-                        "amount" -> amount = reader.nextSafeDouble() ?: 1.0
+                        "amount" -> amount = reader.nextSafeDouble()?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
                         "base" -> baseCurrency = reader.nextSafeString().ifBlank { "EUR" }
                         "date" -> latestDate = reader.nextSafeString()
                         "quote" -> singleQuote = reader.nextSafeString()
@@ -185,13 +185,16 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
             return
         }
         writer.beginObject()
-        writer.name("amount").value(value.amount)
+        val safeAmount = if (value.amount.isFinite() && value.amount > 0.0) value.amount else 1.0
+        writer.name("amount").value(safeAmount)
         writer.name("base").value(value.base)
         writer.name("date").value(value.date)
         writer.name("rates")
         writer.beginObject()
         for ((k, v) in value.rates) {
-            writer.name(k).value(v)
+            if (v.isFinite() && v > 0.0) {
+                writer.name(k).value(v)
+            }
         }
         writer.endObject()
         writer.endObject()

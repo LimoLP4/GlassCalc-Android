@@ -606,7 +606,7 @@ private fun normalizeGraphCalculusAndDecimals(expr: String): String {
             }
             val args = ExpressionEvaluator.splitTopLevelArgsForArity(inner, validArities)
             val normalizedArgs = args.map { arg -> normalizeGraphCalculusAndDecimals(arg) }
-            sb.append(prefix).append(normalizedArgs.joinToString(",")).append(')')
+            sb.append(prefix).append(normalizedArgs.joinToString(", ")).append(')')
             i = closeParen + 1
         } else {
             val nextCall = findNextCalculusCallStart(expr, i)
@@ -1256,6 +1256,7 @@ internal fun computeGraphCurvePoints(
             val parts = splitTopLevelCommaArgs(sanitizedExpr.substring(4, sanitizedExpr.length - 1))
             when {
                 parts.isEmpty() || parts[0].isBlank() -> null
+                parts.size == 1 -> Triple(parts[0], "x", null)
                 parts.size == 2 && varPattern.matches(parts[1]) -> Triple(parts[0], parts[1], null)
                 parts.size == 2 -> Triple(parts[0], "x", parts[1])
                 parts.size == 3 && varPattern.matches(parts[1]) && parts[2].isNotBlank() ->
@@ -1893,6 +1894,13 @@ fun FunctionGraphView(
                                 val width = size.width.toFloat()
                                 val height = size.height.toFloat()
                                 if (width > 0f && height > 0f && pan.x.isFinite() && pan.y.isFinite()) {
+                                    if (!xMin.isFinite() || !xMax.isFinite() || !yMin.isFinite() || !yMax.isFinite() || xMin >= xMax || yMin >= yMax) {
+                                        val fb = defaultBoundsForPreset(currentPreset, currentAngleMode, currentExpression)
+                                        xMin = fb.xMin
+                                        xMax = fb.xMax
+                                        yMin = fb.yMin
+                                        yMax = fb.yMax
+                                    }
                                     val xSpan = (xMax - xMin).coerceIn(1e-4, 1e6)
                                     val ySpan = (yMax - yMin).coerceIn(1e-4, 1e6)
 
@@ -2017,7 +2025,7 @@ fun FunctionGraphView(
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f)
                             )
 
-                            val tickY = zeroYpx.coerceIn(12f, height - 16f)
+                            val tickY = (if (zeroYpx.isFinite()) zeroYpx else height / 2f).coerceIn(12f, (height - 16f).coerceAtLeast(12f))
                             drawLine(
                                 color = axisColor,
                                 start = Offset(gx, tickY - 3.dp.toPx()),
@@ -2063,7 +2071,7 @@ fun FunctionGraphView(
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f)
                             )
 
-                            val tickX = zeroXpx.coerceIn(16f, (width - 16f).coerceAtLeast(16f))
+                            val tickX = (if (zeroXpx.isFinite()) zeroXpx else width / 2f).coerceIn(16f, (width - 16f).coerceAtLeast(16f))
                             drawLine(
                                 color = axisColor,
                                 start = Offset(tickX - 3.dp.toPx(), gy),
@@ -2477,6 +2485,13 @@ fun FunctionGraphView(
                         IconButton(
                             onClick = {
                                 if (currentIsGraphLocked) return@IconButton
+                                if (!xMin.isFinite() || !xMax.isFinite() || !yMin.isFinite() || !yMax.isFinite() || xMin >= xMax || yMin >= yMax) {
+                                    val fb = defaultBoundsForPreset(selectedPreset, angleMode, expression)
+                                    xMin = fb.xMin
+                                    xMax = fb.xMax
+                                    yMin = fb.yMin
+                                    yMax = fb.yMax
+                                }
                                 val shift = (xMax - xMin) * 0.25
                                 if (shift.isFinite()) {
                                     val minDx = -1e7 - xMin
@@ -2506,6 +2521,13 @@ fun FunctionGraphView(
                         IconButton(
                             onClick = {
                                 if (currentIsGraphLocked) return@IconButton
+                                if (!xMin.isFinite() || !xMax.isFinite() || !yMin.isFinite() || !yMax.isFinite() || xMin >= xMax || yMin >= yMax) {
+                                    val fb = defaultBoundsForPreset(selectedPreset, angleMode, expression)
+                                    xMin = fb.xMin
+                                    xMax = fb.xMax
+                                    yMin = fb.yMin
+                                    yMax = fb.yMax
+                                }
                                 val shift = (xMax - xMin) * 0.25
                                 if (shift.isFinite()) {
                                     val minDx = -1e7 - xMin
@@ -2535,6 +2557,13 @@ fun FunctionGraphView(
                         IconButton(
                             onClick = {
                                 if (currentIsGraphLocked) return@IconButton
+                                if (!xMin.isFinite() || !xMax.isFinite() || !yMin.isFinite() || !yMax.isFinite() || xMin >= xMax || yMin >= yMax) {
+                                    val fb = defaultBoundsForPreset(selectedPreset, angleMode, expression)
+                                    xMin = fb.xMin
+                                    xMax = fb.xMax
+                                    yMin = fb.yMin
+                                    yMax = fb.yMax
+                                }
                                 val xRange = ((xMax - xMin) * 0.75).coerceIn(1e-4, 1e6)
                                 val xCenter = ((xMin + xMax) / 2).coerceIn(-1e7, 1e7)
                                 xMin = (xCenter - xRange / 2).coerceIn(-1e7, 1e7)
@@ -2564,6 +2593,13 @@ fun FunctionGraphView(
                         IconButton(
                             onClick = {
                                 if (currentIsGraphLocked) return@IconButton
+                                if (!xMin.isFinite() || !xMax.isFinite() || !yMin.isFinite() || !yMax.isFinite() || xMin >= xMax || yMin >= yMax) {
+                                    val fb = defaultBoundsForPreset(selectedPreset, angleMode, expression)
+                                    xMin = fb.xMin
+                                    xMax = fb.xMax
+                                    yMin = fb.yMin
+                                    yMax = fb.yMax
+                                }
                                 val xRange = ((xMax - xMin) * 1.35).coerceIn(1e-4, 1e6)
                                 val xCenter = ((xMin + xMax) / 2).coerceIn(-1e7, 1e7)
                                 xMin = (xCenter - xRange / 2).coerceIn(-1e7, 1e7)

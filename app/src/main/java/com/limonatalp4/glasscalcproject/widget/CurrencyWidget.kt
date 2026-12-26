@@ -608,7 +608,7 @@ internal object CurrencyWidgetHelper {
     }
 
     fun formatAmount(value: Double, currencyCode: String): String {
-        if (!value.isFinite()) return "—"
+        if (!value.isFinite() || value < 0.0) return "—"
         if (value == 0.0) return "0"
         val symbols = DecimalFormatSymbols(Locale.GERMAN)
         val pattern = if (abs(value) < 1.0) "0.####" else "0.##"
@@ -616,7 +616,7 @@ internal object CurrencyWidgetHelper {
     }
 
     fun formatRate(rate: Double): String {
-        if (!rate.isFinite()) return "—"
+        if (!rate.isFinite() || rate <= 0.0) return "—"
         val symbols = DecimalFormatSymbols(Locale.GERMAN)
         val pattern = if (abs(rate) < 0.01) "0.######" else "0.####"
         return DecimalFormat(pattern, symbols).format(rate)

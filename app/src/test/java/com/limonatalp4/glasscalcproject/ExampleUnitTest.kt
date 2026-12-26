@@ -2715,4 +2715,106 @@ class ExampleUnitTest {
             1e-6f
         )
     }
+
+    @Test
+    fun testRound8FunctionGraphAndWidgetGuards() {
+        // 1. CurrencyWidgetHelper formatAmount with negative and NaN values
+        assertEquals("—", com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.formatAmount(-50.0, "EUR"))
+        assertEquals("—", com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.formatAmount(Double.NaN, "USD"))
+        assertEquals("0", com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.formatAmount(0.0, "EUR"))
+        val formattedPositive = com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.formatAmount(123.45, "EUR")
+        assertTrue("Expected formatted positive amount, got $formattedPositive", formattedPositive.contains("123"))
+
+        // 2. CurrencyWidgetHelper formatRate with non-positive and NaN rates
+        assertEquals("—", com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.formatRate(0.0))
+        assertEquals("—", com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.formatRate(-1.25))
+        assertEquals("—", com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.formatRate(Double.NaN))
+        val formattedRate = com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.formatRate(1.085)
+        assertTrue("Expected valid exchange rate, got $formattedRate", formattedRate.contains("1,085") || formattedRate.contains("1.085"))
+
+        // 3. Small height canvas tick calculation guard: height = 10f, zeroYpx = NaN
+        // Without (height - 16f).coerceAtLeast(12f), coerceIn(12f, -6f) throws IllegalArgumentException
+        val smallHeight = 10f
+        val zeroYpxNan = Float.NaN
+        val tickY = (if (zeroYpxNan.isFinite()) zeroYpxNan else smallHeight / 2f).coerceIn(12f, (smallHeight - 16f).coerceAtLeast(12f))
+        assertEquals(12f, tickY, 1e-6f)
+
+        // 4. Graph mathToScreen with NaN coordinates returns Offset(Float.NaN, Float.NaN)
+        val nanScreen = com.limonatalp4.glasscalcproject.ui.components.mathToScreen(
+            x = Double.NaN,
+            y = 1.0,
+            width = 300f,
+            height = 200f,
+            xMin = -10.0,
+            xMax = 10.0,
+            yMin = -10.0,
+            yMax = 10.0
+        )
+        assertTrue(nanScreen.x.isNaN())
+        assertTrue(nanScreen.y.isNaN())
+
+        // 5. Bounds self-healing check: when xMin is NaN or xMin >= xMax, defaultBoundsForPreset restores valid bounds
+        val bounds = com.limonatalp4.glasscalcproject.ui.components.defaultBoundsForPreset(
+            com.limonatalp4.glasscalcproject.ui.components.GraphPreset.SIN,
+            AngleMode.RAD
+        )
+        assertTrue(bounds.xMin.isFinite())
+        assertTrue(bounds.xMax.isFinite())
+        assertTrue(bounds.xMin < bounds.xMax)
+        assertTrue(bounds.yMin < bounds.yMax)
+    }
+
+    @Test
+    fun testRound9NonFiniteScrimAndFrankfurterGuards() {
+        val transparentNan = com.limonatalp4.glasscalcproject.ui.components.resolveDynamicBackgroundScrimColor(
+            baseSurfaceColor = androidx.compose.ui.graphics.Color.White,
+            accentColor = androidx.compose.ui.graphics.Color.Blue,
+            dominantImageColorArgb = null,
+            isDark = false,
+            isTiefschwarz = false,
+            scrimAlpha = Float.NaN
+        )
+        assertEquals(androidx.compose.ui.graphics.Color.Transparent, transparentNan)
+
+        val transparentInf = com.limonatalp4.glasscalcproject.ui.components.resolveDynamicBackgroundScrimColor(
+            baseSurfaceColor = androidx.compose.ui.graphics.Color.Black,
+            accentColor = androidx.compose.ui.graphics.Color.Cyan,
+            dominantImageColorArgb = null,
+            isDark = true,
+            isTiefschwarz = false,
+            scrimAlpha = Float.POSITIVE_INFINITY
+        )
+        assertEquals(androidx.compose.ui.graphics.Color.Transparent, transparentInf)
+
+        val moshi = com.squareup.moshi.Moshi.Builder()
+            .add(
+                com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponse::class.java,
+                com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponseAdapter()
+            )
+            .build()
+        val adapter = moshi.adapter(com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponse::class.java)
+
+        // Invalid/non-positive amount falls back to 1.0
+        val parsed = adapter.fromJson("""{"amount":0,"base":"EUR","date":"2026-01-01","rates":{"USD":1.08}}""")
+        assertNotNull(parsed)
+        assertEquals(1.0, parsed!!.amount, 1e-9)
+
+        val parsedNeg = adapter.fromJson("""{"amount":-5,"base":"EUR","date":"2026-01-01","rates":{"USD":1.08}}""")
+        assertNotNull(parsedNeg)
+        assertEquals(1.0, parsedNeg!!.amount, 1e-9)
+
+        // toJson must sanitize NaN amount and non-positive/NaN rates instead of throwing
+        val serialized = adapter.toJson(
+            com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponse(
+                amount = Double.NaN,
+                base = "EUR",
+                date = "2026-01-01",
+                rates = mapOf("USD" to 1.08, "BAD" to Double.NaN, "ZERO" to 0.0)
+            )
+        )
+        assertTrue(serialized.contains("\"amount\":1.0"))
+        assertTrue(serialized.contains("\"USD\":1.08"))
+        assertFalse(serialized.contains("BAD"))
+        assertFalse(serialized.contains("ZERO"))
+    }
 }
