@@ -221,9 +221,11 @@ class CurrencyRepository(
         private val sharedOkHttpClient: OkHttpClient by lazy {
             OkHttpClient.Builder()
                 .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
+                .followSslRedirects(false)
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(10, TimeUnit.SECONDS)
                 .writeTimeout(10, TimeUnit.SECONDS)
+                .callTimeout(20, TimeUnit.SECONDS)
                 .build()
         }
 

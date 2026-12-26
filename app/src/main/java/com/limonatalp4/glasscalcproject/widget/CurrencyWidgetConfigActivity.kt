@@ -106,10 +106,12 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        appWidgetId = intent?.extras?.getInt(
-            AppWidgetManager.EXTRA_APPWIDGET_ID,
-            AppWidgetManager.INVALID_APPWIDGET_ID
-        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+        appWidgetId = runCatching {
+            intent?.getIntExtra(
+                AppWidgetManager.EXTRA_APPWIDGET_ID,
+                AppWidgetManager.INVALID_APPWIDGET_ID
+            )
+        }.getOrNull() ?: AppWidgetManager.INVALID_APPWIDGET_ID
 
         // Bei Abbruch (z. B. Zurück-Taste) Widget-Platzierung sauber abbrechen
         setResult(
@@ -347,7 +349,7 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
             }
             val effectiveDate = rateDate.ifBlank { cachedRecord?.date.orEmpty() }
 
-            updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
+            updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
                 val activeField = prefs[CurrencyWidget.KEY_ACTIVE_FIELD] ?: CurrencyWidget.FIELD_SOURCE
                 val sourceAmount = prefs[CurrencyWidget.KEY_SOURCE_AMOUNT] ?: CurrencyWidget.DEFAULT_SOURCE_AMOUNT
                 val targetAmount = prefs[CurrencyWidget.KEY_TARGET_AMOUNT] ?: "—"
@@ -418,7 +420,7 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                     }
                 }
             }
-            CurrencyWidget().update(context, glanceId)
+            CurrencyWidget().update(appContext, glanceId)
             true
         } catch (e: CancellationException) {
             throw e

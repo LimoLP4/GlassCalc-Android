@@ -127,15 +127,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun consumeWidgetIntent(incomingIntent: Intent?) {
         if (incomingIntent == null) return
-        val hasExpr = incomingIntent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION)
-        val hasResult = incomingIntent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT)
+        val hasExpr = runCatching { incomingIntent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION) }.getOrDefault(false)
+        val hasResult = runCatching { incomingIntent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT) }.getOrDefault(false)
         if (!hasExpr && !hasResult) return
 
-        val rawWidgetExpression = incomingIntent.getStringExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION)
-        val rawWidgetResult = incomingIntent.getStringExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT)
+        val rawWidgetExpression = runCatching {
+            incomingIntent.getStringExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION)
+        }.getOrNull()
+        val rawWidgetResult = runCatching {
+            incomingIntent.getStringExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT)
+        }.getOrNull()
 
-        incomingIntent.removeExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION)
-        incomingIntent.removeExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT)
+        runCatching { incomingIntent.removeExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION) }
+        runCatching { incomingIntent.removeExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT) }
         setIntent(incomingIntent)
 
         val validatedExpression = validateWidgetLaunchExpression(rawWidgetExpression)

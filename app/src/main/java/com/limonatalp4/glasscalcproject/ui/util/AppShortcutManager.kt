@@ -88,7 +88,7 @@ object AppShortcutManager {
         if (!action.isNullOrEmpty()) {
             ShortcutDestination.entries.firstOrNull { it.action == action }?.let { return it }
         }
-        val extraId = intent.getStringExtra(EXTRA_SHORTCUT_DESTINATION)?.trim()
+        val extraId = runCatching { intent.getStringExtra(EXTRA_SHORTCUT_DESTINATION)?.trim() }.getOrNull()
         if (!extraId.isNullOrEmpty()) {
             ShortcutDestination.entries.firstOrNull { it.shortcutId == extraId }?.let { return it }
         }
@@ -101,7 +101,7 @@ object AppShortcutManager {
         if (ShortcutDestination.entries.any { it.action == action }) {
             intent.action = Intent.ACTION_MAIN
         }
-        intent.removeExtra(EXTRA_SHORTCUT_DESTINATION)
+        runCatching { intent.removeExtra(EXTRA_SHORTCUT_DESTINATION) }
     }
 
     private fun buildShortcutIntent(

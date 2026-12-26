@@ -88,8 +88,8 @@ android {
     applicationId = "com.limonatalp4.glasscalcproject"
     minSdk = 26
     targetSdk = 37
-    versionCode = 26
-    versionName = "1.4.3"
+    versionCode = 27
+    versionName = "1.4.4"
 
     buildConfigField("String", "RELEASE_CERT_SHA256", "\"$defaultDebugCertSha256\"")
 

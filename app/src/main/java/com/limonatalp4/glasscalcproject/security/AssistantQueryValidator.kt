@@ -84,7 +84,8 @@ object AssistantQueryValidator {
             return ValidatedAssistantAction.OpenExchangeRate
         }
 
-        val hasCurrencyExtras = intent.hasExtra(EXTRA_FROM_CURRENCY) || intent.hasExtra(EXTRA_TO_CURRENCY)
+        val hasCurrencyExtras = safeHasExtra(intent, EXTRA_FROM_CURRENCY) ||
+            safeHasExtra(intent, EXTRA_TO_CURRENCY)
         val rawQuery = extractRawQuery(intent, data)
 
         if (hasCurrencyExtras && rawQuery.isNullOrBlank()) {
@@ -115,13 +116,13 @@ object AssistantQueryValidator {
 
     fun clearAssistantIntentPayload(intent: Intent?) {
         if (intent == null) return
-        val hasQueryExtra = intent.hasExtra(EXTRA_QUERY) ||
-            intent.hasExtra(EXTRA_CALCULATION_EXPRESSION) ||
-            intent.hasExtra("expression") ||
-            intent.hasExtra("q") ||
-            intent.hasExtra("text") ||
-            intent.hasExtra(EXTRA_FROM_CURRENCY) ||
-            intent.hasExtra(EXTRA_TO_CURRENCY)
+        val hasQueryExtra = safeHasExtra(intent, EXTRA_QUERY) ||
+            safeHasExtra(intent, EXTRA_CALCULATION_EXPRESSION) ||
+            safeHasExtra(intent, "expression") ||
+            safeHasExtra(intent, "q") ||
+            safeHasExtra(intent, "text") ||
+            safeHasExtra(intent, EXTRA_FROM_CURRENCY) ||
+            safeHasExtra(intent, EXTRA_TO_CURRENCY)
         if (intent.action == ACTION_ASSISTANT_CALCULATE ||
             intent.action == ACTION_ASSISTANT_EXCHANGE_RATE ||
             intent.data?.scheme.equals("glasscalc", ignoreCase = true) ||
@@ -131,13 +132,20 @@ object AssistantQueryValidator {
             intent.action = Intent.ACTION_MAIN
             intent.data = null
         }
-        intent.removeExtra(EXTRA_QUERY)
-        intent.removeExtra(EXTRA_CALCULATION_EXPRESSION)
-        intent.removeExtra("expression")
-        intent.removeExtra("q")
-        intent.removeExtra("text")
-        intent.removeExtra(EXTRA_FROM_CURRENCY)
-        intent.removeExtra(EXTRA_TO_CURRENCY)
+        safeRemoveExtra(intent, EXTRA_QUERY)
+        safeRemoveExtra(intent, EXTRA_CALCULATION_EXPRESSION)
+        safeRemoveExtra(intent, "expression")
+        safeRemoveExtra(intent, "q")
+        safeRemoveExtra(intent, "text")
+        safeRemoveExtra(intent, EXTRA_FROM_CURRENCY)
+        safeRemoveExtra(intent, EXTRA_TO_CURRENCY)
+    }
+
+    private fun safeHasExtra(intent: Intent, key: String): Boolean =
+        runCatching { intent.hasExtra(key) }.getOrDefault(false)
+
+    private fun safeRemoveExtra(intent: Intent, key: String) {
+        runCatching { intent.removeExtra(key) }
     }
 
     fun validateAndSanitizeExpression(rawQuery: String?): String? {
@@ -361,12 +369,12 @@ object AssistantQueryValidator {
             "text"
         )
         for (key in extrasOrder) {
-            val value = intent.getStringExtra(key)?.trim()
+            val value = runCatching { intent.getStringExtra(key)?.trim() }.getOrNull()
             if (!value.isNullOrEmpty()) return value
         }
-        if (data != null && data.scheme.equals("glasscalc", ignoreCase = true)) {
+        if (data != null && data.isHierarchical && data.scheme.equals("glasscalc", ignoreCase = true)) {
             for (param in listOf("query", "calculationExpression", "expression", "q")) {
-                val value = data.getQueryParameter(param)?.trim()
+                val value = runCatching { data.getQueryParameter(param)?.trim() }.getOrNull()
                 if (!value.isNullOrEmpty()) return value
             }
         }

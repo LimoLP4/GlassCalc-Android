@@ -733,8 +733,8 @@ object StorageSanitizer {
         val scheme = parsed.scheme?.lowercase(Locale.ROOT) ?: return false
         if (scheme == "file") {
             val rawPath = parsed.path ?: return false
-            val file = File(rawPath)
-            runCatching { file.canonicalPath }.getOrNull() ?: return false
+            val safeCanonical = resolveSafeInternalPath(appContext.filesDir, rawPath) ?: return false
+            val file = File(safeCanonical)
             return file.exists() && file.isFile && file.length() > 0L
         }
         if (scheme == "content") {

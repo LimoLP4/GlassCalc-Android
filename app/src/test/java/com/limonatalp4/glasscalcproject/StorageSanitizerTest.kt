@@ -1007,6 +1007,78 @@ class StorageSanitizerTest {
         assertEquals(1.10, stored?.rates?.get("USD") ?: 0.0, 1e-6)
     }
 
+    @Test
+    fun legacyMigrationKeepsNewestTwentyEntriesWhenSourceExceedsLimit() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val legacyFile = app.getDatabasePath(GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        legacyFile.parentFile?.mkdirs()
+        GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+
+        try {
+            val rows = (1..25).map { i -> Triple("$i+0", "$i", i * 1000L) }
+            createLegacyPlaintextDb(legacyFile, rows)
+
+            val readResult = GlassCalcDatabase.readLegacyPlaintextDatabase(app)
+            assertTrue(readResult.readSucceeded)
+            assertEquals(20, readResult.entries.size)
+            assertEquals("6+0", readResult.entries.first().expression)
+            assertEquals("25+0", readResult.entries.last().expression)
+        } finally {
+            GlassCalcDatabase.purgeDatabaseFiles(app, GlassCalcDatabase.LEGACY_UNENCRYPTED_DATABASE_NAME)
+        }
+    }
+
+    @Test
+    fun sanitizeRejectsExternalFileSchemeBackgroundUriOutsideFilesDir() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val externalFile = File(app.cacheDir, "outside_bg.jpg").apply {
+            writeBytes(byteArrayOf(1, 2, 3, 4))
+        }
+        try {
+            app.dataStore.edit { p ->
+                p.clear()
+                p[stringPreferencesKey("custom_background_uri")] = Uri.fromFile(externalFile).toString()
+            }
+            StorageSanitizer.sanitizeIfNeeded(app, force = true)
+            assertNull(GlassCalcPreferences(app).customBackgroundUriFlow.first())
+        } finally {
+            externalFile.delete()
+        }
+    }
+
+    @Test
+    fun preferencesSanitizesLegacyHistoryAndNonNumericRecentColors() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        val longExpr = "1".repeat(600)
+        val entriesJson = buildString {
+            append("[")
+            append("""{"id":1,"expression":"  ","result":"5","timestamp":10},""")
+            append("""{"id":2,"expression":"2\u0000+2","result":"4\u0000","timestamp":20},""")
+            append("""{"id":3,"expression":"$longExpr","result":"${"9".repeat(200)}","timestamp":30}""")
+            for (i in 4..30) {
+                append(""",{"id":$i,"expression":"$i+0","result":"$i","timestamp":${i * 10L}}""")
+            }
+            append("]")
+        }
+        app.dataStore.edit { p ->
+            p.clear()
+            p[booleanPreferencesKey("legacy_history_migrated")] = false
+            p[stringPreferencesKey("calculation_history")] = entriesJson
+            p[stringPreferencesKey("recent_accent_colors")] = """["-16776961", -16711936, "bad"]"""
+        }
+
+        val history = prefs.historyFlow.first()
+        assertEquals(20, history.size)
+        assertEquals("2+2", history[0].expression)
+        assertEquals("4", history[0].result)
+        assertEquals(512, history[1].expression.length)
+        assertEquals(128, history[1].result.length)
+
+        val recentColors = prefs.recentAccentColorsFlow.first()
+        assertEquals(listOf(-16711936), recentColors)
+    }
+
     private fun clearLegacyMigrationState(context: Context) {
         context.getSharedPreferences(GlassCalcDatabase.LEGACY_MIGRATION_STATE_PREFS, Context.MODE_PRIVATE)
             .edit(commit = true) { clear() }

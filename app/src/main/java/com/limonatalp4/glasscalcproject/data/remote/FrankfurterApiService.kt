@@ -80,10 +80,12 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                             }
                         }
                         reader.endObject()
-                        if (itemBase.isNotBlank()) baseCurrency = itemBase
-                        if (itemDate.isNotBlank()) latestDate = itemDate
-                        if (itemQuote.isNotBlank() && itemRate != null && itemRate.isFinite() && itemRate > 0.0) {
-                            ratesMap[itemQuote.uppercase(Locale.ROOT)] = itemRate
+                        val trimmedBase = itemBase.trim()
+                        val trimmedQuote = itemQuote.trim()
+                        if (trimmedBase.isNotEmpty()) baseCurrency = trimmedBase.uppercase(Locale.ROOT)
+                        if (itemDate.isNotBlank()) latestDate = itemDate.trim()
+                        if (trimmedQuote.isNotEmpty() && itemRate != null && itemRate.isFinite() && itemRate > 0.0) {
+                            ratesMap[trimmedQuote.uppercase(Locale.ROOT)] = itemRate
                         }
                     } else {
                         reader.skipValue()
@@ -111,18 +113,18 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                 while (reader.hasNext()) {
                     when (reader.nextName()) {
                         "amount" -> amount = reader.nextSafeDouble()?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
-                        "base" -> baseCurrency = reader.nextSafeString().ifBlank { "EUR" }
-                        "date" -> latestDate = reader.nextSafeString()
-                        "quote" -> singleQuote = reader.nextSafeString()
+                        "base" -> baseCurrency = reader.nextSafeString().trim().uppercase(Locale.ROOT).ifBlank { "EUR" }
+                        "date" -> latestDate = reader.nextSafeString().trim()
+                        "quote" -> singleQuote = reader.nextSafeString().trim()
                         "rate" -> singleRate = reader.nextSafeDouble()
                         "rates", "quotes" -> {
                             when (reader.peek()) {
                                 JsonReader.Token.BEGIN_OBJECT -> {
                                     reader.beginObject()
                                     while (reader.hasNext()) {
-                                        val q = reader.nextName()
+                                        val q = reader.nextName().trim()
                                         val r = reader.nextSafeDouble()
-                                        if (r != null && r.isFinite() && r > 0.0) {
+                                        if (q.isNotEmpty() && r != null && r.isFinite() && r > 0.0) {
                                             ratesMap[q.uppercase(Locale.ROOT)] = r
                                         }
                                     }
@@ -143,8 +145,9 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                                                 }
                                             }
                                             reader.endObject()
-                                            if (nestedQuote.isNotBlank() && nestedRate != null && nestedRate.isFinite() && nestedRate > 0.0) {
-                                                ratesMap[nestedQuote.uppercase(Locale.ROOT)] = nestedRate
+                                            val trimmedNestedQuote = nestedQuote.trim()
+                                            if (trimmedNestedQuote.isNotEmpty() && nestedRate != null && nestedRate.isFinite() && nestedRate > 0.0) {
+                                                ratesMap[trimmedNestedQuote.uppercase(Locale.ROOT)] = nestedRate
                                             }
                                         } else {
                                             reader.skipValue()
@@ -159,8 +162,9 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                     }
                 }
                 reader.endObject()
-                if (singleQuote.isNotBlank() && singleRate != null && singleRate.isFinite() && singleRate > 0.0) {
-                    ratesMap[singleQuote.uppercase(Locale.ROOT)] = singleRate
+                val trimmedSingleQuote = singleQuote.trim()
+                if (trimmedSingleQuote.isNotEmpty() && singleRate != null && singleRate.isFinite() && singleRate > 0.0) {
+                    ratesMap[trimmedSingleQuote.uppercase(Locale.ROOT)] = singleRate
                 }
                 if (ratesMap.isEmpty()) {
                     throw JsonDataException("Frankfurter rates object contained no valid exchange rates")

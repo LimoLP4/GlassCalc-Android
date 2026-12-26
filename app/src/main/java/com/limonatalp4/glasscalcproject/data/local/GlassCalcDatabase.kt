@@ -284,7 +284,7 @@ abstract class GlassCalcDatabase : RoomDatabase() {
                         }
                         if (columns.containsAll(setOf("id", "expression", "result", "timestamp"))) {
                             legacyDb.rawQuery(
-                                "SELECT expression, result, timestamp FROM history_entries ORDER BY timestamp ASC, id ASC LIMIT ${HistoryDao.MAX_HISTORY_ENTRIES}",
+                                "SELECT expression, result, timestamp FROM history_entries ORDER BY timestamp DESC, id DESC LIMIT ${HistoryDao.MAX_HISTORY_ENTRIES}",
                                 null
                             ).use { cursor ->
                                 while (cursor.moveToNext()) {
@@ -303,6 +303,7 @@ abstract class GlassCalcDatabase : RoomDatabase() {
                                     }
                                 }
                             }
+                            extracted.reverse()
                         }
                     }
                 }

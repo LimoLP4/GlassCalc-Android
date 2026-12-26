@@ -72,6 +72,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -1970,12 +1971,6 @@ class CalculatorViewModel @JvmOverloads constructor(
         backgroundImageJob?.cancel()
         backgroundImageJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             try {
-                runCatching {
-                    appContext.contentResolver.takePersistableUriPermission(
-                        uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
-                }
                 val copyResult = copyBackgroundImageToInternalStorage(uri)
                 if (!isActive) {
                     if (copyResult is BackgroundCopyResult.Success) {
@@ -1986,7 +1981,6 @@ class CalculatorViewModel @JvmOverloads constructor(
                 when (copyResult) {
                     is BackgroundCopyResult.Success -> {
                         val extractedColor = extractDominantColorFromUri(Uri.parse(copyResult.uriString))
-                            ?: extractDominantColorFromUri(uri)
                         if (!isActive) {
                             runCatching { File(appContext.filesDir, copyResult.fileName).delete() }
                             return@launch
@@ -2195,7 +2189,10 @@ class CalculatorViewModel @JvmOverloads constructor(
                 extensionInName == "ttc" -> "ttc"
                 else -> "ttf"
             }
-            val destFile = File(fontsDir, "custom_font_${System.currentTimeMillis()}.${extension}")
+            val destFile = File(
+                fontsDir,
+                "custom_font_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}.${extension}"
+            )
 
             var exceededLimit = false
             var copiedBytes = 0L
@@ -2278,13 +2275,18 @@ class CalculatorViewModel @JvmOverloads constructor(
                 }
             }
 
-            val fontTitle = if (originalName.contains('.')) {
-                originalName.substringBeforeLast('.').trim()
+            val rawFontTitle = if (originalName.contains('.')) {
+                originalName.substringBeforeLast('.')
             } else {
-                originalName.trim()
-            }.ifBlank {
-                localizedStringContext().getString(R.string.font_custom)
+                originalName
             }
+            val fontTitle = rawFontTitle
+                .replace(CONTROL_CHARS_REGEX, "")
+                .trim()
+                .take(MAX_FONT_NAME_LENGTH)
+                .ifBlank {
+                    localizedStringContext().getString(R.string.font_custom)
+                }
 
             if (!isActive) {
                 runCatching { destFile.delete() }
@@ -2408,11 +2410,17 @@ class CalculatorViewModel @JvmOverloads constructor(
             }
             val srcWidth = boundsOptions.outWidth
             val srcHeight = boundsOptions.outHeight
-            if (srcWidth <= 0 || srcHeight <= 0) return null
+            if (srcWidth <= 0 || srcHeight <= 0 ||
+                srcWidth > MAX_IMAGE_DIMENSION || srcHeight > MAX_IMAGE_DIMENSION
+            ) {
+                return null
+            }
 
             var sampleSize = 1
             val maxDim = 256
-            while (srcWidth / sampleSize > maxDim || srcHeight / sampleSize > maxDim) {
+            while ((srcWidth / sampleSize > maxDim || srcHeight / sampleSize > maxDim) &&
+                sampleSize < MAX_IMAGE_SAMPLE_SIZE
+            ) {
                 sampleSize *= 2
             }
 
@@ -2466,7 +2474,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         return isJpeg || isPng || isGif || isWebp || isBmp || isIsoBmff
     }
 
-    private fun copyBackgroundImageToInternalStorage(sourceUri: Uri): BackgroundCopyResult {
+    private suspend fun copyBackgroundImageToInternalStorage(sourceUri: Uri): BackgroundCopyResult {
         val mimeType = runCatching { appContext.contentResolver.getType(sourceUri).orEmpty() }.getOrDefault("")
         val ext = when {
             mimeType.contains("png", ignoreCase = true) -> "png"
@@ -2484,10 +2492,12 @@ class CalculatorViewModel @JvmOverloads constructor(
         var copiedBytes = 0L
 
         return try {
+            val coroutineContext = currentCoroutineContext()
             val opened = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
                 targetFile.outputStream().use { output ->
                     val buffer = ByteArray(16 * 1024)
                     while (true) {
+                        coroutineContext.ensureActive()
                         val read = input.read(buffer)
                         if (read <= 0) break
                         copiedBytes += read
@@ -2519,7 +2529,9 @@ class CalculatorViewModel @JvmOverloads constructor(
             targetFile.inputStream().use { input ->
                 BitmapFactory.decodeStream(input, null, boundsOptions)
             }
-            if (boundsOptions.outWidth <= 0 || boundsOptions.outHeight <= 0) {
+            if (boundsOptions.outWidth <= 0 || boundsOptions.outHeight <= 0 ||
+                boundsOptions.outWidth > MAX_IMAGE_DIMENSION || boundsOptions.outHeight > MAX_IMAGE_DIMENSION
+            ) {
                 runCatching { targetFile.delete() }
                 return BackgroundCopyResult.InvalidImage
             }
@@ -2728,6 +2740,10 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     companion object {
         private const val MAX_FONT_BYTES = 30L * 1024L * 1024L
+        private const val MAX_FONT_NAME_LENGTH = 80
+        private const val MAX_IMAGE_DIMENSION = 16384
+        private const val MAX_IMAGE_SAMPLE_SIZE = 1 shl 20
+        private val CONTROL_CHARS_REGEX = Regex("""[\u0000-\u001F\u007F]""")
         private val SUPPORTED_FONT_MIME_TYPES = setOf(
             "font/ttf",
             "font/otf",

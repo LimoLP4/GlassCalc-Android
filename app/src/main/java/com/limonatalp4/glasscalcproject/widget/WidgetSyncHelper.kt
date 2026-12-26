@@ -69,7 +69,10 @@ object WidgetSyncHelper {
      *
      * An empty or blank expression returns true (representing Clear / AC).
      */
-    fun isWidgetCompatible(expression: String?): Boolean {
+    private const val MAX_WIDGET_COMPAT_DEPTH = 16
+
+    fun isWidgetCompatible(expression: String?, depth: Int = 0): Boolean {
+        if (depth > MAX_WIDGET_COMPAT_DEPTH) return false
         if (expression.isNullOrBlank()) return true
         if (isSimpleWidgetTokenRun(expression)) return true
         if (expression.startsWith("−(") || expression.startsWith("-(")) {
@@ -80,7 +83,7 @@ object WidgetSyncHelper {
                 val tail = expression.substring(closeIndex + 1)
                 val tailCompatible = tail.isEmpty() ||
                     (tail.first() in WRAPPED_TAIL_START_CHARS && isSimpleWidgetTokenRun(tail))
-                if (hasAddSub && tailCompatible && isWidgetCompatible(inner)) {
+                if (hasAddSub && tailCompatible && isWidgetCompatible(inner, depth + 1)) {
                     return true
                 }
             }

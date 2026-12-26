@@ -708,6 +708,9 @@ class GlassCalcPreferences(context: Context) {
         const val DEFAULT_BORDER_GLOW_SPEED: Float = 1.0f
         const val MIN_BORDER_GLOW_SPEED: Float = 0.4f
         const val MAX_BORDER_GLOW_SPEED: Float = 2.0f
+        private const val MAX_LEGACY_HISTORY_ITEMS = 20
+        private const val MAX_SAVED_EXPRESSION_LENGTH = 512
+        private const val MAX_SAVED_RESULT_LENGTH = 128
 
         internal fun serializeCurrencyRatesJson(data: CachedCurrencyRates): String {
             val obj = JSONObject()
@@ -733,14 +736,18 @@ class GlassCalcPreferences(context: Context) {
             val array = JSONArray(jsonStr)
             for (i in 0 until array.length()) {
                 val obj = array.optJSONObject(i) ?: continue
+                val expr = obj.optString("expression", "").replace("\u0000", "").trim()
+                val res = obj.optString("result", "").replace("\u0000", "").trim()
+                if (expr.isEmpty() || res.isEmpty()) continue
                 list.add(
                     CalculationHistoryItem(
                         id = obj.optLong("id", System.currentTimeMillis()),
-                        expression = obj.optString("expression", ""),
-                        result = obj.optString("result", ""),
+                        expression = expr.take(MAX_SAVED_EXPRESSION_LENGTH),
+                        result = res.take(MAX_SAVED_RESULT_LENGTH),
                         timestamp = obj.optLong("timestamp", System.currentTimeMillis())
                     )
                 )
+                if (list.size >= MAX_LEGACY_HISTORY_ITEMS) break
             }
         } catch (_: Exception) {
             // Ignore parse errors
@@ -766,7 +773,9 @@ class GlassCalcPreferences(context: Context) {
         try {
             val array = JSONArray(jsonStr)
             for (i in 0 until array.length()) {
-                val value = array.optInt(i)
+                val raw = array.opt(i)
+                if (raw !is Number) continue
+                val value = raw.toInt()
                 if (StorageSanitizer.isValidColorArgb(value) && value !in list) {
                     list.add(value)
                 }

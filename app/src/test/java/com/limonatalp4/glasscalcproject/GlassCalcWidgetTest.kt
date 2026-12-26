@@ -47,9 +47,9 @@ import android.os.Looper
 class GlassCalcWidgetTest {
 
     @Test
-    fun versionCodeAndVersionNameMatchUpdate143() {
-        assertEquals(26, BuildConfig.VERSION_CODE)
-        assertEquals("1.4.3", BuildConfig.VERSION_NAME)
+    fun versionCodeAndVersionNameMatchUpdate144() {
+        assertEquals(27, BuildConfig.VERSION_CODE)
+        assertEquals("1.4.4", BuildConfig.VERSION_NAME)
     }
 
     @Test
@@ -1968,6 +1968,8 @@ class GlassCalcWidgetTest {
         assertFalse(WidgetSyncHelper.isWidgetCompatible("−(sin(30))"))
         assertFalse(WidgetSyncHelper.isWidgetCompatible("−(2+3)4"))
         assertFalse(WidgetSyncHelper.isWidgetCompatible("(2+3)*4"))
+        val deeplyNested = "−(".repeat(40) + "1+1" + ")".repeat(40)
+        assertFalse(WidgetSyncHelper.isWidgetCompatible(deeplyNested))
 
         // Non-operator input stays inside the wrapper; binary operators apply outside it
         assertEquals(

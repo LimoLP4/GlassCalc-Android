@@ -311,4 +311,13 @@ class AssistantAndCurrencySyncTest {
         )
         assertTrue(fxIntentResolve.any { it.activityInfo.name.endsWith("MainActivityAssistant") })
     }
+
+    @Test
+    fun assistantOpaqueUriDoesNotCrash() {
+        val opaqueIntent = Intent(Intent.ACTION_VIEW, Uri.parse("glasscalc:calculate"))
+        assertNull(AssistantQueryValidator.parseAndValidateIntent(opaqueIntent))
+        AssistantQueryValidator.clearAssistantIntentPayload(opaqueIntent)
+        assertEquals(Intent.ACTION_MAIN, opaqueIntent.action)
+        assertNull(opaqueIntent.data)
+    }
 }

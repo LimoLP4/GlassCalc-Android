@@ -1963,9 +1963,9 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun testVersion141AndBackgroundSearchMatching() {
-        assertEquals(26, BuildConfig.VERSION_CODE)
-        assertEquals("1.4.3", BuildConfig.VERSION_NAME)
+    fun testVersion144AndBackgroundSearchMatching() {
+        assertEquals(27, BuildConfig.VERSION_CODE)
+        assertEquals("1.4.4", BuildConfig.VERSION_NAME)
         assertTrue(
             com.limonatalp4.glasscalcproject.ui.components.matchesSettingsSearch(
                 query = "Hintergrundbild",
@@ -2816,5 +2816,32 @@ class ExampleUnitTest {
         assertTrue(serialized.contains("\"USD\":1.08"))
         assertFalse(serialized.contains("BAD"))
         assertFalse(serialized.contains("ZERO"))
+    }
+
+    @Test
+    fun frankfurterAdapterTrimsAndUppercasesCurrencyCodes() {
+        val moshi = com.squareup.moshi.Moshi.Builder()
+            .add(
+                com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponse::class.java,
+                com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponseAdapter()
+            )
+            .build()
+        val adapter = moshi.adapter(com.limonatalp4.glasscalcproject.data.remote.FrankfurterRatesResponse::class.java)
+
+        val objectParsed = adapter.fromJson(
+            """{"base":" eur ","date":" 2026-05-01 ","rates":{" usd ":1.12," ":2.0,"chf":0.95}}"""
+        )
+        assertNotNull(objectParsed)
+        assertEquals("EUR", objectParsed!!.base)
+        assertEquals("2026-05-01", objectParsed.date)
+        assertEquals(mapOf("USD" to 1.12, "CHF" to 0.95), objectParsed.rates)
+
+        val arrayParsed = adapter.fromJson(
+            """[{"base":" gbp ","quote":" usd ","rate":1.27,"date":" 2026-05-01 "}]"""
+        )
+        assertNotNull(arrayParsed)
+        assertEquals("GBP", arrayParsed!!.base)
+        assertEquals("2026-05-01", arrayParsed.date)
+        assertEquals(mapOf("USD" to 1.27), arrayParsed.rates)
     }
 }
