@@ -1760,9 +1760,11 @@ class CalculatorViewModel @JvmOverloads constructor(
                     }
                 }
             } finally {
-                indicatorJob.cancel()
-                if (activeEqualsToken == myToken) {
-                    _isCalculating.value = false
+                withContext(NonCancellable + Dispatchers.Main.immediate) {
+                    indicatorJob.cancel()
+                    if (activeEqualsToken == myToken) {
+                        _isCalculating.value = false
+                    }
                 }
             }
         }

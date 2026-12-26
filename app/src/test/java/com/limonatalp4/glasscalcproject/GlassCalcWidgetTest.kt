@@ -2004,4 +2004,118 @@ class GlassCalcWidgetTest {
         assertNull(MainActivity.validateWidgetLaunchExpression("1".repeat(65)))
         assertNull(MainActivity.validateWidgetLaunchExpression("1\n2"))
     }
+
+    @Test
+    fun applyCurrencyConversionPreservesSourceWhenTargetUnset() {
+        val rates = mapOf("EUR" to 1.0, "USD" to 1.25)
+
+        val unsetTargetPrefs = androidx.datastore.preferences.core.mutablePreferencesOf(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_AMOUNT to "100"
+        )
+        com.limonatalp4.glasscalcproject.widget.applyCurrencyConversionToWidgetPrefs(
+            prefs = unsetTargetPrefs,
+            activeField = com.limonatalp4.glasscalcproject.widget.CurrencyWidget.FIELD_TARGET,
+            sourceAmount = "100",
+            rawTargetAmount = null,
+            sourceCurrency = "EUR",
+            targetCurrency = "USD",
+            rates = rates
+        )
+        assertEquals(
+            "100",
+            unsetTargetPrefs[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_AMOUNT]
+        )
+        assertEquals(
+            "125",
+            unsetTargetPrefs[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_AMOUNT]
+        )
+
+        val dashTargetPrefs = androidx.datastore.preferences.core.mutablePreferencesOf(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_AMOUNT to "100",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_AMOUNT to "—"
+        )
+        com.limonatalp4.glasscalcproject.widget.applyCurrencyConversionToWidgetPrefs(
+            prefs = dashTargetPrefs,
+            activeField = com.limonatalp4.glasscalcproject.widget.CurrencyWidget.FIELD_TARGET,
+            sourceAmount = "100",
+            rawTargetAmount = "—",
+            sourceCurrency = "EUR",
+            targetCurrency = "USD",
+            rates = rates
+        )
+        assertEquals(
+            "100",
+            dashTargetPrefs[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_AMOUNT]
+        )
+        assertEquals(
+            "125",
+            dashTargetPrefs[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_AMOUNT]
+        )
+
+        val explicitTargetPrefs = androidx.datastore.preferences.core.mutablePreferencesOf(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_AMOUNT to "100",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_AMOUNT to "250"
+        )
+        com.limonatalp4.glasscalcproject.widget.applyCurrencyConversionToWidgetPrefs(
+            prefs = explicitTargetPrefs,
+            activeField = com.limonatalp4.glasscalcproject.widget.CurrencyWidget.FIELD_TARGET,
+            sourceAmount = "100",
+            rawTargetAmount = "250",
+            sourceCurrency = "EUR",
+            targetCurrency = "USD",
+            rates = rates
+        )
+        assertEquals(
+            "200",
+            explicitTargetPrefs[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_AMOUNT]
+        )
+    }
+
+    @Test
+    fun applyCancelledConversionFallbackClearsLoadingAndRestoresRateInfo() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+
+        val loadingPrefsWithoutCache = androidx.datastore.preferences.core.mutablePreferencesOf(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_LOADING to true,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATE_INFO to "Wird geladen…"
+        )
+        val clearedWithoutCache = com.limonatalp4.glasscalcproject.widget.applyCancelledConversionFallback(
+            prefs = loadingPrefsWithoutCache,
+            localizedContext = context,
+            cachedRates = null
+        )
+        assertFalse(clearedWithoutCache[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_LOADING] ?: true)
+        assertFalse(clearedWithoutCache[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_ERROR] ?: true)
+        assertEquals("", clearedWithoutCache[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATE_INFO])
+
+        val cachedRates = com.limonatalp4.glasscalcproject.data.preferences.CachedCurrencyRates(
+            base = "EUR",
+            date = "2026-12-24",
+            rates = mapOf("EUR" to 1.0, "USD" to 1.25),
+            fetchedAtMillis = 10_000L
+        )
+        val loadingPrefsWithCache = androidx.datastore.preferences.core.mutablePreferencesOf(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_CURRENCY to "EUR",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_CURRENCY to "USD",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_LOADING to true,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_OFFLINE to true,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATES_FETCHED_AT to 10_000L,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATE_INFO to "Wird geladen…"
+        )
+        val restoredWithCache = com.limonatalp4.glasscalcproject.widget.applyCancelledConversionFallback(
+            prefs = loadingPrefsWithCache,
+            localizedContext = context,
+            cachedRates = cachedRates
+        )
+        assertFalse(restoredWithCache[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_LOADING] ?: true)
+        assertTrue(restoredWithCache[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_OFFLINE] ?: false)
+        assertEquals(
+            10_000L,
+            restoredWithCache[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATES_FETCHED_AT]
+        )
+        assertTrue(
+            (restoredWithCache[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATE_INFO] ?: "")
+                .contains("2026-12-24")
+        )
+    }
 }
