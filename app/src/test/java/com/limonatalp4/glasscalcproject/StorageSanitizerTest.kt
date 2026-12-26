@@ -963,6 +963,50 @@ class StorageSanitizerTest {
         }
     }
 
+    @Test
+    fun serializeCurrencyRatesJsonFiltersInvalidEntriesAndPersistsCleanly(): Unit = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        val now = System.currentTimeMillis()
+
+        val serialized = GlassCalcPreferences.serializeCurrencyRatesJson(
+            com.limonatalp4.glasscalcproject.data.preferences.CachedCurrencyRates(
+                base = " eur ",
+                date = " 2026-05-01 ",
+                rates = mapOf(
+                    "usd" to 1.09,
+                    "NAN" to Double.NaN,
+                    "INF" to Double.POSITIVE_INFINITY,
+                    "NEG" to -1.5,
+                    "ZERO" to 0.0,
+                    "   " to 2.0,
+                    "chf" to 0.96
+                ),
+                fetchedAtMillis = now
+            )
+        )
+        val reparsed = StorageSanitizer.parseValidatedCurrencyRatesJson(serialized, nowMillis = now)
+        assertEquals("EUR", reparsed?.base)
+        assertEquals("2026-05-01", reparsed?.date)
+        assertEquals(2, reparsed?.rates?.size)
+        assertEquals(1.09, reparsed?.rates?.get("USD") ?: 0.0, 1e-6)
+        assertEquals(0.96, reparsed?.rates?.get("CHF") ?: 0.0, 1e-6)
+
+        prefs.saveCachedCurrencyRates(
+            base = "EUR",
+            date = "2026-05-01",
+            rates = mapOf(
+                "USD" to 1.10,
+                "BROKEN" to Double.NaN,
+                "BADINF" to Double.NEGATIVE_INFINITY
+            ),
+            fetchedAtMillis = now
+        )
+        val stored = prefs.cachedCurrencyRatesFlow.first()
+        assertEquals(1, stored?.rates?.size)
+        assertEquals(1.10, stored?.rates?.get("USD") ?: 0.0, 1e-6)
+    }
+
     private fun clearLegacyMigrationState(context: Context) {
         context.getSharedPreferences(GlassCalcDatabase.LEGACY_MIGRATION_STATE_PREFS, Context.MODE_PRIVATE)
             .edit(commit = true) { clear() }

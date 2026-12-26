@@ -1303,19 +1303,21 @@ private fun AppearanceSection(
             var previewLoadFailed by remember(customBackgroundUri) { mutableStateOf(false) }
             var isPreviewLoading by remember(customBackgroundUri) { mutableStateOf(false) }
             var isDraggingScrim by remember { mutableStateOf(false) }
+            val safeBackgroundScrimAlpha = if (backgroundScrimAlpha.isFinite()) {
+                backgroundScrimAlpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
+            } else {
+                GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA
+            }
             var sliderScrim by remember {
-                mutableFloatStateOf(
-                    backgroundScrimAlpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
-                )
+                mutableFloatStateOf(safeBackgroundScrimAlpha)
             }
             var lastHapticBucket by remember {
-                mutableIntStateOf((backgroundScrimAlpha * 20f).roundToInt())
+                mutableIntStateOf((safeBackgroundScrimAlpha * 20f).roundToInt())
             }
-            LaunchedEffect(backgroundScrimAlpha, isDraggingScrim) {
+            LaunchedEffect(safeBackgroundScrimAlpha, isDraggingScrim) {
                 if (!isDraggingScrim) {
-                    val clamped = backgroundScrimAlpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
-                    sliderScrim = clamped
-                    lastHapticBucket = (clamped * 20f).roundToInt()
+                    sliderScrim = safeBackgroundScrimAlpha
+                    lastHapticBucket = (safeBackgroundScrimAlpha * 20f).roundToInt()
                 }
             }
 
@@ -1915,9 +1917,9 @@ private fun AppearanceSection(
                                     val finalScrim = if (sliderScrim.isFinite()) {
                                         sliderScrim.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
                                     } else {
-                                        backgroundScrimAlpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
+                                        safeBackgroundScrimAlpha
                                     }
-                                    if (finalScrim != backgroundScrimAlpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)) {
+                                    if (finalScrim != safeBackgroundScrimAlpha) {
                                         onBackgroundScrimAlphaChange(finalScrim)
                                     }
                                 },
@@ -3330,8 +3332,11 @@ private fun DeveloperOptionsSection(
                                             Slider(
                                                 value = currentSliderApi,
                                                 onValueChange = { newValue ->
-                                                    val newApi = newValue.roundToInt()
-                                                    val previousApi = currentSliderApi.roundToInt()
+                                                    if (!newValue.isFinite()) return@Slider
+                                                    val minApi = sliderMin.roundToInt()
+                                                    val maxApi = sliderMax.roundToInt().coerceAtLeast(minApi)
+                                                    val newApi = newValue.roundToInt().coerceIn(minApi, maxApi)
+                                                    val previousApi = currentSliderApi.roundToInt().coerceIn(minApi, maxApi)
                                                     onSliderValueChange(newApi.toFloat())
                                                     if (newApi != previousApi && hapticFeedbackEnabled) {
                                                         HapticUtil.performAppHaptic(
@@ -3546,6 +3551,7 @@ private fun DeveloperOptionsSection(
                                             Slider(
                                                 value = sliderPerfLevel,
                                                 onValueChange = { newValue ->
+                                                    if (!newValue.isFinite()) return@Slider
                                                     val nextLevel = newValue.roundToInt().coerceIn(0, 2)
                                                     val prevLevel = sliderPerfLevel.roundToInt().coerceIn(0, 2)
                                                     sliderPerfLevel = nextLevel.toFloat()
@@ -3719,6 +3725,7 @@ private fun DeveloperOptionsSection(
                                         Slider(
                                             value = sliderIntensity,
                                             onValueChange = { newValue ->
+                                                if (!newValue.isFinite()) return@Slider
                                                 val newLevel = newValue.roundToInt().coerceIn(1, 10)
                                                 val previousLevel = sliderIntensity.roundToInt().coerceIn(1, 10)
                                                 sliderIntensity = newLevel.toFloat()
@@ -3878,6 +3885,7 @@ private fun DeveloperOptionsSection(
                                         Slider(
                                             value = sliderCurrencySyncHours,
                                             onValueChange = { newValue ->
+                                                if (!newValue.isFinite()) return@Slider
                                                 val newHours = newValue.roundToInt().coerceIn(1, 24)
                                                 val previousHours = sliderCurrencySyncHours.roundToInt().coerceIn(1, 24)
                                                 sliderCurrencySyncHours = newHours.toFloat()

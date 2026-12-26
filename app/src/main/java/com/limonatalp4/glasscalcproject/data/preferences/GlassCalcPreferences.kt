@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.util.Locale
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
     name = "glass_calc_preferences",
@@ -708,6 +709,23 @@ class GlassCalcPreferences(private val context: Context) {
         const val DEFAULT_BORDER_GLOW_SPEED: Float = 1.0f
         const val MIN_BORDER_GLOW_SPEED: Float = 0.4f
         const val MAX_BORDER_GLOW_SPEED: Float = 2.0f
+
+        internal fun serializeCurrencyRatesJson(data: CachedCurrencyRates): String {
+            val obj = JSONObject()
+            val cleanBase = data.base.trim().uppercase(Locale.ROOT).ifEmpty { "EUR" }
+            obj.put("base", cleanBase)
+            obj.put("date", data.date.trim())
+            obj.put("fetchedAtMillis", data.fetchedAtMillis.coerceAtLeast(0L))
+            val ratesObj = JSONObject()
+            data.rates.forEach { (k, v) ->
+                val code = k.trim().uppercase(Locale.ROOT)
+                if (code.isNotEmpty() && v.isFinite() && v > 0.0) {
+                    ratesObj.put(code, v)
+                }
+            }
+            obj.put("rates", ratesObj)
+            return obj.toString()
+        }
     }
 
     private fun parseHistoryJson(jsonStr: String): List<CalculationHistoryItem> {
@@ -715,7 +733,7 @@ class GlassCalcPreferences(private val context: Context) {
         try {
             val array = JSONArray(jsonStr)
             for (i in 0 until array.length()) {
-                val obj = array.getJSONObject(i)
+                val obj = array.optJSONObject(i) ?: continue
                 list.add(
                     CalculationHistoryItem(
                         id = obj.optLong("id", System.currentTimeMillis()),
@@ -769,17 +787,6 @@ class GlassCalcPreferences(private val context: Context) {
 
     private fun parseCurrencyRatesJson(jsonStr: String): CachedCurrencyRates? =
         StorageSanitizer.parseValidatedCurrencyRatesJson(jsonStr)
-
-    private fun serializeCurrencyRatesJson(data: CachedCurrencyRates): String {
-        val obj = JSONObject()
-        obj.put("base", data.base)
-        obj.put("date", data.date)
-        obj.put("fetchedAtMillis", data.fetchedAtMillis)
-        val ratesObj = JSONObject()
-        data.rates.forEach { (k, v) -> ratesObj.put(k, v) }
-        obj.put("rates", ratesObj)
-        return obj.toString()
-    }
 }
 
 data class CachedCurrencyRates(
