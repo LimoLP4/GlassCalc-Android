@@ -41,7 +41,7 @@ object DatabaseKeyManager {
         val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val masterKey = getOrCreateKeystoreSecretKey()
 
-        val encodedPayload = prefs.getString(KEY_WRAPPED_PASSPHRASE, null)
+        val encodedPayload = readWrappedPassphrasePayload(prefs)
         if (!encodedPayload.isNullOrBlank()) {
             val decrypted = runCatching {
                 decryptPassphrase(encodedPayload, masterKey)
@@ -93,17 +93,30 @@ object DatabaseKeyManager {
         entropy.fill(0)
 
         val wrappedPayload = try {
-            encryptPassphrase(hexPassphrase, initialMasterKey)
-        } catch (_: Exception) {
-            // Master key may have been invalidated by OS lock-screen/security changes; recreate it.
-            val freshMasterKey = resetKeystoreSecretKey()
-            encryptPassphrase(hexPassphrase, freshMasterKey)
+            try {
+                encryptPassphrase(hexPassphrase, initialMasterKey)
+            } catch (_: Exception) {
+                // Master key may have been invalidated by OS lock-screen/security changes; recreate it.
+                val freshMasterKey = resetKeystoreSecretKey()
+                encryptPassphrase(hexPassphrase, freshMasterKey)
+            }
+        } catch (t: Throwable) {
+            hexPassphrase.fill(0)
+            throw t
         }
-        prefs.edit(commit = true) {
-            putString(KEY_WRAPPED_PASSPHRASE, wrappedPayload)
+        try {
+            prefs.edit(commit = true) {
+                putString(KEY_WRAPPED_PASSPHRASE, wrappedPayload)
+            }
+        } catch (t: Throwable) {
+            hexPassphrase.fill(0)
+            throw t
         }
         return hexPassphrase
     }
+
+    internal fun readWrappedPassphrasePayload(prefs: android.content.SharedPreferences): String? =
+        runCatching { prefs.getString(KEY_WRAPPED_PASSPHRASE, null) }.getOrNull()
 
     internal fun clearKeyVault(context: Context) {
         val appContext = context.applicationContext ?: context
@@ -121,22 +134,34 @@ object DatabaseKeyManager {
         }
         val cipherText = cipher.doFinal(plainBytes)
         val combined = ByteArray(iv.size + cipherText.size)
-        System.arraycopy(iv, 0, combined, 0, iv.size)
-        System.arraycopy(cipherText, 0, combined, iv.size, cipherText.size)
-        return Base64.encodeToString(combined, Base64.NO_WRAP)
+        return try {
+            System.arraycopy(iv, 0, combined, 0, iv.size)
+            System.arraycopy(cipherText, 0, combined, iv.size, cipherText.size)
+            Base64.encodeToString(combined, Base64.NO_WRAP)
+        } finally {
+            cipherText.fill(0)
+            combined.fill(0)
+        }
     }
 
     internal fun decryptPassphrase(encodedPayload: String, secretKey: SecretKey): ByteArray {
         val combined = Base64.decode(encodedPayload, Base64.NO_WRAP)
-        require(combined.size > GCM_IV_LENGTH_BYTES) {
-            "Corrupted encrypted passphrase payload"
+        var cipherText: ByteArray? = null
+        return try {
+            require(combined.size > GCM_IV_LENGTH_BYTES) {
+                "Corrupted encrypted passphrase payload"
+            }
+            val iv = combined.copyOfRange(0, GCM_IV_LENGTH_BYTES)
+            val encrypted = combined.copyOfRange(GCM_IV_LENGTH_BYTES, combined.size)
+            cipherText = encrypted
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            val gcmSpec = GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv)
+            cipher.init(Cipher.DECRYPT_MODE, secretKey, gcmSpec)
+            cipher.doFinal(encrypted)
+        } finally {
+            cipherText?.fill(0)
+            combined.fill(0)
         }
-        val iv = combined.copyOfRange(0, GCM_IV_LENGTH_BYTES)
-        val cipherText = combined.copyOfRange(GCM_IV_LENGTH_BYTES, combined.size)
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        val gcmSpec = GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv)
-        cipher.init(Cipher.DECRYPT_MODE, secretKey, gcmSpec)
-        return cipher.doFinal(cipherText)
     }
 
     private fun getOrCreateKeystoreSecretKey(): SecretKey {

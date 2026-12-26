@@ -17,25 +17,29 @@ fun extractKeystoreCertSha256(
 ): String? {
   if (!keystoreFile.exists() || !keystoreFile.isFile) return null
   val passwordChars = (storePassword ?: "").toCharArray()
-  val ks = runCatching {
-    if (!storeType.isNullOrBlank()) {
-      KeyStore.getInstance(storeType).apply {
-        keystoreFile.inputStream().use { load(it, passwordChars) }
+  return try {
+    val ks = runCatching {
+      if (!storeType.isNullOrBlank()) {
+        KeyStore.getInstance(storeType).apply {
+          keystoreFile.inputStream().use { load(it, passwordChars) }
+        }
+      } else {
+        KeyStore.getInstance(keystoreFile, passwordChars)
       }
-    } else {
-      KeyStore.getInstance(keystoreFile, passwordChars)
-    }
-  }.getOrNull() ?: return null
+    }.getOrNull() ?: return null
 
-  val resolvedAlias = when {
-    !keyAlias.isNullOrBlank() && ks.containsAlias(keyAlias) -> keyAlias
-    !keyAlias.isNullOrBlank() -> ks.aliases().toList().firstOrNull { it.equals(keyAlias, ignoreCase = true) }
-    else -> ks.aliases().toList().firstOrNull()
-  } ?: return null
+    val resolvedAlias = when {
+      !keyAlias.isNullOrBlank() && ks.containsAlias(keyAlias) -> keyAlias
+      !keyAlias.isNullOrBlank() -> ks.aliases().toList().firstOrNull { it.equals(keyAlias, ignoreCase = true) }
+      else -> ks.aliases().toList().firstOrNull()
+    } ?: return null
 
-  val cert = ks.getCertificate(resolvedAlias) ?: return null
-  val digest = MessageDigest.getInstance("SHA-256").digest(cert.encoded)
-  return digest.joinToString("") { "%02X".format(it) }
+    val cert = ks.getCertificate(resolvedAlias) ?: return null
+    val digest = MessageDigest.getInstance("SHA-256").digest(cert.encoded)
+    digest.joinToString("") { "%02X".format(it) }
+  } finally {
+    passwordChars.fill('\u0000')
+  }
 }
 
 val defaultDebugCertSha256 = "8D3617F3520ADBEA7DC3C9A0C59B338361245CA8D7306B82570D20FB237E48A3"
@@ -51,7 +55,7 @@ val explicitReleaseSha256 = normalizeSha256Fingerprint(
     ?: providers.environmentVariable("RELEASE_CERT_SHA256").orNull
 )
 
-val resolvedReleaseCertSha256: String = explicitReleaseSha256
+val releaseCertSha256Extracted: String? = explicitReleaseSha256
   ?: injectedStorePathProp?.let { path ->
     extractKeystoreCertSha256(
       keystoreFile = file(path),
@@ -68,7 +72,8 @@ val resolvedReleaseCertSha256: String = explicitReleaseSha256
       keyAlias = envKeyAliasProp ?: "upload"
     )
   }
-  ?: defaultDebugCertSha256
+
+val resolvedReleaseCertSha256: String = releaseCertSha256Extracted ?: defaultDebugCertSha256
 
 plugins {
   alias(libs.plugins.android.application)
@@ -265,6 +270,18 @@ gradle.taskGraph.whenReady {
             buildLogger.error(warningMessage)
             buildLogger.error("========================================================================")
         }
+    } else if (
+        isReleaseBuildRequested &&
+        releaseKeystoreExistsForCheck &&
+        explicitReleaseSha256 == null &&
+        releaseCertSha256Extracted == null
+    ) {
+        throw GradleException(
+            "SECURITY ERROR: Release keystore '$releaseKeystorePathForCheck' exists, " +
+                "but its SHA-256 certificate fingerprint could not be extracted. " +
+                "Refusing to fall back to the debug certificate fingerprint for RELEASE_CERT_SHA256. " +
+                "Verify store password and key alias, or pass -PreleaseCertSha256=<SHA256>."
+        )
     }
 }
 

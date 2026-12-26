@@ -2844,4 +2844,145 @@ class ExampleUnitTest {
         assertEquals("2026-05-01", arrayParsed.date)
         assertEquals(mapOf("USD" to 1.27), arrayParsed.rates)
     }
+
+    @Test
+    fun currencyRepositoryTrimsCodesAndRejectsOversizedResponses() {
+        val normalized = com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository.buildNormalizedRatesMap(
+            base = " eur ",
+            rawRates = mapOf(" usd " to 1.1, "   " to 9.0, "chf" to 0.95)
+        )
+        assertEquals(mapOf("EUR" to 1.0, "USD" to 1.1, "CHF" to 0.95), normalized)
+        assertEquals(
+            11.0,
+            com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository.convertCurrency(
+                amount = 10.0,
+                fromCurrency = " eur ",
+                toCurrency = " usd ",
+                rates = normalized
+            )!!,
+            1e-9
+        )
+        assertNull(
+            com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository.convertCurrency(
+                amount = 10.0,
+                fromCurrency = "   ",
+                toCurrency = "USD",
+                rates = normalized
+            )
+        )
+
+        fun executeWithMockBody(payload: ByteArray, declaredLength: Long): String {
+            val client = okhttp3.OkHttpClient.Builder()
+                .addInterceptor(
+                    com.limonatalp4.glasscalcproject.data.repository.CurrencyRepository.createResponseSizeLimitInterceptor(
+                        maxBytes = 16L
+                    )
+                )
+                .addInterceptor { chain ->
+                    val buffer = okio.Buffer().write(payload)
+                    val body = with(okhttp3.ResponseBody.Companion) {
+                        buffer.asResponseBody(null, declaredLength)
+                    }
+                    okhttp3.Response.Builder()
+                        .request(chain.request())
+                        .protocol(okhttp3.Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(body)
+                        .build()
+                }
+                .build()
+            val req = okhttp3.Request.Builder().url("https://api.example.invalid/latest").build()
+            return client.newCall(req).execute().use { it.body.string() }
+        }
+
+        // Exact limit succeeds
+        val exactPayload = "0123456789abcdef".toByteArray(Charsets.UTF_8)
+        assertEquals("0123456789abcdef", executeWithMockBody(exactPayload, exactPayload.size.toLong()))
+
+        // Declared oversized length rejected immediately
+        val oversizedPayload = "0123456789abcdefX".toByteArray(Charsets.UTF_8)
+        var declaredRejected = false
+        try {
+            executeWithMockBody(oversizedPayload, oversizedPayload.size.toLong())
+        } catch (_: java.io.IOException) {
+            declaredRejected = true
+        }
+        assertTrue("Expected declared oversized response to throw IOException", declaredRejected)
+
+        // Unknown/chunked oversized length rejected while streaming
+        var streamedRejected = false
+        try {
+            executeWithMockBody(oversizedPayload, -1L)
+        } catch (_: java.io.IOException) {
+            streamedRejected = true
+        }
+        assertTrue("Expected streamed oversized response to throw IOException", streamedRejected)
+    }
+
+    @Test
+    fun safeMathEvaluatorHandlesUnicodeOpsInNestedAbsAndTracksWorkerExit() {
+        val safeEval = com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator
+
+        assertEquals("abs(2×abs(-3))", safeEval.replaceAbsoluteValueBars("|2×|-3||"))
+        assertEquals("abs(2−abs(-3))", safeEval.replaceAbsoluteValueBars("|2−|-3||"))
+        assertEquals("abs(6÷abs(-2))", safeEval.replaceAbsoluteValueBars("|6÷|-2||"))
+        assertEquals("abs(6⁄abs(-2))", safeEval.replaceAbsoluteValueBars("|6⁄|-2||"))
+
+        val multRes = evaluator.evaluate("|2×|-3||", AngleMode.RAD)
+        assertTrue(multRes is EvaluationResult.Success)
+        assertEquals(6.0, (multRes as EvaluationResult.Success).value, 1e-9)
+
+        val subRes = evaluator.evaluate("|2−|-3||", AngleMode.RAD)
+        assertTrue(subRes is EvaluationResult.Success)
+        assertEquals(1.0, (subRes as EvaluationResult.Success).value, 1e-9)
+
+        // 1. Started worker that has NOT exited MUST keep its token even though cancel(true) sets isDone = true
+        val runningToken = 999_001L
+        val runningFuture = java.util.concurrent.FutureTask<Unit> { }
+        val runningStarted = java.util.concurrent.atomic.AtomicBoolean(true)
+        val runningExited = java.util.concurrent.atomic.AtomicBoolean(false)
+        try {
+            safeEval.markWorkerStuckOrCleanup(runningToken, runningFuture, runningStarted, runningExited)
+            assertTrue("Expected FutureTask.cancel(true) to mark future done", runningFuture.isDone)
+            assertTrue("Running worker token must stay registered until worker exits", safeEval.hasStuckWorkerToken(runningToken))
+        } finally {
+            safeEval.clearStuckWorkerTokenForTest(runningToken)
+        }
+
+        // 2. Queued worker that never started MUST be cleaned up immediately so evaluator is not locked out
+        val queuedToken = 999_002L
+        val queuedFuture = java.util.concurrent.FutureTask<Unit> { }
+        val queuedStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+        val queuedExited = java.util.concurrent.atomic.AtomicBoolean(false)
+        safeEval.markWorkerStuckOrCleanup(queuedToken, queuedFuture, queuedStarted, queuedExited)
+        assertTrue("Queued worker should be marked exited", queuedExited.get())
+        assertTrue("Queued worker token must be cleared", !safeEval.hasStuckWorkerToken(queuedToken))
+
+        // 3. Worker that already exited before caller ran cleanup MUST NOT leak its token
+        val exitedToken = 999_003L
+        val exitedFuture = java.util.concurrent.FutureTask<Unit> { }
+        val exitedStarted = java.util.concurrent.atomic.AtomicBoolean(true)
+        val exitedDone = java.util.concurrent.atomic.AtomicBoolean(true)
+        safeEval.markWorkerStuckOrCleanup(exitedToken, exitedFuture, exitedStarted, exitedDone)
+        assertTrue("Already-exited worker token must not be retained", !safeEval.hasStuckWorkerToken(exitedToken))
+    }
+
+    @Test
+    fun unitConverterTrimsAndRejectsBlankCurrencyCodes() {
+        val rates = mapOf("EUR" to 1.0, "USD" to 1.15)
+        val paddedPair = com.limonatalp4.glasscalcproject.domain.converter.ConversionPair(
+            category = UnitCategory.CURRENCY,
+            unitFrom = " eur ",
+            unitTo = " usd ",
+            labelResId = 0,
+            formulaFromTo = { it },
+            formulaToFrom = { it }
+        )
+        assertEquals("11,50", UnitConverter.convertCurrency(10.0, paddedPair, forward = true, rates = rates))
+        assertEquals("10,00", UnitConverter.convertCurrency(11.5, paddedPair, forward = false, rates = rates))
+
+        val blankPair = paddedPair.copy(unitFrom = "   ", unitTo = "USD")
+        assertEquals("—", UnitConverter.convertCurrency(10.0, blankPair, forward = true, rates = rates))
+    }
 }

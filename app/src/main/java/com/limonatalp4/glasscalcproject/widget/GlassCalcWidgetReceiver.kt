@@ -71,7 +71,7 @@ class GlassCalcWidgetReceiver : GlanceAppWidgetReceiver() {
             action == Intent.ACTION_MY_PACKAGE_REPLACED
         ) {
             val pendingResult: BroadcastReceiver.PendingResult? = runCatching { goAsync() }.getOrNull()
-            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            broadcastScope.launch {
                 try {
                     withTimeoutOrNull(8_000L) {
                         GlassCalcWidget.updateAllWidgets(
@@ -88,5 +88,9 @@ class GlassCalcWidgetReceiver : GlanceAppWidgetReceiver() {
                 }
             }
         }
+    }
+
+    companion object {
+        private val broadcastScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }

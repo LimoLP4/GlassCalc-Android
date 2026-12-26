@@ -116,7 +116,7 @@ object SafeMathEvaluator {
             } else {
                 sb.append(ch)
                 if (!ch.isWhitespace()) {
-                    prevWasOpening = ch in "+-*/^%#(,;="
+                    prevWasOpening = ch in "+-−×÷⁄*/^%#(,;="
                 }
             }
         }
@@ -159,17 +159,26 @@ object SafeMathEvaluator {
         }
         val token = beginMxParserRun()
         val timedOut = AtomicBoolean(false)
+        val workerStarted = AtomicBoolean(false)
+        val workerExited = AtomicBoolean(false)
         val timeoutTask = calculationTimeoutExecutor.schedule({
             timedOut.set(true)
             cancelMxParserRun(token)
         }, timeoutMs, TimeUnit.MILLISECONDS)
         val future = try {
             calculationWorkerExecutor.submit<Pair<Double, Boolean>> {
+                if (!workerStarted.compareAndSet(false, true) || timedOut.get()) {
+                    workerExited.set(true)
+                    stuckWorkerTokens.remove(token)
+                    endMxParserRun(token)
+                    return@submit Double.NaN to true
+                }
                 try {
                     val raw = expression.calculate()
                     val cancelled = timedOut.get() || mXparser.isCurrentCalculationCancelled()
                     raw to cancelled
                 } finally {
+                    workerExited.set(true)
                     stuckWorkerTokens.remove(token)
                     endMxParserRun(token)
                 }
@@ -186,29 +195,43 @@ object SafeMathEvaluator {
             timedOut.set(true)
             cancelMxParserRun(token)
             runCatching { future.get(250L, TimeUnit.MILLISECONDS) }
-            if (!future.isDone) {
-                stuckWorkerTokens.add(token)
-                future.cancel(true)
-                if (future.isDone) {
-                    stuckWorkerTokens.remove(token)
-                }
-            }
+            markWorkerStuckOrCleanup(token, future, workerStarted, workerExited)
             Double.NaN to true
         } catch (ie: InterruptedException) {
             timedOut.set(true)
             cancelMxParserRun(token)
-            if (!future.isDone) {
-                stuckWorkerTokens.add(token)
-                future.cancel(true)
-                if (future.isDone) {
-                    stuckWorkerTokens.remove(token)
-                }
-            }
+            markWorkerStuckOrCleanup(token, future, workerStarted, workerExited)
             Thread.currentThread().interrupt()
             throw ie
         } finally {
             timeoutTask.cancel(false)
         }
+    }
+
+    internal fun markWorkerStuckOrCleanup(
+        token: Long,
+        future: java.util.concurrent.Future<*>,
+        workerStarted: AtomicBoolean,
+        workerExited: AtomicBoolean
+    ) {
+        if (!workerExited.get()) {
+            stuckWorkerTokens.add(token)
+            future.cancel(true)
+            if (workerExited.get()) {
+                stuckWorkerTokens.remove(token)
+                endMxParserRun(token)
+            } else if (!workerStarted.get() && workerStarted.compareAndSet(false, true)) {
+                workerExited.set(true)
+                stuckWorkerTokens.remove(token)
+                endMxParserRun(token)
+            }
+        }
+    }
+
+    internal fun hasStuckWorkerToken(token: Long): Boolean = stuckWorkerTokens.contains(token)
+
+    internal fun clearStuckWorkerTokenForTest(token: Long) {
+        stuckWorkerTokens.remove(token)
     }
 
     fun isSafeValue(value: Double, maxAbs: Double = MAX_SAFE_VALUE): Boolean {

@@ -19,9 +19,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.ConnectionSpec
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
+import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -148,12 +154,13 @@ class CurrencyRepository(
                 val response = withContext(Dispatchers.IO) {
                     apiService.getLatestRates(base = DEFAULT_BASE)
                 }
+                val responseBase = response.base.trim().uppercase(Locale.ROOT)
                 val normalized = buildNormalizedRatesMap(
-                    base = response.base,
+                    base = responseBase,
                     rawRates = response.rates,
                     amount = response.amount
                 )
-                val hasTargetRates = normalized.keys.any { !it.equals(response.base, ignoreCase = true) }
+                val hasTargetRates = normalized.keys.any { !it.equals(responseBase, ignoreCase = true) }
                 if (!hasTargetRates) {
                     throw IllegalStateException("Currency API returned no target exchange rates")
                 }
@@ -161,7 +168,7 @@ class CurrencyRepository(
                 try {
                     withContext(Dispatchers.IO) {
                         preferences.saveCachedCurrencyRates(
-                            base = response.base,
+                            base = responseBase,
                             date = response.date,
                             rates = normalized,
                             fetchedAtMillis = fetchedAt
@@ -174,7 +181,7 @@ class CurrencyRepository(
                 }
                 _ratesState.value = CurrencyRatesUiState(
                     rates = normalized,
-                    base = response.base,
+                    base = responseBase,
                     date = response.date,
                     fetchedAtMillis = fetchedAt,
                     isLoading = false,
@@ -217,11 +224,43 @@ class CurrencyRepository(
     companion object {
         const val DEFAULT_BASE = "EUR"
         const val CACHE_TTL_MS = 60L * 60L * 1000L
+        internal const val MAX_RESPONSE_BYTES = 1L * 1024L * 1024L
+
+        internal fun createResponseSizeLimitInterceptor(
+            maxBytes: Long = MAX_RESPONSE_BYTES
+        ): Interceptor = Interceptor { chain ->
+            val response = chain.proceed(chain.request())
+            val body = response.body
+            val declaredLength = body.contentLength()
+            if (declaredLength > maxBytes) {
+                response.close()
+                throw IOException("Currency API response exceeds size limit ($declaredLength > $maxBytes bytes)")
+            }
+            val limitedSource = object : ForwardingSource(body.source()) {
+                private var totalBytesRead = 0L
+
+                override fun read(sink: Buffer, byteCount: Long): Long {
+                    val remaining = maxBytes - totalBytesRead
+                    val toRead = if (remaining >= 0L) minOf(byteCount, remaining + 1L) else 1L
+                    val bytesRead = super.read(sink, toRead)
+                    if (bytesRead != -1L) {
+                        totalBytesRead += bytesRead
+                        if (totalBytesRead > maxBytes) {
+                            throw IOException("Currency API response exceeds size limit ($maxBytes bytes)")
+                        }
+                    }
+                    return bytesRead
+                }
+            }
+            val boundedBody = limitedSource.buffer().asResponseBody(body.contentType(), declaredLength)
+            response.newBuilder().body(boundedBody).build()
+        }
 
         private val sharedOkHttpClient: OkHttpClient by lazy {
             OkHttpClient.Builder()
                 .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
                 .followSslRedirects(false)
+                .addInterceptor(createResponseSizeLimitInterceptor())
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(10, TimeUnit.SECONDS)
                 .writeTimeout(10, TimeUnit.SECONDS)
@@ -236,11 +275,13 @@ class CurrencyRepository(
         ): Map<String, Double> {
             val scale = if (amount.isFinite() && amount > 0.0) amount else 1.0
             val map = LinkedHashMap<String, Double>(rawRates.size + 1)
-            val baseUpper = base.uppercase(Locale.ROOT)
-            map[baseUpper] = 1.0
+            val baseUpper = base.trim().uppercase(Locale.ROOT)
+            if (baseUpper.isNotEmpty()) {
+                map[baseUpper] = 1.0
+            }
             rawRates.forEach { (code, value) ->
-                val codeUpper = code.uppercase(Locale.ROOT)
-                if (codeUpper == baseUpper) return@forEach
+                val codeUpper = code.trim().uppercase(Locale.ROOT)
+                if (codeUpper.isEmpty() || codeUpper == baseUpper) return@forEach
                 if (value.isFinite() && value > 0.0) {
                     val normalizedRate = value / scale
                     if (normalizedRate.isFinite() && normalizedRate > 0.0) {
@@ -258,8 +299,9 @@ class CurrencyRepository(
             rates: Map<String, Double>
         ): Double? {
             if (!amount.isFinite() || rates.isEmpty()) return null
-            val fromCode = fromCurrency.uppercase(Locale.ROOT)
-            val toCode = toCurrency.uppercase(Locale.ROOT)
+            val fromCode = fromCurrency.trim().uppercase(Locale.ROOT)
+            val toCode = toCurrency.trim().uppercase(Locale.ROOT)
+            if (fromCode.isEmpty() || toCode.isEmpty()) return null
             if (fromCode == toCode) return amount
             val fromRate = rates[fromCode] ?: return null
             val toRate = rates[toCode] ?: return null

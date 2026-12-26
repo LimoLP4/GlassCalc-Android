@@ -59,8 +59,6 @@ import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Straighten
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -69,7 +67,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -1623,54 +1620,13 @@ fun CalculatorScreen(
             )
         }
         if (isIntegrityCompromised) {
-            AlertDialog(
-                onDismissRequest = { viewModel.dismissIntegrityWarning() },
-                icon = {
-                    Icon(
-                        imageVector = Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = colorScheme.error
-                    )
+            IntegrityWarningDialog(
+                onExitApp = {
+                    (context as? Activity)?.finishAffinity()
                 },
-                title = {
-                    Text(
-                        text = stringResource(R.string.security_integrity_title),
-                        color = colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                text = {
-                    Text(
-                        text = stringResource(R.string.security_integrity_message),
-                        color = colorScheme.primary
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            (context as? Activity)?.finishAffinity()
-                        },
-                        modifier = Modifier.testTag("btn_integrity_exit")
-                    ) {
-                        Text(
-                            text = stringResource(R.string.security_integrity_exit),
-                            color = colorScheme.error,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = { viewModel.dismissIntegrityWarning() },
-                        modifier = Modifier.testTag("btn_integrity_continue")
-                    ) {
-                        Text(
-                            text = stringResource(R.string.security_integrity_continue_restricted),
-                            color = colorScheme.primary
-                        )
-                    }
-                },
-                modifier = Modifier.testTag("dialog_integrity_warning")
+                onContinueRestricted = {
+                    viewModel.dismissIntegrityWarning()
+                }
             )
         }
     }

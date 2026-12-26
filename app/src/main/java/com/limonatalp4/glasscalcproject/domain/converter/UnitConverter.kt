@@ -914,8 +914,9 @@ object UnitConverter {
         rates: Map<String, Double>
     ): String {
         if (!value.isFinite() || rates.isEmpty() || value < 0.0) return "—"
-        val fromCode = (if (forward) pair.unitFrom else pair.unitTo).uppercase(Locale.ROOT)
-        val toCode = (if (forward) pair.unitTo else pair.unitFrom).uppercase(Locale.ROOT)
+        val fromCode = (if (forward) pair.unitFrom else pair.unitTo).trim().uppercase(Locale.ROOT)
+        val toCode = (if (forward) pair.unitTo else pair.unitFrom).trim().uppercase(Locale.ROOT)
+        if (fromCode.isEmpty() || toCode.isEmpty()) return "—"
         val fromRate = rates[fromCode] ?: return "—"
         val toRate = rates[toCode] ?: return "—"
         if (!fromRate.isFinite() || !toRate.isFinite() || fromRate <= 0.0 || toRate <= 0.0) return "—"

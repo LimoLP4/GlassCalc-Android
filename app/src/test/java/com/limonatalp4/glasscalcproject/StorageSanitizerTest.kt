@@ -1079,6 +1079,28 @@ class StorageSanitizerTest {
         assertEquals(listOf(-16711936), recentColors)
     }
 
+    @Test
+    fun databaseKeyManagerHandlesNonStringWrappedPassphraseWithoutThrowing() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vaultPrefs = app.getSharedPreferences("glasscalc_db_key_vault", Context.MODE_PRIVATE)
+        vaultPrefs.edit(commit = true) {
+            clear()
+            putInt("wrapped_db_passphrase_v1", 42)
+        }
+        assertNull(
+            com.limonatalp4.glasscalcproject.data.local.DatabaseKeyManager.readWrappedPassphrasePayload(vaultPrefs)
+        )
+
+        vaultPrefs.edit(commit = true) {
+            putString("wrapped_db_passphrase_v1", "wrapped-payload")
+        }
+        assertEquals(
+            "wrapped-payload",
+            com.limonatalp4.glasscalcproject.data.local.DatabaseKeyManager.readWrappedPassphrasePayload(vaultPrefs)
+        )
+        vaultPrefs.edit(commit = true) { clear() }
+    }
+
     private fun clearLegacyMigrationState(context: Context) {
         context.getSharedPreferences(GlassCalcDatabase.LEGACY_MIGRATION_STATE_PREFS, Context.MODE_PRIVATE)
             .edit(commit = true) { clear() }
