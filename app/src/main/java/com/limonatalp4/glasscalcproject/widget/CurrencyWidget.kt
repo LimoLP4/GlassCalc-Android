@@ -581,6 +581,37 @@ internal fun applyCurrencyConversionToWidgetPrefs(
     }
 }
 
+internal fun applyResolvedCurrencyRateStatus(
+    prefs: androidx.datastore.preferences.core.MutablePreferences,
+    localizedContext: Context,
+    sourceCurrency: String,
+    targetCurrency: String,
+    rates: Map<String, Double>,
+    isOffline: Boolean,
+    rateDate: String,
+    fetchedAtMillis: Long
+) {
+    val rate = CurrencyRepository.formatExchangeRate(sourceCurrency, targetCurrency, rates)
+    if (rate != null) {
+        prefs[CurrencyWidget.KEY_IS_OFFLINE] = isOffline
+        prefs[CurrencyWidget.KEY_RATES_FETCHED_AT] = fetchedAtMillis
+        prefs[CurrencyWidget.KEY_RATE_INFO] = if (isOffline) {
+            resolveWidgetString(
+                localizedContext,
+                R.string.widget_currency_offline,
+                rateDate.ifBlank { "—" }
+            )
+        } else {
+            "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(rate)} $targetCurrency"
+        }
+    } else {
+        prefs[CurrencyWidget.KEY_IS_OFFLINE] = false
+        prefs[CurrencyWidget.KEY_RATES_FETCHED_AT] = 0L
+        prefs[CurrencyWidget.KEY_RATE_INFO] =
+            resolveWidgetString(localizedContext, R.string.widget_currency_name)
+    }
+}
+
 internal fun applyCancelledConversionFallback(
     prefs: Preferences,
     localizedContext: Context,
@@ -599,18 +630,16 @@ internal fun applyCancelledConversionFallback(
         this[CurrencyWidget.KEY_IS_LOADING] = false
         this[CurrencyWidget.KEY_IS_ERROR] = false
         if (rates.isNotEmpty()) {
-            this[CurrencyWidget.KEY_IS_OFFLINE] = isOffline
-            this[CurrencyWidget.KEY_RATES_FETCHED_AT] = cachedRates?.fetchedAtMillis ?: 0L
-            val rate = CurrencyRepository.formatExchangeRate(sourceCurrency, targetCurrency, rates)
-            this[CurrencyWidget.KEY_RATE_INFO] = when {
-                isOffline -> resolveWidgetString(
-                    localizedContext,
-                    R.string.widget_currency_offline,
-                    cachedRates?.date?.ifBlank { "—" } ?: "—"
-                )
-                rate != null -> "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(rate)} $targetCurrency"
-                else -> resolveWidgetString(localizedContext, R.string.widget_currency_name)
-            }
+            applyResolvedCurrencyRateStatus(
+                prefs = this,
+                localizedContext = localizedContext,
+                sourceCurrency = sourceCurrency,
+                targetCurrency = targetCurrency,
+                rates = rates,
+                isOffline = isOffline,
+                rateDate = cachedRates?.date.orEmpty(),
+                fetchedAtMillis = cachedRates?.fetchedAtMillis ?: 0L
+            )
         } else {
             this[CurrencyWidget.KEY_IS_OFFLINE] = false
             this[CurrencyWidget.KEY_RATES_FETCHED_AT] = 0L
@@ -1774,19 +1803,17 @@ class ConvertCurrencyAction : ActionCallback {
                             targetCurrency = targetCurrency,
                             rates = resolvedRates
                         )
-                        val rate = CurrencyRepository.formatExchangeRate(sourceCurrency, targetCurrency, resolvedRates)
-                        this[CurrencyWidget.KEY_IS_OFFLINE] = isOfflineFallback
                         this[CurrencyWidget.KEY_IS_ERROR] = false
-                        this[CurrencyWidget.KEY_RATES_FETCHED_AT] = resolvedFetchedAtMillis
-                        this[CurrencyWidget.KEY_RATE_INFO] = when {
-                            isOfflineFallback -> resolveWidgetString(
-                                localizedContext,
-                                R.string.widget_currency_offline,
-                                rateDate.ifBlank { "—" }
-                            )
-                            rate != null -> "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(rate)} $targetCurrency"
-                            else -> resolveWidgetString(localizedContext, R.string.widget_currency_name)
-                        }
+                        applyResolvedCurrencyRateStatus(
+                            prefs = this,
+                            localizedContext = localizedContext,
+                            sourceCurrency = sourceCurrency,
+                            targetCurrency = targetCurrency,
+                            rates = resolvedRates,
+                            isOffline = isOfflineFallback,
+                            rateDate = rateDate,
+                            fetchedAtMillis = resolvedFetchedAtMillis
+                        )
                     } else {
                         this[CurrencyWidget.KEY_IS_OFFLINE] = false
                         this[CurrencyWidget.KEY_IS_ERROR] = true

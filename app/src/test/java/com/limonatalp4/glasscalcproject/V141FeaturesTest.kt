@@ -165,6 +165,36 @@ class V141FeaturesTest {
     }
 
     @Test
+    fun roomHistoryMigrationPreservesNonConsecutiveDuplicatesAndNormalizesText() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = GlassCalcDatabase.createInMemory(context)
+        try {
+            val dao = db.historyDao()
+            val batch = listOf(
+                com.limonatalp4.glasscalcproject.data.local.HistoryEntry(expression = "2+2", result = "4", timestamp = 100L),
+                com.limonatalp4.glasscalcproject.data.local.HistoryEntry(expression = "2+2", result = "4", timestamp = 150L),
+                com.limonatalp4.glasscalcproject.data.local.HistoryEntry(expression = "3+3", result = "6", timestamp = 200L),
+                com.limonatalp4.glasscalcproject.data.local.HistoryEntry(expression = " 2+2 ", result = " 4 ", timestamp = 300L)
+            )
+            dao.insertMigratedEntries(batch)
+
+            val recent = dao.getRecentSnapshot()
+            assertEquals(3, recent.size)
+            assertEquals("2+2" to "4", recent[0].expression to recent[0].result)
+            assertEquals(300L, recent[0].timestamp)
+            assertEquals("3+3" to "6", recent[1].expression to recent[1].result)
+            assertEquals("2+2" to "4", recent[2].expression to recent[2].result)
+            assertEquals(100L, recent[2].timestamp)
+
+            // Re-inserting the same batch stays idempotent
+            dao.insertMigratedEntries(batch)
+            assertEquals(3, dao.getRecentSnapshot().size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun displayFontSelectionMapsCorrectlyPersistsAndResets() = runBlocking {
         assertEquals(FontFamily.Default, DisplayFont.SYSTEM_DEFAULT.toFontFamily())
         assertEquals(FontFamily.Monospace, DisplayFont.MONOSPACE.toFontFamily())

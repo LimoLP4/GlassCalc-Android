@@ -1377,6 +1377,11 @@ internal fun computeGraphCurvePoints(
     }
 }
 
+internal fun hasCumulativeIntegralTrig(integrand: String, lowerExpr: String): Boolean {
+    return GRAPH_TRIG_WORD_REGEX.containsMatchIn(integrand.lowercase(Locale.ROOT)) ||
+        GRAPH_TRIG_WORD_REGEX.containsMatchIn(lowerExpr.lowercase(Locale.ROOT))
+}
+
 /**
  * Bounded O(N) adaptive cumulative integral curve sampler (max 600 steps) that guards against
  * poles, singularities, overflow, and rapid pan/zoom ANRs.
@@ -1391,10 +1396,7 @@ private fun computeCumulativeIntegralCurve(
     checkActive: () -> Unit
 ): List<Pair<Double, Double>> {
     checkActive()
-    val lowerStr = parsed.lowerExpr.lowercase(Locale.ROOT)
-    val integrandLower = parsed.integrand.lowercase(Locale.ROOT)
-    val hasTrig = integrandLower.contains("sin") || integrandLower.contains("cos") || integrandLower.contains("tan") ||
-        lowerStr.contains("sin") || lowerStr.contains("cos") || lowerStr.contains("tan")
+    val hasTrig = hasCumulativeIntegralTrig(parsed.integrand, parsed.lowerExpr)
     val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig) AngleMode.DEG else AngleMode.RAD
 
     val a = SafeMathEvaluator.safeEvaluate(parsed.lowerExpr, effectiveAngleMode) ?: return emptyList()
@@ -1465,6 +1467,7 @@ private fun computeCumulativeIntegralCurve(
                 }
 
                 val segValid = synchronized(MxParserLock) {
+                    checkActive()
                     val token = SafeMathEvaluator.beginMxParserRun()
                     currentBatchToken.set(token)
                     try {
@@ -1472,13 +1475,17 @@ private fun computeCumulativeIntegralCurve(
                         val arg = Argument("${parsed.varName} = 0")
                         val expr = Expression(parsed.integrand, arg)
 
+                        checkActive()
                         arg.argumentValue = prevX
                         val y0 = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false) ?: return@synchronized false
+                        checkActive()
                         val midX = 0.5 * (prevX + targetX)
                         arg.argumentValue = midX
                         val yMid = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false) ?: return@synchronized false
+                        checkActive()
                         arg.argumentValue = targetX
                         val y1 = SafeMathEvaluator.safeCalculateDirect(expr, checkPattern = false) ?: return@synchronized false
+                        checkActive()
 
                         if (SafeMathEvaluator.hasPoleBetweenSamples(expr, arg, prevX, y0, midX, yMid) ||
                             SafeMathEvaluator.hasPoleBetweenSamples(expr, arg, midX, yMid, targetX, y1)

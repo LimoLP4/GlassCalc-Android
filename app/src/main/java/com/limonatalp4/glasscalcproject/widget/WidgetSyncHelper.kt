@@ -80,9 +80,9 @@ object WidgetSyncHelper {
             if (closeIndex > 2) {
                 val inner = expression.substring(2, closeIndex)
                 val hasAddSub = inner.any { it == '+' || it == '-' || it == '−' }
-                val tail = expression.substring(closeIndex + 1)
-                val tailCompatible = tail.isEmpty() ||
-                    (tail.first() in WRAPPED_TAIL_START_CHARS && isSimpleWidgetTokenRun(tail))
+                val trimmedTail = expression.substring(closeIndex + 1).trimStart()
+                val tailCompatible = trimmedTail.isEmpty() ||
+                    (trimmedTail.first() in WRAPPED_TAIL_START_CHARS && isSimpleWidgetTokenRun(trimmedTail))
                 if (hasAddSub && tailCompatible && isWidgetCompatible(inner, depth + 1)) {
                     return true
                 }

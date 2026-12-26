@@ -2985,4 +2985,24 @@ class ExampleUnitTest {
         val blankPair = paddedPair.copy(unitFrom = "   ", unitTo = "USD")
         assertEquals("—", UnitConverter.convertCurrency(10.0, blankPair, forward = true, rates = rates))
     }
+
+    @Test
+    fun widgetSyncHelperAllowsWhitespaceBeforeWrappedTailOperator() {
+        val helper = com.limonatalp4.glasscalcproject.widget.WidgetSyncHelper
+        assertTrue(helper.isWidgetCompatible("−(5+3) + 2"))
+        assertTrue(helper.isWidgetCompatible("-(5+3) − 1"))
+        assertTrue(helper.isWidgetCompatible("−(5+3)   "))
+        assertFalse(helper.isWidgetCompatible("−(5+3) 4"))
+        assertFalse(helper.isWidgetCompatible("−(5+3) sin(1)"))
+    }
+
+    @Test
+    fun cumulativeIntegralTrigDetectionIgnoresHyperbolicFunctions() {
+        assertFalse(com.limonatalp4.glasscalcproject.ui.components.hasCumulativeIntegralTrig("sinh(x)", "0"))
+        assertFalse(com.limonatalp4.glasscalcproject.ui.components.hasCumulativeIntegralTrig("cosh(x)", "asinh(0)"))
+        assertFalse(com.limonatalp4.glasscalcproject.ui.components.hasCumulativeIntegralTrig("tanh(x)+acosh(2)", "atanh(0)"))
+        assertTrue(com.limonatalp4.glasscalcproject.ui.components.hasCumulativeIntegralTrig("sin(x)", "0"))
+        assertTrue(com.limonatalp4.glasscalcproject.ui.components.hasCumulativeIntegralTrig("acos(x)", "0"))
+        assertTrue(com.limonatalp4.glasscalcproject.ui.components.hasCumulativeIntegralTrig("x^2", "tan(0)"))
+    }
 }

@@ -76,10 +76,16 @@ interface HistoryDao {
         val existing = getRecentSnapshot(limit)
             .map { it.expression.trim() to it.result.trim() }
             .toHashSet()
-        val toInsert = entriesOldestFirst.filter { candidate ->
+        val toInsert = ArrayList<HistoryEntry>(entriesOldestFirst.size)
+        var previousKey: Pair<String, String>? = null
+        for (candidate in entriesOldestFirst) {
             val expr = candidate.expression.trim()
             val res = candidate.result.trim()
-            expr.isNotEmpty() && res.isNotEmpty() && existing.add(expr to res)
+            if (expr.isEmpty() || res.isEmpty()) continue
+            val key = expr to res
+            if (key in existing || key == previousKey) continue
+            toInsert.add(candidate.copy(expression = expr, result = res))
+            previousKey = key
         }
         if (toInsert.isNotEmpty()) {
             insertAll(toInsert)

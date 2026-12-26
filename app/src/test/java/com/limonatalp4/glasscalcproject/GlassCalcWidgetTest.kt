@@ -2119,5 +2119,29 @@ class GlassCalcWidgetTest {
             (restoredWithCache[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATE_INFO] ?: "")
                 .contains("2026-12-24")
         )
+
+        val loadingPrefsMissingPair = androidx.datastore.preferences.core.mutablePreferencesOf(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_CURRENCY to "EUR",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_CURRENCY to "JPY",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_LOADING to true,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_OFFLINE to true,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATES_FETCHED_AT to 10_000L,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATE_INFO to "Wird geladen…"
+        )
+        val restoredMissingPair = com.limonatalp4.glasscalcproject.widget.applyCancelledConversionFallback(
+            prefs = loadingPrefsMissingPair,
+            localizedContext = context,
+            cachedRates = cachedRates
+        )
+        assertFalse(restoredMissingPair[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_LOADING] ?: true)
+        assertFalse(restoredMissingPair[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_OFFLINE] ?: true)
+        assertEquals(
+            0L,
+            restoredMissingPair[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATES_FETCHED_AT]
+        )
+        assertEquals(
+            context.getString(R.string.widget_currency_name),
+            restoredMissingPair[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATE_INFO]
+        )
     }
 }
