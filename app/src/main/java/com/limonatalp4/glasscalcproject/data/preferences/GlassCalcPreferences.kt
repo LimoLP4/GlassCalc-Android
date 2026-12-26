@@ -32,10 +32,9 @@ val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
 )
 
-class GlassCalcPreferences(private val context: Context) {
+class GlassCalcPreferences(context: Context) {
 
-    internal val appContext: Context
-        get() = context.applicationContext ?: context
+    internal val appContext: Context = context.applicationContext ?: context
 
     internal object PreferencesKeys {
         val APP_THEME = stringPreferencesKey("app_theme")
@@ -75,7 +74,7 @@ class GlassCalcPreferences(private val context: Context) {
         val LAST_SANITIZED_VERSION_CODE = intPreferencesKey("last_sanitized_version_code")
     }
 
-    private val safeDataFlow: Flow<Preferences> = context.dataStore.data
+    private val safeDataFlow: Flow<Preferences> = appContext.dataStore.data
         .catch { exception ->
             if (exception is IOException) {
                 emit(emptyPreferences())
@@ -267,7 +266,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.HAPTIC_FEEDBACK_ENABLED] = enabled
             }
         } catch (e: Exception) {
@@ -278,7 +277,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setHapticIntensity(intensity: Int) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.HAPTIC_INTENSITY] = intensity.coerceIn(1, 10)
             }
         } catch (e: Exception) {
@@ -289,7 +288,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setAutoResultEnabled(enabled: Boolean) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.AUTO_RESULT_ENABLED] = enabled
             }
         } catch (e: Exception) {
@@ -300,7 +299,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setLanguage(languageTag: String) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 if (languageTag.isBlank() || languageTag.equals("SYSTEM", ignoreCase = true)) {
                     prefs[PreferencesKeys.LANGUAGE] = "SYSTEM"
                 } else {
@@ -315,7 +314,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setTheme(theme: AppTheme) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.APP_THEME] = theme.name
             }
         } catch (e: Exception) {
@@ -326,7 +325,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setAppIcon(icon: AppIconOption) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.APP_ICON] = icon.name
             }
         } catch (e: Exception) {
@@ -337,7 +336,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setCustomAccentColor(colorArgb: Int?) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 if (colorArgb == null) {
                     prefs.remove(PreferencesKeys.CUSTOM_ACCENT_COLOR)
                 } else {
@@ -352,7 +351,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun saveRecentAccentColors(colors: List<Int>) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.RECENT_ACCENT_COLORS] = serializeRecentColorsJson(colors.take(5))
             }
         } catch (e: Exception) {
@@ -363,7 +362,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun addRecentAccentColor(colorArgb: Int) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 val raw = prefs[PreferencesKeys.RECENT_ACCENT_COLORS] ?: "[]"
                 val updated = (listOf(colorArgb) + parseRecentColorsJson(raw).filter { it != colorArgb }).take(5)
                 prefs[PreferencesKeys.RECENT_ACCENT_COLORS] = serializeRecentColorsJson(updated)
@@ -381,7 +380,7 @@ class GlassCalcPreferences(private val context: Context) {
         fetchedAtMillis: Long
     ) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.CACHED_CURRENCY_RATES] =
                     serializeCurrencyRatesJson(CachedCurrencyRates(base, date, rates, fetchedAtMillis))
             }
@@ -393,7 +392,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setCustomBackgroundUri(uriString: String?) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 val cleaned = uriString?.trim()?.takeIf { it.isNotEmpty() }
                 if (cleaned == null) {
                     prefs.remove(PreferencesKeys.CUSTOM_BACKGROUND_URI)
@@ -414,7 +413,7 @@ class GlassCalcPreferences(private val context: Context) {
             DEFAULT_BACKGROUND_SCRIM_ALPHA
         }
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.BACKGROUND_SCRIM_ALPHA] = safeAlpha
             }
         } catch (e: Exception) {
@@ -425,7 +424,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setBorderGlowMode(mode: BorderGlowMode) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.BORDER_GLOW_MODE] = mode.name
             }
         } catch (e: Exception) {
@@ -441,7 +440,7 @@ class GlassCalcPreferences(private val context: Context) {
             DEFAULT_BORDER_GLOW_INTENSITY
         }
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.BORDER_GLOW_INTENSITY] = safeIntensity
             }
         } catch (e: Exception) {
@@ -457,7 +456,7 @@ class GlassCalcPreferences(private val context: Context) {
             DEFAULT_BORDER_GLOW_SPEED
         }
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.BORDER_GLOW_SPEED] = safeSpeed
             }
         } catch (e: Exception) {
@@ -468,7 +467,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setUseSystemLiveWallpaper(enabled: Boolean) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.USE_SYSTEM_LIVE_WALLPAPER] = enabled
             }
         } catch (e: Exception) {
@@ -479,7 +478,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setAutoWallpaperAccentEnabled(enabled: Boolean) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.AUTO_WALLPAPER_ACCENT_ENABLED] = enabled
             }
         } catch (e: Exception) {
@@ -490,7 +489,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setDisplayFont(font: DisplayFont) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.DISPLAY_FONT] = font.name
             }
         } catch (e: Exception) {
@@ -501,7 +500,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setCustomFont(path: String?, name: String?) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 if (path.isNullOrBlank()) {
                     prefs.remove(PreferencesKeys.CUSTOM_FONT_PATH)
                 } else {
@@ -521,7 +520,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setCopyOnEqualsEnabled(enabled: Boolean) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.COPY_ON_EQUALS_ENABLED] = enabled
             }
         } catch (e: Exception) {
@@ -532,7 +531,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun markLegacyHistoryMigrated() {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.LEGACY_HISTORY_MIGRATED] = true
                 prefs[PreferencesKeys.CALCULATION_HISTORY] = "[]"
             }
@@ -544,7 +543,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setAngleMode(mode: AngleMode) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.ANGLE_MODE] = mode.name
             }
         } catch (e: Exception) {
@@ -555,7 +554,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun saveCalculationState(expression: String, result: String) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.SAVED_EXPRESSION] = expression
                 prefs[PreferencesKeys.SAVED_RESULT] = result
             }
@@ -567,7 +566,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun addHistoryItem(item: CalculationHistoryItem) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 val raw = prefs[PreferencesKeys.CALCULATION_HISTORY] ?: "[]"
                 val currentList = parseHistoryJson(raw).toMutableList()
                 if (currentList.isNotEmpty() &&
@@ -588,7 +587,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun clearHistory() {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.CALCULATION_HISTORY] = "[]"
             }
         } catch (e: Exception) {
@@ -599,7 +598,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setSimulatedApi(enabled: Boolean, level: Int) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.SIMULATED_API_ENABLED] = enabled
                 prefs[PreferencesKeys.SIMULATED_API_LEVEL] = level
             }
@@ -611,7 +610,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setPerformanceProfile(overrideEnabled: Boolean, tier: PerformanceTier?) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.PERFORMANCE_OVERRIDE_ENABLED] = overrideEnabled
                 if (tier == null) {
                     prefs.remove(PreferencesKeys.PERFORMANCE_MANUAL_TIER)
@@ -627,7 +626,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setDefaultUnits(lengthUnit: String, massUnit: String) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.DEFAULT_LENGTH_UNIT] = lengthUnit
                 prefs[PreferencesKeys.DEFAULT_MASS_UNIT] = massUnit
             }
@@ -639,7 +638,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setCurrencySyncEnabled(enabled: Boolean) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.CURRENCY_SYNC_ENABLED] = enabled
             }
         } catch (e: Exception) {
@@ -650,7 +649,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun setCurrencySyncIntervalHours(hours: Int) {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.CURRENCY_SYNC_INTERVAL_HOURS] = hours.coerceIn(
                     MIN_CURRENCY_SYNC_INTERVAL_HOURS,
                     MAX_CURRENCY_SYNC_INTERVAL_HOURS
@@ -664,7 +663,7 @@ class GlassCalcPreferences(private val context: Context) {
 
     suspend fun resetAll() {
         try {
-            context.dataStore.edit { prefs ->
+            appContext.dataStore.edit { prefs ->
                 prefs.clear()
                 prefs[PreferencesKeys.SAVED_EXPRESSION] = ""
                 prefs[PreferencesKeys.SAVED_RESULT] = "0"

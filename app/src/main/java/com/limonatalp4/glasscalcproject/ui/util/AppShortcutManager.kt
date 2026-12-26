@@ -42,7 +42,7 @@ object AppShortcutManager {
         val stringContext = if (!languageTag.isNullOrBlank()) {
             createLocalizedWidgetContext(appContext, languageTag)
         } else {
-            context
+            appContext
         }
         val launcherComponent = resolveActiveLauncherComponent(appContext, activeIcon)
 

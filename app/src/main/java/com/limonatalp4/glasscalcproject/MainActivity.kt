@@ -102,7 +102,7 @@ class MainActivity : AppCompatActivity() {
             ) { langLoaded, iconLoaded -> langLoaded && iconLoaded }
                 .first { it }
             AppShortcutManager.updateDynamicShortcuts(
-                context = this@MainActivity,
+                context = applicationContext,
                 activeIcon = calculatorViewModel.currentAppIcon.value,
                 languageTag = calculatorViewModel.effectiveLanguage.value
             )

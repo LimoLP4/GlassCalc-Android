@@ -1965,8 +1965,6 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun setCustomBackgroundImage(uri: Uri) {
         val rawUriString = uri.toString()
         if (rawUriString.isBlank()) return
-        hasLocalBackgroundUriChange = true
-        hasLocalLiveWallpaperChange = true
         _isBackgroundImageLoading.value = true
 
         backgroundImageJob?.cancel()
@@ -1994,6 +1992,8 @@ class CalculatorViewModel @JvmOverloads constructor(
                             return@launch
                         }
                         deleteCustomBackgroundFiles(exceptFileName = copyResult.fileName)
+                        hasLocalBackgroundUriChange = true
+                        hasLocalLiveWallpaperChange = true
                         _useSystemLiveWallpaper.value = false
                         _customBackgroundUri.value = copyResult.uriString
                         _backgroundDominantColor.value = extractedColor
@@ -2146,8 +2146,6 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun importCustomFont(uri: Uri) {
-        hasLocalDisplayFontChange = true
-        hasLocalCustomFontChange = true
         fontImportJob?.cancel()
         fontImportJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             var rawDisplayName: String? = null
@@ -2293,6 +2291,8 @@ class CalculatorViewModel @JvmOverloads constructor(
                 return@launch
             }
 
+            hasLocalDisplayFontChange = true
+            hasLocalCustomFontChange = true
             _customFontPath.value = destFile.absolutePath
             _customFontName.value = fontTitle
             _customFontFamily.value = loadedFamily

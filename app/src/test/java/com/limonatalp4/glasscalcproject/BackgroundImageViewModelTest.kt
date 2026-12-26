@@ -26,10 +26,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -552,6 +554,41 @@ class BackgroundImageViewModelTest {
                     runBlocking { prefs.customBackgroundUriFlow.first() == null }
             }
             assertNull(restartedVm.backgroundDominantColor.value)
+        } finally {
+            validFile.delete()
+            corruptFile.delete()
+        }
+    }
+
+    @Test
+    fun testPreferencesUnwrapsActivityContextAndFailedPickPreservesSavedWallpaper() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val prefsFromActivity = GlassCalcPreferences(activity)
+        assertSame(app, prefsFromActivity.appContext)
+
+        AppShortcutManager.updateDynamicShortcuts(activity, activeIcon = null, languageTag = null)
+        val shortcutManager = app.getSystemService(ShortcutManager::class.java)
+        assertNotNull(shortcutManager)
+        assertEquals(3, shortcutManager.dynamicShortcuts.size)
+
+        val validFile = File(app.cacheDir, "test_cold_valid_bg.png")
+        val corruptFile = File(app.cacheDir, "test_cold_corrupt_bg.jpg")
+        writeSolidPng(validFile, Color.rgb(30, 136, 229))
+        corruptFile.writeText("invalid image bytes")
+
+        try {
+            val seedVm = CalculatorViewModel(app)
+            seedVm.setCustomBackgroundImage(Uri.fromFile(validFile))
+            waitUntil { !seedVm.customBackgroundUri.value.isNullOrBlank() && !seedVm.isBackgroundImageLoading.value }
+            val savedUri = seedVm.customBackgroundUri.value!!
+
+            // Trigger an invalid background pick immediately on a fresh ViewModel
+            val coldVm = CalculatorViewModel(app)
+            coldVm.setCustomBackgroundImage(Uri.fromFile(corruptFile))
+            waitUntil { !coldVm.isBackgroundImageLoading.value }
+            waitUntil { coldVm.customBackgroundUri.value == savedUri }
+            assertEquals(savedUri, prefsFromActivity.customBackgroundUriFlow.first())
         } finally {
             validFile.delete()
             corruptFile.delete()

@@ -307,9 +307,10 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
         rateDate: String = "",
         cacheFreshWindowMs: Long = CurrencyRepository.CACHE_TTL_MS
     ): Boolean {
+        val appContext = context.applicationContext ?: context
         val languageTag = try {
             withTimeoutOrNull(1500L) {
-                GlassCalcPreferences(context).widgetAppSettingsFlow.first().languageTag
+                GlassCalcPreferences(appContext).widgetAppSettingsFlow.first().languageTag
             } ?: "SYSTEM"
         } catch (e: CancellationException) {
             throw e
@@ -317,15 +318,15 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
             "SYSTEM"
         }
         val localizedContext = createLocalizedWidgetContext(
-            context = context,
+            context = appContext,
             languageTag = languageTag
         )
         val updated = try {
-            val manager = GlanceAppWidgetManager(context)
+            val manager = GlanceAppWidgetManager(appContext)
             val glanceId = manager.getGlanceIdBy(appWidgetId)
             val cachedRecord = if (cachedRates.isEmpty() || ratesFetchedAtMillis <= 0L) {
                 withTimeoutOrNull(1500L) {
-                    GlassCalcPreferences(context).cachedCurrencyRatesFlow.first()
+                    GlassCalcPreferences(appContext).cachedCurrencyRatesFlow.first()
                 }
             } else {
                 null
