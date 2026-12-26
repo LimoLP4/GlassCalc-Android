@@ -3005,4 +3005,49 @@ class ExampleUnitTest {
         assertTrue(com.limonatalp4.glasscalcproject.ui.components.hasCumulativeIntegralTrig("acos(x)", "0"))
         assertTrue(com.limonatalp4.glasscalcproject.ui.components.hasCumulativeIntegralTrig("x^2", "tan(0)"))
     }
+
+    @Test
+    fun graphCalculusRejectsReservedConstantsAndFunctionsAsVariables() {
+        assertTrue(com.limonatalp4.glasscalcproject.ui.components.isValidGraphBoundVariableName("x"))
+        assertTrue(com.limonatalp4.glasscalcproject.ui.components.isValidGraphBoundVariableName("t"))
+        assertTrue(com.limonatalp4.glasscalcproject.ui.components.isValidGraphBoundVariableName("u1"))
+        assertFalse(com.limonatalp4.glasscalcproject.ui.components.isValidGraphBoundVariableName("pi"))
+        assertFalse(com.limonatalp4.glasscalcproject.ui.components.isValidGraphBoundVariableName("e"))
+        assertFalse(com.limonatalp4.glasscalcproject.ui.components.isValidGraphBoundVariableName("sin"))
+        assertFalse(com.limonatalp4.glasscalcproject.ui.components.isValidGraphBoundVariableName("sum"))
+        assertFalse(com.limonatalp4.glasscalcproject.ui.components.isValidGraphBoundVariableName("for"))
+        assertFalse(com.limonatalp4.glasscalcproject.ui.components.isValidGraphBoundVariableName("veryLongName"))
+
+        // der(x^2, pi) and der(x^2, e) must evaluate the derivative of x^2 at x = pi / e, not treat pi/e as dummy variable
+        val piPoints = com.limonatalp4.glasscalcproject.ui.components.computeGraphCurvePoints(
+            preset = com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+            expression = "der(x^2, pi)",
+            angleMode = AngleMode.RAD,
+            xMin = -1.0,
+            xMax = 1.0
+        )
+        assertTrue("Expected non-empty curve for der(x^2, pi)", piPoints.isNotEmpty())
+        val midPi = piPoints[piPoints.size / 2].second
+        assertEquals(2.0 * Math.PI, midPi, 1e-3)
+
+        val ePoints = com.limonatalp4.glasscalcproject.ui.components.computeGraphCurvePoints(
+            preset = com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+            expression = "der(x^2, e)",
+            angleMode = AngleMode.RAD,
+            xMin = -1.0,
+            xMax = 1.0
+        )
+        assertTrue("Expected non-empty curve for der(x^2, e)", ePoints.isNotEmpty())
+        val midE = ePoints[ePoints.size / 2].second
+        assertEquals(2.0 * Math.E, midE, 1e-3)
+
+        // Reserved function name as integration variable must be rejected cleanly
+        assertNull(
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+                formula = "int(t, sin, 0, 1)",
+                x = 0.0,
+                angleMode = AngleMode.RAD
+            )
+        )
+    }
 }

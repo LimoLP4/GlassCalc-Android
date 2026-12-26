@@ -2144,4 +2144,31 @@ class GlassCalcWidgetTest {
             restoredMissingPair[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATE_INFO]
         )
     }
+
+    @Test
+    fun syncWidgetActionTrimsExpressionAndResetsWhitespaceOnlyState() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = GlassCalcPreferences(context)
+        prefs.saveCalculationState("12+3", "15")
+
+        WidgetSyncHelper.syncWidgetAction(
+            context = context,
+            expression = "   ",
+            result = "99",
+            hasError = false,
+            justCalculated = false,
+            recordToHistory = false
+        )
+        assertEquals("" to "0", prefs.savedStateFlow.first())
+
+        WidgetSyncHelper.syncWidgetAction(
+            context = context,
+            expression = " 2+3 ",
+            result = " 5 ",
+            hasError = false,
+            justCalculated = true,
+            recordToHistory = false
+        )
+        assertEquals("2+3" to "5", prefs.savedStateFlow.first())
+    }
 }

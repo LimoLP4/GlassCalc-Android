@@ -1635,23 +1635,25 @@ class CurrencyKeyAction : ActionCallback {
             val storedFetchedAt = prefs[CurrencyWidget.KEY_RATES_FETCHED_AT] ?: 0L
             val isOffline = resolveEffectiveWidgetOfflineState(wasOffline, storedFetchedAt, cached)
 
+            val hasPairRate = rates.isNotEmpty() &&
+                CurrencyRepository.formatExchangeRate(sourceCurrency, targetCurrency, rates) != null
             val wasError = prefs[CurrencyWidget.KEY_IS_ERROR] ?: false
             prefs.toMutablePreferences().apply {
                 this[CurrencyWidget.KEY_IS_LOADING] = false
                 this[CurrencyWidget.KEY_IS_ERROR] = false
-                if (rates.isNotEmpty()) {
+                if (hasPairRate) {
                     this[CurrencyWidget.KEY_IS_OFFLINE] = isOffline
                     this[CurrencyWidget.KEY_RATES_FETCHED_AT] = cached?.fetchedAtMillis ?: 0L
                 } else {
                     this[CurrencyWidget.KEY_IS_OFFLINE] = false
                     this[CurrencyWidget.KEY_RATES_FETCHED_AT] = 0L
                 }
-                if (wasError) {
+                if (wasError || !hasPairRate) {
                     this[CurrencyWidget.KEY_RATE_INFO] = ""
                 }
                 if (key == "C") {
                     this[CurrencyWidget.KEY_SOURCE_AMOUNT] = "0"
-                    this[CurrencyWidget.KEY_TARGET_AMOUNT] = if (rates.isNotEmpty()) "0" else "—"
+                    this[CurrencyWidget.KEY_TARGET_AMOUNT] = if (hasPairRate) "0" else "—"
                     return@apply
                 }
                 if (activeField == CurrencyWidget.FIELD_SOURCE) {

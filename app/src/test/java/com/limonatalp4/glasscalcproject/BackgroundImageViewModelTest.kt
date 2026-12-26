@@ -594,4 +594,48 @@ class BackgroundImageViewModelTest {
             corruptFile.delete()
         }
     }
+
+    @Test
+    fun testRapidBackgroundReplacementAndCancelledFontImportCleanup() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        val vm = CalculatorViewModel(app)
+
+        val firstBg = File(app.cacheDir, "test_rapid_bg_first.png")
+        val secondBg = File(app.cacheDir, "test_rapid_bg_second.png")
+        val fakeFont = File(app.cacheDir, "test_cancelled_font.ttf")
+        writeSolidPng(firstBg, Color.rgb(244, 67, 54))
+        writeSolidPng(secondBg, Color.rgb(76, 175, 80))
+        // Minimal valid TTF header bytes followed by padding
+        fakeFont.writeBytes(byteArrayOf(0x00, 0x01, 0x00, 0x00) + ByteArray(64))
+
+        try {
+            vm.setCustomBackgroundImage(Uri.fromFile(firstBg))
+            vm.setCustomBackgroundImage(Uri.fromFile(secondBg))
+            waitUntil(message = { "Waiting for latest background image to settle" }) {
+                !vm.isBackgroundImageLoading.value && !vm.customBackgroundUri.value.isNullOrBlank()
+            }
+            val activeBgUri = vm.customBackgroundUri.value!!
+            val bgFiles = app.filesDir.listFiles { file ->
+                file.name.startsWith("custom_background_")
+            }.orEmpty()
+            assertEquals("Only the winning background file should remain", 1, bgFiles.size)
+            assertEquals(Uri.fromFile(bgFiles.first()).toString(), activeBgUri)
+            waitUntil { runBlocking { prefs.customBackgroundUriFlow.first() == activeBgUri } }
+
+            // Rapidly cancel font import with deleteCustomFont(); state must remain SYSTEM_DEFAULT
+            vm.importCustomFont(Uri.fromFile(fakeFont))
+            vm.deleteCustomFont()
+            waitUntil {
+                vm.displayFont.value == com.limonatalp4.glasscalcproject.data.model.DisplayFont.SYSTEM_DEFAULT &&
+                    vm.customFontPath.value == null &&
+                    runBlocking { prefs.customFontPathFlow.first() == null }
+            }
+            assertNull(vm.customFontFamily.value)
+        } finally {
+            firstBg.delete()
+            secondBg.delete()
+            fakeFont.delete()
+        }
+    }
 }

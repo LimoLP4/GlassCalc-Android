@@ -236,12 +236,13 @@ object WidgetSyncHelper {
                 // Archive complex formula into SQLCipher Room history before overwriting with widget action
                 archiveComplexExpressionBeforeWidgetOverwriteIfNeeded(prefs, historyRepository)
 
-                val effectiveResult = if (expression.isEmpty()) "0" else result.trim()
-                if (recordToHistory && !hasError && expression.isNotBlank()) {
+                val normalizedExpr = expression.trim()
+                val effectiveResult = if (normalizedExpr.isEmpty()) "0" else result.trim()
+                if (recordToHistory && !hasError && normalizedExpr.isNotEmpty()) {
                     try {
                         GlassCalcDatabase.getInstance(appContext)
                         historyRepository.addEntry(
-                            expression = expression.trim(),
+                            expression = normalizedExpr,
                             result = effectiveResult,
                             timestamp = System.currentTimeMillis()
                         )
@@ -258,7 +259,7 @@ object WidgetSyncHelper {
                         try {
                             updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { widgetPrefs ->
                                 widgetPrefs.toMutablePreferences().apply {
-                                    this[GlassCalcWidget.KEY_EXPRESSION] = expression
+                                    this[GlassCalcWidget.KEY_EXPRESSION] = normalizedExpr
                                     this[GlassCalcWidget.KEY_RESULT] = effectiveResult
                                     this[GlassCalcWidget.KEY_HAS_ERROR] = hasError
                                     this[GlassCalcWidget.KEY_JUST_CALCULATED] = justCalculated
@@ -273,7 +274,7 @@ object WidgetSyncHelper {
                 }
 
                 prefs.saveCalculationState(
-                    expression = expression,
+                    expression = normalizedExpr,
                     result = effectiveResult
                 )
             } catch (ce: CancellationException) {

@@ -395,9 +395,15 @@ private val graphCurveTimeoutExecutor = ScheduledThreadPoolExecutor(1) { runnabl
 
 private class GraphCurveTimeoutException : RuntimeException()
 
+internal fun isValidGraphBoundVariableName(candidate: String): Boolean {
+    return candidate.length in 1..8 &&
+        GRAPH_VAR_NAME_REGEX.matches(candidate) &&
+        candidate !in FORBIDDEN_GRAPH_VARIABLE_NAMES &&
+        (candidate == "x" || candidate !in ALLOWED_GRAPH_IDENTIFIERS)
+}
+
 private fun extractDeclaredCalculusVariables(expr: String): Set<String> {
     val declared = mutableSetOf<String>()
-    val varPattern = Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""")
     var i = 0
     while (i < expr.length) {
         val isInt = expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())
@@ -412,11 +418,7 @@ private fun extractDeclaredCalculusVariables(expr: String): Set<String> {
                     isDer && args.size in 2..3 -> args[1].trim()
                     else -> null
                 }
-                if (candidateVar != null &&
-                    candidateVar.length <= 8 &&
-                    varPattern.matches(candidateVar) &&
-                    candidateVar !in FORBIDDEN_GRAPH_VARIABLE_NAMES
-                ) {
+                if (candidateVar != null && isValidGraphBoundVariableName(candidateVar)) {
                     declared.add(candidateVar)
                 }
             }
@@ -716,7 +718,7 @@ private fun substituteFreeGraphVariable(
                     val point = substituteFreeGraphVariable(args[2], varName, replacement) ?: return null
                     listOf(body, args[1], point)
                 }
-                args.size == 2 && GRAPH_VAR_NAME_REGEX.matches(args[1].trim()) -> {
+                args.size == 2 && isValidGraphBoundVariableName(args[1].trim()) -> {
                     val boundVar = args[1].trim()
                     if (boundVar == varName) {
                         listOf(args[0], boundVar, replacement)
@@ -830,10 +832,9 @@ private fun splitTopLevelCommaArgs(inner: String): List<String> {
 
 private fun parseIntegralCall(inner: String): ParsedGraphIntegral? {
     val args = splitTopLevelCommaArgs(inner)
-    val varPattern = Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""")
     return when (args.size) {
         4 -> {
-            if (args[0].isBlank() || !varPattern.matches(args[1])) null
+            if (args[0].isBlank() || !isValidGraphBoundVariableName(args[1])) null
             else ParsedGraphIntegral(args[0], args[1], args[2], args[3])
         }
         3 -> {
@@ -1083,7 +1084,6 @@ private fun replaceDerCallsNumerically(
     depth: Int = 0
 ): String? {
     if (depth > 8 || !expr.contains("der(")) return expr
-    val varPattern = Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""")
     val sb = StringBuilder(expr.length)
     var i = 0
     while (i < expr.length) {
@@ -1100,7 +1100,7 @@ private fun replaceDerCallsNumerically(
             val varName: String
             val evalAt: Double
             when {
-                args.size == 2 && varPattern.matches(args[1]) -> {
+                args.size == 2 && isValidGraphBoundVariableName(args[1]) -> {
                     varName = args[1]
                     evalAt = x
                 }
@@ -1113,7 +1113,7 @@ private fun replaceDerCallsNumerically(
                     ) ?: return null
                     varName = "x"
                 }
-                args.size == 3 && varPattern.matches(args[1]) && args[2].isNotBlank() -> {
+                args.size == 3 && isValidGraphBoundVariableName(args[1]) && args[2].isNotBlank() -> {
                     val resolvedPointExpr = replaceDerCallsNumerically(
                         args[2], x, angleMode, checkActive, depth + 1
                     ) ?: return null
@@ -1252,14 +1252,13 @@ internal fun computeGraphCurvePoints(
             sanitizedExpr.startsWith("der(") &&
             findClosingParen(sanitizedExpr, 3) == sanitizedExpr.length - 1
         ) {
-            val varPattern = Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""")
             val parts = splitTopLevelCommaArgs(sanitizedExpr.substring(4, sanitizedExpr.length - 1))
             when {
                 parts.isEmpty() || parts[0].isBlank() -> null
                 parts.size == 1 -> Triple(parts[0], "x", null)
-                parts.size == 2 && varPattern.matches(parts[1]) -> Triple(parts[0], parts[1], null)
+                parts.size == 2 && isValidGraphBoundVariableName(parts[1]) -> Triple(parts[0], parts[1], null)
                 parts.size == 2 -> Triple(parts[0], "x", parts[1])
-                parts.size == 3 && varPattern.matches(parts[1]) && parts[2].isNotBlank() ->
+                parts.size == 3 && isValidGraphBoundVariableName(parts[1]) && parts[2].isNotBlank() ->
                     Triple(parts[0], parts[1], parts[2])
                 else -> null
             }

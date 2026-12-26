@@ -149,6 +149,12 @@ class CalculatorViewModel @JvmOverloads constructor(
     private val equalsTokenGenerator = AtomicLong(0L)
     @Volatile
     private var activeEqualsToken = 0L
+    private val backgroundImageTokenGenerator = AtomicLong(0L)
+    @Volatile
+    private var activeBackgroundImageToken = 0L
+    private val fontImportTokenGenerator = AtomicLong(0L)
+    @Volatile
+    private var activeFontImportToken = 0L
 
     private val _isCalculating = MutableStateFlow(false)
     val isCalculating: StateFlow<Boolean> = _isCalculating.asStateFlow()
@@ -1966,13 +1972,15 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun setCustomBackgroundImage(uri: Uri) {
         val rawUriString = uri.toString()
         if (rawUriString.isBlank()) return
+        val myToken = backgroundImageTokenGenerator.incrementAndGet()
+        activeBackgroundImageToken = myToken
         _isBackgroundImageLoading.value = true
 
         backgroundImageJob?.cancel()
         backgroundImageJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             try {
                 val copyResult = copyBackgroundImageToInternalStorage(uri)
-                if (!isActive) {
+                if (!isActive || activeBackgroundImageToken != myToken) {
                     if (copyResult is BackgroundCopyResult.Success) {
                         runCatching { File(appContext.filesDir, copyResult.fileName).delete() }
                     }
@@ -1981,7 +1989,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 when (copyResult) {
                     is BackgroundCopyResult.Success -> {
                         val extractedColor = extractDominantColorFromUri(Uri.parse(copyResult.uriString))
-                        if (!isActive) {
+                        if (!isActive || activeBackgroundImageToken != myToken) {
                             runCatching { File(appContext.filesDir, copyResult.fileName).delete() }
                             return@launch
                         }
@@ -2028,7 +2036,9 @@ class CalculatorViewModel @JvmOverloads constructor(
                     }
                 }
             } finally {
-                _isBackgroundImageLoading.value = false
+                if (activeBackgroundImageToken == myToken) {
+                    _isBackgroundImageLoading.value = false
+                }
             }
         }
     }
@@ -2047,6 +2057,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
         hasLocalLiveWallpaperChange = true
         hasLocalBackgroundUriChange = true
+        activeBackgroundImageToken = backgroundImageTokenGenerator.incrementAndGet()
         _isBackgroundImageLoading.value = false
         _useSystemLiveWallpaper.value = enabled
         if (enabled) {
@@ -2068,6 +2079,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun clearCustomBackgroundImage() {
         hasLocalBackgroundUriChange = true
         hasLocalLiveWallpaperChange = true
+        activeBackgroundImageToken = backgroundImageTokenGenerator.incrementAndGet()
         _isBackgroundImageLoading.value = false
         _customBackgroundUri.value = null
         _useSystemLiveWallpaper.value = false
@@ -2140,6 +2152,8 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun importCustomFont(uri: Uri) {
+        val myToken = fontImportTokenGenerator.incrementAndGet()
+        activeFontImportToken = myToken
         fontImportJob?.cancel()
         fontImportJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             var rawDisplayName: String? = null
@@ -2269,6 +2283,11 @@ class CalculatorViewModel @JvmOverloads constructor(
                 return@launch
             }
 
+            if (!isActive || activeFontImportToken != myToken) {
+                runCatching { destFile.delete() }
+                return@launch
+            }
+
             fontsDir.listFiles()?.forEach { file ->
                 if (file.absolutePath != destFile.absolutePath) {
                     runCatching { file.delete() }
@@ -2288,7 +2307,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                     localizedStringContext().getString(R.string.font_custom)
                 }
 
-            if (!isActive) {
+            if (!isActive || activeFontImportToken != myToken) {
                 runCatching { destFile.delete() }
                 return@launch
             }
@@ -2317,6 +2336,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun deleteCustomFont() {
         hasLocalCustomFontChange = true
         hasLocalDisplayFontChange = true
+        activeFontImportToken = fontImportTokenGenerator.incrementAndGet()
         fontImportJob?.cancel()
         _customFontPath.value = null
         _customFontName.value = null
@@ -2623,7 +2643,9 @@ class CalculatorViewModel @JvmOverloads constructor(
         previewJob?.cancel()
         appStopSaveJob?.cancel()
         cancelPendingEquals()
+        activeFontImportToken = fontImportTokenGenerator.incrementAndGet()
         fontImportJob?.cancel()
+        activeBackgroundImageToken = backgroundImageTokenGenerator.incrementAndGet()
         backgroundImageJob?.cancel()
         scrimPersistJob?.cancel()
         borderGlowIntensityPersistJob?.cancel()
