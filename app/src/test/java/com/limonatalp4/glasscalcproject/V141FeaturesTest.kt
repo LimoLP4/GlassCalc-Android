@@ -22,6 +22,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.limonatalp4.glasscalcproject.data.local.DatabaseKeyManager
 import com.limonatalp4.glasscalcproject.data.local.GlassCalcDatabase
+import com.limonatalp4.glasscalcproject.data.local.HistoryDao
+import com.limonatalp4.glasscalcproject.data.local.HistoryEntry
 import com.limonatalp4.glasscalcproject.data.model.CalculationHistoryItem
 import com.limonatalp4.glasscalcproject.data.model.DisplayFont
 import com.limonatalp4.glasscalcproject.data.model.PerformanceTier
@@ -44,9 +46,11 @@ import com.limonatalp4.glasscalcproject.widget.CycleCurrencyAction
 import com.limonatalp4.glasscalcproject.widget.SelectCurrencyFieldAction
 import com.limonatalp4.glasscalcproject.widget.SwapCurrencyAction
 import javax.crypto.KeyGenerator
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -190,6 +194,68 @@ class V141FeaturesTest {
             dao.insertMigratedEntries(batch)
             assertEquals(3, dao.getRecentSnapshot().size)
         } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun clearHistorySerializesWithInFlightLegacyMigrationAcrossInstances() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = GlassCalcPreferences(context)
+        val db = GlassCalcDatabase.createInMemory(context)
+        val migrationInsideInsert = CompletableDeferred<Unit>()
+        val allowMigrationInsert = CompletableDeferred<Unit>()
+        val clearFinished = CompletableDeferred<Unit>()
+        try {
+            // Seed unmigrated legacy history entries
+            context.dataStore.edit {
+                it[booleanPreferencesKey("legacy_history_migrated")] = false
+            }
+            prefs.addHistoryItem(CalculationHistoryItem(id = 1L, expression = "10+5", result = "15", timestamp = 100L))
+            prefs.addHistoryItem(CalculationHistoryItem(id = 2L, expression = "9×9", result = "81", timestamp = 200L))
+            assertEquals(2, prefs.historyFlow.first().size)
+
+            val realDao = db.historyDao()
+            val pausedInsertDao = object : HistoryDao by realDao {
+                override suspend fun insertMigratedEntries(
+                    entriesOldestFirst: List<HistoryEntry>,
+                    limit: Int
+                ) {
+                    migrationInsideInsert.complete(Unit)
+                    allowMigrationInsert.await()
+                    realDao.insertMigratedEntries(entriesOldestFirst, limit)
+                }
+            }
+            val migratingRepo = HistoryRepository(pausedInsertDao, prefs)
+            val clearingRepo = HistoryRepository(realDao, prefs)
+
+            val migrateJob = launch { migratingRepo.migrateLegacyHistoryIfNeeded() }
+            withTimeout(5000L) { migrationInsideInsert.await() }
+
+            val clearJob = launch {
+                clearingRepo.clearHistory()
+                clearFinished.complete(Unit)
+            }
+
+            // Wait briefly and confirm clearHistory() is blocked on the shared migration mutex
+            Thread.sleep(100)
+            assertFalse("clearHistory() must wait for in-flight legacy migration", clearFinished.isCompleted)
+
+            allowMigrationInsert.complete(Unit)
+            withTimeout(5000L) {
+                migrateJob.join()
+                clearJob.join()
+            }
+
+            assertTrue("Cleared history must not be resurrected by migration", clearingRepo.getRecentSnapshot().isEmpty())
+            assertTrue(prefs.legacyHistoryMigratedFlow.first())
+            assertTrue(prefs.historyFlow.first().isEmpty())
+
+            // Re-running migration afterwards must keep history empty
+            clearingRepo.migrateLegacyHistoryIfNeeded()
+            assertTrue(clearingRepo.getRecentSnapshot().isEmpty())
+        } finally {
+            allowMigrationInsert.complete(Unit)
             db.close()
         }
     }

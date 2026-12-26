@@ -42,8 +42,6 @@ class HistoryRepository private constructor(
         preferences = preferences
     )
 
-    private val migrationMutex = Mutex()
-
     val historyFlow: Flow<List<CalculationHistoryItem>> = flow {
         val dao = daoProvider()
         emitAll(
@@ -84,8 +82,10 @@ class HistoryRepository private constructor(
 
     suspend fun clearHistory() {
         withContext(GlassCalcDispatchers.io) {
-            daoProvider().clearAll()
-            preferences?.markLegacyHistoryMigrated()
+            migrationMutex.withLock {
+                daoProvider().clearAll()
+                preferences?.markLegacyHistoryMigrated()
+            }
         }
     }
 
@@ -117,5 +117,11 @@ class HistoryRepository private constructor(
                 prefs.markLegacyHistoryMigrated()
             }
         }
+    }
+
+    companion object {
+        // Shared across all HistoryRepository instances (e.g. CalculatorViewModel & WidgetSyncHelper)
+        // so clearHistory() and legacy migration serialize globally.
+        private val migrationMutex = Mutex()
     }
 }
