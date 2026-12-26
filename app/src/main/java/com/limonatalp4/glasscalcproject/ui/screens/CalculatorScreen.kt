@@ -467,6 +467,7 @@ fun CalculatorScreen(
                             focusManager.clearFocus()
                             keyboardController?.hide()
                             HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)
+                            pendingDrawerNavTag = null
                             val nextOpen = !isDrawerOpen
                             isDrawerOpen = nextOpen
                             if (!nextOpen) {

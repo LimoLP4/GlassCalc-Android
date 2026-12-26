@@ -2713,7 +2713,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             )
             AppShortcutManager.updateDynamicShortcuts(
                 context = appContext,
-                activeIcon = currentAppIcon.value,
+                activeIcon = AppIconOption.CLASSIC,
                 languageTag = resetEffectiveLang
             )
             CurrencyWidget.requestUpdateAll(appContext)

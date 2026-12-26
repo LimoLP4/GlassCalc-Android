@@ -98,16 +98,24 @@ class CurrencyWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appContext = context.applicationContext ?: context
         val preferences = GlassCalcPreferences(appContext)
-        val initialSettings = runCatching {
+        val initialSettings = try {
             withTimeoutOrNull(1500L) {
                 preferences.widgetAppSettingsFlow.first()
             }
-        }.getOrNull() ?: WidgetAppSettings()
-        val initialCachedRates = runCatching {
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            null
+        } ?: WidgetAppSettings()
+        val initialCachedRates = try {
             withTimeoutOrNull(1500L) {
                 preferences.cachedCurrencyRatesFlow.first()
             }
-        }.getOrNull()
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            null
+        }
 
         provideContent {
             val appSettings by remember(appContext) {
@@ -300,20 +308,26 @@ class CurrencyWidget : GlanceAppWidget() {
 
         suspend fun updateAllWidgets(context: Context, force: Boolean = true) {
             val appContext = context.applicationContext ?: context
-            runCatching {
+            try {
                 val settings = resolveWidgetActionSettings(appContext)
                 val profile = CurrencyWidgetPerformancePolicy.resolveProfile(appContext, settings)
                 if (CurrencyWidgetPerformancePolicy.shouldSkipPassiveUpdate(profile, force = force)) {
-                    return@runCatching
+                    return
                 }
                 val validIds = getValidGlanceIds(appContext)
-                if (validIds.isEmpty()) return@runCatching
+                if (validIds.isEmpty()) return
                 val widget = CurrencyWidget()
                 validIds.forEach { glanceId ->
-                    runCatching {
+                    try {
                         widget.update(appContext, glanceId)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Throwable) {
                     }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
         }
 
@@ -1243,11 +1257,15 @@ private fun CurrencyKeypadButton(
 
 private suspend fun loadCachedRatesMap(context: Context): CachedCurrencyRates? {
     val appContext = context.applicationContext ?: context
-    return runCatching {
+    return try {
         withTimeoutOrNull(1500L) {
             GlassCalcPreferences(appContext).cachedCurrencyRatesFlow.first()
         }
-    }.getOrNull()
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (_: Throwable) {
+        null
+    }
 }
 
 internal fun applySelectCurrencyFieldState(

@@ -72,6 +72,7 @@ import com.limonatalp4.glasscalcproject.domain.evaluator.EvaluationResult
 import com.limonatalp4.glasscalcproject.domain.evaluator.ExpressionEvaluator
 import com.limonatalp4.glasscalcproject.performance.PerformanceManager
 import com.limonatalp4.glasscalcproject.performance.PerformanceProfileState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -91,16 +92,24 @@ class GlassCalcWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appContext = context.applicationContext ?: context
         val preferences = GlassCalcPreferences(appContext)
-        val initialSettings = runCatching {
+        val initialSettings = try {
             withTimeoutOrNull(1500L) {
                 preferences.widgetAppSettingsFlow.first()
             }
-        }.getOrNull() ?: WidgetAppSettings()
-        val initialCalculation = runCatching {
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            null
+        } ?: WidgetAppSettings()
+        val initialCalculation = try {
             withTimeoutOrNull(1500L) {
                 preferences.savedStateFlow.first()
             }
-        }.getOrNull()
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            null
+        }
 
         provideContent {
             val appSettings by remember(appContext) {
@@ -305,20 +314,26 @@ class GlassCalcWidget : GlanceAppWidget() {
 
         suspend fun updateAllWidgets(context: Context, force: Boolean = true) {
             val appContext = context.applicationContext ?: context
-            runCatching {
+            try {
                 val settings = resolveWidgetActionSettings(appContext)
                 val profile = CurrencyWidgetPerformancePolicy.resolveProfile(appContext, settings)
                 if (CurrencyWidgetPerformancePolicy.shouldSkipQuickCalcPassiveUpdate(profile, force = force)) {
-                    return@runCatching
+                    return
                 }
                 val validIds = getValidGlanceIds(appContext)
-                if (validIds.isEmpty()) return@runCatching
+                if (validIds.isEmpty()) return
                 val widget = GlassCalcWidget()
                 validIds.forEach { glanceId ->
-                    runCatching {
+                    try {
                         widget.update(appContext, glanceId)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Throwable) {
                     }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
         }
 
@@ -1082,11 +1097,15 @@ internal suspend fun resolveWidgetActionState(
         )
     }
     val appContext = context.applicationContext ?: context
-    val initialCalculation = runCatching {
+    val initialCalculation = try {
         withTimeoutOrNull(1500L) {
             GlassCalcPreferences(appContext).savedStateFlow.first()
         }
-    }.getOrNull()
+    } catch (ce: CancellationException) {
+        throw ce
+    } catch (_: Throwable) {
+        null
+    }
     return if (initialCalculation != null && WidgetSyncHelper.isWidgetCompatible(initialCalculation.first)) {
         ResolvedWidgetActionState(
             expression = initialCalculation.first,
