@@ -71,6 +71,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -113,6 +114,7 @@ import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -136,9 +138,11 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
@@ -1656,6 +1660,7 @@ private fun DisplayExpressionField(
             fontWeight = FontWeight.Normal,
             color = exprColor,
             textAlign = TextAlign.End,
+            textDirection = TextDirection.Ltr,
             platformStyle = PlatformTextStyle(includeFontPadding = false)
         )
     }
@@ -1666,6 +1671,7 @@ private fun DisplayExpressionField(
             fontWeight = FontWeight.Normal,
             color = placeholderColor,
             textAlign = TextAlign.End,
+            textDirection = TextDirection.Ltr,
             platformStyle = PlatformTextStyle(includeFontPadding = false)
         )
     }
@@ -1765,11 +1771,12 @@ private fun DisplayExpressionField(
         stringResource(R.string.cd_display_expression, expression)
     }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = exprTopPadding)
-    ) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = exprTopPadding)
+        ) {
         val fieldWidthPx = with(density) { (maxWidth - 4.dp).coerceAtLeast(1.dp).toPx() }
         val lineBreaks = remember(expression, fieldWidthPx, exprTextStyle, textMeasurer) {
             computeMathLineBreaks(
@@ -1907,6 +1914,7 @@ private fun DisplayExpressionField(
                 )
             }
         }
+        }
     }
 }
 
@@ -1971,18 +1979,20 @@ private fun DisplayResultText(
             fontFamily = displayFontFamily,
             fontFeatureSettings = if (allowOdometer) "tnum" else null,
             textAlign = TextAlign.End,
+            textDirection = TextDirection.Ltr,
             platformStyle = PlatformTextStyle(includeFontPadding = false)
         )
     }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .wrapContentHeight()
-            .padding(top = resultTopPadding)
-            .heightIn(min = resultMinHeight),
-        contentAlignment = Alignment.CenterEnd
-    ) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentHeight()
+                .padding(top = resultTopPadding)
+                .heightIn(min = resultMinHeight),
+            contentAlignment = Alignment.CenterEnd
+        ) {
         val textMeasurer = rememberTextMeasurer()
         val density = LocalDensity.current
         val maxWidthPx = with(density) { maxWidth.toPx() }
@@ -2071,6 +2081,7 @@ private fun DisplayResultText(
                         .testTag("display_result_text")
                 )
             }
+        }
         }
     }
 }

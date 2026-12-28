@@ -88,10 +88,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -116,6 +118,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -128,7 +131,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
@@ -798,36 +803,39 @@ fun UnitConverterDialog(
                                 ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(
-                                        vertical = if (currentCategory != UnitCategory.CURRENCY) 10.dp else 0.dp
-                                    ),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                val inputValueCd = stringResource(R.string.cd_converter_input_value, fromUnit)
-                                BasicTextField(
-                                    value = inputValue,
-                                    onValueChange = { inputValue = it },
-                                    singleLine = true,
-                                    interactionSource = inputFieldInteraction,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    textStyle = TextStyle(
-                                        color = inputTextColor,
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
-                                    cursorBrush = SolidColor(primaryColor),
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .focusRequester(inputFocusRequester)
-                                        .onFocusChanged { focusState ->
-                                            isInputFocused = focusState.isFocused
-                                        }
-                                        .semantics { contentDescription = inputValueCd }
-                                        .testTag("input_converter_value")
-                                )
+                                        .weight(1f)
+                                        .padding(
+                                            vertical = if (currentCategory != UnitCategory.CURRENCY) 10.dp else 0.dp
+                                        ),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    val inputValueCd = stringResource(R.string.cd_converter_input_value, fromUnit)
+                                    BasicTextField(
+                                        value = inputValue,
+                                        onValueChange = { inputValue = it },
+                                        singleLine = true,
+                                        interactionSource = inputFieldInteraction,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        textStyle = TextStyle(
+                                            color = inputTextColor,
+                                            fontSize = 17.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            textDirection = TextDirection.Ltr
+                                        ),
+                                        cursorBrush = SolidColor(primaryColor),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .focusRequester(inputFocusRequester)
+                                            .onFocusChanged { focusState ->
+                                                isInputFocused = focusState.isFocused
+                                            }
+                                            .semantics { contentDescription = inputValueCd }
+                                            .testTag("input_converter_value")
+                                    )
+                                }
                             }
                             if (currentCategory != UnitCategory.CURRENCY) {
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -924,7 +932,8 @@ fun UnitConverterDialog(
                             val maxWidthPx = constraints.maxWidth
                             val baseResultStyle = TextStyle(
                                 fontWeight = FontWeight.Bold,
-                                color = primaryColor
+                                color = primaryColor,
+                                textDirection = TextDirection.Ltr
                             )
                             val candidateFontSizes = listOf(28.sp, 24.sp, 20.sp, 17.sp, 15.sp)
                             val fittedFontSize = remember(resultDisplayText, maxWidthPx) {
@@ -938,21 +947,24 @@ fun UnitConverterDialog(
                                 } ?: 15.sp
                             }
 
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(resultScrollState)
-                            ) {
-                                Text(
-                                    text = resultDisplayText,
-                                    fontSize = fittedFontSize,
-                                    fontWeight = FontWeight.Bold,
-                                    color = primaryColor,
-                                    textAlign = TextAlign.Start,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.testTag("text_converted_result")
-                                )
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(resultScrollState)
+                                ) {
+                                    Text(
+                                        text = resultDisplayText,
+                                        fontSize = fittedFontSize,
+                                        fontWeight = FontWeight.Bold,
+                                        color = primaryColor,
+                                        style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
+                                        textAlign = TextAlign.Start,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.testTag("text_converted_result")
+                                    )
+                                }
                             }
                         }
 

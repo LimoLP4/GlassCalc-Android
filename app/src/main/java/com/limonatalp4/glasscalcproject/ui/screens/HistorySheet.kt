@@ -51,10 +51,12 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -63,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -72,7 +75,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -439,6 +444,7 @@ fun HistorySheet(
                                                     text = item.expression,
                                                     fontSize = 16.sp,
                                                     color = colorScheme.primary,
+                                                    style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
                                                     modifier = Modifier.weight(1f)
                                                 )
                                                 Text(
@@ -449,14 +455,17 @@ fun HistorySheet(
                                                 )
                                             }
                                             Spacer(modifier = Modifier.height(6.dp))
-                                            Text(
-                                                text = "= ${item.result}",
-                                                fontSize = 20.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = colorScheme.primary,
-                                                modifier = Modifier.fillMaxWidth(),
-                                                textAlign = TextAlign.End
-                                            )
+                                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                                Text(
+                                                    text = "= ${item.result}",
+                                                    fontSize = 20.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = colorScheme.primary,
+                                                    style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    textAlign = TextAlign.End
+                                                )
+                                            }
                                         }
                                     }
                                 }

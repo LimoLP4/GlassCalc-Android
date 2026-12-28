@@ -2171,4 +2171,48 @@ class GlassCalcWidgetTest {
         )
         assertEquals("2+3" to "5", prefs.savedStateFlow.first())
     }
+
+    @Test
+    fun scientificNotationRejectsTrailingDecimalCommaButAllowsCommaAfterNewOperator() {
+        assertEquals(
+            "1,5E10",
+            WidgetExpressionHelper.appendToken("1,5E10", "1,5E10", justCalculated = false, hasError = false, key = ",")
+        )
+        assertEquals(
+            "1E10",
+            WidgetExpressionHelper.appendToken("1E10", "1E10", justCalculated = false, hasError = false, key = ",")
+        )
+        assertEquals(
+            "1,5E-8",
+            WidgetExpressionHelper.appendToken("1,5E-8", "1,5E-8", justCalculated = false, hasError = false, key = ",")
+        )
+        assertEquals(
+            "1,5E−8",
+            WidgetExpressionHelper.appendToken("1,5E−8", "1,5E−8", justCalculated = false, hasError = false, key = ",")
+        )
+        assertEquals(
+            "1,5E+8",
+            WidgetExpressionHelper.appendToken("1,5E+8", "1,5E+8", justCalculated = false, hasError = false, key = ",")
+        )
+        assertEquals(
+            "1,5E",
+            WidgetExpressionHelper.appendToken("1,5E", "0", justCalculated = false, hasError = false, key = ",")
+        )
+        assertEquals(
+            "1,5E−",
+            WidgetExpressionHelper.appendToken("1,5E−", "0", justCalculated = false, hasError = false, key = ",")
+        )
+        assertEquals(
+            "1,5E10+2,",
+            WidgetExpressionHelper.appendToken("1,5E10+2", "0", justCalculated = false, hasError = false, key = ",")
+        )
+        assertEquals(
+            "1,5E-8+2,",
+            WidgetExpressionHelper.appendToken("1,5E-8+2", "0", justCalculated = false, hasError = false, key = ",")
+        )
+        assertEquals(
+            "1,5E10+0,",
+            WidgetExpressionHelper.appendToken("1,5E10+", "0", justCalculated = false, hasError = false, key = ",")
+        )
+    }
 }

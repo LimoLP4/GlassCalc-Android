@@ -72,6 +72,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -155,6 +156,42 @@ class CalculatorViewModel @JvmOverloads constructor(
     private val fontImportTokenGenerator = AtomicLong(0L)
     @Volatile
     private var activeFontImportToken = 0L
+    private val resetEpoch = AtomicLong(0L)
+    private val settingsMutationChannel = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+    @Volatile
+    private var latestSimulatedApiEnabled: Boolean? = null
+    @Volatile
+    private var latestSimulatedApiLevel: Int? = null
+    @Volatile
+    private var pendingLanguageTag: String? = null
+
+    private fun enqueueSettingsMutation(
+        skipIfResetOccurred: Boolean = true,
+        block: suspend () -> Unit
+    ) {
+        val capturedResetEpoch = resetEpoch.get()
+        settingsMutationChannel.trySend {
+            if (skipIfResetOccurred && resetEpoch.get() != capturedResetEpoch) {
+                return@trySend
+            }
+            block()
+        }
+    }
+
+    private fun scheduleCurrencySyncWithCurrentState(
+        fallbackSimEnabled: Boolean = simulatedApiEnabled.value,
+        fallbackSimLevel: Int = simulatedApiLevel.value
+    ) {
+        CurrencySyncScheduler.schedule(
+            context = appContext,
+            enabled = _currencySyncEnabled.value,
+            intervalHours = _currencySyncIntervalHours.value,
+            isManualOverride = _performanceOverrideEnabled.value,
+            manualTier = _performanceManualTier.value,
+            simulatedApiEnabled = latestSimulatedApiEnabled ?: fallbackSimEnabled,
+            simulatedApiLevel = latestSimulatedApiLevel ?: fallbackSimLevel
+        )
+    }
 
     private val _isCalculating = MutableStateFlow(false)
     val isCalculating: StateFlow<Boolean> = _isCalculating.asStateFlow()
@@ -406,8 +443,9 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalPerformanceChange = true
         _performanceOverrideEnabled.value = overrideEnabled
         _performanceManualTier.value = manualTier
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        enqueueSettingsMutation {
             preferences.setPerformanceProfile(overrideEnabled, manualTier)
+            scheduleCurrencySyncWithCurrentState()
             CurrencyWidget.requestUpdateAll(appContext, force = true)
         }
     }
@@ -440,11 +478,13 @@ class CalculatorViewModel @JvmOverloads constructor(
         val isSystem = languageTag.isBlank() || languageTag.equals("SYSTEM", ignoreCase = true)
         val normalizedTag = if (isSystem) "SYSTEM" else languageTag.trim().lowercase(Locale.ROOT)
         val resolvedTag = resolveEffectiveLanguageTag(normalizedTag)
+        val capturedResetEpoch = resetEpoch.get()
 
+        pendingLanguageTag = normalizedTag
         _language.value = normalizedTag
         _systemLocaleRefreshTrigger.value += 1
 
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        enqueueSettingsMutation {
             try {
                 preferences.setLanguage(normalizedTag)
             } catch (ce: CancellationException) {
@@ -452,7 +492,10 @@ class CalculatorViewModel @JvmOverloads constructor(
             } catch (_: Exception) {
             }
 
+            if (resetEpoch.get() != capturedResetEpoch) return@enqueueSettingsMutation
+
             withContext(Dispatchers.Main) {
+                if (resetEpoch.get() != capturedResetEpoch) return@withContext
                 try {
                     if (isSystem && isSystemLocaleSupported()) {
                         AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
@@ -463,6 +506,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                     Log.e("GlassCalc", "Fehler beim Setzen von setApplicationLocales", e)
                 }
             }
+            if (resetEpoch.get() != capturedResetEpoch) return@enqueueSettingsMutation
             AppShortcutManager.updateDynamicShortcuts(
                 context = appContext,
                 activeIcon = currentAppIcon.value,
@@ -640,7 +684,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun setDisplayFont(font: DisplayFont) {
         hasLocalDisplayFontChange = true
         _displayFont.value = font
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        enqueueSettingsMutation {
             preferences.setDisplayFont(font)
         }
     }
@@ -648,7 +692,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun setCopyOnEqualsEnabled(enabled: Boolean) {
         hasLocalCopyOnEqualsChange = true
         _copyOnEqualsEnabled.value = enabled
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        enqueueSettingsMutation {
             preferences.setCopyOnEqualsEnabled(enabled)
         }
     }
@@ -656,22 +700,9 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun setCurrencySyncEnabled(enabled: Boolean) {
         hasLocalCurrencySyncEnabledChange = true
         _currencySyncEnabled.value = enabled
-        val interval = _currencySyncIntervalHours.value
-        val isManualOverride = _performanceOverrideEnabled.value
-        val manualTier = _performanceManualTier.value
-        val simEnabled = simulatedApiEnabled.value
-        val simLevel = simulatedApiLevel.value
-        viewModelScope.launch(GlassCalcDispatchers.io) {
-            CurrencySyncScheduler.schedule(
-                context = appContext,
-                enabled = enabled,
-                intervalHours = interval,
-                isManualOverride = isManualOverride,
-                manualTier = manualTier,
-                simulatedApiEnabled = simEnabled,
-                simulatedApiLevel = simLevel
-            )
+        enqueueSettingsMutation {
             preferences.setCurrencySyncEnabled(enabled)
+            scheduleCurrencySyncWithCurrentState()
         }
     }
 
@@ -683,33 +714,20 @@ class CalculatorViewModel @JvmOverloads constructor(
         if (clamped == _currencySyncIntervalHours.value) return
         hasLocalCurrencySyncIntervalChange = true
         _currencySyncIntervalHours.value = clamped
-        val enabled = _currencySyncEnabled.value
-        val isManualOverride = _performanceOverrideEnabled.value
-        val manualTier = _performanceManualTier.value
-        val simEnabled = simulatedApiEnabled.value
-        val simLevel = simulatedApiLevel.value
-        viewModelScope.launch(GlassCalcDispatchers.io) {
-            CurrencySyncScheduler.schedule(
-                context = appContext,
-                enabled = enabled,
-                intervalHours = clamped,
-                isManualOverride = isManualOverride,
-                manualTier = manualTier,
-                simulatedApiEnabled = simEnabled,
-                simulatedApiLevel = simLevel
-            )
+        enqueueSettingsMutation {
             preferences.setCurrencySyncIntervalHours(clamped)
+            scheduleCurrencySyncWithCurrentState()
         }
     }
 
     fun setAutoResultEnabled(enabled: Boolean) {
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        enqueueSettingsMutation {
             preferences.setAutoResultEnabled(enabled)
         }
     }
 
     fun setHapticFeedbackEnabled(enabled: Boolean) {
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        enqueueSettingsMutation {
             preferences.setHapticFeedbackEnabled(enabled)
         }
     }
@@ -717,7 +735,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun setHapticIntensity(intensity: Int) {
         val clamped = intensity.coerceIn(1, 10)
         HapticUtil.currentIntensityLevel = clamped
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        enqueueSettingsMutation {
             preferences.setHapticIntensity(clamped)
         }
     }
@@ -748,6 +766,19 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     init {
+        // Process settings mutations strictly sequentially to prevent DataStore / WorkManager / resetApp races
+        viewModelScope.launch(GlassCalcDispatchers.io) {
+            for (mutation in settingsMutationChannel) {
+                try {
+                    mutation()
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Log.e("GlassCalc", "Fehler beim Persistieren einer Einstellung", t)
+                }
+            }
+        }
+
         // Verify APK signing certificate integrity off the main thread in release builds only
         if (!BuildConfig.DEBUG) {
             viewModelScope.launch(GlassCalcDispatchers.io) {
@@ -769,16 +800,22 @@ class CalculatorViewModel @JvmOverloads constructor(
                     savedLang
                 }
                 val resolved = resolveEffectiveLanguageTag(normalized)
-                _language.value = normalized
-                _isLanguageLoaded.value = true
-                if (previousEffectiveLang != null && previousEffectiveLang != resolved) {
-                    AppShortcutManager.updateDynamicShortcuts(
-                        context = appContext,
-                        activeIcon = currentAppIcon.value,
-                        languageTag = resolved
-                    )
+                val pending = pendingLanguageTag
+                if (pending == null || normalized == pending) {
+                    pendingLanguageTag = null
+                    _language.value = normalized
+                    _isLanguageLoaded.value = true
+                    if (previousEffectiveLang != null && previousEffectiveLang != resolved) {
+                        AppShortcutManager.updateDynamicShortcuts(
+                            context = appContext,
+                            activeIcon = currentAppIcon.value,
+                            languageTag = resolved
+                        )
+                    }
+                    previousEffectiveLang = resolved
+                } else {
+                    _isLanguageLoaded.value = true
                 }
-                previousEffectiveLang = resolved
             }
         }
 
@@ -1097,15 +1134,12 @@ class CalculatorViewModel @JvmOverloads constructor(
                 if (!hasLocalCurrencySyncIntervalChange) {
                     _currencySyncIntervalHours.value = savedSyncInterval
                 }
-                CurrencySyncScheduler.schedule(
-                    context = appContext,
-                    enabled = _currencySyncEnabled.value,
-                    intervalHours = _currencySyncIntervalHours.value,
-                    isManualOverride = _performanceOverrideEnabled.value,
-                    manualTier = _performanceManualTier.value,
-                    simulatedApiEnabled = simEnabled,
-                    simulatedApiLevel = simLevel
-                )
+                enqueueSettingsMutation {
+                    scheduleCurrencySyncWithCurrentState(
+                        fallbackSimEnabled = simEnabled,
+                        fallbackSimLevel = simLevel
+                    )
+                }
             }
         }
 
@@ -1877,8 +1911,10 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
         angleModePersistJob?.cancel()
         angleModePersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-            preferences.setAngleMode(next)
-            GlassCalcWidget.requestUpdateAll(appContext)
+            enqueueSettingsMutation {
+                preferences.setAngleMode(next)
+                GlassCalcWidget.requestUpdateAll(appContext)
+            }
         }
         val (snapshot, rev, hasDisplayedResultOrError) = synchronized(displayStateLock) {
             val cur = _displayState.value
@@ -1896,7 +1932,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun setTheme(theme: AppTheme) {
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        enqueueSettingsMutation {
             preferences.setTheme(theme)
             GlassCalcWidget.requestUpdateAll(appContext)
             CurrencyWidget.requestUpdateAll(appContext)
@@ -1918,12 +1954,14 @@ class CalculatorViewModel @JvmOverloads constructor(
         val currentRecent = _recentAccentColors.value
         accentPersistJob?.cancel()
         accentPersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-            preferences.setCustomAccentColor(colorArgb)
-            if (colorArgb != null) {
-                preferences.saveRecentAccentColors(currentRecent)
+            enqueueSettingsMutation {
+                preferences.setCustomAccentColor(colorArgb)
+                if (colorArgb != null) {
+                    preferences.saveRecentAccentColors(currentRecent)
+                }
+                GlassCalcWidget.requestUpdateAll(appContext)
+                CurrencyWidget.requestUpdateAll(appContext)
             }
-            GlassCalcWidget.requestUpdateAll(appContext)
-            CurrencyWidget.requestUpdateAll(appContext)
         }
     }
 
@@ -1939,10 +1977,12 @@ class CalculatorViewModel @JvmOverloads constructor(
             val currentRecent = _recentAccentColors.value
             accentPersistJob?.cancel()
             accentPersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-                preferences.setCustomAccentColor(parsedArgb)
-                preferences.saveRecentAccentColors(currentRecent)
-                GlassCalcWidget.requestUpdateAll(appContext)
-                CurrencyWidget.requestUpdateAll(appContext)
+                enqueueSettingsMutation {
+                    preferences.setCustomAccentColor(parsedArgb)
+                    preferences.saveRecentAccentColors(currentRecent)
+                    GlassCalcWidget.requestUpdateAll(appContext)
+                    CurrencyWidget.requestUpdateAll(appContext)
+                }
             }
         }
     }
@@ -2023,8 +2063,12 @@ class CalculatorViewModel @JvmOverloads constructor(
                         _backgroundDominantColor.value = extractedColor
                         _suggestedBackgroundAccentColor.value =
                             if (_autoWallpaperAccentEnabled.value) null else extractedColor
-                        preferences.setUseSystemLiveWallpaper(false)
-                        preferences.setCustomBackgroundUri(copyResult.uriString)
+                        enqueueSettingsMutation {
+                            if (activeBackgroundImageToken == myToken) {
+                                preferences.setUseSystemLiveWallpaper(false)
+                                preferences.setCustomBackgroundUri(copyResult.uriString)
+                            }
+                        }
                     }
                     BackgroundCopyResult.TooLarge -> {
                         val msg = localizedStringContext().getString(R.string.bg_image_error_too_large)
@@ -2090,11 +2134,13 @@ class CalculatorViewModel @JvmOverloads constructor(
 
         backgroundImageJob?.cancel()
         backgroundImageJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-            if (enabled) {
-                deleteCustomBackgroundFiles()
-                preferences.setCustomBackgroundUri(null)
+            enqueueSettingsMutation {
+                if (enabled) {
+                    deleteCustomBackgroundFiles()
+                    preferences.setCustomBackgroundUri(null)
+                }
+                preferences.setUseSystemLiveWallpaper(enabled)
             }
-            preferences.setUseSystemLiveWallpaper(enabled)
         }
     }
 
@@ -2109,9 +2155,11 @@ class CalculatorViewModel @JvmOverloads constructor(
         _backgroundDominantColor.value = null
         backgroundImageJob?.cancel()
         backgroundImageJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-            deleteCustomBackgroundFiles()
-            preferences.setCustomBackgroundUri(null)
-            preferences.setUseSystemLiveWallpaper(false)
+            enqueueSettingsMutation {
+                deleteCustomBackgroundFiles()
+                preferences.setCustomBackgroundUri(null)
+                preferences.setUseSystemLiveWallpaper(false)
+            }
         }
     }
 
@@ -2124,7 +2172,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             }
             _suggestedBackgroundAccentColor.value = null
         }
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        enqueueSettingsMutation {
             preferences.setAutoWallpaperAccentEnabled(enabled)
         }
     }
@@ -2341,8 +2389,12 @@ class CalculatorViewModel @JvmOverloads constructor(
             _customFontFamily.value = loadedFamily
             _displayFont.value = DisplayFont.CUSTOM
 
-            preferences.setCustomFont(destFile.absolutePath, fontTitle)
-            preferences.setDisplayFont(DisplayFont.CUSTOM)
+            enqueueSettingsMutation {
+                if (activeFontImportToken == myToken) {
+                    preferences.setCustomFont(destFile.absolutePath, fontTitle)
+                    preferences.setDisplayFont(DisplayFont.CUSTOM)
+                }
+            }
 
             val successMsg = localizedStringContext().getString(R.string.font_import_success, fontTitle)
             withContext(Dispatchers.Main) {
@@ -2365,9 +2417,11 @@ class CalculatorViewModel @JvmOverloads constructor(
         _customFontFamily.value = null
         _displayFont.value = DisplayFont.SYSTEM_DEFAULT
         fontImportJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-            deleteCustomFontFiles()
-            preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
-            preferences.setCustomFont(null, null)
+            enqueueSettingsMutation {
+                deleteCustomFontFiles()
+                preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
+                preferences.setCustomFont(null, null)
+            }
         }
     }
 
@@ -2379,14 +2433,16 @@ class CalculatorViewModel @JvmOverloads constructor(
         scrimPersistJob?.cancel()
         scrimPersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             delay(40L)
-            preferences.setBackgroundScrimAlpha(clamped)
+            enqueueSettingsMutation {
+                preferences.setBackgroundScrimAlpha(clamped)
+            }
         }
     }
 
     fun setBorderGlowMode(mode: BorderGlowMode) {
         hasLocalBorderGlowModeChange = true
         _borderGlowMode.value = mode
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        enqueueSettingsMutation {
             preferences.setBorderGlowMode(mode)
         }
     }
@@ -2398,7 +2454,9 @@ class CalculatorViewModel @JvmOverloads constructor(
         _borderGlowIntensity.value = clamped
         borderGlowIntensityPersistJob?.cancel()
         borderGlowIntensityPersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-            preferences.setBorderGlowIntensity(clamped)
+            enqueueSettingsMutation {
+                preferences.setBorderGlowIntensity(clamped)
+            }
         }
     }
 
@@ -2412,7 +2470,9 @@ class CalculatorViewModel @JvmOverloads constructor(
         _borderGlowSpeed.value = clamped
         borderGlowSpeedPersistJob?.cancel()
         borderGlowSpeedPersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-            preferences.setBorderGlowSpeed(clamped)
+            enqueueSettingsMutation {
+                preferences.setBorderGlowSpeed(clamped)
+            }
         }
     }
 
@@ -2617,7 +2677,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         // UI-Vorschau & DataStore sofort aktualisieren; System-Icon wird beim Wechsel in den Hintergrund umgeschaltet
         _selectedAppIconOverride.value = safeIcon
         pendingAppIconToApply = safeIcon
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        enqueueSettingsMutation {
             preferences.setAppIcon(safeIcon)
         }
     }
@@ -2652,10 +2712,16 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun setSimulatedApi(enabled: Boolean, level: Int) {
+        latestSimulatedApiEnabled = enabled
+        latestSimulatedApiLevel = level
         val nextEffectiveApi = if (enabled) level else Build.VERSION.SDK_INT
         refreshSystemLiveWallpaperStatus(nextEffectiveApi)
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        enqueueSettingsMutation {
             preferences.setSimulatedApi(enabled, level)
+            scheduleCurrencySyncWithCurrentState(
+                fallbackSimEnabled = enabled,
+                fallbackSimLevel = level
+            )
             GlassCalcWidget.requestUpdateAll(appContext)
             CurrencyWidget.requestUpdateAll(appContext)
         }
@@ -2665,6 +2731,10 @@ class CalculatorViewModel @JvmOverloads constructor(
         previewJob?.cancel()
         appStopSaveJob?.cancel()
         cancelPendingEquals()
+        val targetResetEpoch = resetEpoch.incrementAndGet()
+        latestSimulatedApiEnabled = false
+        latestSimulatedApiLevel = 30
+        pendingLanguageTag = "SYSTEM"
         activeFontImportToken = fontImportTokenGenerator.incrementAndGet()
         fontImportJob?.cancel()
         activeBackgroundImageToken = backgroundImageTokenGenerator.incrementAndGet()
@@ -2739,7 +2809,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         _isGraphLocked.value = false
         savedStateHandle[STATE_KEY_SCIENTIFIC_EXPANDED] = false
         savedStateHandle[STATE_KEY_GRAPH_LOCKED] = false
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        enqueueSettingsMutation(skipIfResetOccurred = false) {
             deleteCustomFontFiles()
             deleteCustomBackgroundFiles()
             try {
@@ -2750,7 +2820,11 @@ class CalculatorViewModel @JvmOverloads constructor(
                 Log.e("GlassCalc", "Fehler beim Löschen des Verlaufs während Reset", t)
             }
             preferences.resetAll()
+            if (resetEpoch.get() != targetResetEpoch) {
+                return@enqueueSettingsMutation
+            }
             withContext(Dispatchers.Main) {
+                if (resetEpoch.get() != targetResetEpoch) return@withContext
                 try {
                     if (isSystemLocaleSupported()) {
                         AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
@@ -2761,10 +2835,17 @@ class CalculatorViewModel @JvmOverloads constructor(
                     Log.e("GlassCalc", "Fehler beim Zurücksetzen von setApplicationLocales", e)
                 }
             }
+            if (resetEpoch.get() != targetResetEpoch) {
+                return@enqueueSettingsMutation
+            }
             CurrencySyncScheduler.schedule(
                 context = appContext,
                 enabled = true,
-                intervalHours = CurrencySyncScheduler.DEFAULT_INTERVAL_HOURS
+                intervalHours = CurrencySyncScheduler.DEFAULT_INTERVAL_HOURS,
+                isManualOverride = false,
+                manualTier = detectedHardwareTier,
+                simulatedApiEnabled = false,
+                simulatedApiLevel = 30
             )
             WidgetSyncHelper.syncAppToWidget(
                 context = appContext,

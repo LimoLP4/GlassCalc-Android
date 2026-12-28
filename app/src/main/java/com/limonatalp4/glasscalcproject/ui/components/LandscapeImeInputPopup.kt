@@ -46,10 +46,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -70,7 +73,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -290,58 +295,64 @@ fun LandscapeImeInputPopup(
                     }
 
                     // Live mirrored expression with blinking cursor at the exact insertion point
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .onSizeChanged { viewportWidthPx = it.width }
-                            .horizontalScroll(scrollState)
-                            .semantics { contentDescription = exprCd }
-                            .testTag("ime_popup_expression_text"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Start
-                    ) {
-                        if (expression.isEmpty()) {
-                            Text(
-                                text = "0",
-                                fontSize = 20.sp,
-                                color = colorScheme.primary.copy(alpha = 0.45f),
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .padding(start = 1.dp)
-                                    .width(2.dp)
-                                    .height(22.dp)
-                                    .graphicsLayer { alpha = cursorAlpha }
-                                    .background(colorScheme.primary, cursorShape)
-                            )
-                        } else {
-                            if (beforeCursor.isNotEmpty()) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        val ltrExprStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr)
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .onSizeChanged { viewportWidthPx = it.width }
+                                .horizontalScroll(scrollState)
+                                .semantics { contentDescription = exprCd }
+                                .testTag("ime_popup_expression_text"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Start
+                        ) {
+                            if (expression.isEmpty()) {
                                 Text(
-                                    text = beforeCursor,
+                                    text = "0",
                                     fontSize = 20.sp,
-                                    color = colorScheme.primary,
+                                    color = colorScheme.primary.copy(alpha = 0.45f),
                                     maxLines = 1,
                                     softWrap = false,
-                                    modifier = Modifier.onSizeChanged { beforeCursorWidthPx = it.width }
+                                    style = ltrExprStyle
                                 )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .width(2.dp)
-                                    .height(22.dp)
-                                    .graphicsLayer { alpha = cursorAlpha }
-                                    .background(colorScheme.primary, cursorShape)
-                            )
-                            if (afterCursor.isNotEmpty()) {
-                                Text(
-                                    text = afterCursor,
-                                    fontSize = 20.sp,
-                                    color = colorScheme.primary,
-                                    maxLines = 1,
-                                    softWrap = false
+                                Box(
+                                    modifier = Modifier
+                                        .padding(start = 1.dp)
+                                        .width(2.dp)
+                                        .height(22.dp)
+                                        .graphicsLayer { alpha = cursorAlpha }
+                                        .background(colorScheme.primary, cursorShape)
                                 )
+                            } else {
+                                if (beforeCursor.isNotEmpty()) {
+                                    Text(
+                                        text = beforeCursor,
+                                        fontSize = 20.sp,
+                                        color = colorScheme.primary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = ltrExprStyle,
+                                        modifier = Modifier.onSizeChanged { beforeCursorWidthPx = it.width }
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .width(2.dp)
+                                        .height(22.dp)
+                                        .graphicsLayer { alpha = cursorAlpha }
+                                        .background(colorScheme.primary, cursorShape)
+                                )
+                                if (afterCursor.isNotEmpty()) {
+                                    Text(
+                                        text = afterCursor,
+                                        fontSize = 20.sp,
+                                        color = colorScheme.primary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = ltrExprStyle
+                                    )
+                                }
                             }
                         }
                     }
@@ -359,19 +370,22 @@ fun LandscapeImeInputPopup(
                             modifier = Modifier.widthIn(max = 120.dp)
                         )
                     } else if (result.isNotEmpty() && expression.isNotEmpty()) {
-                        Text(
-                            text = "= $result",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = displayFontFamily,
-                            color = colorScheme.primary,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .widthIn(max = 160.dp)
-                                .testTag("ime_popup_result_text")
-                        )
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Text(
+                                text = "= $result",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = displayFontFamily,
+                                color = colorScheme.primary,
+                                style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .widthIn(max = 160.dp)
+                                    .testTag("ime_popup_result_text")
+                            )
+                        }
                     }
 
                     // Confirm button: 48.dp touch target wrapping a centered 38.dp glass accent circle

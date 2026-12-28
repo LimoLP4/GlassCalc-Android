@@ -313,8 +313,14 @@ fun SettingsDialog(
     val sliderMax = realDeviceApi.toFloat().coerceAtLeast(sliderMin)
     val sliderSteps = if (sliderMax > sliderMin) (sliderMax - sliderMin).toInt() - 1 else 0
 
-    var currentSliderApi by remember(simulatedApiLevel, sliderMax) { 
-        mutableFloatStateOf(simulatedApiLevel.toFloat().coerceIn(sliderMin, sliderMax)) 
+    var isDraggingApi by remember { mutableStateOf(false) }
+    var currentSliderApi by remember {
+        mutableFloatStateOf(simulatedApiLevel.toFloat().coerceIn(sliderMin, sliderMax))
+    }
+    LaunchedEffect(simulatedApiLevel, sliderMax, isDraggingApi) {
+        if (!isDraggingApi) {
+            currentSliderApi = simulatedApiLevel.toFloat().coerceIn(sliderMin, sliderMax)
+        }
     }
 
     // Accordion expansion states for Design, Units & Language tabs
@@ -778,6 +784,7 @@ fun SettingsDialog(
                                     triggerHaptic = ::triggerHaptic,
                                     context = context,
                                     onSliderValueChange = { currentSliderApi = it },
+                                    onSliderDraggingChange = { isDraggingApi = it },
                                     searchVisibility = searchVisibility
                                 )
                             }
@@ -3141,6 +3148,7 @@ private fun DeveloperOptionsSection(
     triggerHaptic: () -> Unit,
     context: android.content.Context,
     onSliderValueChange: (Float) -> Unit,
+    onSliderDraggingChange: (Boolean) -> Unit = {},
     searchVisibility: SettingsSearchVisibility? = null
 ) {
     val view = LocalView.current
@@ -3156,11 +3164,23 @@ private fun DeveloperOptionsSection(
     val isSupportedBySimulatedApi = effectiveApi >= 26
     val isHapticUsable = hasVibratorMotor && isSupportedBySimulatedApi
     val isIntensitySliderEnabled = hapticMotorType != HapticMotorType.NONE && isSupportedBySimulatedApi && hapticFeedbackEnabled
-    var sliderIntensity by remember(hapticIntensity) {
+    var isDraggingHapticIntensity by remember { mutableStateOf(false) }
+    var sliderIntensity by remember {
         mutableFloatStateOf(hapticIntensity.toFloat().coerceIn(1f, 10f))
     }
-    var sliderCurrencySyncHours by remember(currencySyncIntervalHours) {
+    LaunchedEffect(hapticIntensity, isDraggingHapticIntensity) {
+        if (!isDraggingHapticIntensity) {
+            sliderIntensity = hapticIntensity.toFloat().coerceIn(1f, 10f)
+        }
+    }
+    var isDraggingCurrencySyncHours by remember { mutableStateOf(false) }
+    var sliderCurrencySyncHours by remember {
         mutableFloatStateOf(currencySyncIntervalHours.toFloat().coerceIn(1f, 24f))
+    }
+    LaunchedEffect(currencySyncIntervalHours, isDraggingCurrencySyncHours) {
+        if (!isDraggingCurrencySyncHours) {
+            sliderCurrencySyncHours = currencySyncIntervalHours.toFloat().coerceIn(1f, 24f)
+        }
     }
 
     val orderedDevCards = searchVisibility?.orderedDevCards ?: SettingsDevCard.entries
@@ -3333,6 +3353,7 @@ private fun DeveloperOptionsSection(
                                                 value = currentSliderApi,
                                                 onValueChange = { newValue ->
                                                     if (!newValue.isFinite()) return@Slider
+                                                    onSliderDraggingChange(true)
                                                     val minApi = sliderMin.roundToInt()
                                                     val maxApi = sliderMax.roundToInt().coerceAtLeast(minApi)
                                                     val newApi = newValue.roundToInt().coerceIn(minApi, maxApi)
@@ -3348,6 +3369,7 @@ private fun DeveloperOptionsSection(
                                                     }
                                                 },
                                                 onValueChangeFinished = {
+                                                    onSliderDraggingChange(false)
                                                     val finishedApi = currentSliderApi.roundToInt()
                                                     if (!simulatedApiEnabled || finishedApi != effectiveApi) {
                                                         onSetSimulatedApi(true, finishedApi)
@@ -3450,8 +3472,14 @@ private fun DeveloperOptionsSection(
                                 PerformanceTier.MID_RANGE -> stringResource(R.string.dev_perf_tier_mid)
                                 PerformanceTier.HIGH_END -> stringResource(R.string.dev_perf_tier_high)
                             }
-                            var sliderPerfLevel by remember(performanceProfile.manualTier) {
+                            var isDraggingPerfLevel by remember { mutableStateOf(false) }
+                            var sliderPerfLevel by remember {
                                 mutableFloatStateOf(performanceProfile.manualTier.level.toFloat())
+                            }
+                            LaunchedEffect(performanceProfile.manualTier, isDraggingPerfLevel) {
+                                if (!isDraggingPerfLevel) {
+                                    sliderPerfLevel = performanceProfile.manualTier.level.toFloat()
+                                }
                             }
                             SettingsGlassCard(
                                 glassProps = glassProps,
@@ -3552,6 +3580,7 @@ private fun DeveloperOptionsSection(
                                                 value = sliderPerfLevel,
                                                 onValueChange = { newValue ->
                                                     if (!newValue.isFinite()) return@Slider
+                                                    isDraggingPerfLevel = true
                                                     val nextLevel = newValue.roundToInt().coerceIn(0, 2)
                                                     val prevLevel = sliderPerfLevel.roundToInt().coerceIn(0, 2)
                                                     sliderPerfLevel = nextLevel.toFloat()
@@ -3561,6 +3590,7 @@ private fun DeveloperOptionsSection(
                                                     }
                                                 },
                                                 onValueChangeFinished = {
+                                                    isDraggingPerfLevel = false
                                                     val finishedTier = PerformanceTier.fromLevel(
                                                         sliderPerfLevel.roundToInt().coerceIn(0, 2)
                                                     )
@@ -3726,6 +3756,7 @@ private fun DeveloperOptionsSection(
                                             value = sliderIntensity,
                                             onValueChange = { newValue ->
                                                 if (!newValue.isFinite()) return@Slider
+                                                isDraggingHapticIntensity = true
                                                 val newLevel = newValue.roundToInt().coerceIn(1, 10)
                                                 val previousLevel = sliderIntensity.roundToInt().coerceIn(1, 10)
                                                 sliderIntensity = newLevel.toFloat()
@@ -3735,6 +3766,7 @@ private fun DeveloperOptionsSection(
                                                 }
                                             },
                                             onValueChangeFinished = {
+                                                isDraggingHapticIntensity = false
                                                 val finishedLevel = sliderIntensity.roundToInt().coerceIn(1, 10)
                                                 if (finishedLevel != hapticIntensity.coerceIn(1, 10)) {
                                                     onSetHapticIntensity(finishedLevel)
@@ -3886,6 +3918,7 @@ private fun DeveloperOptionsSection(
                                             value = sliderCurrencySyncHours,
                                             onValueChange = { newValue ->
                                                 if (!newValue.isFinite()) return@Slider
+                                                isDraggingCurrencySyncHours = true
                                                 val newHours = newValue.roundToInt().coerceIn(1, 24)
                                                 val previousHours = sliderCurrencySyncHours.roundToInt().coerceIn(1, 24)
                                                 sliderCurrencySyncHours = newHours.toFloat()
@@ -3900,6 +3933,7 @@ private fun DeveloperOptionsSection(
                                                 }
                                             },
                                             onValueChangeFinished = {
+                                                isDraggingCurrencySyncHours = false
                                                 val finishedHours = sliderCurrencySyncHours.roundToInt().coerceIn(1, 24)
                                                 if (finishedHours != currencySyncIntervalHours) {
                                                     onSetCurrencySyncIntervalHours(finishedHours)

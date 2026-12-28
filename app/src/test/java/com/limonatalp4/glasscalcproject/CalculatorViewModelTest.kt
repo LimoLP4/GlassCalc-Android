@@ -793,6 +793,72 @@ class CalculatorViewModelTest {
             com.limonatalp4.glasscalcproject.ui.components.resolveEffectiveDisplaySelection(afterInsert, "12+3", 1)
         )
     }
+
+    @Test
+    fun testConcurrentSettingsMutationsAndImmediateResetDoNotResurrectStalePreferences() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        val vm = CalculatorViewModel(app)
+
+        vm.setLanguage("en")
+        vm.setCurrencySyncEnabled(false)
+        vm.setCurrencySyncIntervalHours(3)
+        vm.setPerformanceProfile(true, com.limonatalp4.glasscalcproject.data.model.PerformanceTier.LOW_END)
+        vm.setDisplayFont(com.limonatalp4.glasscalcproject.data.model.DisplayFont.MONOSPACE)
+        vm.setCopyOnEqualsEnabled(true)
+        vm.resetApp()
+
+        waitUntil {
+            vm.language.value == "SYSTEM" &&
+                vm.currencySyncEnabled.value &&
+                vm.currencySyncIntervalHours.value == 24 &&
+                !vm.performanceProfile.value.isManualOverride &&
+                vm.displayFont.value == com.limonatalp4.glasscalcproject.data.model.DisplayFont.SYSTEM_DEFAULT &&
+                !vm.copyOnEqualsEnabled.value &&
+                runBlocking {
+                    prefs.languageFlow.first() == "SYSTEM" &&
+                        prefs.currencySyncEnabledFlow.first() &&
+                        prefs.currencySyncIntervalHoursFlow.first() == 24 &&
+                        !prefs.performanceOverrideEnabledFlow.first() &&
+                        prefs.displayFontFlow.first() == com.limonatalp4.glasscalcproject.data.model.DisplayFont.SYSTEM_DEFAULT &&
+                        !prefs.copyOnEqualsEnabledFlow.first()
+                }
+        }
+        Thread.sleep(50)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("SYSTEM", vm.language.value)
+        assertTrue(vm.currencySyncEnabled.value)
+        assertEquals(24, vm.currencySyncIntervalHours.value)
+    }
+
+    @Test
+    fun testSettingsMutationsImmediatelyAfterResetPersistDeterministically() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        val vm = CalculatorViewModel(app)
+
+        vm.setLanguage("en")
+        vm.resetApp()
+        vm.setLanguage("de")
+        vm.setCurrencySyncEnabled(false)
+        vm.setCurrencySyncIntervalHours(6)
+
+        waitUntil {
+            vm.language.value == "de" &&
+                !vm.currencySyncEnabled.value &&
+                vm.currencySyncIntervalHours.value == 6 &&
+                runBlocking {
+                    prefs.languageFlow.first() == "de" &&
+                        !prefs.currencySyncEnabledFlow.first() &&
+                        prefs.currencySyncIntervalHoursFlow.first() == 6
+                }
+        }
+        Thread.sleep(50)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("de", vm.language.value)
+        assertFalse(vm.currencySyncEnabled.value)
+        assertEquals(6, vm.currencySyncIntervalHours.value)
+    }
 }
 
 

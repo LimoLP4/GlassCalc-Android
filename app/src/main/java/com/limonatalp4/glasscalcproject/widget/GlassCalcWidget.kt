@@ -944,14 +944,10 @@ internal object WidgetExpressionHelper {
         }
 
         if (key == ",") {
-            val lastNumberSegment = baseExpr.takeLastWhile { it.isDigit() || it == ',' || it == '.' }
-            if (lastNumberSegment.contains(',') || lastNumberSegment.contains('.')) {
+            if (!canAppendDecimalSeparator(baseExpr)) {
                 return baseExpr
             }
             val lastChar = baseExpr.lastOrNull()?.toString()
-            if (lastChar == "%") {
-                return baseExpr
-            }
             return if (baseExpr.isEmpty() || (lastChar != null && isBinaryOperator(lastChar))) {
                 "${baseExpr}0,"
             } else {
@@ -995,6 +991,31 @@ internal object WidgetExpressionHelper {
             }
         }
         return currentExpr.dropLast(1)
+    }
+
+    private fun canAppendDecimalSeparator(baseExpr: String): Boolean {
+        if (baseExpr.isEmpty()) return true
+        val lastChar = baseExpr.last()
+        if (lastChar == '%' || lastChar == ')' || lastChar == 'E' || lastChar == 'e') {
+            return false
+        }
+        var idx = baseExpr.lastIndex
+        while (idx >= 0) {
+            val ch = baseExpr[idx]
+            when {
+                ch.isDigit() -> idx--
+                ch == ',' || ch == '.' || ch == 'E' || ch == 'e' -> return false
+                ch == '+' || ch == '-' || ch == '−' -> {
+                    val prev = if (idx > 0) baseExpr[idx - 1] else null
+                    if (prev == 'E' || prev == 'e') {
+                        return false
+                    }
+                    break
+                }
+                else -> break
+            }
+        }
+        return true
     }
 
     private fun hasTopLevelAddSub(expr: String): Boolean {
