@@ -682,5 +682,117 @@ class CalculatorViewModelTest {
         waitUntil { vm.result.value == "6" }
         assertEquals("6", vm.result.value)
     }
+
+    @Test
+    fun testRapidAngleModeToggleAndImmediateEqualsAndReset() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+
+        // Rapid double-toggle flips DEG -> RAD -> DEG synchronously without dropping the second toggle
+        val vm = CalculatorViewModel(app)
+        assertEquals(AngleMode.DEG, vm.angleMode.value)
+        vm.toggleAngleMode()
+        assertEquals(AngleMode.RAD, vm.angleMode.value)
+        vm.toggleAngleMode()
+        assertEquals(AngleMode.DEG, vm.angleMode.value)
+        waitUntil { runBlocking { prefs.angleModeFlow.first() == AngleMode.DEG } }
+
+        // Immediate toggleAngleMode() followed synchronously by onEquals() must evaluate in the new mode
+        vm.onDirectExpressionChange("sin(90)", 7)
+        vm.toggleAngleMode()
+        assertEquals(AngleMode.RAD, vm.angleMode.value)
+        vm.onEquals()
+        waitUntil { vm.result.value != "0" && vm.history.value.isNotEmpty() }
+        assertTrue("Expected sin(90) in RAD (~0.893997), got ${vm.result.value}", vm.result.value != "1")
+        assertTrue(vm.result.value.startsWith("0,893"))
+
+        // resetApp() resets angleMode synchronously to DEG and persists it
+        vm.resetApp()
+        assertEquals(AngleMode.DEG, vm.angleMode.value)
+        waitUntil { runBlocking { prefs.angleModeFlow.first() == AngleMode.DEG } }
+    }
+
+    @Test
+    fun testStartupRecentAccentColorsDoNotOverwriteReset() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        val teal = AccentColorOption.TEAL.colorArgb!!
+        val coral = AccentColorOption.CORAL.colorArgb!!
+        prefs.saveRecentAccentColors(listOf(teal, coral))
+
+        val vm = CalculatorViewModel(app)
+        // Call setCustomAccentColor and immediate resetApp before async DataStore startup load finishes
+        vm.setCustomAccentColor(AccentColorOption.PURPLE.colorArgb!!)
+        vm.resetApp()
+        assertTrue(vm.recentAccentColors.value.isEmpty())
+
+        waitUntil { runBlocking { prefs.recentAccentColorsFlow.first().isEmpty() } }
+        // Give any in-flight init collector time to settle and confirm recentAccentColors stays empty
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(vm.recentAccentColors.value.isEmpty())
+    }
+
+    @Test
+    fun testDisplaySelectionOverrideReconcilesAcrossEqualsAndKeypadDelete() {
+        // Path A: Selecting 0..3 on "1+2" (cursor 3 -> 0), settling at 0, then pressing '=' (cursor -> 3)
+        val initialOverride = com.limonatalp4.glasscalcproject.ui.components.DisplaySelectionOverride(
+            text = "1+2",
+            pendingPrevCursor = 3,
+            targetCursor = 0,
+            range = androidx.compose.ui.text.TextRange(0, 3)
+        )
+        // Transient frame before ViewModel emits cursor 0 keeps selection 0..3
+        assertEquals(
+            androidx.compose.ui.text.TextRange(0, 3),
+            com.limonatalp4.glasscalcproject.ui.components.resolveEffectiveDisplaySelection(initialOverride, "1+2", 3)
+        )
+        val afterTransient = com.limonatalp4.glasscalcproject.ui.components.reconcileDisplaySelectionOverride(
+            initialOverride,
+            "1+2",
+            3
+        )
+        assertEquals(initialOverride, afterTransient)
+
+        // Frame after ViewModel emits cursor 0 preserves 0..3 and clears pendingPrevCursor
+        assertEquals(
+            androidx.compose.ui.text.TextRange(0, 3),
+            com.limonatalp4.glasscalcproject.ui.components.resolveEffectiveDisplaySelection(afterTransient, "1+2", 0)
+        )
+        val settled = com.limonatalp4.glasscalcproject.ui.components.reconcileDisplaySelectionOverride(
+            afterTransient,
+            "1+2",
+            0
+        )
+        assertNull(settled?.pendingPrevCursor)
+
+        // Pressing '=' moves cursor back to 3 on same "1+2": must collapse to TextRange(3) and clear override
+        assertEquals(
+            androidx.compose.ui.text.TextRange(3),
+            com.limonatalp4.glasscalcproject.ui.components.resolveEffectiveDisplaySelection(settled, "1+2", 3)
+        )
+        assertNull(
+            com.limonatalp4.glasscalcproject.ui.components.reconcileDisplaySelectionOverride(settled, "1+2", 3)
+        )
+
+        // Path B: Selecting 1..4 on "12+3", typing keypad digit -> "152+3", then deleting back -> "12+3"
+        val rangeOverride = com.limonatalp4.glasscalcproject.ui.components.DisplaySelectionOverride(
+            text = "12+3",
+            pendingPrevCursor = null,
+            targetCursor = 1,
+            range = androidx.compose.ui.text.TextRange(1, 4)
+        )
+        val afterInsert = com.limonatalp4.glasscalcproject.ui.components.reconcileDisplaySelectionOverride(
+            rangeOverride,
+            "152+3",
+            2
+        )
+        assertNull(afterInsert)
+        // Deleting back to "12+3" with cursor at 1 must remain collapsed at 1
+        assertEquals(
+            androidx.compose.ui.text.TextRange(1),
+            com.limonatalp4.glasscalcproject.ui.components.resolveEffectiveDisplaySelection(afterInsert, "12+3", 1)
+        )
+    }
 }
+
 

@@ -359,8 +359,10 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     val formulas: List<MathFormula> = FormulaCatalog.FORMULAS
 
-    val angleMode: StateFlow<AngleMode> = preferences.angleModeFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AngleMode.DEG)
+    @Volatile
+    private var hasLocalAngleModeChange = false
+    private val _angleMode = MutableStateFlow(AngleMode.DEG)
+    val angleMode: StateFlow<AngleMode> = _angleMode.asStateFlow()
 
     val simulatedApiEnabled: StateFlow<Boolean> = preferences.simulatedApiEnabledFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -496,6 +498,8 @@ class CalculatorViewModel @JvmOverloads constructor(
     private var lastAppliedAppIcon: AppIconOption? = null
     @Volatile
     private var hasLocalAccentChange = false
+    @Volatile
+    private var hasLocalRecentAccentChange = false
     @Volatile
     private var hasLocalBackgroundUriChange = false
     @Volatile
@@ -735,6 +739,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     private var borderGlowIntensityPersistJob: Job? = null
     private var borderGlowSpeedPersistJob: Job? = null
     private var accentPersistJob: Job? = null
+    private var angleModePersistJob: Job? = null
 
     private fun cancelPendingEquals() {
         activeEqualsToken = equalsTokenGenerator.incrementAndGet()
@@ -928,11 +933,21 @@ class CalculatorViewModel @JvmOverloads constructor(
             }
         }
 
+        // Load saved angle mode from DataStore without overwriting immediate toggles or reset
+        viewModelScope.launch(GlassCalcDispatchers.io) {
+            runCatching {
+                val savedAngleMode = preferences.angleModeFlow.first()
+                if (!hasLocalAngleModeChange) {
+                    _angleMode.value = savedAngleMode
+                }
+            }
+        }
+
         // Load saved recent accent colors from DataStore without overwriting immediate updates
         viewModelScope.launch(GlassCalcDispatchers.io) {
             runCatching {
                 val savedRecent = preferences.recentAccentColorsFlow.first()
-                if (_recentAccentColors.value.isEmpty() && savedRecent.isNotEmpty()) {
+                if (!hasLocalRecentAccentChange && _recentAccentColors.value.isEmpty() && savedRecent.isNotEmpty()) {
                     _recentAccentColors.value = savedRecent
                 }
             }
@@ -1854,8 +1869,14 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     fun toggleAngleMode() {
         cancelPendingEquals()
-        val next = if (angleMode.value == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        val next = synchronized(displayStateLock) {
+            hasLocalAngleModeChange = true
+            val toggled = if (_angleMode.value == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
+            _angleMode.value = toggled
+            toggled
+        }
+        angleModePersistJob?.cancel()
+        angleModePersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             preferences.setAngleMode(next)
             GlassCalcWidget.requestUpdateAll(appContext)
         }
@@ -1927,6 +1948,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     private fun recordRecentAccentColorLocal(colorArgb: Int) {
+        hasLocalRecentAccentChange = true
         _recentAccentColors.value = (listOf(colorArgb) + _recentAccentColors.value.filter { it != colorArgb }).take(5)
     }
 
@@ -2651,12 +2673,15 @@ class CalculatorViewModel @JvmOverloads constructor(
         borderGlowIntensityPersistJob?.cancel()
         borderGlowSpeedPersistJob?.cancel()
         accentPersistJob?.cancel()
+        angleModePersistJob?.cancel()
         historyClearEpoch.incrementAndGet()
         isHistoryCleared = true
         _history.value = emptyList()
         _isGraphLocked.value = false
         HapticUtil.currentIntensityLevel = 5
+        hasLocalAngleModeChange = true
         hasLocalAccentChange = true
+        hasLocalRecentAccentChange = true
         hasLocalBackgroundUriChange = true
         hasLocalBackgroundScrimChange = true
         hasLocalBorderGlowModeChange = true
@@ -2670,6 +2695,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         hasLocalPerformanceChange = true
         hasLocalCurrencySyncEnabledChange = true
         hasLocalCurrencySyncIntervalChange = true
+        _angleMode.value = AngleMode.DEG
         _customAccentColor.value = null
         _customBackgroundUri.value = null
         _useSystemLiveWallpaper.value = false

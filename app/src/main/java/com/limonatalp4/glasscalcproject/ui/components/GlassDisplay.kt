@@ -81,6 +81,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -1564,6 +1565,48 @@ internal fun shouldAcceptDisplayTextEdit(
     suppressTeardownUntilMs: Long
 ): Boolean = isKeyboardOpen || (isTextFieldFocused && nowUptimeMs >= suppressTeardownUntilMs)
 
+internal data class DisplaySelectionOverride(
+    val text: String,
+    val pendingPrevCursor: Int?,
+    val targetCursor: Int,
+    val range: TextRange
+)
+
+internal fun resolveEffectiveDisplaySelection(
+    override: DisplaySelectionOverride?,
+    expression: String,
+    cursorPosition: Int
+): TextRange {
+    val safeSelection = cursorPosition.coerceIn(0, expression.length)
+    if (override != null &&
+        override.text == expression &&
+        (safeSelection == override.targetCursor ||
+            (override.pendingPrevCursor != null && safeSelection == override.pendingPrevCursor))
+    ) {
+        return TextRange(
+            override.range.start.coerceIn(0, expression.length),
+            override.range.end.coerceIn(0, expression.length)
+        )
+    }
+    return TextRange(safeSelection)
+}
+
+internal fun reconcileDisplaySelectionOverride(
+    override: DisplaySelectionOverride?,
+    expression: String,
+    cursorPosition: Int
+): DisplaySelectionOverride? {
+    if (override == null || override.text != expression) return null
+    val safeSelection = cursorPosition.coerceIn(0, expression.length)
+    return when {
+        safeSelection == override.targetCursor ->
+            if (override.pendingPrevCursor != null) override.copy(pendingPrevCursor = null) else override
+        override.pendingPrevCursor != null && safeSelection == override.pendingPrevCursor ->
+            override
+        else -> null
+    }
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun DisplayExpressionField(
@@ -1648,7 +1691,7 @@ private fun DisplayExpressionField(
             onDone = { currentOnDoneEvaluate() }
         )
     }
-    var selectionOverride by remember { mutableStateOf<Triple<String, Pair<Int, Int>, TextRange>?>(null) }
+    var selectionOverride by remember { mutableStateOf<DisplaySelectionOverride?>(null) }
     val onTextValueChange = remember {
         { newValue: TextFieldValue ->
             val (filteredText, filteredCursor) = filterCalculatorExpression(
@@ -1670,7 +1713,12 @@ private fun DisplayExpressionField(
                 val start = newValue.selection.start.coerceIn(0, filteredText.length)
                 val end = newValue.selection.end.coerceIn(0, filteredText.length)
                 val prevCursor = currentCursorPosition.coerceIn(0, filteredText.length)
-                selectionOverride = Triple(filteredText, prevCursor to start, TextRange(start, end))
+                selectionOverride = DisplaySelectionOverride(
+                    text = filteredText,
+                    pendingPrevCursor = prevCursor.takeIf { it != start },
+                    targetCursor = start,
+                    range = TextRange(start, end)
+                )
                 if (start != currentCursorPosition) {
                     currentOnCursorPositionChanged(start)
                 }
@@ -1683,17 +1731,21 @@ private fun DisplayExpressionField(
         }
     }
 
-    val safeSelection = cursorPosition.coerceIn(0, expression.length)
-    val effectiveSelection = selectionOverride?.let { (anchorText, anchorCursors, range) ->
-        if (anchorText == expression && (safeSelection == anchorCursors.second || safeSelection == anchorCursors.first)) {
-            TextRange(
-                range.start.coerceIn(0, expression.length),
-                range.end.coerceIn(0, expression.length)
-            )
-        } else {
-            null
+    val effectiveSelection = resolveEffectiveDisplaySelection(
+        override = selectionOverride,
+        expression = expression,
+        cursorPosition = cursorPosition
+    )
+    SideEffect {
+        val reconciled = reconcileDisplaySelectionOverride(
+            override = selectionOverride,
+            expression = expression,
+            cursorPosition = cursorPosition
+        )
+        if (reconciled != selectionOverride) {
+            selectionOverride = reconciled
         }
-    } ?: TextRange(safeSelection)
+    }
     val textFieldValue = remember(expression, effectiveSelection) {
         TextFieldValue(
             text = expression,
