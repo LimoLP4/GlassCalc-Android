@@ -8,8 +8,9 @@ import com.limonatalp4.glasscalcproject.data.preferences.GlassCalcPreferences
 import com.limonatalp4.glasscalcproject.data.repository.HistoryRepository
 import com.limonatalp4.glasscalcproject.domain.concurrency.GlassCalcDispatchers
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -18,6 +19,8 @@ import kotlinx.coroutines.withContext
  * persistence for both overwritten complex formulas and completed widget calculations.
  */
 object WidgetSyncHelper {
+
+    private val syncMutex = Mutex()
 
     /**
      * Allowed characters that can be directly typed on the widget's 4x5 mini keypad:
@@ -111,39 +114,41 @@ object WidgetSyncHelper {
         }
 
         val appContext = context.applicationContext ?: context
-        withContext(Dispatchers.IO) {
-            try {
-                val effectiveResult = if (trimmedExpr.isEmpty()) "0" else result.trim()
-                val validGlanceIds = GlassCalcWidget.getValidGlanceIds(appContext)
-                if (validGlanceIds.isNotEmpty()) {
-                    val widget = GlassCalcWidget()
-                    validGlanceIds.forEach { glanceId ->
-                        try {
-                            updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
-                                prefs.toMutablePreferences().apply {
-                                    this[GlassCalcWidget.KEY_EXPRESSION] = trimmedExpr
-                                    this[GlassCalcWidget.KEY_RESULT] = effectiveResult
-                                    this[GlassCalcWidget.KEY_HAS_ERROR] = hasError
-                                    this[GlassCalcWidget.KEY_JUST_CALCULATED] = justCalculated
+        withContext(GlassCalcDispatchers.io) {
+            syncMutex.withLock {
+                try {
+                    val effectiveResult = if (trimmedExpr.isEmpty()) "0" else result.trim()
+                    val validGlanceIds = GlassCalcWidget.getValidGlanceIds(appContext)
+                    if (validGlanceIds.isNotEmpty()) {
+                        val widget = GlassCalcWidget()
+                        validGlanceIds.forEach { glanceId ->
+                            try {
+                                updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
+                                    prefs.toMutablePreferences().apply {
+                                        this[GlassCalcWidget.KEY_EXPRESSION] = trimmedExpr
+                                        this[GlassCalcWidget.KEY_RESULT] = effectiveResult
+                                        this[GlassCalcWidget.KEY_HAS_ERROR] = hasError
+                                        this[GlassCalcWidget.KEY_JUST_CALCULATED] = justCalculated
+                                    }
                                 }
+                                widget.update(appContext, glanceId)
+                            } catch (ce: CancellationException) {
+                                throw ce
+                            } catch (_: Throwable) {
                             }
-                            widget.update(appContext, glanceId)
-                        } catch (ce: CancellationException) {
-                            throw ce
-                        } catch (_: Throwable) {
                         }
                     }
-                }
 
-                // Persist calculation state to shared GlassCalcPreferences
-                val prefs = GlassCalcPreferences(appContext)
-                prefs.saveCalculationState(
-                    expression = trimmedExpr,
-                    result = effectiveResult
-                )
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (_: Throwable) {
+                    // Persist calculation state to shared GlassCalcPreferences
+                    val prefs = GlassCalcPreferences(appContext)
+                    prefs.saveCalculationState(
+                        expression = trimmedExpr,
+                        result = effectiveResult
+                    )
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                }
             }
         }
         return true
@@ -228,58 +233,60 @@ object WidgetSyncHelper {
         recordToHistory: Boolean = false
     ) {
         val appContext = context.applicationContext ?: context
-        withContext(Dispatchers.IO) {
-            try {
-                val prefs = GlassCalcPreferences(appContext)
-                val historyRepository = HistoryRepository(appContext, prefs)
+        withContext(GlassCalcDispatchers.io) {
+            syncMutex.withLock {
+                try {
+                    val prefs = GlassCalcPreferences(appContext)
+                    val historyRepository = HistoryRepository(appContext, prefs)
 
-                // Archive complex formula into SQLCipher Room history before overwriting with widget action
-                archiveComplexExpressionBeforeWidgetOverwriteIfNeeded(prefs, historyRepository)
+                    // Archive complex formula into SQLCipher Room history before overwriting with widget action
+                    archiveComplexExpressionBeforeWidgetOverwriteIfNeeded(prefs, historyRepository)
 
-                val normalizedExpr = expression.trim()
-                val effectiveResult = if (normalizedExpr.isEmpty()) "0" else result.trim()
-                if (recordToHistory && !hasError && normalizedExpr.isNotEmpty()) {
-                    try {
-                        GlassCalcDatabase.getInstance(appContext)
-                        historyRepository.addEntry(
-                            expression = normalizedExpr,
-                            result = effectiveResult,
-                            timestamp = System.currentTimeMillis()
-                        )
-                    } catch (ce: CancellationException) {
-                        throw ce
-                    } catch (_: Throwable) {
-                    }
-                }
-
-                val validGlanceIds = GlassCalcWidget.getValidGlanceIds(appContext)
-                if (validGlanceIds.isNotEmpty()) {
-                    val widget = GlassCalcWidget()
-                    validGlanceIds.forEach { glanceId ->
+                    val normalizedExpr = expression.trim()
+                    val effectiveResult = if (normalizedExpr.isEmpty()) "0" else result.trim()
+                    if (recordToHistory && !hasError && normalizedExpr.isNotEmpty()) {
                         try {
-                            updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { widgetPrefs ->
-                                widgetPrefs.toMutablePreferences().apply {
-                                    this[GlassCalcWidget.KEY_EXPRESSION] = normalizedExpr
-                                    this[GlassCalcWidget.KEY_RESULT] = effectiveResult
-                                    this[GlassCalcWidget.KEY_HAS_ERROR] = hasError
-                                    this[GlassCalcWidget.KEY_JUST_CALCULATED] = justCalculated
-                                }
-                            }
-                            widget.update(appContext, glanceId)
+                            GlassCalcDatabase.getInstance(appContext)
+                            historyRepository.addEntry(
+                                expression = normalizedExpr,
+                                result = effectiveResult,
+                                timestamp = System.currentTimeMillis()
+                            )
                         } catch (ce: CancellationException) {
                             throw ce
                         } catch (_: Throwable) {
                         }
                     }
-                }
 
-                prefs.saveCalculationState(
-                    expression = normalizedExpr,
-                    result = effectiveResult
-                )
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (_: Throwable) {
+                    val validGlanceIds = GlassCalcWidget.getValidGlanceIds(appContext)
+                    if (validGlanceIds.isNotEmpty()) {
+                        val widget = GlassCalcWidget()
+                        validGlanceIds.forEach { glanceId ->
+                            try {
+                                updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { widgetPrefs ->
+                                    widgetPrefs.toMutablePreferences().apply {
+                                        this[GlassCalcWidget.KEY_EXPRESSION] = normalizedExpr
+                                        this[GlassCalcWidget.KEY_RESULT] = effectiveResult
+                                        this[GlassCalcWidget.KEY_HAS_ERROR] = hasError
+                                        this[GlassCalcWidget.KEY_JUST_CALCULATED] = justCalculated
+                                    }
+                                }
+                                widget.update(appContext, glanceId)
+                            } catch (ce: CancellationException) {
+                                throw ce
+                            } catch (_: Throwable) {
+                            }
+                        }
+                    }
+
+                    prefs.saveCalculationState(
+                        expression = normalizedExpr,
+                        result = effectiveResult
+                    )
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                }
             }
         }
     }

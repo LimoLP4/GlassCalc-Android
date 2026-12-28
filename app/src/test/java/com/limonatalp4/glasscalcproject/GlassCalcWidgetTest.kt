@@ -2215,4 +2215,69 @@ class GlassCalcWidgetTest {
             WidgetExpressionHelper.appendToken("1,5E10+", "0", justCalculated = false, hasError = false, key = ",")
         )
     }
+
+    @Test
+    fun currencyWidgetClearsStaleOfflineErrorAndTargetAmountWhenCachedRatesCleared() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val localizedContext = com.limonatalp4.glasscalcproject.widget.createLocalizedWidgetContext(context, "de")
+
+        val stalePrefsAfterAppReset = androidx.datastore.preferences.core.preferencesOf(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_CURRENCY to "EUR",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_CURRENCY to "USD",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_AMOUNT to "100",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_AMOUNT to "115",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_OFFLINE to true,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_ERROR to true,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATE_INFO to "1 EUR = 1,15 USD",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATES_FETCHED_AT to 5_000L
+        )
+        val resolved = com.limonatalp4.glasscalcproject.widget.resolveCurrencyDisplayState(
+            localizedContext = localizedContext,
+            widgetPrefs = stalePrefsAfterAppReset,
+            cachedRates = null
+        )
+        assertFalse(resolved.isOffline)
+        assertFalse(resolved.isError)
+        assertEquals("100", resolved.sourceAmount)
+        assertEquals("—", resolved.targetAmount)
+        assertEquals(localizedContext.getString(R.string.widget_currency_name), resolved.rateInfo)
+
+        com.limonatalp4.glasscalcproject.widget.CurrencyWidget.resetAllWidgets(context)
+    }
+
+    @Test
+    fun widgetSyncHelperSerializesConcurrentAppAndWidgetSyncs() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = GlassCalcPreferences(context)
+        prefs.saveCalculationState("", "0")
+
+        coroutineScope {
+            val jobs = (1..10).map { i ->
+                launch(com.limonatalp4.glasscalcproject.domain.concurrency.GlassCalcDispatchers.io) {
+                    if (i % 2 == 0) {
+                        WidgetSyncHelper.syncAppToWidget(
+                            context = context,
+                            expression = "$i+1",
+                            result = "${i + 1}",
+                            hasError = false,
+                            justCalculated = true
+                        )
+                    } else {
+                        WidgetSyncHelper.syncWidgetAction(
+                            context = context,
+                            expression = "$i+2",
+                            result = "${i + 2}",
+                            hasError = false,
+                            justCalculated = false,
+                            recordToHistory = false
+                        )
+                    }
+                }
+            }
+            jobs.forEach { it.join() }
+        }
+
+        val (expr, res) = prefs.savedStateFlow.first()
+        assertTrue("Expected consistent saved expression, got '$expr' -> '$res'", expr.isNotBlank() && res.isNotBlank())
+    }
 }

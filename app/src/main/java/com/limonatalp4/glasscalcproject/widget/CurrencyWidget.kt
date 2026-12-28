@@ -339,6 +339,31 @@ class CurrencyWidget : GlanceAppWidget() {
                 updateAllWidgets(appContext, force = force)
             }
         }
+
+        suspend fun resetAllWidgets(context: Context) {
+            val appContext = context.applicationContext ?: context
+            try {
+                val validIds = getValidGlanceIds(appContext)
+                if (validIds.isEmpty()) return
+                val widget = CurrencyWidget()
+                validIds.forEach { glanceId ->
+                    try {
+                        updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
+                            prefs.toMutablePreferences().apply {
+                                clear()
+                            }
+                        }
+                        widget.update(appContext, glanceId)
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Throwable) {
+                    }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+            }
+        }
     }
 }
 
@@ -470,8 +495,9 @@ internal fun resolveCurrencyDisplayState(
     val cachedRateMap = cachedRates?.rates.orEmpty()
     val cachedRatesFetchedAt = cachedRates?.fetchedAtMillis ?: 0L
     val hasNewerCachedRates = cachedRateMap.isNotEmpty() && cachedRatesFetchedAt > storedRatesFetchedAt
-    val isOffline = if (hasNewerCachedRates || isLoading) false else storedIsOffline
-    val isError = if (hasNewerCachedRates || isLoading) false else storedIsError
+    val cacheWasCleared = cachedRateMap.isEmpty() && storedRatesFetchedAt > 0L
+    val isOffline = if (hasNewerCachedRates || cacheWasCleared || isLoading) false else storedIsOffline
+    val isError = if (hasNewerCachedRates || cacheWasCleared || isLoading) false else storedIsError
 
     val sourceAmount: String
     val targetAmount: String
@@ -496,7 +522,7 @@ internal fun resolveCurrencyDisplayState(
         }
     } else {
         sourceAmount = rawSourceAmount
-        targetAmount = rawTargetAmount ?: "—"
+        targetAmount = if (cacheWasCleared) "—" else rawTargetAmount ?: "—"
     }
 
     val rateInfo = when {
@@ -517,6 +543,7 @@ internal fun resolveCurrencyDisplayState(
                 resolveWidgetString(localizedContext, R.string.widget_currency_name)
             }
         }
+        cacheWasCleared -> resolveWidgetString(localizedContext, R.string.widget_currency_name)
         else -> widgetPrefs[CurrencyWidget.KEY_RATE_INFO]
             ?.takeIf { it.isNotBlank() }
             ?: resolveWidgetString(localizedContext, R.string.widget_currency_name)

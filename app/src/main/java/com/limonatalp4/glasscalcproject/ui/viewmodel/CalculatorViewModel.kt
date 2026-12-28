@@ -89,6 +89,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -145,6 +147,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     private var powerSaveObserver: ContentObserver? = null
 
     private val displayStateLock = Any()
+    private val calcSyncMutex = Mutex()
     private val inputRevision = AtomicLong(0L)
     private val tempHistoryIdGenerator = AtomicLong(0L)
     private val equalsTokenGenerator = AtomicLong(0L)
@@ -327,9 +330,14 @@ class CalculatorViewModel @JvmOverloads constructor(
                 errorMessage = null
             )
         }
+        val epochAtImport = resetEpoch.get()
         tryLivePreview(expr = snapshot.expression, targetRevision = rev, preserveNonOpResult = true)
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            preferences.saveCalculationState(snapshot.expression, snapshot.result)
+            calcSyncMutex.withLock {
+                if (inputRevision.get() == rev && resetEpoch.get() == epochAtImport) {
+                    preferences.saveCalculationState(snapshot.expression, snapshot.result)
+                }
+            }
         }
     }
 
@@ -865,48 +873,65 @@ class CalculatorViewModel @JvmOverloads constructor(
             var lastSyncedJustCalculated: Boolean? = null
 
             displayState.collect { state ->
+                val syncSnapshot = synchronized(displayStateLock) {
+                    if (_displayState.value != state) {
+                        null
+                    } else {
+                        Triple(justCalculated, inputRevision.get(), resetEpoch.get())
+                    }
+                } ?: return@collect
+
+                val (currentJustCalc, capturedRev, capturedEpoch) = syncSnapshot
                 val expr = state.expression.trim()
                 val res = state.result.trim()
                 val hasError = state.errorMessage != null
-                val currentJustCalc = synchronized(displayStateLock) { justCalculated }
 
-                if (expr.isEmpty()) {
-                    // AC / Clear: reset widget cleanly to empty expression and "0"
-                    if (lastSyncedExpr != "" || lastSyncedResult != "0" || lastSyncedError != false || lastSyncedJustCalculated != false) {
-                        lastSyncedExpr = ""
-                        lastSyncedResult = "0"
-                        lastSyncedError = false
-                        lastSyncedJustCalculated = false
-                        WidgetSyncHelper.syncAppToWidget(
-                            context = appContext,
-                            expression = "",
-                            result = "0",
-                            hasError = false,
-                            justCalculated = false
-                        )
+                calcSyncMutex.withLock {
+                    if (inputRevision.get() != capturedRev || resetEpoch.get() != capturedEpoch) {
+                        return@withLock
                     }
-                } else if (WidgetSyncHelper.isWidgetCompatible(expr)) {
-                    // Widget-compatible expression: sync to widget if changed
-                    if (lastSyncedExpr != expr ||
-                        lastSyncedResult != res ||
-                        lastSyncedError != hasError ||
-                        lastSyncedJustCalculated != currentJustCalc
-                    ) {
-                        lastSyncedExpr = expr
-                        lastSyncedResult = res
-                        lastSyncedError = hasError
-                        lastSyncedJustCalculated = currentJustCalc
-                        WidgetSyncHelper.syncAppToWidget(
-                            context = appContext,
-                            expression = expr,
-                            result = res,
-                            hasError = hasError,
-                            justCalculated = currentJustCalc
-                        )
+                    if (expr.isEmpty()) {
+                        // AC / Clear: reset widget cleanly to empty expression and "0"
+                        if (lastSyncedExpr != "" || lastSyncedResult != "0" || lastSyncedError != false || lastSyncedJustCalculated != false) {
+                            if (WidgetSyncHelper.syncAppToWidget(
+                                    context = appContext,
+                                    expression = "",
+                                    result = "0",
+                                    hasError = false,
+                                    justCalculated = false
+                                )
+                            ) {
+                                lastSyncedExpr = ""
+                                lastSyncedResult = "0"
+                                lastSyncedError = false
+                                lastSyncedJustCalculated = false
+                            }
+                        }
+                    } else if (WidgetSyncHelper.isWidgetCompatible(expr)) {
+                        // Widget-compatible expression: sync to widget if changed
+                        if (lastSyncedExpr != expr ||
+                            lastSyncedResult != res ||
+                            lastSyncedError != hasError ||
+                            lastSyncedJustCalculated != currentJustCalc
+                        ) {
+                            if (WidgetSyncHelper.syncAppToWidget(
+                                    context = appContext,
+                                    expression = expr,
+                                    result = res,
+                                    hasError = hasError,
+                                    justCalculated = currentJustCalc
+                                )
+                            ) {
+                                lastSyncedExpr = expr
+                                lastSyncedResult = res
+                                lastSyncedError = hasError
+                                lastSyncedJustCalculated = currentJustCalc
+                            }
+                        }
+                    } else {
+                        // Complex formula: do NOT overwrite the widget!
+                        // Widget retains its existing expression/result.
                     }
-                } else {
-                    // Complex formula: do NOT overwrite the widget!
-                    // Widget retains its existing expression/result.
                 }
             }
         }
@@ -1249,14 +1274,18 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     fun onAppStop() {
         // Save current calculation state crash-safely on ON_STOP
-        val (snapshot, revAtStop) = synchronized(displayStateLock) {
-            _displayState.value to inputRevision.get()
+        val (snapshot, revAtStop, epochAtStop) = synchronized(displayStateLock) {
+            Triple(_displayState.value, inputRevision.get(), resetEpoch.get())
         }
         stopInputRevision = revAtStop
         hasStoppedOnce = true
         appStopSaveJob?.cancel()
         appStopSaveJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-            preferences.saveCalculationState(snapshot.expression, snapshot.result)
+            calcSyncMutex.withLock {
+                if (inputRevision.get() == revAtStop && resetEpoch.get() == epochAtStop) {
+                    preferences.saveCalculationState(snapshot.expression, snapshot.result)
+                }
+            }
         }
         // Launcher-<activity-alias> erst im Hintergrund umschalten, damit die laufende Activity nicht zerstört wird
         flushPendingAppIconChange()
@@ -1290,7 +1319,9 @@ class CalculatorViewModel @JvmOverloads constructor(
         viewModelScope.launch(GlassCalcDispatchers.io) {
             try {
                 appStopSaveJob?.join()
-                val (rawSavedExpr, savedRes) = preferences.savedStateFlow.first()
+                val (rawSavedExpr, savedRes) = calcSyncMutex.withLock {
+                    preferences.savedStateFlow.first()
+                }
                 val savedExpr = rawSavedExpr.trim()
                 if (!WidgetSyncHelper.isWidgetCompatible(savedExpr)) return@launch
 
@@ -1299,6 +1330,8 @@ class CalculatorViewModel @JvmOverloads constructor(
                 var restoredExpr = ""
                 var restoredResult = "0"
                 var restoredRev = 0L
+                var clearedRev = 0L
+                var clearedEpoch = 0L
 
                 synchronized(displayStateLock) {
                     if (inputRevision.get() != expectedRevision) return@launch
@@ -1310,7 +1343,8 @@ class CalculatorViewModel @JvmOverloads constructor(
                         previewJob?.cancel()
                         cancelPendingEquals()
                         justCalculated = false
-                        inputRevision.incrementAndGet()
+                        clearedRev = inputRevision.incrementAndGet()
+                        clearedEpoch = resetEpoch.get()
                         publishDisplayStateLocked(
                             CalculatorDisplayState(
                                 expression = "",
@@ -1343,13 +1377,17 @@ class CalculatorViewModel @JvmOverloads constructor(
                 }
 
                 if (shouldSyncClearedToWidget) {
-                    WidgetSyncHelper.syncAppToWidget(
-                        context = appContext,
-                        expression = "",
-                        result = "0",
-                        hasError = false,
-                        justCalculated = false
-                    )
+                    calcSyncMutex.withLock {
+                        if (inputRevision.get() == clearedRev && resetEpoch.get() == clearedEpoch) {
+                            WidgetSyncHelper.syncAppToWidget(
+                                context = appContext,
+                                expression = "",
+                                result = "0",
+                                hasError = false,
+                                justCalculated = false
+                            )
+                        }
+                    }
                 } else if (restoredFromWidget) {
                     tryLivePreview(
                         expr = restoredExpr,
@@ -1693,7 +1731,7 @@ class CalculatorViewModel @JvmOverloads constructor(
     fun onClearAll() {
         previewJob?.cancel()
         cancelPendingEquals()
-        updateDisplayState {
+        val (_, revAtClear) = updateDisplayState {
             justCalculated = false
             CalculatorDisplayState(
                 expression = "",
@@ -1702,15 +1740,20 @@ class CalculatorViewModel @JvmOverloads constructor(
                 errorMessage = null
             )
         }
+        val epochAtClear = resetEpoch.get()
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            preferences.saveCalculationState("", "0")
-            WidgetSyncHelper.syncAppToWidget(
-                context = appContext,
-                expression = "",
-                result = "0",
-                hasError = false,
-                justCalculated = false
-            )
+            calcSyncMutex.withLock {
+                if (inputRevision.get() == revAtClear && resetEpoch.get() == epochAtClear) {
+                    preferences.saveCalculationState("", "0")
+                    WidgetSyncHelper.syncAppToWidget(
+                        context = appContext,
+                        expression = "",
+                        result = "0",
+                        hasError = false,
+                        justCalculated = false
+                    )
+                }
+            }
         }
     }
 
@@ -1741,7 +1784,9 @@ class CalculatorViewModel @JvmOverloads constructor(
                         val formatted = eval.formatted
                         var committed = false
                         var unchangedDisplayState = false
-                        val clearEpochAtCommit = synchronized(displayStateLock) {
+                        var clearEpochAtCommit = 0L
+                        var resetEpochAtCommit = 0L
+                        synchronized(displayStateLock) {
                             if (inputRevision.get() == targetRev && _displayState.value.expression.trim() == expr) {
                                 justCalculated = true
                                 val currentList = _history.value
@@ -1767,7 +1812,8 @@ class CalculatorViewModel @JvmOverloads constructor(
                                 publishDisplayStateLocked(nextState)
                                 committed = true
                             }
-                            historyClearEpoch.get()
+                            clearEpochAtCommit = historyClearEpoch.get()
+                            resetEpochAtCommit = resetEpoch.get()
                         }
                         if (!committed) return@launch
 
@@ -1776,7 +1822,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                         }
 
                         withContext(NonCancellable + GlassCalcDispatchers.io) {
-                            if (historyClearEpoch.get() == clearEpochAtCommit) {
+                            if (historyClearEpoch.get() == clearEpochAtCommit && resetEpoch.get() == resetEpochAtCommit) {
                                 try {
                                     historyRepository.addEntry(
                                         expression = expr,
@@ -1789,15 +1835,19 @@ class CalculatorViewModel @JvmOverloads constructor(
                                     Log.e("GlassCalc", "Fehler beim Speichern des Verlaufseintrags", t)
                                 }
                             }
-                            preferences.saveCalculationState(expr, formatted)
-                            if (unchangedDisplayState && WidgetSyncHelper.isWidgetCompatible(expr)) {
-                                WidgetSyncHelper.syncAppToWidget(
-                                    context = appContext,
-                                    expression = expr,
-                                    result = formatted,
-                                    hasError = false,
-                                    justCalculated = true
-                                )
+                            calcSyncMutex.withLock {
+                                if (inputRevision.get() == targetRev && resetEpoch.get() == resetEpochAtCommit) {
+                                    preferences.saveCalculationState(expr, formatted)
+                                    if (unchangedDisplayState && WidgetSyncHelper.isWidgetCompatible(expr)) {
+                                        WidgetSyncHelper.syncAppToWidget(
+                                            context = appContext,
+                                            expression = expr,
+                                            result = formatted,
+                                            hasError = false,
+                                            justCalculated = true
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -2377,7 +2427,36 @@ class CalculatorViewModel @JvmOverloads constructor(
                     localizedStringContext().getString(R.string.font_custom)
                 }
 
-            if (!isActive || activeFontImportToken != myToken) {
+            val capturedResetEpoch = resetEpoch.get()
+            if (!isActive || activeFontImportToken != myToken || resetEpoch.get() != capturedResetEpoch) {
+                runCatching { destFile.delete() }
+                return@launch
+            }
+
+            val persisted = CompletableDeferred<Boolean>()
+            enqueueSettingsMutation(skipIfResetOccurred = false) {
+                try {
+                    if (activeFontImportToken == myToken && resetEpoch.get() == capturedResetEpoch) {
+                        preferences.setCustomFont(destFile.absolutePath, fontTitle)
+                        preferences.setDisplayFont(DisplayFont.CUSTOM)
+                        persisted.complete(true)
+                    } else {
+                        persisted.complete(false)
+                    }
+                } catch (ce: CancellationException) {
+                    persisted.complete(false)
+                    throw ce
+                } catch (t: Throwable) {
+                    persisted.complete(false)
+                    Log.e("GlassCalc", "Fehler beim Speichern der importierten Schriftart", t)
+                } finally {
+                    if (!persisted.isCompleted) {
+                        persisted.complete(false)
+                    }
+                }
+            }
+
+            if (!persisted.await() || !isActive || activeFontImportToken != myToken || resetEpoch.get() != capturedResetEpoch) {
                 runCatching { destFile.delete() }
                 return@launch
             }
@@ -2388,13 +2467,6 @@ class CalculatorViewModel @JvmOverloads constructor(
             _customFontName.value = fontTitle
             _customFontFamily.value = loadedFamily
             _displayFont.value = DisplayFont.CUSTOM
-
-            enqueueSettingsMutation {
-                if (activeFontImportToken == myToken) {
-                    preferences.setCustomFont(destFile.absolutePath, fontTitle)
-                    preferences.setDisplayFont(DisplayFont.CUSTOM)
-                }
-            }
 
             val successMsg = localizedStringContext().getString(R.string.font_import_success, fontTitle)
             withContext(Dispatchers.Main) {
@@ -2819,7 +2891,19 @@ class CalculatorViewModel @JvmOverloads constructor(
             } catch (t: Throwable) {
                 Log.e("GlassCalc", "Fehler beim Löschen des Verlaufs während Reset", t)
             }
-            preferences.resetAll()
+            calcSyncMutex.withLock {
+                preferences.resetAll()
+                if (resetEpoch.get() == targetResetEpoch) {
+                    WidgetSyncHelper.syncAppToWidget(
+                        context = appContext,
+                        expression = "",
+                        result = "0",
+                        hasError = false,
+                        justCalculated = false
+                    )
+                    CurrencyWidget.resetAllWidgets(appContext)
+                }
+            }
             if (resetEpoch.get() != targetResetEpoch) {
                 return@enqueueSettingsMutation
             }
@@ -2847,19 +2931,11 @@ class CalculatorViewModel @JvmOverloads constructor(
                 simulatedApiEnabled = false,
                 simulatedApiLevel = 30
             )
-            WidgetSyncHelper.syncAppToWidget(
-                context = appContext,
-                expression = "",
-                result = "0",
-                hasError = false,
-                justCalculated = false
-            )
             AppShortcutManager.updateDynamicShortcuts(
                 context = appContext,
                 activeIcon = AppIconOption.CLASSIC,
                 languageTag = resetEffectiveLang
             )
-            CurrencyWidget.requestUpdateAll(appContext)
         }
     }
 

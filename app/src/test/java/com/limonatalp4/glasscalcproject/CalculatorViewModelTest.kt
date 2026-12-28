@@ -859,6 +859,43 @@ class CalculatorViewModelTest {
         assertFalse(vm.currencySyncEnabled.value)
         assertEquals(6, vm.currencySyncIntervalHours.value)
     }
+
+    @Test
+    fun testEqualsFollowedImmediatelyByClearOrResetDoesNotResurrectSavedState() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        val vm = CalculatorViewModel(app)
+
+        repeat(5) { idx ->
+            val expr = "${idx + 12}*${idx + 34}"
+            vm.onDirectExpressionChange(expr, expr.length)
+            vm.onEquals()
+            vm.onClearAll()
+
+            waitUntil {
+                vm.expression.value.isEmpty() &&
+                    vm.result.value == "0" &&
+                    runBlocking { prefs.savedStateFlow.first() == ("" to "0") }
+            }
+            Thread.sleep(60)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals("", vm.expression.value)
+            assertEquals("0", vm.result.value)
+            assertEquals("" to "0", prefs.savedStateFlow.first())
+        }
+
+        vm.onDirectExpressionChange("99+1", 4)
+        vm.onEquals()
+        vm.resetApp()
+        waitUntil {
+            vm.expression.value.isEmpty() &&
+                vm.result.value == "0" &&
+                runBlocking { prefs.savedStateFlow.first() == ("" to "0") }
+        }
+        Thread.sleep(80)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("" to "0", prefs.savedStateFlow.first())
+    }
 }
 
 
