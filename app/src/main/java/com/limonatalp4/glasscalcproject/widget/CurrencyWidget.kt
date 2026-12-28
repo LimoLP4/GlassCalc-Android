@@ -520,9 +520,12 @@ internal fun resolveCurrencyDisplayState(
                 rates = cachedRateMap
             ) ?: rawSourceAmount
         }
-    } else {
+    } else if (activeField == CurrencyWidget.FIELD_SOURCE) {
         sourceAmount = rawSourceAmount
         targetAmount = if (cacheWasCleared) "—" else rawTargetAmount ?: "—"
+    } else {
+        sourceAmount = if (cacheWasCleared) "—" else rawSourceAmount
+        targetAmount = rawTargetAmount ?: "—"
     }
 
     val rateInfo = when {

@@ -2246,6 +2246,35 @@ class GlassCalcWidgetTest {
     }
 
     @Test
+    fun currencyWidgetPreservesActiveTargetAmountWhenCachedRatesCleared() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val localizedContext = com.limonatalp4.glasscalcproject.widget.createLocalizedWidgetContext(context, "de")
+
+        val stalePrefsWithActiveTarget = androidx.datastore.preferences.core.preferencesOf(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_CURRENCY to "EUR",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_CURRENCY to "USD",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_AMOUNT to "100",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_AMOUNT to "115",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_ACTIVE_FIELD to
+                com.limonatalp4.glasscalcproject.widget.CurrencyWidget.FIELD_TARGET,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_OFFLINE to true,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_IS_ERROR to true,
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATE_INFO to "1 EUR = 1,15 USD",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATES_FETCHED_AT to 5_000L
+        )
+        val resolved = com.limonatalp4.glasscalcproject.widget.resolveCurrencyDisplayState(
+            localizedContext = localizedContext,
+            widgetPrefs = stalePrefsWithActiveTarget,
+            cachedRates = null
+        )
+        assertFalse(resolved.isOffline)
+        assertFalse(resolved.isError)
+        assertEquals("—", resolved.sourceAmount)
+        assertEquals("115", resolved.targetAmount)
+        assertEquals(localizedContext.getString(R.string.widget_currency_name), resolved.rateInfo)
+    }
+
+    @Test
     fun widgetSyncHelperSerializesConcurrentAppAndWidgetSyncs() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = GlassCalcPreferences(context)

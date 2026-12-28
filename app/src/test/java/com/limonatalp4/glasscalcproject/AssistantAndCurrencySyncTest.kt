@@ -100,6 +100,14 @@ class AssistantAndCurrencySyncTest {
             AssistantQueryValidator.validateAndSanitizeExpression("wurzel aus (9 plus 16)")
         )
         assertEquals(
+            "sqrt(sqrt(16))",
+            AssistantQueryValidator.validateAndSanitizeExpression("wurzel aus (wurzel aus 16)")
+        )
+        assertEquals(
+            "sqrt(2+sqrt(9+7))",
+            AssistantQueryValidator.validateAndSanitizeExpression("wurzel aus (2 plus wurzel aus (9 plus 7))")
+        )
+        assertEquals(
             "sqrt(pi)",
             AssistantQueryValidator.validateAndSanitizeExpression("square root of pi")
         )

@@ -341,7 +341,7 @@ object AssistantQueryValidator {
                     val inner = current.substring(argStart, cursor)
                     val replacement = "sqrt$inner"
                     current = current.substring(0, match.range.first) + replacement + current.substring(cursor)
-                    searchStart = match.range.first + replacement.length
+                    searchStart = match.range.first + "sqrt(".length
                     continue
                 }
             } else {
