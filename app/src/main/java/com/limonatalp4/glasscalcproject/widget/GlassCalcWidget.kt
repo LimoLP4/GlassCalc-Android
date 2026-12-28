@@ -923,7 +923,7 @@ internal object WidgetExpressionHelper {
             hasError -> ""
             justCalculated -> {
                 if (isOperator(key) && currentResult.isNotEmpty()) {
-                    currentResult.replace("-", "−")
+                    if (currentResult.startsWith("-")) "−" + currentResult.drop(1) else currentResult
                 } else {
                     ""
                 }
@@ -1058,7 +1058,7 @@ internal object WidgetExpressionHelper {
     ): String {
         if (hasError) return "−"
         if (justCalculated && currentResult.isNotEmpty()) {
-            val normalized = currentResult.replace("-", "−")
+            val normalized = if (currentResult.startsWith("-")) "−" + currentResult.drop(1) else currentResult
             return when {
                 normalized == "0" -> "−"
                 normalized.startsWith("−") || normalized.startsWith("-") -> normalized.drop(1)

@@ -95,6 +95,7 @@ import kotlinx.coroutines.withContext
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.math.round
@@ -1643,7 +1644,7 @@ class CalculatorViewModel @JvmOverloads constructor(
 
             val chainingRes = if (wasJustCalculated) getValidChainingResultLocked(current) else null
             if (chainingRes != null) {
-                val normalized = chainingRes.replace("-", "−")
+                val normalized = if (chainingRes.startsWith("-")) "−" + chainingRes.drop(1) else chainingRes
                 val nextExpr = when {
                     normalized == "0" -> "−"
                     normalized.startsWith("−") -> normalized.drop(1)
@@ -2105,7 +2106,57 @@ class CalculatorViewModel @JvmOverloads constructor(
                             runCatching { File(appContext.filesDir, copyResult.fileName).delete() }
                             return@launch
                         }
-                        deleteCustomBackgroundFiles(exceptFileName = copyResult.fileName)
+                        val capturedResetEpoch = resetEpoch.get()
+                        val destFile = File(appContext.filesDir, copyResult.fileName)
+                        if (!isActive || activeBackgroundImageToken != myToken || resetEpoch.get() != capturedResetEpoch) {
+                            runCatching { destFile.delete() }
+                            return@launch
+                        }
+                        val persisted = CompletableDeferred<Boolean>()
+                        val persistedFlag = AtomicBoolean(false)
+                        enqueueSettingsMutation(skipIfResetOccurred = false) {
+                            try {
+                                if (activeBackgroundImageToken == myToken && resetEpoch.get() == capturedResetEpoch) {
+                                    val previousUri = _customBackgroundUri.value
+                                        ?: runCatching { preferences.customBackgroundUriFlow.first() }.getOrNull()
+                                    preferences.setUseSystemLiveWallpaper(false)
+                                    preferences.setCustomBackgroundUri(copyResult.uriString)
+                                    persistedFlag.set(true)
+                                    deletePreviousCustomBackgroundFile(
+                                        previousUriString = previousUri,
+                                        keepFileName = copyResult.fileName
+                                    )
+                                    persisted.complete(true)
+                                } else {
+                                    persisted.complete(false)
+                                }
+                            } catch (ce: CancellationException) {
+                                persisted.complete(false)
+                                throw ce
+                            } catch (t: Throwable) {
+                                persisted.complete(false)
+                                Log.e("GlassCalc", "Fehler beim Speichern des Hintergrundbildes", t)
+                            } finally {
+                                if (!persisted.isCompleted) {
+                                    persisted.complete(false)
+                                }
+                            }
+                        }
+                        val didPersist = try {
+                            persisted.await()
+                        } catch (ce: CancellationException) {
+                            if (!persistedFlag.get()) {
+                                runCatching { destFile.delete() }
+                            }
+                            throw ce
+                        }
+                        if (!didPersist) {
+                            runCatching { destFile.delete() }
+                            return@launch
+                        }
+                        if (!isActive || activeBackgroundImageToken != myToken || resetEpoch.get() != capturedResetEpoch) {
+                            return@launch
+                        }
                         hasLocalBackgroundUriChange = true
                         hasLocalLiveWallpaperChange = true
                         _useSystemLiveWallpaper.value = false
@@ -2113,12 +2164,6 @@ class CalculatorViewModel @JvmOverloads constructor(
                         _backgroundDominantColor.value = extractedColor
                         _suggestedBackgroundAccentColor.value =
                             if (_autoWallpaperAccentEnabled.value) null else extractedColor
-                        enqueueSettingsMutation {
-                            if (activeBackgroundImageToken == myToken) {
-                                preferences.setUseSystemLiveWallpaper(false)
-                                preferences.setCustomBackgroundUri(copyResult.uriString)
-                            }
-                        }
                     }
                     BackgroundCopyResult.TooLarge -> {
                         val msg = localizedStringContext().getString(R.string.bg_image_error_too_large)
@@ -2408,12 +2453,6 @@ class CalculatorViewModel @JvmOverloads constructor(
                 return@launch
             }
 
-            fontsDir.listFiles()?.forEach { file ->
-                if (file.absolutePath != destFile.absolutePath) {
-                    runCatching { file.delete() }
-                }
-            }
-
             val rawFontTitle = if (originalName.contains('.')) {
                 originalName.substringBeforeLast('.')
             } else {
@@ -2434,11 +2473,24 @@ class CalculatorViewModel @JvmOverloads constructor(
             }
 
             val persisted = CompletableDeferred<Boolean>()
+            val persistedFlag = AtomicBoolean(false)
             enqueueSettingsMutation(skipIfResetOccurred = false) {
                 try {
                     if (activeFontImportToken == myToken && resetEpoch.get() == capturedResetEpoch) {
+                        val previousFontPath = _customFontPath.value
+                            ?: runCatching { preferences.customFontPathFlow.first() }.getOrNull()
                         preferences.setCustomFont(destFile.absolutePath, fontTitle)
                         preferences.setDisplayFont(DisplayFont.CUSTOM)
+                        persistedFlag.set(true)
+                        if (!previousFontPath.isNullOrBlank() && previousFontPath != destFile.absolutePath) {
+                            runCatching {
+                                val fontsRoot = fontsDir.canonicalFile
+                                val oldFile = File(previousFontPath).canonicalFile
+                                if (oldFile.path.startsWith(fontsRoot.path + File.separator)) {
+                                    oldFile.delete()
+                                }
+                            }
+                        }
                         persisted.complete(true)
                     } else {
                         persisted.complete(false)
@@ -2456,8 +2508,19 @@ class CalculatorViewModel @JvmOverloads constructor(
                 }
             }
 
-            if (!persisted.await() || !isActive || activeFontImportToken != myToken || resetEpoch.get() != capturedResetEpoch) {
+            val didPersist = try {
+                persisted.await()
+            } catch (ce: CancellationException) {
+                if (!persistedFlag.get()) {
+                    runCatching { destFile.delete() }
+                }
+                throw ce
+            }
+            if (!didPersist) {
                 runCatching { destFile.delete() }
+                return@launch
+            }
+            if (!isActive || activeFontImportToken != myToken || resetEpoch.get() != capturedResetEpoch) {
                 return@launch
             }
 
@@ -2720,6 +2783,23 @@ class CalculatorViewModel @JvmOverloads constructor(
         } catch (_: Throwable) {
             runCatching { targetFile.delete() }
             if (exceededLimit) BackgroundCopyResult.TooLarge else BackgroundCopyResult.ReadError
+        }
+    }
+
+    private fun deletePreviousCustomBackgroundFile(previousUriString: String?, keepFileName: String) {
+        if (previousUriString.isNullOrBlank()) return
+        runCatching {
+            val previousUri = Uri.parse(previousUriString)
+            if (previousUri.scheme != "file") return@runCatching
+            val oldPath = previousUri.path ?: return@runCatching
+            val filesRoot = appContext.filesDir.canonicalFile
+            val oldFile = File(oldPath).canonicalFile
+            if (oldFile.parentFile == filesRoot &&
+                oldFile.name.startsWith(CUSTOM_BG_FILE_PREFIX) &&
+                oldFile.name != keepFileName
+            ) {
+                oldFile.delete()
+            }
         }
     }
 

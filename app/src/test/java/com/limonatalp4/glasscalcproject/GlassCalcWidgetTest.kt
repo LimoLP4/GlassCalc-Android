@@ -2280,4 +2280,50 @@ class GlassCalcWidgetTest {
         val (expr, res) = prefs.savedStateFlow.first()
         assertTrue("Expected consistent saved expression, got '$expr' -> '$res'", expr.isNotBlank() && res.isNotBlank())
     }
+
+    @Test
+    fun widgetScientificNotationExponentPreservedOnChainAndToggleSign() {
+        val positive = "1,5E-10"
+        val negative = "-1,5E-10"
+
+        assertEquals(
+            "1,5E-10+",
+            com.limonatalp4.glasscalcproject.widget.WidgetExpressionHelper.appendToken(
+                currentExpr = "",
+                currentResult = positive,
+                justCalculated = true,
+                hasError = false,
+                key = "+"
+            )
+        )
+        assertEquals(
+            "−1,5E-10+",
+            com.limonatalp4.glasscalcproject.widget.WidgetExpressionHelper.appendToken(
+                currentExpr = "",
+                currentResult = negative,
+                justCalculated = true,
+                hasError = false,
+                key = "+"
+            )
+        )
+        assertEquals(
+            "−1,5E-10",
+            com.limonatalp4.glasscalcproject.widget.WidgetExpressionHelper.toggleSign(
+                currentExpr = "",
+                currentResult = positive,
+                justCalculated = true,
+                hasError = false
+            )
+        )
+        assertEquals(
+            "1,5E-10",
+            com.limonatalp4.glasscalcproject.widget.WidgetExpressionHelper.toggleSign(
+                currentExpr = "",
+                currentResult = negative,
+                justCalculated = true,
+                hasError = false
+            )
+        )
+    }
 }
+

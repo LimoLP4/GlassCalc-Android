@@ -930,7 +930,7 @@ class ExpressionEvaluator {
             .replace("∫", "int")
             .replace(Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])"""), "#")
             .let { SafeMathEvaluator.replaceAbsoluteValueBars(it) }
-            .replace(Regex("""(?<![a-zA-Z0-9_])log\("""), "log10(")
+            .replace(Regex("""(?<![a-zA-Z_])log\("""), "log10(")
 
         if (SafeMathEvaluator.hasUnsafeOperatorPattern(normalized)) {
             throw IllegalArgumentException("Disallowed or overflowing operator in expression")

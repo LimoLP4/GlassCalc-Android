@@ -482,7 +482,7 @@ internal fun sanitizeForGraphParser(expr: String): String {
         .replace("arcsin", "asin")
         .replace("arccos", "acos")
         .replace("arctan", "atan")
-        .replace(Regex("""(?<![a-zA-Z0-9_])log\("""), "log10(")
+        .replace(Regex("""(?<![a-zA-Z_])log\("""), "log10(")
         .let { SafeMathEvaluator.replaceAbsoluteValueBars(it) }
         .replace(Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])"""), "#")
 

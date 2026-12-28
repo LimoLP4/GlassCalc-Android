@@ -896,6 +896,24 @@ class CalculatorViewModelTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals("" to "0", prefs.savedStateFlow.first())
     }
+
+    @Test
+    fun testToggleSignPreservesScientificNotationExponent() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = CalculatorViewModel(app)
+
+        vm.onDirectExpressionChange("1/10^10", 7)
+        vm.onEquals()
+        waitUntil { vm.result.value == "1E-10" }
+
+        vm.onToggleSign()
+        assertEquals("−1E-10", vm.expression.value)
+
+        vm.onDirectExpressionChange("−1/10^10", 8)
+        vm.onEquals()
+        waitUntil { vm.result.value == "-1E-10" }
+
+        vm.onToggleSign()
+        assertEquals("1E-10", vm.expression.value)
+    }
 }
-
-

@@ -3050,4 +3050,32 @@ class ExampleUnitTest {
             )
         )
     }
+
+    @Test
+    fun implicitMultiplicationBeforeLogWorksInEvaluatorAndGraph() {
+        val eval1 = evaluator.evaluate("2log(100)", AngleMode.RAD)
+        assertTrue("Expected Success for 2log(100), got $eval1", eval1 is EvaluationResult.Success)
+        assertEquals(4.0, (eval1 as EvaluationResult.Success).value, 1e-9)
+
+        val eval2 = evaluator.evaluate("3log(1000)", AngleMode.RAD)
+        assertTrue("Expected Success for 3log(1000), got $eval2", eval2 is EvaluationResult.Success)
+        assertEquals(9.0, (eval2 as EvaluationResult.Success).value, 1e-9)
+
+        val graphVal = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "2log(x)",
+            x = 10.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null graph value for 2log(x) at x=10", graphVal)
+        assertEquals(2.0, graphVal!!, 1e-9)
+
+        val graphVal2 = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "3log(x)",
+            x = 100.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null graph value for 3log(x) at x=100", graphVal2)
+        assertEquals(6.0, graphVal2!!, 1e-9)
+    }
 }
+
