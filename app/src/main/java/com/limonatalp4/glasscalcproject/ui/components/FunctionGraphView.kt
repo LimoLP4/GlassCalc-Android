@@ -1592,12 +1592,15 @@ fun FunctionGraphView(
     val currentHapticIntensity by rememberUpdatedState(hapticIntensity)
     val coroutineScope = rememberCoroutineScope()
     var tapEvalJob by remember { mutableStateOf<Job?>(null) }
+    var tapEvalToken by remember { mutableLongStateOf(0L) }
     var curveEvalJob by remember { mutableStateOf<Job?>(null) }
     var curveEvalToken by remember { mutableLongStateOf(0L) }
     var isComputingCurve by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         onDispose {
+            curveEvalToken++
+            tapEvalToken++
             curveEvalJob?.cancel()
             tapEvalJob?.cancel()
             isComputingCurve = false
@@ -1609,6 +1612,7 @@ fun FunctionGraphView(
         val currentKey = "${selectedPreset.name}:${angleMode.name}"
         if (lastBoundsKey != currentKey) {
             lastBoundsKey = currentKey
+            tapEvalToken++
             tapEvalJob?.cancel()
             curveEvalJob?.cancel()
             curveEvalToken++
@@ -1660,7 +1664,9 @@ fun FunctionGraphView(
                 )
                 ensureActive()
                 withContext(Dispatchers.Main.immediate) {
-                    if (!currentIsGraphLocked || cachedPoints.isEmpty() || lastCurveSource != curveSource) {
+                    if (curveEvalToken == myToken &&
+                        (!currentIsGraphLocked || cachedPoints.isEmpty() || lastCurveSource != curveSource)
+                    ) {
                         cachedPoints = computedPoints
                         lastCurveSource = curveSource
                     }
@@ -1669,7 +1675,9 @@ fun FunctionGraphView(
                 throw ce
             } catch (_: Throwable) {
                 withContext(Dispatchers.Main.immediate) {
-                    if (!currentIsGraphLocked || cachedPoints.isEmpty() || lastCurveSource != curveSource) {
+                    if (curveEvalToken == myToken &&
+                        (!currentIsGraphLocked || cachedPoints.isEmpty() || lastCurveSource != curveSource)
+                    ) {
                         cachedPoints = emptyList()
                         lastCurveSource = curveSource
                     }
@@ -1688,6 +1696,7 @@ fun FunctionGraphView(
 
     fun resetView() {
         if (currentIsGraphLocked) return
+        tapEvalToken++
         tapEvalJob?.cancel()
         curveEvalJob?.cancel()
         curveEvalToken++
@@ -1723,6 +1732,7 @@ fun FunctionGraphView(
         val formula = resolveActiveFormula(currentPreset, currentExpression)
         val mode = currentAngleMode
 
+        val myTapToken = ++tapEvalToken
         tapEvalJob?.cancel()
         tapEvalJob = coroutineScope.launch {
             try {
@@ -1732,7 +1742,11 @@ fun FunctionGraphView(
                     }
                 }
 
-                if (!currentIsGraphLocked && evaluatedY != null && SafeMathEvaluator.isSafeValue(evaluatedY)) {
+                if (tapEvalToken == myTapToken &&
+                    !currentIsGraphLocked &&
+                    evaluatedY != null &&
+                    SafeMathEvaluator.isSafeValue(evaluatedY)
+                ) {
                     val newPoint = GraphPoint(tappedX, evaluatedY)
                     when {
                         point1 == null -> {

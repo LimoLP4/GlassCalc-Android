@@ -85,11 +85,15 @@ class MainActivity : AppCompatActivity() {
                 viewModel = calculatorViewModel,
                 appliedWallpaperTheme = appliedWallpaperTheme,
                 onLiveWallpaperModeChanged = { enabled ->
-                    getSharedPreferences(WALLPAPER_WINDOW_PREFS, Context.MODE_PRIVATE)
-                        .edit()
-                        .putBoolean(KEY_LIVE_WALLPAPER_ENABLED, enabled)
-                        .commit()
-                    recreate()
+                    runCatching {
+                        getSharedPreferences(WALLPAPER_WINDOW_PREFS, Context.MODE_PRIVATE)
+                            .edit()
+                            .putBoolean(KEY_LIVE_WALLPAPER_ENABLED, enabled)
+                            .commit()
+                    }
+                    if (!isFinishing && !isDestroyed) {
+                        recreate()
+                    }
                 }
             )
         }
