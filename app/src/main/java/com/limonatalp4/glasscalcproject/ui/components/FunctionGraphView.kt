@@ -483,8 +483,8 @@ internal fun sanitizeForGraphParser(expr: String): String {
         .replace("arccos", "acos")
         .replace("arctan", "atan")
         .replace(Regex("""(?<![a-zA-Z_])log\("""), "log10(")
-        .let { SafeMathEvaluator.replaceAbsoluteValueBars(it) }
         .replace(Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])"""), "#")
+        .let { SafeMathEvaluator.replaceAbsoluteValueBars(it) }
 
     s = expandSingleArgDerivatives(s)
 

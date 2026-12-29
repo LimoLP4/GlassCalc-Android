@@ -2928,6 +2928,12 @@ class ExampleUnitTest {
         assertEquals("abs(2−abs(-3))", safeEval.replaceAbsoluteValueBars("|2−|-3||"))
         assertEquals("abs(6÷abs(-2))", safeEval.replaceAbsoluteValueBars("|6÷|-2||"))
         assertEquals("abs(6⁄abs(-2))", safeEval.replaceAbsoluteValueBars("|6⁄|-2||"))
+        assertEquals("abs(10%)", safeEval.replaceAbsoluteValueBars("|10%|"))
+        assertEquals("abs(50%-abs(25%))", safeEval.replaceAbsoluteValueBars("|50%-|25%||"))
+        assertEquals(
+            "abs(x # abs(2))",
+            com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("|x mod |2||")
+        )
 
         val multRes = evaluator.evaluate("|2×|-3||", AngleMode.RAD)
         assertTrue(multRes is EvaluationResult.Success)
@@ -2936,6 +2942,14 @@ class ExampleUnitTest {
         val subRes = evaluator.evaluate("|2−|-3||", AngleMode.RAD)
         assertTrue(subRes is EvaluationResult.Success)
         assertEquals(1.0, (subRes as EvaluationResult.Success).value, 1e-9)
+
+        val pctRes = evaluator.evaluate("|10%|", AngleMode.RAD)
+        assertTrue(pctRes is EvaluationResult.Success)
+        assertEquals(0.1, (pctRes as EvaluationResult.Success).value, 1e-9)
+
+        val nestedPctRes = evaluator.evaluate("|50%-|25%||", AngleMode.RAD)
+        assertTrue(nestedPctRes is EvaluationResult.Success)
+        assertEquals(0.25, (nestedPctRes as EvaluationResult.Success).value, 1e-9)
 
         // 1. Started worker that has NOT exited MUST keep its token even though cancel(true) sets isDone = true
         val runningToken = 999_001L
