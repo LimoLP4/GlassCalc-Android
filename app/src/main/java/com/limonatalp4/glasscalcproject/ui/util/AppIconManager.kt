@@ -11,10 +11,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
+import java.util.concurrent.atomic.AtomicLong
+
 object AppIconManager {
 
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val iconSwitchLock = Any()
+    private val latestRequestToken = AtomicLong(0L)
 
     /**
      * Schaltet den <activity-alias> asynchron im Hintergrund (Dispatchers.IO) um,
@@ -26,8 +29,9 @@ object AppIconManager {
         languageTag: String? = null
     ): Job {
         val appContext = context.applicationContext ?: context
+        val requestToken = latestRequestToken.incrementAndGet()
         return backgroundScope.launch {
-            applyAppIcon(appContext, selectedIcon, languageTag)
+            applyAppIconInternal(appContext, selectedIcon, languageTag, requestToken)
         }
     }
 
@@ -40,9 +44,22 @@ object AppIconManager {
         selectedIcon: AppIconOption,
         languageTag: String? = null
     ) {
+        val requestToken = latestRequestToken.incrementAndGet()
+        applyAppIconInternal(context, selectedIcon, languageTag, requestToken)
+    }
+
+    private fun applyAppIconInternal(
+        context: Context,
+        selectedIcon: AppIconOption,
+        languageTag: String? = null,
+        requestToken: Long
+    ) {
         val packageManager = context.packageManager ?: return
 
         synchronized(iconSwitchLock) {
+            if (latestRequestToken.get() != requestToken) {
+                return
+            }
             val targetComponent = ComponentName(context, selectedIcon.aliasClassName)
             var enableSucceeded = false
             try {
@@ -60,7 +77,7 @@ object AppIconManager {
             } catch (e: Exception) {
                 Log.e("GlassCalc", "Fehler beim Aktivieren des App-Icons ${selectedIcon.name}", e)
             }
-            if (!enableSucceeded) {
+            if (!enableSucceeded || latestRequestToken.get() != requestToken) {
                 return
             }
 
@@ -82,7 +99,9 @@ object AppIconManager {
                     }
                 }
             }
-            AppShortcutManager.updateDynamicShortcuts(context, selectedIcon, languageTag)
+            if (latestRequestToken.get() == requestToken) {
+                AppShortcutManager.updateDynamicShortcuts(context, selectedIcon, languageTag)
+            }
         }
     }
 }

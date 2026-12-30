@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="512" height="512" role="img" aria-label="GlassCalc Logo">
+  <defs>
+    <clipPath id="squircle">
+      <rect x="18" y="18" width="72" height="72" rx="18" ry="18" />
+    </clipPath>
+    <clipPath id="lens">
+      <path d="M 43,31 L 65,31 C 72.5,31 77,35.5 77,43 L 77,65 C 77,72.5 72.5,77 65,77 L 43,77 C 35.5,77 31,72.5 31,65 L 31,43 C 31,35.5 35.5,31 43,31 Z" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#squircle)">
+    <!-- Deep Anthracite Dark Glass Base -->
+    <rect x="0" y="0" width="108" height="108" fill="#121418" />
+    <!-- Subtle Dark Gradient Accent -->
+    <path d="M0,0 L108,0 L108,108 Z" fill="#1C2026" />
+    <path d="M0,0 L108,0 L54,108 L0,108 Z" fill="#FFFFFF" fill-opacity="0.05" />
+
+    <!-- Subtle Glass Specular Reflection Arc -->
+    <path d="M 43,31 L 65,31 C 72.5,31 77,35.5 77,43 L 77,48 C 63,41.5 45,41.5 31,48 L 31,43 C 31,35.5 35.5,31 43,31 Z"
+          fill="#FFFFFF" fill-opacity="0.15" clip-path="url(#lens)" />
+
+    <!-- Outer Liquid Glass Lens Frame (Rounded Squircle) -->
+    <path d="M 43,31 L 65,31 C 72.5,31 77,35.5 77,43 L 77,65 C 77,72.5 72.5,77 65,77 L 43,77 C 35.5,77 31,72.5 31,65 L 31,43 C 31,35.5 35.5,31 43,31 Z"
+          fill="#FFFFFF" fill-opacity="0.10"
+          stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Smooth Flowing "G" Monogram -->
+    <path d="M 51.69,47.40 C 45.75,46.74 42.45,50.04 42.45,54.00 C 42.45,57.96 45.75,60.60 49.71,60.60 C 52.35,60.60 52.35,60.60 52.35,54.00 L 49.05,54.00"
+          fill="none" stroke="#FFFFFF" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Smooth Flowing "C" Monogram -->
+    <path d="M 65.55,47.40 C 59.61,46.74 56.31,50.04 56.31,54.00 C 56.31,57.96 59.61,60.60 65.55,60.60"
+          fill="none" stroke="#FFFFFF" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Harmonious Glass Accent Dot -->
+    <circle cx="54" cy="39.0" r="1.9" fill="#FFFFFF" />
+  </g>
+</svg>

@@ -1,6 +1,12 @@
-# GlassCalc 📱✨
+<p align="center">
+  <img src="assets/glasscalc-logo.svg" width="128" height="128" alt="GlassCalc Logo" />
+</p>
 
-**GlassCalc** is a modern, visually stunning Android calculator built entirely with Jetpack Compose. It features a unique **Liquid Glass** design language, offering a premium, fluid, and highly customizable user experience.
+<h1 align="center">GlassCalc</h1>
+
+<p align="center">
+  <strong>GlassCalc</strong> is a modern, visually stunning Android calculator built entirely with Jetpack Compose. It features a unique <strong>Liquid Glass</strong> design language, offering a premium, fluid, and highly customizable user experience.
+</p>
 
 > ⚠️ **Note:** This project is currently in an experimental phase. The core code was generated with the assistance of AI (Google AI Studio) and has been iteratively curated, tested, and refined by the developer.
 

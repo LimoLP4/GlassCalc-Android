@@ -1876,9 +1876,9 @@ private fun PortraitCalculatorLayout(
                         drawContent()
                         if (scrollState.maxValue > 0) {
                             val totalHeight = size.height
-                            val scrollFraction = scrollState.value.toFloat() / scrollState.maxValue.toFloat()
-                            val indicatorHeight = (totalHeight * 0.22f).coerceAtLeast(32.dp.toPx())
-                            val indicatorY = scrollFraction * (totalHeight - indicatorHeight)
+                            val scrollFraction = (scrollState.value.toFloat() / scrollState.maxValue.toFloat()).coerceIn(0f, 1f)
+                            val indicatorHeight = (totalHeight * 0.22f).coerceAtLeast(32.dp.toPx()).coerceAtMost(totalHeight)
+                            val indicatorY = scrollFraction * (totalHeight - indicatorHeight).coerceAtLeast(0f)
                             drawRoundRect(
                                 color = scrollbarColor,
                                 topLeft = Offset(size.width - 2.dp.toPx(), indicatorY),

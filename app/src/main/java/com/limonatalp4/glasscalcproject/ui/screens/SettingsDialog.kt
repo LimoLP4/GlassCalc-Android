@@ -2477,8 +2477,9 @@ private fun AccentColorHexInput(
                         val nextSelectionPos = if (sanitized.isEmpty()) {
                             0
                         } else {
-                            (1 + hexCountBeforeCursor).coerceIn(
-                                if (sanitized.startsWith("#")) 1 else 0,
+                            val prefixLen = if (sanitized.startsWith("#")) 1 else 0
+                            (prefixLen + hexCountBeforeCursor).coerceIn(
+                                prefixLen,
                                 sanitized.length
                             )
                         }
