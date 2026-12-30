@@ -208,8 +208,9 @@ class CurrencyWidget : GlanceAppWidget() {
             return
         }
         val fallbackViews = RemoteViews(context.packageName, R.layout.widget_currency_initial_layout)
-        runCatching {
+        try {
             appWidgetManager.updateAppWidget(appWidgetId, fallbackViews)
+        } catch (_: Throwable) {
         }
     }
 
@@ -1901,7 +1902,7 @@ class ConvertCurrencyAction : ActionCallback {
         } catch (ce: CancellationException) {
             if (loadingCommitted) {
                 withContext(NonCancellable) {
-                    runCatching {
+                    try {
                         CurrencyWidget.withSerializedWidgetAction {
                             if (!CurrencyWidget.isLatestConvertRequestToken(requestToken)) {
                                 return@withSerializedWidgetAction
@@ -1911,6 +1912,7 @@ class ConvertCurrencyAction : ActionCallback {
                             }
                             CurrencyWidget().update(appContext, glanceId)
                         }
+                    } catch (_: Throwable) {
                     }
                 }
             }

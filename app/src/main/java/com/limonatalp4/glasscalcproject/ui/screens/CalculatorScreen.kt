@@ -277,7 +277,7 @@ fun CalculatorScreen(
     LaunchedEffect(viewModel, context, rootView, copiedToastTemplate) {
         viewModel.copyOnEqualsEvents.collect { value ->
             if (value.isNotEmpty()) {
-                runCatching {
+                try {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     if (clipboard != null) {
                         clipboard.setPrimaryClip(ClipData.newPlainText("GlassCalc", value))
@@ -293,6 +293,7 @@ fun CalculatorScreen(
                             Toast.LENGTH_SHORT
                         ).show()
                     }
+                } catch (_: Throwable) {
                 }
             }
         }

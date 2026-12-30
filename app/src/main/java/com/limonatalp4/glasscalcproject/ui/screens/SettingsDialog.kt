@@ -1641,7 +1641,10 @@ private fun AppearanceSection(
                                         icon = Icons.Default.Wallpaper,
                                         onClick = {
                                             triggerHaptic()
-                                            runCatching { context.startActivity(liveWallpaperChooserIntent) }
+                                            try {
+                                                context.startActivity(liveWallpaperChooserIntent)
+                                            } catch (_: Throwable) {
+                                            }
                                         },
                                         modifier = Modifier.fillMaxWidth(),
                                         testTag = "btn_choose_live_wallpaper"

@@ -595,10 +595,16 @@ fun GlassCalcTheme(
 
             onDispose {
                 if (receiverRegistered) {
-                    runCatching { appContext.unregisterReceiver(powerSaveReceiver) }
+                    try {
+                        appContext.unregisterReceiver(powerSaveReceiver)
+                    } catch (_: Throwable) {
+                    }
                 }
                 if (observerRegistered && lowPowerObserver != null) {
-                    runCatching { appContext.contentResolver.unregisterContentObserver(lowPowerObserver) }
+                    try {
+                        appContext.contentResolver.unregisterContentObserver(lowPowerObserver)
+                    } catch (_: Throwable) {
+                    }
                 }
                 lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
             }

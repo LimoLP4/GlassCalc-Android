@@ -643,42 +643,42 @@ class ExampleUnitTest {
         val resolve = com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel::resolveEffectiveLanguageTag
 
         // Supported system languages stay active when System ("") is chosen
-        assertEquals("de", resolve("", java.util.Locale("de", "DE")))
-        assertEquals("en", resolve("", java.util.Locale("en", "US")))
-        assertEquals("es", resolve("", java.util.Locale("es", "MX")))
-        assertEquals("fr", resolve("", java.util.Locale("fr", "CA")))
-        assertEquals("ja", resolve("", java.util.Locale("ja", "JP")))
-        assertEquals("zh", resolve("", java.util.Locale("zh", "CN")))
-        assertEquals("tlh", resolve("", java.util.Locale("tlh")))
+        assertEquals("de", resolve("", java.util.Locale.forLanguageTag("de-DE")))
+        assertEquals("en", resolve("", java.util.Locale.forLanguageTag("en-US")))
+        assertEquals("es", resolve("", java.util.Locale.forLanguageTag("es-MX")))
+        assertEquals("fr", resolve("", java.util.Locale.forLanguageTag("fr-CA")))
+        assertEquals("ja", resolve("", java.util.Locale.forLanguageTag("ja-JP")))
+        assertEquals("zh", resolve("", java.util.Locale.forLanguageTag("zh-CN")))
+        assertEquals("tlh", resolve("", java.util.Locale.forLanguageTag("tlh")))
 
         // Unsupported system languages must automatically fall back to English ("en")
-        assertEquals("en", resolve("", java.util.Locale("ko", "KR")))
-        assertEquals("en", resolve("", java.util.Locale("ar", "SA")))
-        assertEquals("en", resolve("", java.util.Locale("tr", "TR")))
+        assertEquals("en", resolve("", java.util.Locale.forLanguageTag("ko-KR")))
+        assertEquals("en", resolve("", java.util.Locale.forLanguageTag("ar-SA")))
+        assertEquals("en", resolve("", java.util.Locale.forLanguageTag("tr-TR")))
 
         // Newly supported system languages (ru, pt, hi, ku) resolve correctly
-        assertEquals("ru", resolve("", java.util.Locale("ru", "RU")))
-        assertEquals("pt", resolve("", java.util.Locale("pt", "BR")))
-        assertEquals("hi", resolve("", java.util.Locale("hi", "IN")))
-        assertEquals("ku", resolve("", java.util.Locale("ku", "TR")))
+        assertEquals("ru", resolve("", java.util.Locale.forLanguageTag("ru-RU")))
+        assertEquals("pt", resolve("", java.util.Locale.forLanguageTag("pt-BR")))
+        assertEquals("hi", resolve("", java.util.Locale.forLanguageTag("hi-IN")))
+        assertEquals("ku", resolve("", java.util.Locale.forLanguageTag("ku-TR")))
 
         // Explicit selections override system locale
-        assertEquals("ja", resolve("ja", java.util.Locale("de", "DE")))
-        assertEquals("zh", resolve("zh", java.util.Locale("ko", "KR")))
-        assertEquals("tlh", resolve("tlh", java.util.Locale("de", "DE")))
-        assertEquals("es", resolve("es", java.util.Locale("ko", "KR")))
-        assertEquals("fr", resolve("fr", java.util.Locale("ru", "RU")))
-        assertEquals("ku", resolve("ku", java.util.Locale("de", "DE")))
-        assertEquals("en", resolve("invalid", java.util.Locale("de", "DE")))
+        assertEquals("ja", resolve("ja", java.util.Locale.forLanguageTag("de-DE")))
+        assertEquals("zh", resolve("zh", java.util.Locale.forLanguageTag("ko-KR")))
+        assertEquals("tlh", resolve("tlh", java.util.Locale.forLanguageTag("de-DE")))
+        assertEquals("es", resolve("es", java.util.Locale.forLanguageTag("ko-KR")))
+        assertEquals("fr", resolve("fr", java.util.Locale.forLanguageTag("ru-RU")))
+        assertEquals("ku", resolve("ku", java.util.Locale.forLanguageTag("de-DE")))
+        assertEquals("en", resolve("invalid", java.util.Locale.forLanguageTag("de-DE")))
 
         // "SYSTEM" tag behaves identical to blank/system reset
-        assertEquals("de", resolve("SYSTEM", java.util.Locale("de", "DE")))
-        assertEquals("de", resolve("system", java.util.Locale("de", "DE")))
-        assertEquals("ru", resolve("SYSTEM", java.util.Locale("ru", "RU")))
-        assertEquals("pt", resolve("SYSTEM", java.util.Locale("pt", "BR")))
-        assertEquals("hi", resolve("SYSTEM", java.util.Locale("hi", "IN")))
-        assertEquals("ku", resolve("SYSTEM", java.util.Locale("ku", "TR")))
-        assertEquals("en", resolve("SYSTEM", java.util.Locale("tr", "TR")))
+        assertEquals("de", resolve("SYSTEM", java.util.Locale.forLanguageTag("de-DE")))
+        assertEquals("de", resolve("system", java.util.Locale.forLanguageTag("de-DE")))
+        assertEquals("ru", resolve("SYSTEM", java.util.Locale.forLanguageTag("ru-RU")))
+        assertEquals("pt", resolve("SYSTEM", java.util.Locale.forLanguageTag("pt-BR")))
+        assertEquals("hi", resolve("SYSTEM", java.util.Locale.forLanguageTag("hi-IN")))
+        assertEquals("ku", resolve("SYSTEM", java.util.Locale.forLanguageTag("ku-TR")))
+        assertEquals("en", resolve("SYSTEM", java.util.Locale.forLanguageTag("tr-TR")))
     }
 
     @Test
@@ -1235,10 +1235,10 @@ class ExampleUnitTest {
         assertTrue(largeButFinite.contains("E"))
 
         // System locale support helper
-        assertTrue(com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel.isSystemLocaleSupported(java.util.Locale("de", "DE")))
-        assertTrue(com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel.isSystemLocaleSupported(java.util.Locale("hi", "IN")))
-        assertTrue(com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel.isSystemLocaleSupported(java.util.Locale("ku", "TR")))
-        assertTrue(!com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel.isSystemLocaleSupported(java.util.Locale("tr", "TR")))
+        assertTrue(com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel.isSystemLocaleSupported(java.util.Locale.forLanguageTag("de-DE")))
+        assertTrue(com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel.isSystemLocaleSupported(java.util.Locale.forLanguageTag("hi-IN")))
+        assertTrue(com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel.isSystemLocaleSupported(java.util.Locale.forLanguageTag("ku-TR")))
+        assertTrue(!com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel.isSystemLocaleSupported(java.util.Locale.forLanguageTag("tr-TR")))
     }
 
     @Test

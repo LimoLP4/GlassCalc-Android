@@ -153,22 +153,32 @@ fun rememberGyroscopeTiltProvider(
                     currentRotation = runCatching {
                         displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
                     }.getOrDefault(Surface.ROTATION_0)
-                    runCatching {
+                    try {
                         displayManager?.registerDisplayListener(displayListener, null)
+                    } catch (_: Throwable) {
                     }
                     isRegistered = runCatching {
                         sensorManager.registerListener(listener, gyroscope, samplingPeriod)
                     }.getOrDefault(false)
                     if (!isRegistered) {
-                        runCatching { displayManager?.unregisterDisplayListener(displayListener) }
+                        try {
+                            displayManager?.unregisterDisplayListener(displayListener)
+                        } catch (_: Throwable) {
+                        }
                     }
                 }
             }
 
             fun unregisterSensor() {
                 if (isRegistered) {
-                    runCatching { sensorManager.unregisterListener(listener) }
-                    runCatching { displayManager?.unregisterDisplayListener(displayListener) }
+                    try {
+                        sensorManager.unregisterListener(listener)
+                    } catch (_: Throwable) {
+                    }
+                    try {
+                        displayManager?.unregisterDisplayListener(displayListener)
+                    } catch (_: Throwable) {
+                    }
                     isRegistered = false
                 }
                 lastTimestampNs = 0L

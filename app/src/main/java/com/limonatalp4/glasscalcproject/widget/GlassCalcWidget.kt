@@ -186,8 +186,9 @@ class GlassCalcWidget : GlanceAppWidget() {
             return
         }
         val fallbackViews = RemoteViews(context.packageName, R.layout.widget_glass_initial_layout)
-        runCatching {
+        try {
             appWidgetManager.updateAppWidget(appWidgetId, fallbackViews)
+        } catch (_: Throwable) {
         }
     }
 

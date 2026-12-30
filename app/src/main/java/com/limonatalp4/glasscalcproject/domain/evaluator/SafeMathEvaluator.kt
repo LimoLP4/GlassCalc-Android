@@ -194,7 +194,10 @@ object SafeMathEvaluator {
         } catch (_: TimeoutException) {
             timedOut.set(true)
             cancelMxParserRun(token)
-            runCatching { future.get(250L, TimeUnit.MILLISECONDS) }
+            try {
+                future.get(250L, TimeUnit.MILLISECONDS)
+            } catch (_: Throwable) {
+            }
             markWorkerStuckOrCleanup(token, future, workerStarted, workerExited)
             Double.NaN to true
         } catch (ie: InterruptedException) {

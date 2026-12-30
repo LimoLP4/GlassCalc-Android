@@ -77,8 +77,9 @@ object AppShortcutManager {
                 .build()
         )
 
-        runCatching {
+        try {
             ShortcutManagerCompat.setDynamicShortcuts(appContext, shortcuts)
+        } catch (_: Throwable) {
         }
     }
 
@@ -101,7 +102,10 @@ object AppShortcutManager {
         if (ShortcutDestination.entries.any { it.action == action }) {
             intent.action = Intent.ACTION_MAIN
         }
-        runCatching { intent.removeExtra(EXTRA_SHORTCUT_DESTINATION) }
+        try {
+            intent.removeExtra(EXTRA_SHORTCUT_DESTINATION)
+        } catch (_: Throwable) {
+        }
     }
 
     private fun buildShortcutIntent(

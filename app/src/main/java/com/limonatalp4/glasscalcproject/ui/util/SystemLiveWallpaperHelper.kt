@@ -114,12 +114,12 @@ object SystemLiveWallpaperHelper {
         val resolvedPackage = runCatching { wallpaperInfo?.packageName?.trim().orEmpty() }.getOrDefault("")
         val resolvedService = runCatching { wallpaperInfo?.serviceName?.trim().orEmpty() }.getOrDefault("")
         val hasServiceInfo = runCatching { wallpaperInfo?.serviceInfo != null }.getOrDefault(false)
-        val serviceMatchesWallpaperInterface = if (packageManager != null && component != null) {
+        val serviceMatchesWallpaperInterface = if (component != null) {
             isWallpaperServiceComponent(packageManager, component)
         } else {
             false
         }
-        val label = if (packageManager != null && wallpaperInfo != null) {
+        val label = if (wallpaperInfo != null) {
             runCatching {
                 wallpaperInfo.loadLabel(packageManager)
                     ?.toString()

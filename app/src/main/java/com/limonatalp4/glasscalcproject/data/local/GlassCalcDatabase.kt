@@ -329,12 +329,18 @@ abstract class GlassCalcDatabase : RoomDatabase() {
         }
 
         internal fun purgeDatabaseFiles(context: Context, dbName: String) {
-            runCatching { context.deleteDatabase(dbName) }
+            try {
+                context.deleteDatabase(dbName)
+            } catch (_: Throwable) {
+            }
             val dbPath = context.getDatabasePath(dbName)
             listOf("", "-wal", "-shm", "-journal").forEach { suffix ->
                 val f = File("${dbPath.absolutePath}$suffix")
                 if (f.exists()) {
-                    runCatching { f.delete() }
+                    try {
+                        f.delete()
+                    } catch (_: Throwable) {
+                    }
                 }
             }
         }

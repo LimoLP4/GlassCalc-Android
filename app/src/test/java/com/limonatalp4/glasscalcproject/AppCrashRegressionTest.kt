@@ -15,7 +15,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -49,11 +49,12 @@ class AppCrashRegressionTest {
 
     @After
     fun tearDown() = runBlocking {
-        runCatching {
+        try {
             if (composeTestRule.onAllNodesWithTag("dialog_settings").fetchSemanticsNodes().isNotEmpty()) {
                 composeTestRule.onNodeWithTag("btn_close_settings").performClick()
                 composeTestRule.waitForIdle()
             }
+        } catch (_: Throwable) {
         }
         val app = ApplicationProvider.getApplicationContext<Application>()
         GlassCalcPreferences(app).resetAll()

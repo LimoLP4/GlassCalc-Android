@@ -6,7 +6,7 @@ import android.os.PowerManager
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
 import com.limonatalp4.glasscalcproject.data.model.AccentColorOption
@@ -677,16 +677,16 @@ class ThemePowerSaveTest {
 
         // Tiefschwarz preserves pure OLED black and omits diagonal sheen
         assertEquals(Color.Black, amoledDisplay!!.surfaceBaseColor)
-        assertEquals(Color.Black, amoledDisplay!!.effectiveBackground)
-        assertEquals(0f, amoledDisplay!!.sheenTopAlpha, 0.0001f)
+        assertEquals(Color.Black, amoledDisplay.effectiveBackground)
+        assertEquals(0f, amoledDisplay.sheenTopAlpha, 0.0001f)
 
         // Standard Dark & Light remain genuinely translucent while keeping result contrast >= 4.5
         assertEquals(Color.Transparent, standardDarkDisplay!!.surfaceBaseColor)
-        assertTrue(standardDarkDisplay!!.topColor.alpha in 0.15f..0.35f)
+        assertTrue(standardDarkDisplay.topColor.alpha in 0.15f..0.35f)
         assertTrue(
             ColorUtils.calculateContrast(
                 standardDarkPrimary.toArgb(),
-                standardDarkDisplay!!.effectiveBackground.toArgb()
+                standardDarkDisplay.effectiveBackground.toArgb()
             ) >= 4.5
         )
 
@@ -694,7 +694,7 @@ class ThemePowerSaveTest {
         assertTrue(
             ColorUtils.calculateContrast(
                 lightPrimary.toArgb(),
-                lightDisplay!!.effectiveBackground.toArgb()
+                lightDisplay.effectiveBackground.toArgb()
             ) >= 4.5
         )
 
@@ -702,7 +702,7 @@ class ThemePowerSaveTest {
         assertTrue(
             ColorUtils.calculateContrast(
                 lightBrightAccentDisplay!!.borderMidColor.toArgb(),
-                lightBrightAccentDisplay!!.effectiveBackground.toArgb()
+                lightBrightAccentDisplay.effectiveBackground.toArgb()
             ) >= 1.15
         )
 

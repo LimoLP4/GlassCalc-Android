@@ -145,7 +145,10 @@ object AssistantQueryValidator {
         runCatching { intent.hasExtra(key) }.getOrDefault(false)
 
     private fun safeRemoveExtra(intent: Intent, key: String) {
-        runCatching { intent.removeExtra(key) }
+        try {
+            intent.removeExtra(key)
+        } catch (_: Throwable) {
+        }
     }
 
     fun validateAndSanitizeExpression(rawQuery: String?): String? {

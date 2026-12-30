@@ -86,11 +86,12 @@ class MainActivity : AppCompatActivity() {
                 viewModel = calculatorViewModel,
                 appliedWallpaperTheme = appliedWallpaperTheme,
                 onLiveWallpaperModeChanged = { enabled ->
-                    runCatching {
+                    try {
                         getSharedPreferences(WALLPAPER_WINDOW_PREFS, Context.MODE_PRIVATE)
                             .edit()
                             .putBoolean(KEY_LIVE_WALLPAPER_ENABLED, enabled)
                             .commit()
+                    } catch (_: Throwable) {
                     }
                     if (!isFinishing && !isDestroyed) {
                         recreate()
@@ -143,8 +144,14 @@ class MainActivity : AppCompatActivity() {
             incomingIntent.getStringExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT)
         }.getOrNull()
 
-        runCatching { incomingIntent.removeExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION) }
-        runCatching { incomingIntent.removeExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT) }
+        try {
+            incomingIntent.removeExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION)
+        } catch (_: Throwable) {
+        }
+        try {
+            incomingIntent.removeExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT)
+        } catch (_: Throwable) {
+        }
         setIntent(incomingIntent)
 
         val validatedExpression = validateWidgetLaunchExpression(rawWidgetExpression)

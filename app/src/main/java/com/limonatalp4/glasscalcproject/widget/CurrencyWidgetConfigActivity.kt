@@ -149,7 +149,7 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                 val selected = loaded.languageTag
                 val isSystemSelected = selected.isBlank() || selected.equals("SYSTEM", ignoreCase = true)
                 val effectiveTag = CalculatorViewModel.resolveEffectiveLanguageTag(selected)
-                runCatching {
+                try {
                     val currentLocales = AppCompatDelegate.getApplicationLocales()
                     if (isSystemSelected && CalculatorViewModel.isSystemLocaleSupported()) {
                         if (!currentLocales.isEmpty) {
@@ -167,6 +167,9 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(effectiveTag))
                         }
                     }
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
                 }
             }
 

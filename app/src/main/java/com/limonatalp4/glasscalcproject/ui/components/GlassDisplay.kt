@@ -787,7 +787,10 @@ private fun GlassDisplayContent(
 
     LaunchedEffect(Unit) {
         withFrameNanos { }
-        runCatching { focusRequester.requestFocus() }
+        try {
+            focusRequester.requestFocus()
+        } catch (_: Throwable) {
+        }
         if (isKeyboardActive) {
             withFrameNanos { }
             keyboardController?.show()
@@ -797,15 +800,24 @@ private fun GlassDisplayContent(
     LaunchedEffect(expression, cursorPosition, isKeyboardActive) {
         if (!isTextFieldFocused && isKeyboardActive) {
             withFrameNanos { }
-            runCatching { focusRequester.requestFocus() }
+            try {
+                focusRequester.requestFocus()
+            } catch (_: Throwable) {
+            }
         }
     }
 
     LaunchedEffect(keyboardRequestToken) {
         if (keyboardRequestToken > 0 && isKeyboardActive) {
-            runCatching { focusRequester.requestFocus() }
+            try {
+                focusRequester.requestFocus()
+            } catch (_: Throwable) {
+            }
             withFrameNanos { }
-            runCatching { focusRequester.requestFocus() }
+            try {
+                focusRequester.requestFocus()
+            } catch (_: Throwable) {
+            }
             keyboardController?.show()
         }
     }
@@ -957,7 +969,10 @@ private fun GlassDisplayContent(
             } else {
                 suppressImeTeardownUntilMs = 0L
                 isKeyboardActive = true
-                runCatching { focusRequester.requestFocus() }
+                try {
+                    focusRequester.requestFocus()
+                } catch (_: Throwable) {
+                }
                 keyboardController?.show()
                 keyboardRequestToken++
             }

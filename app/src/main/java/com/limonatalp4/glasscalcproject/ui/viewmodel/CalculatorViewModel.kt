@@ -830,7 +830,12 @@ class CalculatorViewModel @JvmOverloads constructor(
 
         // Track when initial saved app icon preference has loaded
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching { preferences.appIconFlow.first() }
+            try {
+                preferences.appIconFlow.first()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+            }
             _isAppIconLoaded.value = true
         }
 
@@ -939,8 +944,11 @@ class CalculatorViewModel @JvmOverloads constructor(
 
         // Migrate legacy DataStore history once into Room, then observe Room as single source of truth
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching {
+            try {
                 historyRepository.migrateLegacyHistoryIfNeeded()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
             historyRepository.historyFlow
                 .catch { t ->
@@ -984,42 +992,51 @@ class CalculatorViewModel @JvmOverloads constructor(
 
         // Load saved custom accent color from DataStore without overwriting immediate user selections
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching {
+            try {
                 val savedColor = preferences.customAccentColorFlow.first()
                 if (!hasLocalAccentChange) {
-                    _customAccentColor.value = savedColor
                     if (savedColor != null) {
                         _accentHexInput.value = formatAccentHex(savedColor)
                     }
                     _isAccentHexInvalid.value = false
+                    _customAccentColor.value = savedColor
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
         }
 
         // Load saved angle mode from DataStore without overwriting immediate toggles or reset
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching {
+            try {
                 val savedAngleMode = preferences.angleModeFlow.first()
                 if (!hasLocalAngleModeChange) {
                     _angleMode.value = savedAngleMode
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
         }
 
         // Load saved recent accent colors from DataStore without overwriting immediate updates
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching {
+            try {
                 val savedRecent = preferences.recentAccentColorsFlow.first()
                 if (!hasLocalRecentAccentChange && _recentAccentColors.value.isEmpty() && savedRecent.isNotEmpty()) {
                     _recentAccentColors.value = savedRecent
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
         }
 
         // Load saved custom background image URI, dominant color, auto-accent flag, and scrim opacity from DataStore
         viewModelScope.launch(GlassCalcDispatchers.io) {
             val initResetEpoch = resetEpoch.get()
-            runCatching {
+            try {
                 val savedBgUri = preferences.customBackgroundUriFlow.first()
                 if (!hasLocalBackgroundUriChange) {
                     if (!savedBgUri.isNullOrBlank()) {
@@ -1045,46 +1062,64 @@ class CalculatorViewModel @JvmOverloads constructor(
                         _customBackgroundUri.value = null
                     }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
         }
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching {
+            try {
                 val savedAutoAccent = preferences.autoWallpaperAccentEnabledFlow.first()
                 if (!hasLocalAutoWallpaperAccentChange) {
                     _autoWallpaperAccentEnabled.value = savedAutoAccent
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
         }
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching {
+            try {
                 val savedScrim = preferences.backgroundScrimAlphaFlow.first()
                 if (!hasLocalBackgroundScrimChange) {
                     _backgroundScrimAlpha.value = savedScrim
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
         }
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching {
+            try {
                 val savedGlowMode = preferences.borderGlowModeFlow.first()
                 if (!hasLocalBorderGlowModeChange) {
                     _borderGlowMode.value = savedGlowMode
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
         }
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching {
+            try {
                 val savedGlowIntensity = preferences.borderGlowIntensityFlow.first()
                 if (!hasLocalBorderGlowIntensityChange) {
                     _borderGlowIntensity.value = savedGlowIntensity
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
         }
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching {
+            try {
                 val savedGlowSpeed = preferences.borderGlowSpeedFlow.first()
                 if (!hasLocalBorderGlowSpeedChange) {
                     _borderGlowSpeed.value = savedGlowSpeed
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
         }
         viewModelScope.launch(GlassCalcDispatchers.io) {
@@ -1097,11 +1132,14 @@ class CalculatorViewModel @JvmOverloads constructor(
                 _liveWallpaperStatus.value = runCatching {
                     liveWallpaperStatusProvider(appContext, initialApi)
                 }.getOrDefault(SystemLiveWallpaperStatus.VerificationUnavailable)
-                runCatching {
+                try {
                     val savedLiveWallpaper = preferences.useSystemLiveWallpaperFlow.first()
                     if (!hasLocalLiveWallpaperChange) {
                         _useSystemLiveWallpaper.value = savedLiveWallpaper
                     }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
                 }
             } finally {
                 _isLiveWallpaperLoaded.value = true
@@ -1109,7 +1147,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
         viewModelScope.launch(GlassCalcDispatchers.io) {
             val initResetEpoch = resetEpoch.get()
-            runCatching {
+            try {
                 var effectiveDisplayFont = preferences.displayFontFlow.first()
                 val savedCustomPath = preferences.customFontPathFlow.first()
                 val savedCustomName = preferences.customFontNameFlow.first()
@@ -1148,26 +1186,35 @@ class CalculatorViewModel @JvmOverloads constructor(
                 if (!hasLocalDisplayFontChange) {
                     _displayFont.value = effectiveDisplayFont
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
         }
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching {
+            try {
                 val savedCopyOnEquals = preferences.copyOnEqualsEnabledFlow.first()
                 if (!hasLocalCopyOnEqualsChange) {
                     _copyOnEqualsEnabled.value = savedCopyOnEquals
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
         }
         viewModelScope.launch(GlassCalcDispatchers.io) {
-            runCatching {
+            try {
                 val savedOverride = preferences.performanceOverrideEnabledFlow.first()
                 val savedTier = preferences.performanceManualTierFlow.first()
                 if (!hasLocalPerformanceChange) {
                     _performanceOverrideEnabled.value = savedOverride
                     _performanceManualTier.value = savedTier ?: detectedHardwareTier
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
-            runCatching {
+            try {
                 val savedSyncEnabled = preferences.currencySyncEnabledFlow.first()
                 val savedSyncInterval = preferences.currencySyncIntervalHoursFlow.first()
                 val simEnabled = runCatching { preferences.simulatedApiEnabledFlow.first() }.getOrDefault(false)
@@ -1184,6 +1231,9 @@ class CalculatorViewModel @JvmOverloads constructor(
                         fallbackSimLevel = simLevel
                     )
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
             }
         }
 
@@ -1281,11 +1331,17 @@ class CalculatorViewModel @JvmOverloads constructor(
         flushPendingAppIconChange()
         accentPersistJob?.cancel()
         powerSaveReceiver?.let { receiver ->
-            runCatching { appContext.unregisterReceiver(receiver) }
+            try {
+                appContext.unregisterReceiver(receiver)
+            } catch (_: Throwable) {
+            }
             powerSaveReceiver = null
         }
         powerSaveObserver?.let { observer ->
-            runCatching { appContext.contentResolver.unregisterContentObserver(observer) }
+            try {
+                appContext.contentResolver.unregisterContentObserver(observer)
+            } catch (_: Throwable) {
+            }
             powerSaveObserver = null
         }
         super.onCleared()
@@ -2119,7 +2175,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                 val copyResult = copyBackgroundImageToInternalStorage(uri)
                 if (!isActive || activeBackgroundImageToken != myToken) {
                     if (copyResult is BackgroundCopyResult.Success) {
-                        runCatching { File(appContext.filesDir, copyResult.fileName).delete() }
+                        safeDeleteFile(File(appContext.filesDir, copyResult.fileName))
                     }
                     return@launch
                 }
@@ -2127,13 +2183,13 @@ class CalculatorViewModel @JvmOverloads constructor(
                     is BackgroundCopyResult.Success -> {
                         val extractedColor = extractDominantColorFromUri(Uri.parse(copyResult.uriString))
                         if (!isActive || activeBackgroundImageToken != myToken) {
-                            runCatching { File(appContext.filesDir, copyResult.fileName).delete() }
+                            safeDeleteFile(File(appContext.filesDir, copyResult.fileName))
                             return@launch
                         }
                         val capturedResetEpoch = resetEpoch.get()
                         val destFile = File(appContext.filesDir, copyResult.fileName)
                         if (!isActive || activeBackgroundImageToken != myToken || resetEpoch.get() != capturedResetEpoch) {
-                            runCatching { destFile.delete() }
+                            safeDeleteFile(destFile)
                             return@launch
                         }
                         val persisted = CompletableDeferred<Boolean>()
@@ -2170,12 +2226,12 @@ class CalculatorViewModel @JvmOverloads constructor(
                             persisted.await()
                         } catch (ce: CancellationException) {
                             if (!persistedFlag.get()) {
-                                runCatching { destFile.delete() }
+                                safeDeleteFile(destFile)
                             }
                             throw ce
                         }
                         if (!didPersist) {
-                            runCatching { destFile.delete() }
+                            safeDeleteFile(destFile)
                             return@launch
                         }
                         if (!isActive || activeBackgroundImageToken != myToken || resetEpoch.get() != capturedResetEpoch) {
@@ -2319,7 +2375,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         val fontsDir = File(appContext.filesDir, "fonts")
         if (fontsDir.exists()) {
             fontsDir.listFiles()?.forEach { file ->
-                runCatching { file.delete() }
+                safeDeleteFile(file)
             }
         }
     }
@@ -2350,7 +2406,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         fontImportJob?.cancel()
         fontImportJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             var rawDisplayName: String? = null
-            runCatching {
+            try {
                 appContext.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                     if (cursor.moveToFirst()) {
                         val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -2359,6 +2415,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                         }
                     }
                 }
+            } catch (_: Throwable) {
             }
             ensureActive()
 
@@ -2427,14 +2484,14 @@ class CalculatorViewModel @JvmOverloads constructor(
                     }
                 }
             } catch (ce: CancellationException) {
-                runCatching { destFile.delete() }
+                safeDeleteFile(destFile)
                 throw ce
             } catch (_: Throwable) {
                 false
             }
 
             if (exceededLimit) {
-                runCatching { destFile.delete() }
+                safeDeleteFile(destFile)
                 val msg = localizedStringContext().getString(R.string.font_import_error_invalid)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
@@ -2447,7 +2504,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             }
 
             if (!copySuccess || !destFile.exists() || copiedBytes <= 0L || destFile.length() == 0L) {
-                runCatching { destFile.delete() }
+                safeDeleteFile(destFile)
                 val msg = localizedStringContext().getString(R.string.font_import_error_read)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
@@ -2464,7 +2521,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             val loadedFamily = if (isValidHeader) loadFontFamilyFromFile(destFile) else null
 
             if (!isValidHeader || loadedFamily == null) {
-                runCatching { destFile.delete() }
+                safeDeleteFile(destFile)
                 val msg = localizedStringContext().getString(R.string.font_import_error_invalid)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
@@ -2477,7 +2534,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             }
 
             if (!isActive || activeFontImportToken != myToken) {
-                runCatching { destFile.delete() }
+                safeDeleteFile(destFile)
                 return@launch
             }
 
@@ -2496,7 +2553,7 @@ class CalculatorViewModel @JvmOverloads constructor(
 
             val capturedResetEpoch = resetEpoch.get()
             if (!isActive || activeFontImportToken != myToken || resetEpoch.get() != capturedResetEpoch) {
-                runCatching { destFile.delete() }
+                safeDeleteFile(destFile)
                 return@launch
             }
 
@@ -2511,12 +2568,13 @@ class CalculatorViewModel @JvmOverloads constructor(
                         preferences.setDisplayFont(DisplayFont.CUSTOM)
                         persistedFlag.set(true)
                         if (!previousFontPath.isNullOrBlank() && previousFontPath != destFile.absolutePath) {
-                            runCatching {
+                            try {
                                 val fontsRoot = fontsDir.canonicalFile
                                 val oldFile = File(previousFontPath).canonicalFile
                                 if (oldFile.path.startsWith(fontsRoot.path + File.separator)) {
                                     oldFile.delete()
                                 }
+                            } catch (_: Throwable) {
                             }
                         }
                         persisted.complete(true)
@@ -2540,12 +2598,12 @@ class CalculatorViewModel @JvmOverloads constructor(
                 persisted.await()
             } catch (ce: CancellationException) {
                 if (!persistedFlag.get()) {
-                    runCatching { destFile.delete() }
+                    safeDeleteFile(destFile)
                 }
                 throw ce
             }
             if (!didPersist) {
-                runCatching { destFile.delete() }
+                safeDeleteFile(destFile)
                 return@launch
             }
             if (!isActive || activeFontImportToken != myToken || resetEpoch.get() != capturedResetEpoch) {
@@ -2785,17 +2843,17 @@ class CalculatorViewModel @JvmOverloads constructor(
             } ?: false
 
             if (exceededLimit) {
-                runCatching { targetFile.delete() }
+                safeDeleteFile(targetFile)
                 return BackgroundCopyResult.TooLarge
             }
             if (!opened || copiedBytes <= 0L) {
-                runCatching { targetFile.delete() }
+                safeDeleteFile(targetFile)
                 return BackgroundCopyResult.ReadError
             }
 
             // Verify magic-byte signature and decodable bounds before activating the image
             if (!isValidImageHeader(targetFile)) {
-                runCatching { targetFile.delete() }
+                safeDeleteFile(targetFile)
                 return BackgroundCopyResult.InvalidImage
             }
             val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -2805,7 +2863,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             if (boundsOptions.outWidth <= 0 || boundsOptions.outHeight <= 0 ||
                 boundsOptions.outWidth > MAX_IMAGE_DIMENSION || boundsOptions.outHeight > MAX_IMAGE_DIMENSION
             ) {
-                runCatching { targetFile.delete() }
+                safeDeleteFile(targetFile)
                 return BackgroundCopyResult.InvalidImage
             }
 
@@ -2814,20 +2872,27 @@ class CalculatorViewModel @JvmOverloads constructor(
                 fileName = fileName
             )
         } catch (ce: CancellationException) {
-            runCatching { targetFile.delete() }
+            safeDeleteFile(targetFile)
             throw ce
         } catch (_: Throwable) {
-            runCatching { targetFile.delete() }
+            safeDeleteFile(targetFile)
             if (exceededLimit) BackgroundCopyResult.TooLarge else BackgroundCopyResult.ReadError
+        }
+    }
+
+    private fun safeDeleteFile(file: File) {
+        try {
+            file.delete()
+        } catch (_: Throwable) {
         }
     }
 
     private fun deletePreviousCustomBackgroundFile(previousUriString: String?, keepFileName: String) {
         if (previousUriString.isNullOrBlank()) return
-        runCatching {
+        try {
             val previousUri = Uri.parse(previousUriString)
-            if (previousUri.scheme != "file") return@runCatching
-            val oldPath = previousUri.path ?: return@runCatching
+            if (previousUri.scheme != "file") return
+            val oldPath = previousUri.path ?: return
             val filesRoot = appContext.filesDir.canonicalFile
             val oldFile = File(oldPath).canonicalFile
             if (oldFile.parentFile == filesRoot &&
@@ -2836,16 +2901,18 @@ class CalculatorViewModel @JvmOverloads constructor(
             ) {
                 oldFile.delete()
             }
+        } catch (_: Throwable) {
         }
     }
 
     private fun deleteCustomBackgroundFiles(exceptFileName: String? = null) {
-        runCatching {
+        try {
             appContext.filesDir.listFiles()?.forEach { file ->
                 if (file.name.startsWith(CUSTOM_BG_FILE_PREFIX) && file.name != exceptFileName) {
-                    runCatching { file.delete() }
+                    safeDeleteFile(file)
                 }
             }
+        } catch (_: Throwable) {
         }
     }
 

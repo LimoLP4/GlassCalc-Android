@@ -84,7 +84,12 @@ class CurrencyWidgetReceiver : GlanceAppWidgetReceiver() {
                 } catch (t: Throwable) {
                     Log.e("CurrencyWidgetReceiver", "Widget broadcast update failed for action=$action", t)
                 } finally {
-                    pendingResult?.let { runCatching { it.finish() } }
+                    pendingResult?.let {
+                        try {
+                            it.finish()
+                        } catch (_: Throwable) {
+                        }
+                    }
                 }
             }
         }

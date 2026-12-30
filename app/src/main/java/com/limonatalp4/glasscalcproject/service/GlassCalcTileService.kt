@@ -81,10 +81,14 @@ class GlassCalcTileService : TileService() {
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val startMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS
+            } else {
+                @Suppress("DEPRECATION")
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+            }
             val balOptions = ActivityOptions.makeBasic()
-                .setPendingIntentCreatorBackgroundActivityStartMode(
-                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                )
+                .setPendingIntentCreatorBackgroundActivityStartMode(startMode)
                 .toBundle()
 
             val pendingIntent = PendingIntent.getActivity(
@@ -121,7 +125,10 @@ class GlassCalcTileService : TileService() {
         } ?: false
 
         if (!movedToFront) {
-            runCatching { startActivity(launchIntent) }
+            try {
+                startActivity(launchIntent)
+            } catch (_: Throwable) {
+            }
         }
     }
 }

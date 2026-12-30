@@ -63,9 +63,9 @@ object DatabaseKeyManager {
         val encodedPayload = readWrappedPassphrasePayload(prefs)
         val hasStoredPayload = !encodedPayload.isNullOrBlank()
         var decryptFailureReason: String? = null
-        if (hasStoredPayload) {
+        if (!encodedPayload.isNullOrBlank()) {
             try {
-                val decrypted = decryptPassphrase(encodedPayload!!, masterKey)
+                val decrypted = decryptPassphrase(encodedPayload, masterKey)
                 if (decrypted.isNotEmpty()) {
                     return decrypted
                 }
@@ -235,13 +235,15 @@ object DatabaseKeyManager {
     }
 
     private fun resetKeystoreSecretKey(): SecretKey {
-        runCatching {
+        try {
             val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply {
                 load(null)
             }
             if (keyStore.containsAlias(KEYSTORE_ALIAS)) {
                 keyStore.deleteEntry(KEYSTORE_ALIAS)
             }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to delete stale Keystore alias '$KEYSTORE_ALIAS'.", e)
         }
         return createNewKeystoreSecretKey()
     }
