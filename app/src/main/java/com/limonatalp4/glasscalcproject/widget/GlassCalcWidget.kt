@@ -940,7 +940,11 @@ internal object WidgetExpressionHelper {
                 hasError = false,
                 key = key
             )
-            return if (hasTopLevelAddSub(updatedInner)) "−($updatedInner)" else "−$updatedInner"
+            return if (hasTopLevelAddSub(updatedInner) || updatedInner.startsWith("−") || updatedInner.startsWith("-")) {
+                "−($updatedInner)"
+            } else {
+                "−$updatedInner"
+            }
         }
 
         if (key == ",") {
@@ -986,7 +990,7 @@ internal object WidgetExpressionHelper {
             val nextInner = inner.dropLast(1)
             return when {
                 nextInner.isEmpty() -> "−"
-                hasTopLevelAddSub(nextInner) -> "−($nextInner)"
+                hasTopLevelAddSub(nextInner) || nextInner.startsWith("−") || nextInner.startsWith("-") -> "−($nextInner)"
                 else -> "−$nextInner"
             }
         }

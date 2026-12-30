@@ -170,8 +170,12 @@ fun rememberGyroscopeTiltProvider(
                     runCatching { sensorManager.unregisterListener(listener) }
                     runCatching { displayManager?.unregisterDisplayListener(displayListener) }
                     isRegistered = false
-                    lastTimestampNs = 0L
                 }
+                lastTimestampNs = 0L
+                integratedX = 0f
+                integratedY = 0f
+                targetTiltX = 0f
+                targetTiltY = 0f
             }
 
             if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {

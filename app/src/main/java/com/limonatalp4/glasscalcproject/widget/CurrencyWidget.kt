@@ -751,7 +751,15 @@ internal object CurrencyWidgetHelper {
         if (!value.isFinite() || value < 0.0) return "—"
         if (value == 0.0) return "0"
         val symbols = DecimalFormatSymbols(Locale.GERMAN)
-        val pattern = if (abs(value) < 1.0) "0.####" else "0.##"
+        val absValue = abs(value)
+        if (absValue < 0.000001) {
+            return DecimalFormat("0.####E0", symbols).format(value)
+        }
+        val pattern = when {
+            absValue < 0.0001 -> "0.######"
+            absValue < 1.0 -> "0.####"
+            else -> "0.##"
+        }
         return DecimalFormat(pattern, symbols).format(value)
     }
 

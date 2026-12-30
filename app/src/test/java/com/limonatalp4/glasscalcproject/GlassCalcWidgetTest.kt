@@ -2354,5 +2354,109 @@ class GlassCalcWidgetTest {
             )
         )
     }
+
+    @Test
+    fun widgetWrappedNegativeInnerPreservesParenthesesOnAppendAndBackspace() {
+        assertEquals(
+            "−(−53)",
+            WidgetExpressionHelper.appendToken(
+                currentExpr = "−(−5)",
+                currentResult = "5",
+                justCalculated = false,
+                hasError = false,
+                key = "3"
+            )
+        )
+        assertEquals(
+            "−(−5%)",
+            WidgetExpressionHelper.appendToken(
+                currentExpr = "−(−5)",
+                currentResult = "5",
+                justCalculated = false,
+                hasError = false,
+                key = "%"
+            )
+        )
+        assertEquals(
+            "−(−)",
+            WidgetExpressionHelper.backspace("−(−5)")
+        )
+        assertEquals(
+            "−",
+            WidgetExpressionHelper.backspace("−(−)")
+        )
+        assertEquals(
+            "−(-53)",
+            WidgetExpressionHelper.appendToken(
+                currentExpr = "−(-5)",
+                currentResult = "5",
+                justCalculated = false,
+                hasError = false,
+                key = "3"
+            )
+        )
+        assertEquals(
+            "−(-)",
+            WidgetExpressionHelper.backspace("−(-5)")
+        )
+    }
+
+    @Test
+    fun currencyWidgetFormatAmountPreservesTinyPositiveValues() {
+        assertEquals(
+            "0",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.formatAmount(0.0, "EUR")
+        )
+        assertEquals(
+            "0,00001",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.formatAmount(0.00001, "EUR")
+        )
+        assertEquals(
+            "0,0005",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.formatAmount(0.0005, "EUR")
+        )
+        assertEquals(
+            "5E-7",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.formatAmount(0.0000005, "EUR")
+        )
+        assertEquals(
+            "1,25",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.formatAmount(1.25, "USD")
+        )
+        assertEquals(
+            "—",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.formatAmount(-1.0, "USD")
+        )
+        assertEquals(
+            "—",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.formatAmount(Double.NaN, "USD")
+        )
+    }
+
+    @Test
+    fun resolveOpaqueFallbackBackgroundReplacesNullAndTranslucentDrawables() {
+        val nullDark = resolveOpaqueFallbackBackground(null, isNightMode = true)
+            as android.graphics.drawable.ColorDrawable
+        assertEquals(android.graphics.Color.BLACK, nullDark.color)
+
+        val nullLight = resolveOpaqueFallbackBackground(null, isNightMode = false)
+            as android.graphics.drawable.ColorDrawable
+        assertEquals(android.graphics.Color.WHITE, nullLight.color)
+
+        val transparentDark = resolveOpaqueFallbackBackground(
+            android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT),
+            isNightMode = true
+        ) as android.graphics.drawable.ColorDrawable
+        assertEquals(android.graphics.Color.BLACK, transparentDark.color)
+
+        val translucentLight = resolveOpaqueFallbackBackground(
+            android.graphics.drawable.ColorDrawable(android.graphics.Color.argb(128, 10, 20, 30)),
+            isNightMode = false
+        ) as android.graphics.drawable.ColorDrawable
+        assertEquals(android.graphics.Color.WHITE, translucentLight.color)
+
+        val opaqueCustom = android.graphics.drawable.ColorDrawable(android.graphics.Color.rgb(18, 24, 32))
+        assertEquals(opaqueCustom, resolveOpaqueFallbackBackground(opaqueCustom, isNightMode = true))
+    }
 }
 

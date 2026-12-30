@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -239,7 +240,8 @@ fun GlassCalcAppRoot(
                     applyWallpaperWindowState(
                         activity = activity,
                         showSystemWallpaper = shouldShowWallpaper,
-                        fallbackBackground = initialWindowBackground
+                        fallbackBackground = initialWindowBackground,
+                        forceOpaqueFallback = true
                     )
                     activity.window?.decorView?.invalidate()
                 }
@@ -320,10 +322,28 @@ fun GlassCalcAppRoot(
     }
 }
 
+internal fun resolveOpaqueFallbackColor(isNightMode: Boolean): Int {
+    return if (isNightMode) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+}
+
+internal fun resolveOpaqueFallbackBackground(
+    fallbackBackground: Drawable?,
+    isNightMode: Boolean
+): Drawable {
+    val isTranslucentColor = fallbackBackground is ColorDrawable &&
+        android.graphics.Color.alpha(fallbackBackground.color) < 255
+    return if (fallbackBackground != null && !isTranslucentColor) {
+        fallbackBackground
+    } else {
+        ColorDrawable(resolveOpaqueFallbackColor(isNightMode))
+    }
+}
+
 private fun applyWallpaperWindowState(
     activity: Activity,
     showSystemWallpaper: Boolean,
-    fallbackBackground: Drawable?
+    fallbackBackground: Drawable?,
+    forceOpaqueFallback: Boolean = false
 ) {
     val targetWindow = activity.window ?: return
     if (showSystemWallpaper) {
@@ -336,8 +356,19 @@ private fun applyWallpaperWindowState(
     } else {
         targetWindow.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         targetWindow.setFormat(PixelFormat.OPAQUE)
-        if (fallbackBackground != null) {
-            targetWindow.setBackgroundDrawable(fallbackBackground)
+        val isNightMode = (activity.resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        if (fallbackBackground != null || forceOpaqueFallback) {
+            targetWindow.setBackgroundDrawable(
+                resolveOpaqueFallbackBackground(fallbackBackground, isNightMode)
+            )
+        } else {
+            val currentBg = targetWindow.peekDecorView()?.background
+            if (currentBg is ColorDrawable && android.graphics.Color.alpha(currentBg.color) < 255) {
+                targetWindow.setBackgroundDrawable(
+                    ColorDrawable(resolveOpaqueFallbackColor(isNightMode))
+                )
+            }
         }
     }
 }
