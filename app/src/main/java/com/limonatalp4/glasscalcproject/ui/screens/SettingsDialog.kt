@@ -2141,18 +2141,27 @@ private fun AppearanceSection(
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             val statusBarManager = context.getSystemService(StatusBarManager::class.java)
                             if (statusBarManager != null) {
-                                statusBarManager.requestAddTileService(
-                                    ComponentName(context, GlassCalcTileService::class.java),
-                                    qsAppName,
-                                    Icon.createWithResource(context, R.drawable.ic_qs_tile_gc),
-                                    context.mainExecutor
-                                ) { resultCode ->
-                                    val msg = when (resultCode) {
-                                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> qsTileAddedMsg
-                                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> qsTileAlreadyAddedMsg
-                                        else -> qsTileNotAddedMsg
+                                val appContext = context.applicationContext ?: context
+                                runCatching {
+                                    statusBarManager.requestAddTileService(
+                                        ComponentName(context, GlassCalcTileService::class.java),
+                                        qsAppName,
+                                        Icon.createWithResource(context, R.drawable.ic_qs_tile_gc),
+                                        context.mainExecutor
+                                    ) { resultCode ->
+                                        val msg = when (resultCode) {
+                                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> qsTileAddedMsg
+                                            StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> qsTileAlreadyAddedMsg
+                                            else -> qsTileNotAddedMsg
+                                        }
+                                        Toast.makeText(appContext, msg, Toast.LENGTH_SHORT).show()
                                     }
-                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                }.onFailure {
+                                    Toast.makeText(
+                                        appContext,
+                                        qsTileNotAddedMsg,
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             } else {
                                 Toast.makeText(

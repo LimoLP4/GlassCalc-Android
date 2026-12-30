@@ -936,7 +936,8 @@ fun UnitConverterDialog(
                                 textDirection = TextDirection.Ltr
                             )
                             val candidateFontSizes = listOf(28.sp, 24.sp, 20.sp, 17.sp, 15.sp)
-                            val fittedFontSize = remember(resultDisplayText, maxWidthPx) {
+                            val fontScale = LocalDensity.current.fontScale
+                            val fittedFontSize = remember(resultDisplayText, maxWidthPx, textMeasurer, fontScale) {
                                 candidateFontSizes.firstOrNull { candidateSize ->
                                     textMeasurer.measure(
                                         text = resultDisplayText,

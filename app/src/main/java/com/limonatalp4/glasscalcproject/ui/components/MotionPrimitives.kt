@@ -538,7 +538,9 @@ fun rememberDialogTransitionController(
     val currentOnDismiss by rememberUpdatedState(onDismiss)
 
     LaunchedEffect(Unit) {
-        visibleState.targetState = true
+        if (!isDismissing) {
+            visibleState.targetState = true
+        }
     }
 
     val dismissWith: (() -> Unit) -> Unit = remember {

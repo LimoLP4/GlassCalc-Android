@@ -1895,7 +1895,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             return
         }
         // Live preview only if expression has operators/functions/constants/parentheses (evaluated asynchronously on Math worker pool)
-        val hasOp = trimmedExpr.any { it in "+-−*÷×/⁄^%!scl∫√ⁿeπdat;²³()" }
+        val hasOp = trimmedExpr.any { it in "+-−*÷×/⁄^%!scl∫√ⁿeπdat;²³()|" }
         if (!hasOp) {
             if (!preserveNonOpResult && (_isAutoResultEnabled.value || forceReevaluate)) {
                 synchronized(displayStateLock) {

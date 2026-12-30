@@ -916,4 +916,24 @@ class CalculatorViewModelTest {
         vm.onToggleSign()
         assertEquals("1E-10", vm.expression.value)
     }
+
+    @Test
+    fun testAbsoluteValueBarsTriggerLivePreview() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = CalculatorViewModel(app)
+        vm.setAutoResultEnabled(true)
+        waitUntil { vm.isAutoResultEnabled.value }
+
+        vm.onDirectExpressionChange("|5|", 3)
+        waitUntil { vm.result.value == "5" }
+        assertEquals("5", vm.result.value)
+
+        vm.onDirectExpressionChange("|42|", 4)
+        waitUntil { vm.result.value == "42" }
+        assertEquals("42", vm.result.value)
+
+        vm.onDirectExpressionChange("|0|", 3)
+        waitUntil { vm.result.value == "0" }
+        assertEquals("0", vm.result.value)
+    }
 }

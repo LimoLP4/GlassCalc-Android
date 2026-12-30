@@ -271,9 +271,11 @@ fun GlassCalculatorButton(
             return@LaunchedEffect
         }
         var sweepJob: Job? = null
+        var sweepToken = 0L
         try {
             interactionSource.interactions.collect { interaction ->
                 if (interaction is PressInteraction.Press) {
+                    val token = ++sweepToken
                     sweepJob?.cancel()
                     sweepJob = launch {
                         try {
@@ -283,14 +285,17 @@ fun GlassCalculatorButton(
                                 animationSpec = tween(durationMillis = 340, easing = FastOutSlowInEasing)
                             )
                         } finally {
-                            withContext(NonCancellable) {
-                                specularPressSweep.snapTo(0f)
+                            if (sweepToken == token) {
+                                withContext(NonCancellable) {
+                                    specularPressSweep.snapTo(0f)
+                                }
                             }
                         }
                     }
                 }
             }
         } finally {
+            sweepToken++
             sweepJob?.cancel()
             withContext(NonCancellable) {
                 specularPressSweep.snapTo(0f)
