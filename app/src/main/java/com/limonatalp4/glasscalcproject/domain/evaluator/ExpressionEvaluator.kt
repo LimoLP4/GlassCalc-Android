@@ -703,10 +703,16 @@ class ExpressionEvaluator {
                     throw EvalStepException(R.string.error_not_defined)
                 }
 
-                val h = 1e-6
+                val h = maxOf(1e-6, abs(x0) * 1e-6)
+                val xPlus = x0 + h
+                val xMinus = x0 - h
+                val effectiveTwoH = xPlus - xMinus
+                if (!h.isFinite() || !xPlus.isFinite() || !xMinus.isFinite() || effectiveTwoH == 0.0) {
+                    throw EvalStepException(R.string.error_not_defined)
+                }
                 val (fPlus, fMinus) = if (containsNestedCalculus(fnRaw)) {
-                    val plusExpr = substituteFreeVariable(fnRaw, varName, "(${x0 + h})")
-                    val minusExpr = substituteFreeVariable(fnRaw, varName, "(${x0 - h})")
+                    val plusExpr = substituteFreeVariable(fnRaw, varName, "($xPlus)")
+                    val minusExpr = substituteFreeVariable(fnRaw, varName, "($xMinus)")
                     val plusVal = when (val plusEval = evaluate(plusExpr, angleMode, depth + 1, checkActive)) {
                         is EvaluationResult.Success -> plusEval.value
                         is EvaluationResult.Error -> throw EvalStepException(plusEval.messageResId)
@@ -728,9 +734,9 @@ class ExpressionEvaluator {
                         val arg = Argument("$varName = 0")
                         val expression = Expression(sanitizedFn, arg)
 
-                        arg.argumentValue = x0 + h
+                        arg.argumentValue = xPlus
                         val plusVal = SafeMathEvaluator.safeCalculate(expression)
-                        arg.argumentValue = x0 - h
+                        arg.argumentValue = xMinus
                         val minusVal = SafeMathEvaluator.safeCalculate(expression)
                         plusVal to minusVal
                     }
@@ -740,7 +746,7 @@ class ExpressionEvaluator {
                     throw EvalStepException(R.string.error_not_defined)
                 }
 
-                val deriv = (fPlus - fMinus) / (2.0 * h)
+                val deriv = (fPlus - fMinus) / effectiveTwoH
                 if (!SafeMathEvaluator.isSafeValue(deriv)) {
                     throw EvalStepException(R.string.error_not_defined)
                 }

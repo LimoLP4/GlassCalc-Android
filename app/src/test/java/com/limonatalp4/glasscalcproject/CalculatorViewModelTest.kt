@@ -936,4 +936,53 @@ class CalculatorViewModelTest {
         waitUntil { vm.result.value == "0" }
         assertEquals("0", vm.result.value)
     }
+
+    @Test
+    fun testResetAppPreventsDelayedSettingsMutationsFromOverwritingDefaults() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        val vm = CalculatorViewModel(app)
+
+        repeat(5) {
+            vm.toggleAngleMode()
+            vm.setCustomAccentColor(0xFF12AB34.toInt())
+            vm.onAccentHexInput("FF00AA")
+            vm.setBackgroundScrimAlpha(0.75f)
+            vm.setBorderGlowIntensity(0.95f)
+            vm.setBorderGlowSpeed(1.8f)
+            vm.setUseSystemLiveWallpaper(true)
+            vm.resetApp()
+        }
+
+        waitUntil {
+            vm.angleMode.value == AngleMode.DEG &&
+                vm.customAccentColor.value == null &&
+                !vm.useSystemLiveWallpaper.value &&
+                vm.backgroundScrimAlpha.value == GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA &&
+                vm.borderGlowIntensity.value == GlassCalcPreferences.DEFAULT_BORDER_GLOW_INTENSITY &&
+                vm.borderGlowSpeed.value == GlassCalcPreferences.DEFAULT_BORDER_GLOW_SPEED
+        }
+        Thread.sleep(150)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(AngleMode.DEG, prefs.angleModeFlow.first())
+        assertNull(prefs.customAccentColorFlow.first())
+        assertEquals(false, prefs.useSystemLiveWallpaperFlow.first())
+        assertEquals(
+            GlassCalcPreferences.DEFAULT_BACKGROUND_SCRIM_ALPHA,
+            prefs.backgroundScrimAlphaFlow.first(),
+            1e-4f
+        )
+        assertEquals(
+            GlassCalcPreferences.DEFAULT_BORDER_GLOW_INTENSITY,
+            prefs.borderGlowIntensityFlow.first(),
+            1e-4f
+        )
+        assertEquals(
+            GlassCalcPreferences.DEFAULT_BORDER_GLOW_SPEED,
+            prefs.borderGlowSpeedFlow.first(),
+            1e-4f
+        )
+    }
 }
+

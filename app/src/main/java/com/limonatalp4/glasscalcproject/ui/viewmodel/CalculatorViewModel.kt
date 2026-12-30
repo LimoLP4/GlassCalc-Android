@@ -171,9 +171,9 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     private fun enqueueSettingsMutation(
         skipIfResetOccurred: Boolean = true,
+        capturedResetEpoch: Long = resetEpoch.get(),
         block: suspend () -> Unit
     ) {
-        val capturedResetEpoch = resetEpoch.get()
         settingsMutationChannel.trySend {
             if (skipIfResetOccurred && resetEpoch.get() != capturedResetEpoch) {
                 return@trySend
@@ -1018,6 +1018,7 @@ class CalculatorViewModel @JvmOverloads constructor(
 
         // Load saved custom background image URI, dominant color, auto-accent flag, and scrim opacity from DataStore
         viewModelScope.launch(GlassCalcDispatchers.io) {
+            val initResetEpoch = resetEpoch.get()
             runCatching {
                 val savedBgUri = preferences.customBackgroundUriFlow.first()
                 if (!hasLocalBackgroundUriChange) {
@@ -1028,7 +1029,11 @@ class CalculatorViewModel @JvmOverloads constructor(
                         if (isMissingLocalFile) {
                             _customBackgroundUri.value = null
                             _backgroundDominantColor.value = null
-                            preferences.setCustomBackgroundUri(null)
+                            enqueueSettingsMutation(capturedResetEpoch = initResetEpoch) {
+                                if (!hasLocalBackgroundUriChange) {
+                                    preferences.setCustomBackgroundUri(null)
+                                }
+                            }
                         } else {
                             _customBackgroundUri.value = savedBgUri
                             val extracted = extractDominantColorFromUri(parsedUri)
@@ -1103,6 +1108,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             }
         }
         viewModelScope.launch(GlassCalcDispatchers.io) {
+            val initResetEpoch = resetEpoch.get()
             runCatching {
                 var effectiveDisplayFont = preferences.displayFontFlow.first()
                 val savedCustomPath = preferences.customFontPathFlow.first()
@@ -1116,16 +1122,28 @@ class CalculatorViewModel @JvmOverloads constructor(
                             _customFontName.value = savedCustomName ?: fontFile.nameWithoutExtension
                             _customFontFamily.value = loaded
                         } else {
-                            preferences.setCustomFont(null, null)
+                            enqueueSettingsMutation(capturedResetEpoch = initResetEpoch) {
+                                if (!hasLocalCustomFontChange) {
+                                    preferences.setCustomFont(null, null)
+                                }
+                            }
                             if (effectiveDisplayFont == DisplayFont.CUSTOM) {
                                 effectiveDisplayFont = DisplayFont.SYSTEM_DEFAULT
-                                preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
+                                enqueueSettingsMutation(capturedResetEpoch = initResetEpoch) {
+                                    if (!hasLocalCustomFontChange && !hasLocalDisplayFontChange) {
+                                        preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
+                                    }
+                                }
                             }
                         }
                     }
                 } else if (!hasLocalCustomFontChange && effectiveDisplayFont == DisplayFont.CUSTOM) {
                     effectiveDisplayFont = DisplayFont.SYSTEM_DEFAULT
-                    preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
+                    enqueueSettingsMutation(capturedResetEpoch = initResetEpoch) {
+                        if (!hasLocalCustomFontChange && !hasLocalDisplayFontChange) {
+                            preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
+                        }
+                    }
                 }
                 if (!hasLocalDisplayFontChange) {
                     _displayFont.value = effectiveDisplayFont
@@ -1960,9 +1978,11 @@ class CalculatorViewModel @JvmOverloads constructor(
             _angleMode.value = toggled
             toggled
         }
+        val capturedResetEpoch = resetEpoch.get()
         angleModePersistJob?.cancel()
         angleModePersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-            enqueueSettingsMutation {
+            if (resetEpoch.get() != capturedResetEpoch) return@launch
+            enqueueSettingsMutation(capturedResetEpoch = capturedResetEpoch) {
                 preferences.setAngleMode(next)
                 GlassCalcWidget.requestUpdateAll(appContext)
             }
@@ -2003,9 +2023,11 @@ class CalculatorViewModel @JvmOverloads constructor(
             recordRecentAccentColorLocal(colorArgb)
         }
         val currentRecent = _recentAccentColors.value
+        val capturedResetEpoch = resetEpoch.get()
         accentPersistJob?.cancel()
         accentPersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-            enqueueSettingsMutation {
+            if (resetEpoch.get() != capturedResetEpoch) return@launch
+            enqueueSettingsMutation(capturedResetEpoch = capturedResetEpoch) {
                 preferences.setCustomAccentColor(colorArgb)
                 if (colorArgb != null) {
                     preferences.saveRecentAccentColors(currentRecent)
@@ -2026,9 +2048,11 @@ class CalculatorViewModel @JvmOverloads constructor(
             _customAccentColor.value = parsedArgb
             recordRecentAccentColorLocal(parsedArgb)
             val currentRecent = _recentAccentColors.value
+            val capturedResetEpoch = resetEpoch.get()
             accentPersistJob?.cancel()
             accentPersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-                enqueueSettingsMutation {
+                if (resetEpoch.get() != capturedResetEpoch) return@launch
+                enqueueSettingsMutation(capturedResetEpoch = capturedResetEpoch) {
                     preferences.setCustomAccentColor(parsedArgb)
                     preferences.saveRecentAccentColors(currentRecent)
                     GlassCalcWidget.requestUpdateAll(appContext)
@@ -2227,9 +2251,11 @@ class CalculatorViewModel @JvmOverloads constructor(
             _backgroundDominantColor.value = null
         }
 
+        val capturedResetEpoch = resetEpoch.get()
         backgroundImageJob?.cancel()
         backgroundImageJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-            enqueueSettingsMutation {
+            if (resetEpoch.get() != capturedResetEpoch) return@launch
+            enqueueSettingsMutation(capturedResetEpoch = capturedResetEpoch) {
                 if (enabled) {
                     deleteCustomBackgroundFiles()
                     preferences.setCustomBackgroundUri(null)
@@ -2248,9 +2274,11 @@ class CalculatorViewModel @JvmOverloads constructor(
         _useSystemLiveWallpaper.value = false
         _suggestedBackgroundAccentColor.value = null
         _backgroundDominantColor.value = null
+        val capturedResetEpoch = resetEpoch.get()
         backgroundImageJob?.cancel()
         backgroundImageJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-            enqueueSettingsMutation {
+            if (resetEpoch.get() != capturedResetEpoch) return@launch
+            enqueueSettingsMutation(capturedResetEpoch = capturedResetEpoch) {
                 deleteCustomBackgroundFiles()
                 preferences.setCustomBackgroundUri(null)
                 preferences.setUseSystemLiveWallpaper(false)
@@ -2551,8 +2579,10 @@ class CalculatorViewModel @JvmOverloads constructor(
         _customFontName.value = null
         _customFontFamily.value = null
         _displayFont.value = DisplayFont.SYSTEM_DEFAULT
+        val capturedResetEpoch = resetEpoch.get()
         fontImportJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-            enqueueSettingsMutation {
+            if (resetEpoch.get() != capturedResetEpoch) return@launch
+            enqueueSettingsMutation(capturedResetEpoch = capturedResetEpoch) {
                 deleteCustomFontFiles()
                 preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
                 preferences.setCustomFont(null, null)
@@ -2565,10 +2595,12 @@ class CalculatorViewModel @JvmOverloads constructor(
         val clamped = alpha.coerceIn(0f, GlassCalcPreferences.MAX_BACKGROUND_SCRIM_ALPHA)
         hasLocalBackgroundScrimChange = true
         _backgroundScrimAlpha.value = clamped
+        val capturedResetEpoch = resetEpoch.get()
         scrimPersistJob?.cancel()
         scrimPersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             delay(40L)
-            enqueueSettingsMutation {
+            if (resetEpoch.get() != capturedResetEpoch) return@launch
+            enqueueSettingsMutation(capturedResetEpoch = capturedResetEpoch) {
                 preferences.setBackgroundScrimAlpha(clamped)
             }
         }
@@ -2587,9 +2619,11 @@ class CalculatorViewModel @JvmOverloads constructor(
         val clamped = intensity.coerceIn(0f, 1f)
         hasLocalBorderGlowIntensityChange = true
         _borderGlowIntensity.value = clamped
+        val capturedResetEpoch = resetEpoch.get()
         borderGlowIntensityPersistJob?.cancel()
         borderGlowIntensityPersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-            enqueueSettingsMutation {
+            if (resetEpoch.get() != capturedResetEpoch) return@launch
+            enqueueSettingsMutation(capturedResetEpoch = capturedResetEpoch) {
                 preferences.setBorderGlowIntensity(clamped)
             }
         }
@@ -2603,9 +2637,11 @@ class CalculatorViewModel @JvmOverloads constructor(
         )
         hasLocalBorderGlowSpeedChange = true
         _borderGlowSpeed.value = clamped
+        val capturedResetEpoch = resetEpoch.get()
         borderGlowSpeedPersistJob?.cancel()
         borderGlowSpeedPersistJob = viewModelScope.launch(GlassCalcDispatchers.io) {
-            enqueueSettingsMutation {
+            if (resetEpoch.get() != capturedResetEpoch) return@launch
+            enqueueSettingsMutation(capturedResetEpoch = capturedResetEpoch) {
                 preferences.setBorderGlowSpeed(clamped)
             }
         }

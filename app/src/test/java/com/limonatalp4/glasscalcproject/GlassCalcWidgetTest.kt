@@ -2458,5 +2458,36 @@ class GlassCalcWidgetTest {
         val opaqueCustom = android.graphics.drawable.ColorDrawable(android.graphics.Color.rgb(18, 24, 32))
         assertEquals(opaqueCustom, resolveOpaqueFallbackBackground(opaqueCustom, isNightMode = true))
     }
+
+    @Test
+    fun currencyWidgetSerializesActionsAndInvalidatesStaleConvertTokens() = runBlocking {
+        com.limonatalp4.glasscalcproject.widget.CurrencyWidget.resetConvertRequestTokenForTest()
+        val firstToken = com.limonatalp4.glasscalcproject.widget.CurrencyWidget.nextConvertRequestToken()
+        assertTrue(com.limonatalp4.glasscalcproject.widget.CurrencyWidget.isLatestConvertRequestToken(firstToken))
+
+        val secondToken = com.limonatalp4.glasscalcproject.widget.CurrencyWidget.nextConvertRequestToken()
+        assertFalse(com.limonatalp4.glasscalcproject.widget.CurrencyWidget.isLatestConvertRequestToken(firstToken))
+        assertTrue(com.limonatalp4.glasscalcproject.widget.CurrencyWidget.isLatestConvertRequestToken(secondToken))
+
+        val activeCount = java.util.concurrent.atomic.AtomicInteger(0)
+        val maxConcurrent = java.util.concurrent.atomic.AtomicInteger(0)
+        val completedCount = java.util.concurrent.atomic.AtomicInteger(0)
+        coroutineScope {
+            repeat(8) {
+                launch(kotlinx.coroutines.Dispatchers.Default) {
+                    com.limonatalp4.glasscalcproject.widget.CurrencyWidget.withSerializedWidgetAction {
+                        val current = activeCount.incrementAndGet()
+                        maxConcurrent.updateAndGet { prev -> maxOf(prev, current) }
+                        kotlinx.coroutines.delay(5L)
+                        activeCount.decrementAndGet()
+                        completedCount.incrementAndGet()
+                    }
+                }
+            }
+        }
+        assertEquals(1, maxConcurrent.get())
+        assertEquals(8, completedCount.get())
+    }
 }
+
 

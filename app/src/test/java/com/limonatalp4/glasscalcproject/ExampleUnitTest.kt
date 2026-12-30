@@ -3129,5 +3129,33 @@ class ExampleUnitTest {
         val args = ExpressionEvaluator.splitTopLevelArgs("a); b; c")
         assertEquals(listOf("a)", "b", "c"), args)
     }
+
+    @Test
+    fun derivativeAtLargeCoordinatesRemainsAccurate() {
+        val dLinear = evaluator.evaluate("d/dx(x; 1e12)")
+        assertTrue("Expected Success for d/dx(x; 1e12), got $dLinear", dLinear is EvaluationResult.Success)
+        assertEquals(1.0, (dLinear as EvaluationResult.Success).value, 1e-4)
+
+        val dAffine = evaluator.evaluate("d/dx(2*x+5; 1e12)")
+        assertTrue("Expected Success for d/dx(2*x+5; 1e12), got $dAffine", dAffine is EvaluationResult.Success)
+        assertEquals(2.0, (dAffine as EvaluationResult.Success).value, 1e-4)
+
+        val dSqrt = evaluator.evaluate("d/dx(sqrt(x); 1e10)")
+        assertTrue("Expected Success for d/dx(sqrt(x); 1e10), got $dSqrt", dSqrt is EvaluationResult.Success)
+        assertEquals(5e-6, (dSqrt as EvaluationResult.Success).value, 1e-9)
+
+        val dLn = evaluator.evaluate("d/dx(ln(x); 1e10)")
+        assertTrue("Expected Success for d/dx(ln(x); 1e10), got $dLn", dLn is EvaluationResult.Success)
+        assertEquals(1e-10, (dLn as EvaluationResult.Success).value, 1e-12)
+
+        val dNormal = evaluator.evaluate("d/dx(x^3; 2)")
+        assertTrue("Expected Success for d/dx(x^3; 2), got $dNormal", dNormal is EvaluationResult.Success)
+        assertEquals(12.0, (dNormal as EvaluationResult.Success).value, 1e-4)
+
+        val dZero = evaluator.evaluate("d/dx(sin(x); 0)", AngleMode.RAD)
+        assertTrue("Expected Success for d/dx(sin(x); 0), got $dZero", dZero is EvaluationResult.Success)
+        assertEquals(1.0, (dZero as EvaluationResult.Success).value, 1e-4)
+    }
 }
+
 
