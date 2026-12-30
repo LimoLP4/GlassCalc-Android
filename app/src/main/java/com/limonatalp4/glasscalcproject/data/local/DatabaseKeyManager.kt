@@ -2,12 +2,14 @@ package com.limonatalp4.glasscalcproject.data.local
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.util.Log
 import androidx.core.content.edit
 import java.security.KeyStore
 import java.security.SecureRandom
+import java.security.UnrecoverableKeyException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -35,6 +37,23 @@ object DatabaseKeyManager {
 
     private val secureRandom = SecureRandom()
 
+    internal enum class VaultInitAction {
+        INITIALIZE_NEW,
+        PURGE_AND_REGENERATE_MISSING_PAYLOAD,
+        REGENERATE_DECRYPT_FAILED,
+        PURGE_AND_REGENERATE_DECRYPT_FAILED
+    }
+
+    internal fun resolveVaultInitAction(
+        hasStoredPayload: Boolean,
+        hasExistingDbFiles: Boolean
+    ): VaultInitAction = when {
+        !hasStoredPayload && !hasExistingDbFiles -> VaultInitAction.INITIALIZE_NEW
+        !hasStoredPayload -> VaultInitAction.PURGE_AND_REGENERATE_MISSING_PAYLOAD
+        hasExistingDbFiles -> VaultInitAction.PURGE_AND_REGENERATE_DECRYPT_FAILED
+        else -> VaultInitAction.REGENERATE_DECRYPT_FAILED
+    }
+
     @Synchronized
     fun getOrCreateDatabasePassphrase(context: Context): ByteArray {
         val appContext = context.applicationContext ?: context
@@ -42,45 +61,71 @@ object DatabaseKeyManager {
         val masterKey = getOrCreateKeystoreSecretKey()
 
         val encodedPayload = readWrappedPassphrasePayload(prefs)
-        if (!encodedPayload.isNullOrBlank()) {
-            val decrypted = runCatching {
-                decryptPassphrase(encodedPayload, masterKey)
-            }.getOrNull()
-            if (decrypted != null && decrypted.isNotEmpty()) {
-                return decrypted
+        val hasStoredPayload = !encodedPayload.isNullOrBlank()
+        var decryptFailureReason: String? = null
+        if (hasStoredPayload) {
+            try {
+                val decrypted = decryptPassphrase(encodedPayload!!, masterKey)
+                if (decrypted.isNotEmpty()) {
+                    return decrypted
+                }
+                decryptFailureReason = "decrypted passphrase was empty"
+            } catch (e: Exception) {
+                decryptFailureReason = e.javaClass.simpleName + (e.message?.let { ": $it" } ?: "")
             }
         }
 
-        // If no decryptable passphrase exists, purge any orphaned encrypted DB file
-        // before generating a fresh CSPRNG passphrase to avoid SQLCipher open errors.
-        return regeneratePassphraseVault(appContext, prefs, masterKey)
+        val hasExistingDbFiles = GlassCalcDatabase.hasAnyDatabaseFiles(
+            appContext,
+            GlassCalcDatabase.ENCRYPTED_DATABASE_NAME
+        )
+        val action = resolveVaultInitAction(
+            hasStoredPayload = hasStoredPayload,
+            hasExistingDbFiles = hasExistingDbFiles
+        )
+        return regeneratePassphraseVault(appContext, prefs, masterKey, action, decryptFailureReason)
     }
 
     /**
-     * Deletes the existing encrypted history database ([GlassCalcDatabase.ENCRYPTED_DATABASE_NAME]
-     * along with its `-wal`, `-shm`, and `-journal` files) and generates a fresh 256-bit passphrase
-     * wrapped by the Android Keystore master key.
-     *
-     * This runs whenever [getOrCreateDatabasePassphrase] cannot recover a valid non-empty
-     * passphrase, specifically when:
-     * 1. `wrapped_db_passphrase_v1` in `glasscalc_db_key_vault` is missing or blank (for example
-     *    after a partial backup/restore that restored database files without SharedPreferences, or
-     *    when vault preferences were cleared).
-     * 2. Decrypting `wrapped_db_passphrase_v1` fails (for example because the Android Keystore key
-     *    `glasscalc_room_db_key_v1` was not transferred during a device restore, was invalidated by
-     *    system security/lock-screen changes, or the Base64/AES-GCM payload was corrupted) or yields
-     *    an empty byte array.
+     * Initializes or regenerates the 256-bit passphrase wrapped by the Android Keystore master key,
+     * purging any orphaned encrypted history database ([GlassCalcDatabase.ENCRYPTED_DATABASE_NAME]
+     * along with its `-wal`, `-shm`, and `-journal` files) only when database files already exist.
      */
     private fun regeneratePassphraseVault(
         appContext: Context,
         prefs: android.content.SharedPreferences,
-        initialMasterKey: SecretKey
+        initialMasterKey: SecretKey,
+        action: VaultInitAction,
+        decryptFailureReason: String?
     ): ByteArray {
-        Log.w(
-            TAG,
-            "Purging encrypted history database '${GlassCalcDatabase.ENCRYPTED_DATABASE_NAME}' before regenerating passphrase vault (missing or undecryptable Keystore-wrapped passphrase)."
-        )
-        GlassCalcDatabase.purgeDatabaseFiles(appContext, GlassCalcDatabase.ENCRYPTED_DATABASE_NAME)
+        when (action) {
+            VaultInitAction.INITIALIZE_NEW -> {
+                Log.i(
+                    TAG,
+                    "Initializing new Keystore-wrapped passphrase vault for '${GlassCalcDatabase.ENCRYPTED_DATABASE_NAME}'."
+                )
+            }
+            VaultInitAction.PURGE_AND_REGENERATE_MISSING_PAYLOAD -> {
+                Log.w(
+                    TAG,
+                    "Purging encrypted history database '${GlassCalcDatabase.ENCRYPTED_DATABASE_NAME}' before regenerating passphrase vault (missing Keystore-wrapped passphrase)."
+                )
+                GlassCalcDatabase.purgeDatabaseFiles(appContext, GlassCalcDatabase.ENCRYPTED_DATABASE_NAME)
+            }
+            VaultInitAction.REGENERATE_DECRYPT_FAILED -> {
+                Log.w(
+                    TAG,
+                    "Regenerating passphrase vault because existing Keystore-wrapped passphrase could not be decrypted ($decryptFailureReason)."
+                )
+            }
+            VaultInitAction.PURGE_AND_REGENERATE_DECRYPT_FAILED -> {
+                Log.w(
+                    TAG,
+                    "Purging encrypted history database '${GlassCalcDatabase.ENCRYPTED_DATABASE_NAME}' before regenerating passphrase vault (undecryptable Keystore-wrapped passphrase: $decryptFailureReason)."
+                )
+                GlassCalcDatabase.purgeDatabaseFiles(appContext, GlassCalcDatabase.ENCRYPTED_DATABASE_NAME)
+            }
+        }
         prefs.edit(commit = true) {
             remove(KEY_WRAPPED_PASSPHRASE)
         }
@@ -104,13 +149,16 @@ object DatabaseKeyManager {
             hexPassphrase.fill(0)
             throw t
         }
-        try {
-            prefs.edit(commit = true) {
-                putString(KEY_WRAPPED_PASSPHRASE, wrappedPayload)
-            }
+        val committed = try {
+            prefs.edit().putString(KEY_WRAPPED_PASSPHRASE, wrappedPayload).commit()
         } catch (t: Throwable) {
             hexPassphrase.fill(0)
             throw t
+        }
+        if (!committed) {
+            hexPassphrase.fill(0)
+            Log.e(TAG, "Failed to persist wrapped database passphrase to SharedPreferences vault.")
+            throw IllegalStateException("Failed to persist wrapped database passphrase")
         }
         return hexPassphrase
     }
@@ -168,18 +216,22 @@ object DatabaseKeyManager {
         val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply {
             load(null)
         }
-        val existingKey = runCatching {
+        if (!keyStore.containsAlias(KEYSTORE_ALIAS)) {
+            return createNewKeystoreSecretKey()
+        }
+        val existingKey = try {
             (keyStore.getEntry(KEYSTORE_ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
-        }.getOrNull()
+        } catch (e: UnrecoverableKeyException) {
+            Log.w(TAG, "Keystore master key '$KEYSTORE_ALIAS' is unrecoverable; recreating.", e)
+            null
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            Log.w(TAG, "Keystore master key '$KEYSTORE_ALIAS' was permanently invalidated; recreating.", e)
+            null
+        }
         if (existingKey != null) {
             return existingKey
         }
-        runCatching {
-            if (keyStore.containsAlias(KEYSTORE_ALIAS)) {
-                keyStore.deleteEntry(KEYSTORE_ALIAS)
-            }
-        }
-        return createNewKeystoreSecretKey()
+        return resetKeystoreSecretKey()
     }
 
     private fun resetKeystoreSecretKey(): SecretKey {

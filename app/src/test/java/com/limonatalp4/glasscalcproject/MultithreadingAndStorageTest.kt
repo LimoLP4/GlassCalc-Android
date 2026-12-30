@@ -203,6 +203,24 @@ class MultithreadingAndStorageTest {
         if (recovered.isSuccess) {
             assertEquals(64, recovered.getOrThrow().size)
         }
+
+        // First-launch initialization must not trigger a purge when no database file exists
+        assertEquals(
+            DatabaseKeyManager.VaultInitAction.INITIALIZE_NEW,
+            DatabaseKeyManager.resolveVaultInitAction(hasStoredPayload = false, hasExistingDbFiles = false)
+        )
+        assertEquals(
+            DatabaseKeyManager.VaultInitAction.PURGE_AND_REGENERATE_MISSING_PAYLOAD,
+            DatabaseKeyManager.resolveVaultInitAction(hasStoredPayload = false, hasExistingDbFiles = true)
+        )
+        assertEquals(
+            DatabaseKeyManager.VaultInitAction.REGENERATE_DECRYPT_FAILED,
+            DatabaseKeyManager.resolveVaultInitAction(hasStoredPayload = true, hasExistingDbFiles = false)
+        )
+        assertEquals(
+            DatabaseKeyManager.VaultInitAction.PURGE_AND_REGENERATE_DECRYPT_FAILED,
+            DatabaseKeyManager.resolveVaultInitAction(hasStoredPayload = true, hasExistingDbFiles = true)
+        )
     }
 
     @Test
