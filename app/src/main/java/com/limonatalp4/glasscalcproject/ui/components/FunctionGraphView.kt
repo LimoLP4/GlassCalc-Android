@@ -369,7 +369,7 @@ private val ALLOWED_GRAPH_IDENTIFIERS = setOf(
 )
 
 private val FORBIDDEN_GRAPH_VARIABLE_NAMES = setOf(
-    "sum", "prod", "for", "iff"
+    "sum", "prod", "for", "iff", "log"
 )
 
 private val GRAPH_TOKEN_SCAN_REGEX = Regex(
@@ -812,7 +812,7 @@ private fun splitTopLevelCommaArgs(inner: String): List<String> {
                 current.append(ch)
             }
             ')' -> {
-                depth--
+                if (depth > 0) depth--
                 current.append(ch)
             }
             ',' -> {

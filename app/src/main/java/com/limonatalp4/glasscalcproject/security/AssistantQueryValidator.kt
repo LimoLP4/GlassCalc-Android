@@ -28,7 +28,7 @@ object AssistantQueryValidator {
     )
 
     private val DANGEROUS_CHARS = setOf(
-        '<', '>', ';', '{', '}', '[', ']', '"', '\'', '\\', '$', '@', '#', '&', '|', '?', ':'
+        '<', '>', ';', '{', '}', '[', ']', '"', '\'', '\\', '$', '@', '#', '&', '|', ':'
     )
 
     private val ALLOWED_IDENTIFIERS = setOf(

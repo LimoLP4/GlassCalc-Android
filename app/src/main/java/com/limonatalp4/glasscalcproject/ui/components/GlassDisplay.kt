@@ -1996,7 +1996,7 @@ private fun DisplayResultText(
         val textMeasurer = rememberTextMeasurer()
         val density = LocalDensity.current
         val maxWidthPx = with(density) { maxWidth.toPx() }
-        val fitsSingleLine = remember(result, resultTextStyle, maxWidthPx, allowOdometer) {
+        val fitsSingleLine = remember(result, resultTextStyle, maxWidthPx, allowOdometer, textMeasurer, density.fontScale) {
             if (!allowOdometer || result.isEmpty() || result.length > 18 || maxWidthPx <= 0f) {
                 false
             } else {
@@ -2011,7 +2011,7 @@ private fun DisplayResultText(
 
         if (allowOdometer && fitsSingleLine) {
             val resultCd = stringResource(R.string.cd_display_result, result)
-            val digitSampleMetrics = remember(resultTextStyle) {
+            val digitSampleMetrics = remember(resultTextStyle, textMeasurer, density.fontScale) {
                 textMeasurer.measure(AnnotatedString("0"), style = resultTextStyle, maxLines = 1)
             }
             val slotHeightPx = digitSampleMetrics.size.height.coerceAtLeast(1)

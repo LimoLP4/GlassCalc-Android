@@ -3091,5 +3091,43 @@ class ExampleUnitTest {
         assertNotNull("Expected non-null graph value for 3log(x) at x=100", graphVal2)
         assertEquals(6.0, graphVal2!!, 1e-9)
     }
+
+    @Test
+    fun logRejectedAsBoundVariableInEvaluatorAndGraph() {
+        assertFalse(com.limonatalp4.glasscalcproject.ui.components.isValidGraphBoundVariableName("log"))
+        assertNull(
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+                formula = "int(log(t), log, 0, 1)",
+                x = 0.0,
+                angleMode = AngleMode.RAD
+            )
+        )
+        val intRes = evaluator.evaluate("int(log(t); log; 0; 1)", AngleMode.RAD)
+        assertTrue("Expected Error for int(log(t); log; 0; 1), got $intRes", intRes is EvaluationResult.Error)
+        val derRes = evaluator.evaluate("der(log(t); log; 2)", AngleMode.RAD)
+        assertTrue("Expected Error for der(log(t); log; 2), got $derRes", derRes is EvaluationResult.Error)
+    }
+
+    @Test
+    fun scientificZeroDenominatorAndUnmatchedParenSplitHandledSafely() {
+        val divSciZero = evaluator.evaluate("1/0e5")
+        assertTrue(divSciZero is EvaluationResult.Error)
+        assertEquals(R.string.error_division_by_zero, (divSciZero as EvaluationResult.Error).messageResId)
+
+        val divSciZeroPow = evaluator.evaluate("1/0e5^2")
+        assertTrue(divSciZeroPow is EvaluationResult.Error)
+        assertEquals(R.string.error_division_by_zero, (divSciZeroPow as EvaluationResult.Error).messageResId)
+
+        val divSciZeroToZero = evaluator.evaluate("1/0e5^0")
+        assertTrue("Expected Success for 1/0e5^0, got $divSciZeroToZero", divSciZeroToZero is EvaluationResult.Success)
+        assertEquals(1.0, (divSciZeroToZero as EvaluationResult.Success).value, 1e-9)
+
+        val divSciZeroFact = evaluator.evaluate("1/0e5!")
+        assertTrue("Expected Success for 1/0e5!, got $divSciZeroFact", divSciZeroFact is EvaluationResult.Success)
+        assertEquals(1.0, (divSciZeroFact as EvaluationResult.Success).value, 1e-9)
+
+        val args = ExpressionEvaluator.splitTopLevelArgs("a); b; c")
+        assertEquals(listOf("a)", "b", "c"), args)
+    }
 }
 

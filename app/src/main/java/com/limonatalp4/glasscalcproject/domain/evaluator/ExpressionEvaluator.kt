@@ -46,16 +46,18 @@ class ExpressionEvaluator {
         )
 
         private val FORBIDDEN_VARIABLE_NAMES = setOf(
-            "sum", "prod", "int", "der", "for", "iff"
+            "sum", "prod", "int", "der", "for", "iff", "log"
         )
 
         private val TOKEN_SCAN_REGEX = Regex(
             """(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|([a-zA-Z_][a-zA-Z0-9_]*)"""
         )
 
-        private val DIV_BY_ZERO_REGEX = Regex("""/\s*0+(\.0+)?(?![\d.]|\s*[!^])""")
+        private val DIV_BY_ZERO_REGEX = Regex(
+            """/\s*0+(?:\.0+)?(?:[eE][+-]?\d+)?(?![\d.]|\s*[!^]|[eE][+-]?\d)"""
+        )
         private val DIV_BY_ZERO_POS_POWER_REGEX = Regex(
-            """/\s*0+(\.0+)?\s*\^\s*(?:\(\s*)?[+]?(?:0*[1-9]\d*(?:\.\d+)?|0+\.0*[1-9]\d*)(?:\s*\))?(?![\d.])"""
+            """/\s*0+(\.0+)?([eE][+-]?\d+)?\s*\^\s*(?:\(\s*)?[+]?(?:0*[1-9]\d*(?:\.\d+)?|0+\.0*[1-9]\d*)(?:\s*\))?(?![\d.])"""
         )
 
         init {
@@ -315,7 +317,7 @@ class ExpressionEvaluator {
                         current.append(ch)
                     }
                     ')' -> {
-                        depth--
+                        if (depth > 0) depth--
                         current.append(ch)
                     }
                     ';' -> {
@@ -348,7 +350,7 @@ class ExpressionEvaluator {
             for (ch in text) {
                 when (ch) {
                     '(' -> depth++
-                    ')' -> depth--
+                    ')' -> if (depth > 0) depth--
                     target -> if (depth == 0) return true
                 }
             }

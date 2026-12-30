@@ -135,6 +135,18 @@ class AssistantAndCurrencySyncTest {
             "7×8",
             AssistantQueryValidator.validateAndSanitizeExpression("frag glasscalc wieviel ist 7 mal 8")
         )
+        assertEquals(
+            "2+2",
+            AssistantQueryValidator.validateAndSanitizeExpression("Was ist 2+2?")
+        )
+        assertEquals(
+            "15×4",
+            AssistantQueryValidator.validateAndSanitizeExpression("What is 15 times 4?")
+        )
+        assertEquals(
+            "10÷2",
+            AssistantQueryValidator.validateAndSanitizeExpression("Ask GlassCalc what is 10 divided by 2? please")
+        )
     }
 
     @Test
