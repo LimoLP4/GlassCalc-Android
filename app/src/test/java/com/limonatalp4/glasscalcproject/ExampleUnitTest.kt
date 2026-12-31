@@ -3215,6 +3215,71 @@ class ExampleUnitTest {
         assertNotNull("Expected non-null result for int(der(x * t, t, 1e12), s, 0, 1) at x=2", nestedIntDerLarge)
         assertEquals(2.0, nestedIntDerLarge!!, 1e-3)
     }
+
+    @Test
+    fun graphDerivativeOfIntegralFollowsFundamentalTheorem() {
+        val ftcLinear = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "der(int(t, t, 0, x), x)",
+            x = 2.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for der(int(t, t, 0, x), x) at x=2", ftcLinear)
+        assertEquals(2.0, ftcLinear!!, 1e-3)
+
+        val ftcQuadratic = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "der(int(t^2, t, 0, x), x)",
+            x = 3.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for der(int(t^2, t, 0, x), x) at x=3", ftcQuadratic)
+        assertEquals(9.0, ftcQuadratic!!, 1e-2)
+
+        val ftcProduct = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "der(x * int(t, t, 0, x), x)",
+            x = 2.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for der(x * int(t, t, 0, x), x) at x=2", ftcProduct)
+        assertEquals(6.0, ftcProduct!!, 1e-2)
+
+        val ftcSine = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "der(int(sin(t), t, 0, x), x)",
+            x = 1.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for der(int(sin(t), t, 0, x), x) at x=1", ftcSine)
+        assertEquals(kotlin.math.sin(1.0), ftcSine!!, 1e-3)
+
+        val integralInDerivPoint = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "der(x^2, x, int(t, t, 0, 2))",
+            x = 0.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for der(x^2, x, int(t, t, 0, 2))", integralInDerivPoint)
+        assertEquals(4.0, integralInDerivPoint!!, 1e-3)
+
+        val mixedSum = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "int(t, t, 0, x) + der(x^2, x)",
+            x = 2.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for int(t, t, 0, x) + der(x^2, x) at x=2", mixedSum)
+        assertEquals(6.0, mixedSum!!, 1e-3)
+
+        val ftcCurve = com.limonatalp4.glasscalcproject.ui.components.computeGraphCurvePoints(
+            preset = com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+            expression = "der(int(t, t, 0, x), x)",
+            angleMode = AngleMode.RAD,
+            xMin = 0.0,
+            xMax = 4.0
+        ).filter { it.second.isFinite() }
+        assertTrue("Expected sampled FTC curve points", ftcCurve.size >= 40)
+        assertTrue(
+            "Expected FTC curve points to match y ≈ x",
+            ftcCurve.all { (x, y) -> kotlin.math.abs(y - x) < 1e-2 }
+        )
+    }
 }
+
 
 

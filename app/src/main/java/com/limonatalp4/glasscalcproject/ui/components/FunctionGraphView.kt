@@ -948,6 +948,15 @@ private fun resolveGraphIntegralsAtX(
     var i = 0
     while (i < sanitizedExpr.length) {
         checkActive()
+        if (sanitizedExpr.startsWith("der(", i) && (i == 0 || !sanitizedExpr[i - 1].isLetterOrDigit())) {
+            val openParen = i + 3
+            val closeParen = findClosingParen(sanitizedExpr, openParen)
+            if (closeParen == -1) return null
+            // Keep der(...) intact so integrals depending on the differentiation variable are not collapsed to constants.
+            sb.append(sanitizedExpr, i, closeParen + 1)
+            i = closeParen + 1
+            continue
+        }
         if (sanitizedExpr.startsWith("int(", i) && (i == 0 || !sanitizedExpr[i - 1].isLetterOrDigit())) {
             val openParen = i + 3
             val closeParen = findClosingParen(sanitizedExpr, openParen)
@@ -1035,11 +1044,28 @@ internal fun evaluateFormulaAtX(
 
         val lower = resolvedExpr.lowercase(Locale.ROOT)
         val hasTrig = GRAPH_TRIG_WORD_REGEX.containsMatchIn(lower)
-        val hasDeriv = resolvedExpr.contains("der(")
+        val hasDeriv = containsNestedGraphDerivative(resolvedExpr)
+        val hasIntegral = containsNestedGraphIntegral(resolvedExpr)
         val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig) {
             AngleMode.DEG
         } else {
             AngleMode.RAD
+        }
+
+        if (hasDeriv && hasIntegral) {
+            val resolvedDerivExpr = replaceDerCallsNumerically(
+                expr = resolvedExpr,
+                x = x,
+                angleMode = effectiveAngleMode,
+                checkActive = checkActive
+            ) ?: return null
+            return SafeMathEvaluator.safeEvaluateWithVar(
+                sanitizedExpression = resolvedDerivExpr,
+                varName = "x",
+                x = x,
+                angleMode = effectiveAngleMode,
+                maxAbs = SafeMathEvaluator.MAX_SAFE_VALUE
+            )
         }
 
         val y = SafeMathEvaluator.safeEvaluateWithVar(
@@ -1106,8 +1132,14 @@ private fun replaceDerCallsNumerically(
                     evalAt = x
                 }
                 args.size == 2 -> {
+                    val pointWithIntegrals = if (containsNestedGraphIntegral(args[1])) {
+                        resolveGraphIntegralsAtX(args[1], x, angleMode, checkActive, depth + 1)
+                            ?: return null
+                    } else {
+                        args[1]
+                    }
                     val resolvedPointExpr = replaceDerCallsNumerically(
-                        args[1], x, angleMode, checkActive, depth + 1
+                        pointWithIntegrals, x, angleMode, checkActive, depth + 1
                     ) ?: return null
                     evalAt = SafeMathEvaluator.safeEvaluateWithVar(
                         resolvedPointExpr, "x", x, angleMode
@@ -1115,8 +1147,14 @@ private fun replaceDerCallsNumerically(
                     varName = "x"
                 }
                 args.size == 3 && isValidGraphBoundVariableName(args[1]) && args[2].isNotBlank() -> {
+                    val pointWithIntegrals = if (containsNestedGraphIntegral(args[2])) {
+                        resolveGraphIntegralsAtX(args[2], x, angleMode, checkActive, depth + 1)
+                            ?: return null
+                    } else {
+                        args[2]
+                    }
                     val resolvedPointExpr = replaceDerCallsNumerically(
-                        args[2], x, angleMode, checkActive, depth + 1
+                        pointWithIntegrals, x, angleMode, checkActive, depth + 1
                     ) ?: return null
                     evalAt = SafeMathEvaluator.safeEvaluateWithVar(
                         resolvedPointExpr, "x", x, angleMode
@@ -1142,39 +1180,30 @@ private fun replaceDerCallsNumerically(
             } else {
                 fnRaw
             }
-            val subCenter = if (varName != "x") {
-                substituteFreeGraphVariable(baseFn, varName, "($evalAt)") ?: return null
-            } else {
-                baseFn
+            val bodyHasIntegral = containsNestedGraphIntegral(baseFn)
+            fun evaluateBodyAt(targetVarVal: Double): Double? {
+                val subBody = if (varName != "x" || bodyHasIntegral) {
+                    substituteFreeGraphVariable(baseFn, varName, "($targetVarVal)") ?: return null
+                } else {
+                    baseFn
+                }
+                val outerXVal = if (varName == "x") targetVarVal else x
+                val withIntegrals = if (bodyHasIntegral) {
+                    resolveGraphIntegralsAtX(subBody, outerXVal, angleMode, checkActive, depth + 1)
+                        ?: return null
+                } else {
+                    subBody
+                }
+                val withDerivs = replaceDerCallsNumerically(
+                    withIntegrals, outerXVal, angleMode, checkActive, depth + 1
+                ) ?: return null
+                return SafeMathEvaluator.safeEvaluateWithVar(withDerivs, varName, targetVarVal, angleMode)
             }
-            val fnCenter = replaceDerCallsNumerically(
-                subCenter, if (varName == "x") evalAt else x, angleMode, checkActive, depth + 1
-            ) ?: return null
-            val yCenter = SafeMathEvaluator.safeEvaluateWithVar(fnCenter, varName, evalAt, angleMode)
-                ?: return null
+
+            val yCenter = evaluateBodyAt(evalAt) ?: return null
             if (!SafeMathEvaluator.isSafeValue(yCenter)) return null
-
-            val subPlus = if (varName != "x") {
-                substituteFreeGraphVariable(baseFn, varName, "($xPlus)") ?: return null
-            } else {
-                baseFn
-            }
-            val fnPlus = replaceDerCallsNumerically(
-                subPlus, if (varName == "x") xPlus else x, angleMode, checkActive, depth + 1
-            ) ?: return null
-            val yPlus = SafeMathEvaluator.safeEvaluateWithVar(fnPlus, varName, xPlus, angleMode)
-                ?: return null
-
-            val subMinus = if (varName != "x") {
-                substituteFreeGraphVariable(baseFn, varName, "($xMinus)") ?: return null
-            } else {
-                baseFn
-            }
-            val fnMinus = replaceDerCallsNumerically(
-                subMinus, if (varName == "x") xMinus else x, angleMode, checkActive, depth + 1
-            ) ?: return null
-            val yMinus = SafeMathEvaluator.safeEvaluateWithVar(fnMinus, varName, xMinus, angleMode)
-                ?: return null
+            val yPlus = evaluateBodyAt(xPlus) ?: return null
+            val yMinus = evaluateBodyAt(xMinus) ?: return null
 
             val deriv = (yPlus - yMinus) / effectiveTwoH
             if (!SafeMathEvaluator.isSafeValue(deriv)) return null

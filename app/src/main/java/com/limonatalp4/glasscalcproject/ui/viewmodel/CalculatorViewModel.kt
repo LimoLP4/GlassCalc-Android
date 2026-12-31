@@ -1124,11 +1124,15 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
         viewModelScope.launch(GlassCalcDispatchers.io) {
             try {
-                val initialApi = runCatching {
+                val initialApi = try {
                     val simEnabled = preferences.simulatedApiEnabledFlow.first()
                     val simLevel = preferences.simulatedApiLevelFlow.first()
                     if (simEnabled) simLevel else Build.VERSION.SDK_INT
-                }.getOrDefault(Build.VERSION.SDK_INT)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    Build.VERSION.SDK_INT
+                }
                 _liveWallpaperStatus.value = runCatching {
                     liveWallpaperStatusProvider(appContext, initialApi)
                 }.getOrDefault(SystemLiveWallpaperStatus.VerificationUnavailable)
@@ -1217,8 +1221,20 @@ class CalculatorViewModel @JvmOverloads constructor(
             try {
                 val savedSyncEnabled = preferences.currencySyncEnabledFlow.first()
                 val savedSyncInterval = preferences.currencySyncIntervalHoursFlow.first()
-                val simEnabled = runCatching { preferences.simulatedApiEnabledFlow.first() }.getOrDefault(false)
-                val simLevel = runCatching { preferences.simulatedApiLevelFlow.first() }.getOrDefault(Build.VERSION.SDK_INT)
+                val simEnabled = try {
+                    preferences.simulatedApiEnabledFlow.first()
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    false
+                }
+                val simLevel = try {
+                    preferences.simulatedApiLevelFlow.first()
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
+                    Build.VERSION.SDK_INT
+                }
                 if (!hasLocalCurrencySyncEnabledChange) {
                     _currencySyncEnabled.value = savedSyncEnabled
                 }
@@ -2198,7 +2214,13 @@ class CalculatorViewModel @JvmOverloads constructor(
                             try {
                                 if (activeBackgroundImageToken == myToken && resetEpoch.get() == capturedResetEpoch) {
                                     val previousUri = _customBackgroundUri.value
-                                        ?: runCatching { preferences.customBackgroundUriFlow.first() }.getOrNull()
+                                        ?: try {
+                                            preferences.customBackgroundUriFlow.first()
+                                        } catch (ce: CancellationException) {
+                                            throw ce
+                                        } catch (_: Throwable) {
+                                            null
+                                        }
                                     preferences.setUseSystemLiveWallpaper(false)
                                     preferences.setCustomBackgroundUri(copyResult.uriString)
                                     persistedFlag.set(true)
@@ -2563,7 +2585,13 @@ class CalculatorViewModel @JvmOverloads constructor(
                 try {
                     if (activeFontImportToken == myToken && resetEpoch.get() == capturedResetEpoch) {
                         val previousFontPath = _customFontPath.value
-                            ?: runCatching { preferences.customFontPathFlow.first() }.getOrNull()
+                            ?: try {
+                                preferences.customFontPathFlow.first()
+                            } catch (ce: CancellationException) {
+                                throw ce
+                            } catch (_: Throwable) {
+                                null
+                            }
                         preferences.setCustomFont(destFile.absolutePath, fontTitle)
                         preferences.setDisplayFont(DisplayFont.CUSTOM)
                         persistedFlag.set(true)
