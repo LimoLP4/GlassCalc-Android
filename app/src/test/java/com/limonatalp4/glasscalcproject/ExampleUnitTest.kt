@@ -3279,7 +3279,80 @@ class ExampleUnitTest {
             ftcCurve.all { (x, y) -> kotlin.math.abs(y - x) < 1e-2 }
         )
     }
+
+    @Test
+    fun graphLabelsUppercaseDecimalDerivAndCustomTrigBounds() {
+        // 1. Axis & range labels preserve precision for small spans (e.g., d/dx in DEG mode) and avoid -0.0
+        assertEquals("-0.04", com.limonatalp4.glasscalcproject.ui.components.formatAxisLabel(-0.04, 0.02))
+        assertEquals("0.02", com.limonatalp4.glasscalcproject.ui.components.formatAxisLabel(0.02, 0.02))
+        assertEquals("0", com.limonatalp4.glasscalcproject.ui.components.formatAxisLabel(-1e-15, 0.02))
+        assertEquals("2.00e-05", com.limonatalp4.glasscalcproject.ui.components.formatAxisLabel(2e-5, 2e-5))
+        assertEquals("-0.05", com.limonatalp4.glasscalcproject.ui.components.formatRangeBound(-0.05, 0.1))
+        assertEquals("0.05", com.limonatalp4.glasscalcproject.ui.components.formatRangeBound(0.05, 0.1))
+
+        // 2. Single-arg der() / d/dx() with German decimal commas must not split into constant-0 derivative
+        val decDeriv1 = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "d/dx(0,5*x^2)",
+            x = 3.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for d/dx(0,5*x^2) at x=3", decDeriv1)
+        assertEquals(3.0, decDeriv1!!, 1e-3)
+
+        val decDeriv2 = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "der(1,5*sin(x))",
+            x = 0.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for der(1,5*sin(x)) at x=0", decDeriv2)
+        assertEquals(1.5, decDeriv2!!, 1e-3)
+
+        val decDeriv3 = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "d/dx(3*x^2+0,5*x)",
+            x = 2.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for d/dx(3*x^2+0,5*x) at x=2", decDeriv3)
+        assertEquals(12.5, decDeriv3!!, 1e-3)
+
+        val decDeriv4 = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "d/dx(0,5*x^2, 3)",
+            x = 10.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for d/dx(0,5*x^2, 3)", decDeriv4)
+        assertEquals(3.0, decDeriv4!!, 1e-3)
+
+        // 3. Uppercase expressions (X, SIN, D/DX) are sanitized and evaluated consistently
+        assertEquals(
+            9.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("X^2", 3.0, AngleMode.RAD)!!,
+            1e-6
+        )
+        assertEquals(
+            1.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("Sin(X)", Math.PI / 2.0, AngleMode.RAD)!!,
+            1e-6
+        )
+        assertEquals(
+            6.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("D/DX(X^2)", 3.0, AngleMode.RAD)!!,
+            1e-3
+        )
+
+        // 4. CUSTOM preset gives proper RAD trig bounds instead of (-10..10, -10..10)
+        val customSinRad = com.limonatalp4.glasscalcproject.ui.components.defaultBoundsForPreset(
+            com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+            AngleMode.RAD,
+            "sin(x)"
+        )
+        assertEquals(-6.28, customSinRad.xMin, 1e-6)
+        assertEquals(6.28, customSinRad.xMax, 1e-6)
+        assertEquals(-2.0, customSinRad.yMin, 1e-6)
+        assertEquals(2.0, customSinRad.yMax, 1e-6)
+    }
 }
+
 
 
 

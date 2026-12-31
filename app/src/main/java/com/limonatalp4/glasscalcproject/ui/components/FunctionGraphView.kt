@@ -302,8 +302,9 @@ fun defaultBoundsForPreset(
                 GraphBounds(-3.5, 3.5, -5.0, 5.0)
             } else if (lower.contains("tanh")) {
                 GraphBounds(-4.0, 4.0, -2.0, 2.0)
-            } else if (angleMode == AngleMode.DEG && (lower.contains("sin") || lower.contains("cos") || lower.contains("tan"))) {
-                GraphBounds(-360.0, 360.0, -2.5, 2.5)
+            } else if (GRAPH_TRIG_WORD_REGEX.containsMatchIn(lower)) {
+                if (angleMode == AngleMode.DEG) GraphBounds(-360.0, 360.0, -2.5, 2.5)
+                else GraphBounds(-6.28, 6.28, -2.0, 2.0)
             } else if (lower.contains("^2") || lower.contains("²")) {
                 GraphBounds(-10.0, 10.0, -5.0, 100.0)
             } else if (lower.contains("sqrt") || lower.contains("√")) {
@@ -336,21 +337,57 @@ private fun calculateNiceStep(range: Double, targetSteps: Int): Double {
     return if (step.isFinite() && step > 1e-12) step else 1.0
 }
 
-private fun formatAxisLabel(value: Double): String {
+internal fun formatAxisLabel(value: Double, step: Double = 0.0): String {
     if (!value.isFinite()) return ""
-    val absVal = abs(value)
-    if (absVal >= 1e12) {
-        return String.format(Locale.US, "%.2e", value)
+    val normalizedZero = if (abs(value) < 1e-12) 0.0 else value
+    val absVal = abs(normalizedZero)
+    if (absVal == 0.0) return "0"
+    if (absVal >= 1e12 || (step.isFinite() && step > 0.0 && step < 1e-3) || absVal < 1e-3) {
+        return String.format(Locale.US, "%.2e", normalizedZero)
     }
-    val rounded = (value * 1000.0).roundToLong() / 1000.0
+    if (step.isFinite() && step > 0.0) {
+        val formatted = when {
+            step < 0.01 -> String.format(Locale.US, "%.3f", normalizedZero)
+            step < 0.1 -> String.format(Locale.US, "%.2f", normalizedZero)
+            step < 1.0 -> String.format(Locale.US, "%.1f", normalizedZero)
+            abs(normalizedZero - normalizedZero.roundToLong()) < 1e-4 -> normalizedZero.roundToLong().toString()
+            else -> String.format(Locale.US, "%.1f", normalizedZero)
+        }
+        return if (formatted == "-0" || formatted == "-0.0" || formatted == "-0.00" || formatted == "-0.000") {
+            "0"
+        } else {
+            formatted.let {
+                if (it.contains('.')) it.trimEnd('0').trimEnd('.') else it
+            }
+        }
+    }
+    val rounded = (normalizedZero * 1000.0).roundToLong() / 1000.0
     if (abs(rounded) < 1e15 && abs(rounded - rounded.toLong()) < 1e-4) {
         return rounded.toLong().toString()
     }
-    return if (abs(rounded) < 10.0) {
-        String.format(Locale.US, "%.1f", rounded)
-    } else {
-        String.format(Locale.US, "%.0f", rounded)
+    return when {
+        abs(rounded) < 0.1 -> String.format(Locale.US, "%.3f", rounded).trimEnd('0').trimEnd('.')
+        abs(rounded) < 10.0 -> String.format(Locale.US, "%.2f", rounded).trimEnd('0').trimEnd('.')
+        else -> String.format(Locale.US, "%.0f", rounded)
     }
+}
+
+internal fun formatRangeBound(value: Double, span: Double): String {
+    if (!value.isFinite()) return ""
+    val normalizedZero = if (abs(value) < 1e-12) 0.0 else value
+    val absVal = abs(normalizedZero)
+    if (absVal == 0.0) return "0"
+    if (absVal >= 1e5 || (span.isFinite() && span > 0.0 && span < 1e-2)) {
+        return String.format(Locale.US, "%.2e", normalizedZero)
+    }
+    val decimals = when {
+        span < 0.2 -> 3
+        span < 2.0 -> 2
+        else -> 1
+    }
+    val raw = String.format(Locale.US, "%.${decimals}f", normalizedZero)
+    val trimmed = if (raw.contains('.')) raw.trimEnd('0').trimEnd('.') else raw
+    return if (trimmed == "-0" || trimmed.isEmpty()) "0" else trimmed
 }
 
 internal const val MAX_GRAPH_EXPRESSION_LENGTH = 500
@@ -436,6 +473,7 @@ internal fun sanitizeForGraphParser(expr: String): String {
     }
 
     var s = expr
+        .lowercase(Locale.ROOT)
         .replace("π", "pi")
         .replace("−", "-")
         .replace("×", "*")
@@ -580,8 +618,45 @@ internal fun resolveActiveFormula(preset: GraphPreset, expression: String): Stri
 private val GRAPH_DECIMAL_COMMA_REGEX = Regex("""(?<=\d),(?=\d)""")
 private val GRAPH_VALID_INTEGRAL_ARITIES = setOf(1, 3, 4)
 private val GRAPH_VALID_DERIVATIVE_ARITIES = setOf(2, 3)
+private val GRAPH_DECIMAL_TERM_PREFIX_REGEX = Regex("""(^|[+\-*/(])\s*\d+$""")
 private val GRAPH_DERIV_CALL_REGEX = Regex("""(?<![a-zA-Z0-9_])der\(""")
 private val GRAPH_VAR_NAME_REGEX = Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""")
+
+private fun hasTopLevelSemicolon(text: String): Boolean {
+    var depth = 0
+    for (ch in text) {
+        when (ch) {
+            '(' -> depth++
+            ')' -> if (depth > 0) depth--
+            ';' -> if (depth == 0) return true
+        }
+    }
+    return false
+}
+
+private fun splitGraphDerivativeArgs(inner: String): List<String> {
+    val primary = ExpressionEvaluator.splitTopLevelArgs(inner, treatDigitCommaAsDecimal = true)
+    if (primary.size in GRAPH_VALID_DERIVATIVE_ARITIES || hasTopLevelSemicolon(inner)) {
+        return primary
+    }
+    val commaSplit = ExpressionEvaluator.splitTopLevelArgs(inner, treatDigitCommaAsDecimal = false)
+    if (commaSplit.size == 3 && GRAPH_VAR_NAME_REGEX.matches(commaSplit[1])) {
+        return commaSplit
+    }
+    if (commaSplit.size == 2) {
+        val first = commaSplit[0]
+        val second = commaSplit[1]
+        val firstIsPureNumber = first.isNotEmpty() && first.all { it.isDigit() || it == '.' || it == '+' || it == '-' || it == ' ' }
+        val secondHasVariableX = containsGraphVariableX(second)
+        val firstIsBareConstantWithExprSuffix = firstIsPureNumber && (secondHasVariableX || second.any { it.isLetter() || it == '(' })
+        val looksLikeDecimalTerm = secondHasVariableX && GRAPH_DECIMAL_TERM_PREFIX_REGEX.containsMatchIn(first)
+        if (firstIsBareConstantWithExprSuffix || looksLikeDecimalTerm) {
+            return primary
+        }
+        return commaSplit
+    }
+    return primary
+}
 
 private fun normalizeGraphCalculusAndDecimals(expr: String): String {
     val sb = StringBuilder(expr.length)
@@ -601,12 +676,11 @@ private fun normalizeGraphCalculusAndDecimals(expr: String): String {
                 return sb.toString()
             }
             val inner = expr.substring(openParen + 1, closeParen)
-            val validArities = if (prefix == "int(") {
-                GRAPH_VALID_INTEGRAL_ARITIES
+            val args = if (prefix == "int(") {
+                ExpressionEvaluator.splitTopLevelArgsForArity(inner, GRAPH_VALID_INTEGRAL_ARITIES)
             } else {
-                GRAPH_VALID_DERIVATIVE_ARITIES
+                splitGraphDerivativeArgs(inner)
             }
-            val args = ExpressionEvaluator.splitTopLevelArgsForArity(inner, validArities)
             val normalizedArgs = args.map { arg -> normalizeGraphCalculusAndDecimals(arg) }
             sb.append(prefix).append(normalizedArgs.joinToString(", ")).append(')')
             i = closeParen + 1
@@ -2117,7 +2191,9 @@ fun FunctionGraphView(
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f)
                             )
 
-                            val tickY = (if (zeroYpx.isFinite()) zeroYpx else height / 2f).coerceIn(12f, (height - 16f).coerceAtLeast(12f))
+                            val tickMinY = 12.dp.toPx()
+                            val tickMaxY = (height - 16.dp.toPx()).coerceAtLeast(tickMinY)
+                            val tickY = (if (zeroYpx.isFinite()) zeroYpx else height / 2f).coerceIn(tickMinY, tickMaxY)
                             drawLine(
                                 color = axisColor,
                                 start = Offset(gx, tickY - 3.dp.toPx()),
@@ -2125,14 +2201,21 @@ fun FunctionGraphView(
                                 strokeWidth = axisStrokeWidth
                             )
 
-                            if (abs(currentX) > 1e-4) {
-                                val labelText = formatAxisLabel(currentX)
+                            if (abs(currentX) > xStep * 0.01) {
+                                val labelText = formatAxisLabel(currentX, xStep)
                                 val measured = textMeasurer.measure(labelText, style = axisTextStyle)
-                                val textX = (gx - measured.size.width / 2f).coerceIn(4f, (width - measured.size.width - 4f).coerceAtLeast(4f))
-                                val textY = if (zeroYpx in 10f..(height - 24f)) {
-                                    zeroYpx + 4.dp.toPx()
+                                val edgePad = 4.dp.toPx()
+                                val textX = (gx - measured.size.width / 2f).coerceIn(
+                                    edgePad,
+                                    (width - measured.size.width - edgePad).coerceAtLeast(edgePad)
+                                )
+                                val labelOffset = 4.dp.toPx()
+                                val textY = if (zeroYpx >= 8.dp.toPx() &&
+                                    zeroYpx + labelOffset + measured.size.height <= height - edgePad
+                                ) {
+                                    zeroYpx + labelOffset
                                 } else {
-                                    (height - measured.size.height - 4.dp.toPx()).coerceAtLeast(0f)
+                                    (height - measured.size.height - edgePad).coerceAtLeast(0f)
                                 }
                                 drawText(
                                     textMeasurer = textMeasurer,
@@ -2163,7 +2246,9 @@ fun FunctionGraphView(
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f), 0f)
                             )
 
-                            val tickX = (if (zeroXpx.isFinite()) zeroXpx else width / 2f).coerceIn(16f, (width - 16f).coerceAtLeast(16f))
+                            val tickMinX = 12.dp.toPx()
+                            val tickMaxX = (width - 12.dp.toPx()).coerceAtLeast(tickMinX)
+                            val tickX = (if (zeroXpx.isFinite()) zeroXpx else width / 2f).coerceIn(tickMinX, tickMaxX)
                             drawLine(
                                 color = axisColor,
                                 start = Offset(tickX - 3.dp.toPx(), gy),
@@ -2171,15 +2256,22 @@ fun FunctionGraphView(
                                 strokeWidth = axisStrokeWidth
                             )
 
-                            if (abs(currentY) > 1e-4) {
-                                val labelText = formatAxisLabel(currentY)
+                            if (abs(currentY) > yStep * 0.01) {
+                                val labelText = formatAxisLabel(currentY, yStep)
                                 val measured = textMeasurer.measure(labelText, style = axisTextStyle)
-                                val textX = if (zeroXpx in 24f..(width - 10f)) {
-                                    (zeroXpx - measured.size.width - 4.dp.toPx()).coerceAtLeast(4f)
+                                val edgePad = 4.dp.toPx()
+                                val labelOffset = 4.dp.toPx()
+                                val textX = if (zeroXpx >= measured.size.width + labelOffset + edgePad &&
+                                    zeroXpx <= width - edgePad
+                                ) {
+                                    zeroXpx - measured.size.width - labelOffset
                                 } else {
-                                    4.dp.toPx()
+                                    edgePad
                                 }
-                                val textY = (gy - measured.size.height / 2f).coerceIn(4f, (height - measured.size.height - 4f).coerceAtLeast(4f))
+                                val textY = (gy - measured.size.height / 2f).coerceIn(
+                                    edgePad,
+                                    (height - measured.size.height - edgePad).coerceAtLeast(edgePad)
+                                )
                                 drawText(
                                     textMeasurer = textMeasurer,
                                     text = labelText,
@@ -2224,7 +2316,9 @@ fun FunctionGraphView(
                         )
                     }
 
-                    if (zeroXpx in 10f..(width - 10f) && zeroYpx in 10f..(height - 10f)) {
+                    if (zeroXpx in 10.dp.toPx()..(width - 10.dp.toPx()) &&
+                        zeroYpx in 10.dp.toPx()..(height - 16.dp.toPx())
+                    ) {
                         drawText(
                             textMeasurer = textMeasurer,
                             text = "0",
@@ -2547,8 +2641,10 @@ fun FunctionGraphView(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                val xSpanDisplay = xMax - xMin
+                val ySpanDisplay = yMax - yMin
                 Text(
-                    text = String.format(Locale.US, "X: %.1f..%.1f | Y: %.1f..%.1f", xMin, xMax, yMin, yMax),
+                    text = "X: ${formatRangeBound(xMin, xSpanDisplay)}..${formatRangeBound(xMax, xSpanDisplay)} | Y: ${formatRangeBound(yMin, ySpanDisplay)}..${formatRangeBound(yMax, ySpanDisplay)}",
                     fontSize = 9.sp,
                     fontFamily = FontFamily.Monospace,
                     color = labelColor,
@@ -2854,8 +2950,9 @@ fun FunctionGraphView(
                                 val dx = p2.x - p1.x
                                 val dy = p2.y - p1.y
                                 val distance = hypot(dx, dy)
-                                val slopeText = if (abs(dx) > 1e-9) {
-                                    String.format(Locale.US, "%.4f", dy / dx)
+                                val slope = if (abs(dx) > 1e-9) dy / dx else Double.NaN
+                                val slopeText = if (slope.isFinite()) {
+                                    String.format(Locale.US, "%.4f", slope)
                                 } else {
                                     "∞"
                                 }
