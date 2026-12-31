@@ -2488,6 +2488,26 @@ class GlassCalcWidgetTest {
         assertEquals(1, maxConcurrent.get())
         assertEquals(8, completedCount.get())
     }
+
+    @Test
+    fun currencyWidgetIsolatesConvertTokensPerWidget() {
+        com.limonatalp4.glasscalcproject.widget.CurrencyWidget.resetConvertRequestTokenForTest()
+        val widgetA = "widget_a"
+        val widgetB = "widget_b"
+
+        val tokenA1 = com.limonatalp4.glasscalcproject.widget.CurrencyWidget.nextConvertRequestToken(widgetA)
+        val tokenB1 = com.limonatalp4.glasscalcproject.widget.CurrencyWidget.nextConvertRequestToken(widgetB)
+
+        // Starting a request on Widget B must NOT invalidate Widget A's active request token.
+        assertTrue(com.limonatalp4.glasscalcproject.widget.CurrencyWidget.isLatestConvertRequestToken(widgetA, tokenA1))
+        assertTrue(com.limonatalp4.glasscalcproject.widget.CurrencyWidget.isLatestConvertRequestToken(widgetB, tokenB1))
+
+        // Starting a newer request on Widget A invalidates only Widget A's previous token.
+        val tokenA2 = com.limonatalp4.glasscalcproject.widget.CurrencyWidget.nextConvertRequestToken(widgetA)
+        assertFalse(com.limonatalp4.glasscalcproject.widget.CurrencyWidget.isLatestConvertRequestToken(widgetA, tokenA1))
+        assertTrue(com.limonatalp4.glasscalcproject.widget.CurrencyWidget.isLatestConvertRequestToken(widgetA, tokenA2))
+        assertTrue(com.limonatalp4.glasscalcproject.widget.CurrencyWidget.isLatestConvertRequestToken(widgetB, tokenB1))
+    }
 }
 
 

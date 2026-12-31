@@ -3156,6 +3156,65 @@ class ExampleUnitTest {
         assertTrue("Expected Success for d/dx(sin(x); 0), got $dZero", dZero is EvaluationResult.Success)
         assertEquals(1.0, (dZero as EvaluationResult.Success).value, 1e-4)
     }
+
+    @Test
+    fun graphNestedCalculusPreservesOuterXAndLargeDerivativeAccuracy() {
+        val nestedDerInt = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "int(der(x^2, x) * t, t, 0, 2)",
+            x = 3.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for int(der(x^2, x) * t, t, 0, 2) at x=3", nestedDerInt)
+        assertEquals(12.0, nestedDerInt!!, 1e-3)
+
+        val nestedDoubleInt = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "int(int(x, s, 0, 1) + t, t, 0, 2)",
+            x = 5.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for int(int(x, s, 0, 1) + t, t, 0, 2) at x=5", nestedDoubleInt)
+        assertEquals(12.0, nestedDoubleInt!!, 1e-3)
+
+        val nestedPartialDer = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "der(x * t, t, 3)",
+            x = 5.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for der(x * t, t, 3) at x=5", nestedPartialDer)
+        assertEquals(5.0, nestedPartialDer!!, 1e-4)
+
+        val nestedDerInsideDer = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "der(der(x^2, x) * t, t, 3)",
+            x = 5.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for der(der(x^2, x) * t, t, 3) at x=5", nestedDerInsideDer)
+        assertEquals(10.0, nestedDerInsideDer!!, 1e-3)
+
+        val largeDeriv = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "der(x, x, 1e12)",
+            x = 0.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for der(x, x, 1e12)", largeDeriv)
+        assertEquals(1.0, largeDeriv!!, 1e-2)
+
+        val largeFallbackDeriv = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "der(x * t, t, 1e12)",
+            x = 2.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for der(x * t, t, 1e12) at x=2", largeFallbackDeriv)
+        assertEquals(2.0, largeFallbackDeriv!!, 1e-2)
+
+        val nestedIntDerLarge = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            formula = "int(der(x * t, t, 1e12), s, 0, 1)",
+            x = 2.0,
+            angleMode = AngleMode.RAD
+        )
+        assertNotNull("Expected non-null result for int(der(x * t, t, 1e12), s, 0, 1) at x=2", nestedIntDerLarge)
+        assertEquals(2.0, nestedIntDerLarge!!, 1e-3)
+    }
 }
 
 

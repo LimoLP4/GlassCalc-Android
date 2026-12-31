@@ -896,13 +896,14 @@ private fun simpsonIntegrateNestedGraph(
         val sampleVarVal = if (k == steps) b else a + k * h
         val substituted = substituteFreeGraphVariable(baseIntegrand, varName, "($sampleVarVal)")
             ?: return null
+        val effectiveX = if (varName != "x") outerX else sampleVarVal
         val withIntegrals = resolveGraphIntegralsAtX(
-            substituted, sampleVarVal, angleMode, checkActive, depth + 1
+            substituted, effectiveX, angleMode, checkActive, depth + 1
         ) ?: return null
         val hasTrig = GRAPH_TRIG_WORD_REGEX.containsMatchIn(withIntegrals.lowercase(Locale.ROOT))
         val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig) AngleMode.DEG else AngleMode.RAD
         val withDerivs = if (containsNestedGraphDerivative(withIntegrals)) {
-            replaceDerCallsNumerically(withIntegrals, sampleVarVal, effectiveAngleMode, checkActive, depth + 1)
+            replaceDerCallsNumerically(withIntegrals, effectiveX, effectiveAngleMode, checkActive, depth + 1)
                 ?: return null
         } else {
             withIntegrals
@@ -910,7 +911,7 @@ private fun simpsonIntegrateNestedGraph(
         val y = SafeMathEvaluator.safeEvaluateWithVar(
             sanitizedExpression = withDerivs,
             varName = "x",
-            x = sampleVarVal,
+            x = effectiveX,
             angleMode = effectiveAngleMode,
             maxAbs = SafeMathEvaluator.MAX_SAFE_VALUE
         ) ?: return null
@@ -1124,25 +1125,58 @@ private fun replaceDerCallsNumerically(
                 }
                 else -> return null
             }
-            val h = 1e-5
+            val h = maxOf(1e-6, abs(evalAt) * 1e-6)
+            val xPlus = evalAt + h
+            val xMinus = evalAt - h
+            val effectiveTwoH = xPlus - xMinus
+            if (!h.isFinite() ||
+                !SafeMathEvaluator.isSafeValue(xPlus) ||
+                !SafeMathEvaluator.isSafeValue(xMinus) ||
+                effectiveTwoH == 0.0
+            ) {
+                return null
+            }
 
-            val fnCenter = replaceDerCallsNumerically(fnRaw, evalAt, angleMode, checkActive, depth + 1)
-                ?: return null
+            val baseFn = if (varName != "x") {
+                substituteFreeGraphVariable(fnRaw, "x", "($x)") ?: return null
+            } else {
+                fnRaw
+            }
+            val subCenter = if (varName != "x") {
+                substituteFreeGraphVariable(baseFn, varName, "($evalAt)") ?: return null
+            } else {
+                baseFn
+            }
+            val fnCenter = replaceDerCallsNumerically(
+                subCenter, if (varName == "x") evalAt else x, angleMode, checkActive, depth + 1
+            ) ?: return null
             val yCenter = SafeMathEvaluator.safeEvaluateWithVar(fnCenter, varName, evalAt, angleMode)
                 ?: return null
             if (!SafeMathEvaluator.isSafeValue(yCenter)) return null
 
-            val fnPlus = replaceDerCallsNumerically(fnRaw, evalAt + h, angleMode, checkActive, depth + 1)
-                ?: return null
-            val yPlus = SafeMathEvaluator.safeEvaluateWithVar(fnPlus, varName, evalAt + h, angleMode)
+            val subPlus = if (varName != "x") {
+                substituteFreeGraphVariable(baseFn, varName, "($xPlus)") ?: return null
+            } else {
+                baseFn
+            }
+            val fnPlus = replaceDerCallsNumerically(
+                subPlus, if (varName == "x") xPlus else x, angleMode, checkActive, depth + 1
+            ) ?: return null
+            val yPlus = SafeMathEvaluator.safeEvaluateWithVar(fnPlus, varName, xPlus, angleMode)
                 ?: return null
 
-            val fnMinus = replaceDerCallsNumerically(fnRaw, evalAt - h, angleMode, checkActive, depth + 1)
-                ?: return null
-            val yMinus = SafeMathEvaluator.safeEvaluateWithVar(fnMinus, varName, evalAt - h, angleMode)
+            val subMinus = if (varName != "x") {
+                substituteFreeGraphVariable(baseFn, varName, "($xMinus)") ?: return null
+            } else {
+                baseFn
+            }
+            val fnMinus = replaceDerCallsNumerically(
+                subMinus, if (varName == "x") xMinus else x, angleMode, checkActive, depth + 1
+            ) ?: return null
+            val yMinus = SafeMathEvaluator.safeEvaluateWithVar(fnMinus, varName, xMinus, angleMode)
                 ?: return null
 
-            val deriv = (yPlus - yMinus) / (2.0 * h)
+            val deriv = (yPlus - yMinus) / effectiveTwoH
             if (!SafeMathEvaluator.isSafeValue(deriv)) return null
             sb.append('(').append(deriv).append(')')
             i = closeParen + 1
@@ -1267,7 +1301,6 @@ internal fun computeGraphCurvePoints(
         }
         val hasTrig = GRAPH_TRIG_WORD_REGEX.containsMatchIn(lowerSanitized)
         val effectiveAngleMode = if (angleMode == AngleMode.DEG && hasTrig) AngleMode.DEG else AngleMode.RAD
-        val h = 1e-5
         val batchSize = 15
 
         for (startIdx in xSamples.indices step batchSize) {
@@ -1318,14 +1351,24 @@ internal fun computeGraphCurvePoints(
                                 subArg.argumentValue = evalAt
                                 val yCenter = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
                                 if (yCenter != null) {
-                                    subArg.argumentValue = evalAt + h
-                                    val yPlus = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
-                                    subArg.argumentValue = evalAt - h
-                                    val yMinus = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
-                                    if (yPlus != null && yMinus != null) {
-                                        val deriv = (yPlus - yMinus) / (2.0 * h)
-                                        if (SafeMathEvaluator.isSafeValue(deriv)) {
-                                            y = deriv
+                                    val h = maxOf(1e-6, abs(evalAt) * 1e-6)
+                                    val xPlus = evalAt + h
+                                    val xMinus = evalAt - h
+                                    val effectiveTwoH = xPlus - xMinus
+                                    if (h.isFinite() &&
+                                        SafeMathEvaluator.isSafeValue(xPlus) &&
+                                        SafeMathEvaluator.isSafeValue(xMinus) &&
+                                        effectiveTwoH != 0.0
+                                    ) {
+                                        subArg.argumentValue = xPlus
+                                        val yPlus = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
+                                        subArg.argumentValue = xMinus
+                                        val yMinus = SafeMathEvaluator.safeCalculateDirect(subExpr, checkPattern = false)
+                                        if (yPlus != null && yMinus != null) {
+                                            val deriv = (yPlus - yMinus) / effectiveTwoH
+                                            if (SafeMathEvaluator.isSafeValue(deriv)) {
+                                                y = deriv
+                                            }
                                         }
                                     }
                                 }
@@ -2699,6 +2742,7 @@ fun FunctionGraphView(
                             val clearPointsInteraction = remember { MutableInteractionSource() }
                             IconButton(
                                 onClick = {
+                                    tapEvalToken++
                                     tapEvalJob?.cancel()
                                     point1 = null
                                     point2 = null

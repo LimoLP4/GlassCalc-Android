@@ -90,6 +90,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
@@ -274,18 +275,23 @@ class CurrencyWidget : GlanceAppWidget() {
 
         private val widgetUpdateScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val widgetActionMutex = Mutex()
-        private val convertRequestToken = AtomicLong(0L)
+        private val DEFAULT_CONVERT_TOKEN_KEY = Any()
+        private val convertRequestTokens = ConcurrentHashMap<Any, AtomicLong>()
 
         internal suspend fun <T> withSerializedWidgetAction(block: suspend () -> T): T =
             widgetActionMutex.withLock { block() }
 
-        internal fun nextConvertRequestToken(): Long = convertRequestToken.incrementAndGet()
+        internal fun nextConvertRequestToken(widgetKey: Any = DEFAULT_CONVERT_TOKEN_KEY): Long =
+            convertRequestTokens.computeIfAbsent(widgetKey) { AtomicLong(0L) }.incrementAndGet()
 
         internal fun isLatestConvertRequestToken(token: Long): Boolean =
-            convertRequestToken.get() == token
+            isLatestConvertRequestToken(DEFAULT_CONVERT_TOKEN_KEY, token)
+
+        internal fun isLatestConvertRequestToken(widgetKey: Any, token: Long): Boolean =
+            convertRequestTokens[widgetKey]?.get() == token
 
         internal fun resetConvertRequestTokenForTest() {
-            convertRequestToken.set(0L)
+            convertRequestTokens.clear()
         }
 
         internal fun createOpenAppIntent(context: Context): Intent {
@@ -1767,12 +1773,12 @@ class ConvertCurrencyAction : ActionCallback {
         val cacheFreshWindowMs = CurrencyWidgetPerformancePolicy.cacheFreshnessWindowMs(profile)
         val nowMs = System.currentTimeMillis()
 
-        val requestToken = CurrencyWidget.nextConvertRequestToken()
+        val requestToken = CurrencyWidget.nextConvertRequestToken(glanceId)
         var decision = ConvertCacheDecision(forceRefresh = true, freshCachedRates = null)
         var loadingCommitted = false
         try {
             CurrencyWidget.withSerializedWidgetAction {
-                if (!CurrencyWidget.isLatestConvertRequestToken(requestToken)) return@withSerializedWidgetAction
+                if (!CurrencyWidget.isLatestConvertRequestToken(glanceId, requestToken)) return@withSerializedWidgetAction
                 updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
                     val hadError = prefs[CurrencyWidget.KEY_IS_ERROR] ?: false
                     decision = resolveConvertCacheDecision(
@@ -1797,7 +1803,7 @@ class ConvertCurrencyAction : ActionCallback {
                     CurrencyWidget().update(appContext, glanceId)
                 }
             }
-            if (!CurrencyWidget.isLatestConvertRequestToken(requestToken)) return
+            if (!CurrencyWidget.isLatestConvertRequestToken(glanceId, requestToken)) return
 
             val forceRefresh = decision.forceRefresh
             val freshCachedRates = decision.freshCachedRates
@@ -1857,7 +1863,7 @@ class ConvertCurrencyAction : ActionCallback {
             }
 
             CurrencyWidget.withSerializedWidgetAction {
-                if (!CurrencyWidget.isLatestConvertRequestToken(requestToken)) return@withSerializedWidgetAction
+                if (!CurrencyWidget.isLatestConvertRequestToken(glanceId, requestToken)) return@withSerializedWidgetAction
                 updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
                     val sourceCurrency = prefs[CurrencyWidget.KEY_SOURCE_CURRENCY] ?: CurrencyWidget.DEFAULT_SOURCE_CURRENCY
                     val targetCurrency = prefs[CurrencyWidget.KEY_TARGET_CURRENCY] ?: CurrencyWidget.DEFAULT_TARGET_CURRENCY
@@ -1904,7 +1910,7 @@ class ConvertCurrencyAction : ActionCallback {
                 withContext(NonCancellable) {
                     try {
                         CurrencyWidget.withSerializedWidgetAction {
-                            if (!CurrencyWidget.isLatestConvertRequestToken(requestToken)) {
+                            if (!CurrencyWidget.isLatestConvertRequestToken(glanceId, requestToken)) {
                                 return@withSerializedWidgetAction
                             }
                             updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
