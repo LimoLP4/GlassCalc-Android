@@ -357,7 +357,7 @@
     <string name="angle_rad_label">Radian (RAD)</string>
     <string name="angle_rad_desc">Full circle = 2π</string>
     <string name="units_supported_systems">Supported conversion systems:</string>
-    <string name="units_systems_detail">• Metric ↔ US/Imperial (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• Temperature (°C, °F, K)\n• Volume (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• Data Storage (B, KB, MB, GB, TB)\n• Time (ms, s, min, h, d)\n• Voltage (mV, V, kV)\n• Current (µA, mA, A)\n• Power (mW, W, kW, MW)\n• Charge (mAh, Ah)\n• Angle (°, rad, gon)\n• Speed (m/s, km/h, mph, kn)\n• Resistance (Ω, kΩ, MΩ)\n• Frequency (Hz, kHz, MHz, GHz)\n• Data Rate (bps, kbps, Mbps, Gbps)\n• Energy (J, kJ, cal, kcal, Wh, kWh)\n• Pressure (Pa, bar, psi, atm)</string>
+    <string name="units_systems_detail">• Metric ↔ US/Imperial (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• Temperature (°C, °F, K)\n• Volume (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• Data Storage (B, KB, MB, GB, TB)\n• Time (ms, s, min, h, d)\n• Voltage (mV, V, kV)\n• Current (µA, mA, A)\n• Power (mW, W, kW, MW)\n• Charge (mAh, Ah)\n• Angle (°, rad, gon)\n• Speed (m/s, km/h, mph, kn)\n• Resistance (Ω, kΩ, MΩ)\n• Frequency (Hz, kHz, MHz, GHz)\n• Data Rate (bps, kbps, Mbps, Gbps)\n• Energy (J, kJ, cal, kcal, Wh, kWh)\n• Pressure (Pa, bar, psi, atm)\n• Currency (EUR, USD, GBP, CHF, JPY, CAD, AUD, CNY, PLN, SEK, NOK, INR)</string>
     <string name="converter_info_button_desc">Show supported conversion systems</string>
     <string name="converter_info_dialog_title">Supported conversion systems</string>
 
@@ -383,7 +383,7 @@
     <string name="help_accordion_graph_desc">Visualize any mathematical function f(x) on an interactive Cartesian plane. Supports pinch-to-zoom on axes, swipe to pan, coordinate tracing along the curve, local minima/maxima detection, roots, and built-in function presets.</string>
     <string name="help_accordion_graph_examples">f(x) = sin(x) • f(x) = x^2 - 4 • f(x) = 1 / x • f(x) = exp(-x^2) [Gauss Bell] • f(x) = ln(x)</string>
     <string name="help_accordion_converter_title">Unit &amp; Currency Conversion</string>
-    <string name="help_accordion_converter_desc">Comprehensive converter in the main menu for 9 physical categories: length, mass, temperature, area, volume, speed, time, digital storage, and pressure/energy. Plus 30+ world currencies with live exchange rates from the ECB (Frankfurter API) and full offline caching.</string>
+    <string name="help_accordion_converter_desc">Comprehensive converter in the main menu for 17 physical categories (length, mass, temperature, volume, data, time, electrical units, speed, energy, pressure, and more), plus 12 world currencies with live exchange rates (Frankfurter API) and offline caching.</string>
     <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
     <string name="help_app_tips_label">Tips &amp; usage:</string>
     <string name="help_accordion_history_title">History &amp; Reuse</string>
@@ -396,7 +396,7 @@
     <string name="help_accordion_widgets_desc">Add the Quick Calculator or Currency Converter widget to your home screen (with configurable background sync). Add the GlassCalc Quick Settings tile to your notification shade. Long-press the app icon for direct shortcuts to Unit Converter, Currency Converter, or Graph.</string>
     <string name="help_accordion_widgets_examples">Long-press home screen → Widgets • Quick Settings → Edit → GlassCalc • Long-press app icon</string>
     <string name="help_accordion_design_title">Design, Effects &amp; Personalization</string>
-    <string name="help_accordion_design_desc">In the Appearance tab, choose from 5 Liquid Glass themes (Material You, Automatic, Light, Standard Dark, Deep Black), custom accent colors via color wheel or hex code, border glow effects (Aurora, Pulse, Static, Off), a custom background image with dynamic scrim or system live wallpaper (Android 12+), custom fonts (.ttf/.otf), and alternate app icons.</string>
+    <string name="help_accordion_design_desc">In the Appearance tab, choose from 5 Liquid Glass themes (Material You, Automatic, Light, Standard Dark, Deep Black), custom accent colors via color presets or hex code, border glow effects (Aurora, Pulse, Static, Off), a custom background image with dynamic scrim or system live wallpaper (Android 12+), custom fonts (.ttf/.otf), and alternate app icons.</string>
     <string name="help_accordion_design_examples">Deep Black saves battery on OLED screens • Scrim opacity improves contrast • Import custom fonts via file picker</string>
     <string name="help_accordion_tips_title">Tips &amp; Troubleshooting</string>
     <string name="help_accordion_tips_desc">For unexpected results, check the angle mode (DEG vs. RAD) and matching parentheses first. DEL removes one character, while AC clears everything. Use cbrt(x) or ⁿ√ for cube roots. If exchange rates or settings ever get stuck, clear the cache or reset storage in Developer options.</string>

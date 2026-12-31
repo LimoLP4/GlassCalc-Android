@@ -298,13 +298,10 @@ class GlassCalcPreferences(context: Context) {
     }
 
     suspend fun setLanguage(languageTag: String) {
+        val normalized = StorageSanitizer.filterLanguageTag(languageTag) ?: "SYSTEM"
         try {
             appContext.dataStore.edit { prefs ->
-                if (languageTag.isBlank() || languageTag.equals("SYSTEM", ignoreCase = true)) {
-                    prefs[PreferencesKeys.LANGUAGE] = "SYSTEM"
-                } else {
-                    prefs[PreferencesKeys.LANGUAGE] = languageTag.trim()
-                }
+                prefs[PreferencesKeys.LANGUAGE] = normalized
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -337,7 +334,7 @@ class GlassCalcPreferences(context: Context) {
     suspend fun setCustomAccentColor(colorArgb: Int?) {
         try {
             appContext.dataStore.edit { prefs ->
-                if (colorArgb == null) {
+                if (colorArgb == null || !StorageSanitizer.isValidColorArgb(colorArgb)) {
                     prefs.remove(PreferencesKeys.CUSTOM_ACCENT_COLOR)
                 } else {
                     prefs[PreferencesKeys.CUSTOM_ACCENT_COLOR] = colorArgb
@@ -350,9 +347,13 @@ class GlassCalcPreferences(context: Context) {
     }
 
     suspend fun saveRecentAccentColors(colors: List<Int>) {
+        val sanitized = colors
+            .filter { StorageSanitizer.isValidColorArgb(it) }
+            .distinct()
+            .take(5)
         try {
             appContext.dataStore.edit { prefs ->
-                prefs[PreferencesKeys.RECENT_ACCENT_COLORS] = serializeRecentColorsJson(colors.take(5))
+                prefs[PreferencesKeys.RECENT_ACCENT_COLORS] = serializeRecentColorsJson(sanitized)
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -361,6 +362,7 @@ class GlassCalcPreferences(context: Context) {
     }
 
     suspend fun addRecentAccentColor(colorArgb: Int) {
+        if (!StorageSanitizer.isValidColorArgb(colorArgb)) return
         try {
             appContext.dataStore.edit { prefs ->
                 val raw = prefs[PreferencesKeys.RECENT_ACCENT_COLORS] ?: "[]"
@@ -597,10 +599,11 @@ class GlassCalcPreferences(context: Context) {
     }
 
     suspend fun setSimulatedApi(enabled: Boolean, level: Int) {
+        val safeLevel = level.coerceIn(21, 40)
         try {
             appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.SIMULATED_API_ENABLED] = enabled
-                prefs[PreferencesKeys.SIMULATED_API_LEVEL] = level
+                prefs[PreferencesKeys.SIMULATED_API_LEVEL] = safeLevel
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e

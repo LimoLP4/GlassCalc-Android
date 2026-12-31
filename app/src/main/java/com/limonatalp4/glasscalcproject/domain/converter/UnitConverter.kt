@@ -927,7 +927,7 @@ object UnitConverter {
             val formatter = SCIENTIFIC_FORMAT.get() ?: DecimalFormat("0.######E0", DecimalFormatSymbols(Locale.US))
             return formatter.format(res)
         }
-        return if (abs(res) > 0.0 && abs(res) < 0.1) {
+        return if (abs(res) > 0.0 && abs(res) < 0.09995) {
             val formatter = FORMAT.get() ?: DecimalFormat("#,##0.######", DecimalFormatSymbols(Locale.GERMANY)).apply {
                 isGroupingUsed = false
             }

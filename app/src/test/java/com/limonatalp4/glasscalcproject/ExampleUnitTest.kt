@@ -3351,6 +3351,37 @@ class ExampleUnitTest {
         assertEquals(-2.0, customSinRad.yMin, 1e-6)
         assertEquals(2.0, customSinRad.yMax, 1e-6)
     }
+
+    @Test
+    fun unitConverterParsingSignToggleAndCurrencyRounding() {
+        // 1. parseUnitConverterInput handles thousands separators and rejects Java type suffixes
+        assertEquals(1000.5, com.limonatalp4.glasscalcproject.ui.screens.parseUnitConverterInput("1.000,5")!!, 1e-9)
+        assertEquals(1000.5, com.limonatalp4.glasscalcproject.ui.screens.parseUnitConverterInput("1,000.5")!!, 1e-9)
+        assertEquals(1000.5, com.limonatalp4.glasscalcproject.ui.screens.parseUnitConverterInput("1 000,5")!!, 1e-9)
+        assertEquals(1000.5, com.limonatalp4.glasscalcproject.ui.screens.parseUnitConverterInput("1\u00A0000,5")!!, 1e-9)
+        assertEquals(-40.5, com.limonatalp4.glasscalcproject.ui.screens.parseUnitConverterInput("−40,5")!!, 1e-9)
+        assertEquals(1e5, com.limonatalp4.glasscalcproject.ui.screens.parseUnitConverterInput("1e5")!!, 1e-9)
+        assertTrue(com.limonatalp4.glasscalcproject.ui.screens.parseUnitConverterInput("1e500")!!.isInfinite())
+        assertNull(com.limonatalp4.glasscalcproject.ui.screens.parseUnitConverterInput("1d"))
+        assertNull(com.limonatalp4.glasscalcproject.ui.screens.parseUnitConverterInput("1f"))
+        assertNull(com.limonatalp4.glasscalcproject.ui.screens.parseUnitConverterInput("10D"))
+        assertNull(com.limonatalp4.glasscalcproject.ui.screens.parseUnitConverterInput("10F"))
+        assertNull(com.limonatalp4.glasscalcproject.ui.screens.parseUnitConverterInput("NaN"))
+        assertNull(com.limonatalp4.glasscalcproject.ui.screens.parseUnitConverterInput("Infinity"))
+        assertNull(com.limonatalp4.glasscalcproject.ui.screens.parseUnitConverterInput("  "))
+
+        // 2. toggleUnitConverterInputSign replaces leading '+' instead of producing "-+5"
+        assertEquals("-5", com.limonatalp4.glasscalcproject.ui.screens.toggleUnitConverterInputSign("+5"))
+        assertEquals("5", com.limonatalp4.glasscalcproject.ui.screens.toggleUnitConverterInputSign("-5"))
+        assertEquals("5", com.limonatalp4.glasscalcproject.ui.screens.toggleUnitConverterInputSign("−5"))
+        assertEquals("-20", com.limonatalp4.glasscalcproject.ui.screens.toggleUnitConverterInputSign("20"))
+        assertEquals("-", com.limonatalp4.glasscalcproject.ui.screens.toggleUnitConverterInputSign(""))
+
+        // 3. convertCurrency avoids "0,1" missing trailing zero near the 0.1 threshold
+        val eurUsd = UnitConverter.CONVERSIONS.first { it.unitFrom == "EUR" && it.unitTo == "USD" }
+        assertEquals("0,10", UnitConverter.convertCurrency(1.0, eurUsd, forward = true, rates = mapOf("EUR" to 1.0, "USD" to 0.09999)))
+        assertEquals("0,0999", UnitConverter.convertCurrency(1.0, eurUsd, forward = true, rates = mapOf("EUR" to 1.0, "USD" to 0.0999)))
+    }
 }
 
 

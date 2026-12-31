@@ -1100,8 +1100,14 @@ private fun AppearanceSection(
                     color = colorScheme.primary
                 )
 
-                val safeAccentColor = currentAccentColor
+                val isDynamicWallpaperAccentActive = autoWallpaperAccentEnabled &&
+                    !useSystemLiveWallpaper &&
+                    !customBackgroundUri.isNullOrBlank() &&
+                    backgroundDominantColor != null
+                val safeAccentColor = if (isDynamicWallpaperAccentActive) backgroundDominantColor else currentAccentColor
                 val activeAccentLabel = when {
+                    isDynamicWallpaperAccentActive ->
+                        CalculatorViewModel.formatAccentHex(backgroundDominantColor)
                     matchedPreset != null -> stringResource(id = matchedPreset.labelResId)
                     safeAccentColor != null -> CalculatorViewModel.formatAccentHex(safeAccentColor)
                     else -> ""
@@ -1676,7 +1682,7 @@ private fun AppearanceSection(
                 }
 
                 AnimatedVisibility(
-                    visible = hasCustomBg,
+                    visible = hasCustomBg && !previewLoadFailed,
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut()
                 ) {
@@ -1845,7 +1851,7 @@ private fun AppearanceSection(
                 }
 
                 AnimatedVisibility(
-                    visible = hasActiveCustomLayer,
+                    visible = hasActiveCustomLayer && !previewLoadFailed,
                     enter = expandVertically() + fadeIn(),
                     exit = shrinkVertically() + fadeOut()
                 ) {
@@ -3362,10 +3368,13 @@ private fun DeveloperOptionsSection(
                                             )
                                             Spacer(modifier = Modifier.height(4.dp))
                                             val apiSliderCd = stringResource(R.string.dev_api_level_slider, currentSliderApi.roundToInt())
+                                            val isApiSliderEnabled = sliderMax > sliderMin
+                                            val safeSliderMax = sliderMax.coerceAtLeast(sliderMin + 1f)
                                             Slider(
-                                                value = currentSliderApi,
+                                                value = if (isApiSliderEnabled) currentSliderApi.coerceIn(sliderMin, sliderMax) else sliderMin,
+                                                enabled = isApiSliderEnabled,
                                                 onValueChange = { newValue ->
-                                                    if (!newValue.isFinite()) return@Slider
+                                                    if (!newValue.isFinite() || !isApiSliderEnabled) return@Slider
                                                     onSliderDraggingChange(true)
                                                     val minApi = sliderMin.roundToInt()
                                                     val maxApi = sliderMax.roundToInt().coerceAtLeast(minApi)
@@ -3383,13 +3392,14 @@ private fun DeveloperOptionsSection(
                                                 },
                                                 onValueChangeFinished = {
                                                     onSliderDraggingChange(false)
+                                                    if (!isApiSliderEnabled) return@Slider
                                                     val finishedApi = currentSliderApi.roundToInt()
                                                     if (!simulatedApiEnabled || finishedApi != effectiveApi) {
                                                         onSetSimulatedApi(true, finishedApi)
                                                     }
                                                 },
-                                                valueRange = sliderMin..sliderMax,
-                                                steps = sliderSteps,
+                                                valueRange = sliderMin..safeSliderMax,
+                                                steps = if (isApiSliderEnabled) sliderSteps else 0,
                                                 colors = SliderDefaults.colors(
                                                     thumbColor = MaterialTheme.colorScheme.primary,
                                                     activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -4180,14 +4190,15 @@ private fun DeveloperOptionsSection(
                                         onClick = {
                                             triggerHaptic()
                                             coroutineScope.launch {
+                                                val appContext = context.applicationContext ?: context
                                                 val success = withContext(Dispatchers.IO) {
                                                     runCatching {
                                                         com.limonatalp4.glasscalcproject.data.preferences.StorageSanitizer
-                                                            .clearDisposableCaches(context)
+                                                            .clearDisposableCaches(appContext)
                                                     }.isSuccess
                                                 }
                                                 val msg = if (success) cacheClearedMsg else cacheErrorMsg
-                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(appContext, msg, Toast.LENGTH_SHORT).show()
                                             }
                                         },
                                         modifier = Modifier
@@ -4416,7 +4427,7 @@ private fun InformationSection(
                     when (legalCard) {
                         SettingsInfoCard.OSS -> {
                             // a) Third-Party OSS Licenses card (clickable card opens OSS licenses)
-                            val ossErrorMsg = stringResource(R.string.error_calculation)
+                            val ossErrorMsg = stringResource(R.string.info_oss_licenses)
                             val openOssLicenses: () -> Unit = {
                                 triggerHaptic()
                                 try {
@@ -4491,8 +4502,9 @@ private fun InformationSection(
                         }
                         SettingsInfoCard.APACHE -> {
                             // b) Apache License 2.0 (expandable license text)
+                            val effectiveApacheOpen = apacheAccordionOpen || (isSearchActive && legalCards.size == 1)
                             val apacheChevronRotation by animateFloatAsState(
-                                targetValue = if (apacheAccordionOpen) 180f else 0f,
+                                targetValue = if (effectiveApacheOpen) 180f else 0f,
                                 animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
                                 label = "apache_chevron_rotation"
                             )
@@ -4562,7 +4574,7 @@ private fun InformationSection(
                                         }
                                     }
                                     AnimatedVisibility(
-                                        visible = apacheAccordionOpen,
+                                        visible = effectiveApacheOpen,
                                         enter = expandVertically() + fadeIn(),
                                         exit = shrinkVertically() + fadeOut()
                                     ) {
@@ -4579,8 +4591,9 @@ private fun InformationSection(
                         }
                         SettingsInfoCard.SQLCIPHER -> {
                             // SQLCipher (BSD 3-Clause), OpenSSL 1.1.1 (OpenSSL/SSLeay), and SQLite (Public Domain)
+                            val effectiveSqlCipherOpen = sqlCipherAccordionOpen || (isSearchActive && legalCards.size == 1)
                             val sqlCipherChevronRotation by animateFloatAsState(
-                                targetValue = if (sqlCipherAccordionOpen) 180f else 0f,
+                                targetValue = if (effectiveSqlCipherOpen) 180f else 0f,
                                 animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
                                 label = "sqlcipher_chevron_rotation"
                             )
@@ -4650,7 +4663,7 @@ private fun InformationSection(
                                         }
                                     }
                                     AnimatedVisibility(
-                                        visible = sqlCipherAccordionOpen,
+                                        visible = effectiveSqlCipherOpen,
                                         enter = expandVertically() + fadeIn(),
                                         exit = shrinkVertically() + fadeOut()
                                     ) {

@@ -171,13 +171,37 @@ import com.limonatalp4.glasscalcproject.ui.util.LocalHapticFeedbackEnabled
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticIntensity
 import kotlinx.coroutines.delay
 
-internal fun parseUnitConverterInput(raw: String): Double? =
-    raw.trim().replace(",", ".").replace("−", "-").toDoubleOrNull()
+private val UNIT_CONVERTER_NUMBER_REGEX = Regex("""^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$""")
+
+internal fun parseUnitConverterInput(raw: String): Double? {
+    val compact = raw
+        .trim()
+        .replace('\u00A0', ' ')
+        .replace(" ", "")
+        .replace("−", "-")
+    if (compact.isEmpty()) return null
+    val hasComma = compact.contains(',')
+    val hasDot = compact.contains('.')
+    val normalized = when {
+        hasComma && hasDot -> {
+            if (compact.lastIndexOf(',') > compact.lastIndexOf('.')) {
+                compact.replace(".", "").replace(',', '.')
+            } else {
+                compact.replace(",", "")
+            }
+        }
+        hasComma -> compact.replace(',', '.')
+        else -> compact
+    }
+    if (!UNIT_CONVERTER_NUMBER_REGEX.matches(normalized)) return null
+    return normalized.toDoubleOrNull()
+}
 
 internal fun toggleUnitConverterInputSign(current: String): String {
     val trimmed = current.trim()
     return when {
         trimmed.startsWith("-") || trimmed.startsWith("−") -> trimmed.drop(1)
+        trimmed.startsWith("+") -> "-${trimmed.drop(1)}"
         trimmed.isEmpty() -> "-"
         else -> "-$trimmed"
     }
@@ -258,6 +282,11 @@ fun UnitConverterDialog(
         conversionsInCategory.firstOrNull() ?: selectedPair
     }
 
+    var isForward by rememberSaveable { mutableStateOf(true) }
+    var inputValue by rememberSaveable { mutableStateOf("1") }
+    var showSystemsInfo by rememberSaveable { mutableStateOf(false) }
+    var pairsAccordionOpen by rememberSaveable { mutableStateOf(false) }
+
     var appliedInitialCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(initialCategory) {
         if (initialCategory != null && appliedInitialCategoryName != initialCategory.name) {
@@ -269,15 +298,11 @@ fun UnitConverterDialog(
             UnitConverter.CONVERSIONS.firstOrNull { it.category == initialCategory }?.let { firstPair ->
                 updateSelectedPair(firstPair)
             }
+            isForward = true
         } else if (initialCategory == null) {
             appliedInitialCategoryName = null
         }
     }
-
-    var isForward by rememberSaveable { mutableStateOf(true) }
-    var inputValue by rememberSaveable { mutableStateOf("1") }
-    var showSystemsInfo by rememberSaveable { mutableStateOf(false) }
-    var pairsAccordionOpen by rememberSaveable { mutableStateOf(false) }
 
     fun selectUnitSuggestion(suggestion: LocalizedUnitSuggestion) {
         triggerHaptic()
@@ -602,6 +627,7 @@ fun UnitConverterDialog(
                         searchQuery = ""
                         selectedCategoryIndex = index
                         updateSelectedPair(UnitConverter.CONVERSIONS.first { it.category == cat })
+                        isForward = true
                     },
                     isTiefschwarz = isPureBlack,
                     glassProps = glassProps,
@@ -774,6 +800,11 @@ fun UnitConverterDialog(
                         val inputBgColor = GlassDialogDefaults.searchBarBackgroundColor(isPureBlack)
                         val inputTextColor = primaryColor
 
+                        val isNegativeInput = inputValue.trimStart().let {
+                            it.startsWith("-") || it.startsWith("−")
+                        }
+                        val showSignToggle = currentCategory != UnitCategory.CURRENCY || isNegativeInput
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -797,9 +828,9 @@ fun UnitConverterDialog(
                                 }
                                 .padding(
                                     start = GlassDialogDefaults.PillHorizontalPadding,
-                                    end = if (currentCategory != UnitCategory.CURRENCY) 6.dp else GlassDialogDefaults.PillHorizontalPadding,
-                                    top = if (currentCategory != UnitCategory.CURRENCY) 2.dp else 12.dp,
-                                    bottom = if (currentCategory != UnitCategory.CURRENCY) 2.dp else 12.dp
+                                    end = if (showSignToggle) 6.dp else GlassDialogDefaults.PillHorizontalPadding,
+                                    top = if (showSignToggle) 2.dp else 12.dp,
+                                    bottom = if (showSignToggle) 2.dp else 12.dp
                                 ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -808,7 +839,7 @@ fun UnitConverterDialog(
                                     modifier = Modifier
                                         .weight(1f)
                                         .padding(
-                                            vertical = if (currentCategory != UnitCategory.CURRENCY) 10.dp else 0.dp
+                                            vertical = if (showSignToggle) 10.dp else 0.dp
                                         ),
                                     contentAlignment = Alignment.CenterStart
                                 ) {
@@ -837,13 +868,10 @@ fun UnitConverterDialog(
                                     )
                                 }
                             }
-                            if (currentCategory != UnitCategory.CURRENCY) {
+                            if (showSignToggle) {
                                 Spacer(modifier = Modifier.width(4.dp))
                                 val signToggleInteraction = remember { MutableInteractionSource() }
                                 val signToggleCd = stringResource(R.string.cd_btn_toggle_sign)
-                                val isNegative = inputValue.trimStart().let {
-                                    it.startsWith("-") || it.startsWith("−")
-                                }
                                 Box(
                                     modifier = Modifier
                                         .size(48.dp)
@@ -865,8 +893,8 @@ fun UnitConverterDialog(
                                             .size(width = 36.dp, height = 30.dp)
                                             .pressScale(signToggleInteraction),
                                         shape = GlassDialogDefaults.PillShape,
-                                        customBgColor = GlassDialogDefaults.pillOptionBackgroundColor(selected = isNegative),
-                                        borderStroke = if (isNegative) {
+                                        customBgColor = GlassDialogDefaults.pillOptionBackgroundColor(selected = isNegativeInput),
+                                        borderStroke = if (isNegativeInput) {
                                             GlassDialogDefaults.activeGlassBorderStroke(glassProps)
                                         } else {
                                             GlassDialogDefaults.hairlineBorderStroke(glassProps)
@@ -897,7 +925,7 @@ fun UnitConverterDialog(
                                 color = colorScheme.primary,
                                 maxLines = 1,
                                 softWrap = false,
-                                modifier = if (currentCategory != UnitCategory.CURRENCY) {
+                                modifier = if (showSignToggle) {
                                     Modifier.padding(end = 10.dp)
                                 } else {
                                     Modifier
@@ -930,14 +958,15 @@ fun UnitConverterDialog(
                                 .padding(vertical = 2.dp)
                         ) {
                             val maxWidthPx = constraints.maxWidth
-                            val baseResultStyle = TextStyle(
+                            val currentTextStyle = LocalTextStyle.current
+                            val baseResultStyle = currentTextStyle.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = primaryColor,
                                 textDirection = TextDirection.Ltr
                             )
                             val candidateFontSizes = listOf(28.sp, 24.sp, 20.sp, 17.sp, 15.sp)
                             val fontScale = LocalDensity.current.fontScale
-                            val fittedFontSize = remember(resultDisplayText, maxWidthPx, textMeasurer, fontScale) {
+                            val fittedFontSize = remember(resultDisplayText, maxWidthPx, textMeasurer, fontScale, baseResultStyle.fontFamily) {
                                 candidateFontSizes.firstOrNull { candidateSize ->
                                     textMeasurer.measure(
                                         text = resultDisplayText,
@@ -992,9 +1021,11 @@ fun UnitConverterDialog(
 
                 // Button to import converted value into calculator (voller Pill-Shape wie in den Einstellungen)
                 // Unified primary action pill button (inverted accent scheme)
+                val canImport = convertedResult != "—"
                 GlassPrimaryActionPillButton(
                     text = stringResource(R.string.converter_import),
                     icon = Icons.Default.ContentCopy,
+                    enabled = canImport,
                     onClick = {
                         triggerHaptic()
                         val cleaned = convertedResult.replace(",", ".").replace(" ", "")
@@ -1230,20 +1261,30 @@ private fun CurrencyRateStatusPill(
                         )
                     } else if (ratesState.hasRates) {
                         val unitRate = UnitConverter.convertCurrency(1.0, currentPair, isForward, ratesState.rates)
-                        val dateLabel = ratesState.date.ifBlank { "—" }
-                        val statusMessage = if (ratesState.isOfflineFallback) {
-                            stringResource(R.string.currency_cached_offline, fromUnit, unitRate, toUnit, dateLabel)
+                        if (unitRate != "—") {
+                            val dateLabel = ratesState.date.ifBlank { "—" }
+                            val statusMessage = if (ratesState.isOfflineFallback) {
+                                stringResource(R.string.currency_cached_offline, fromUnit, unitRate, toUnit, dateLabel)
+                            } else {
+                                stringResource(R.string.currency_rate_info, fromUnit, unitRate, toUnit, dateLabel)
+                            }
+                            Text(
+                                text = statusMessage,
+                                fontSize = 11.5.sp,
+                                lineHeight = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = statusTextColor,
+                                modifier = Modifier.testTag("text_currency_rate_info")
+                            )
                         } else {
-                            stringResource(R.string.currency_rate_info, fromUnit, unitRate, toUnit, dateLabel)
+                            Text(
+                                text = stringResource(R.string.currency_error),
+                                fontSize = 12.sp,
+                                lineHeight = 15.sp,
+                                color = colorScheme.error,
+                                modifier = Modifier.testTag("text_currency_rate_error")
+                            )
                         }
-                        Text(
-                            text = statusMessage,
-                            fontSize = 11.5.sp,
-                            lineHeight = 15.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = statusTextColor,
-                            modifier = Modifier.testTag("text_currency_rate_info")
-                        )
                     } else {
                         Text(
                             text = stringResource(R.string.currency_error),

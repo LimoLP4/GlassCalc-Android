@@ -357,7 +357,7 @@
     <string name="angle_rad_label">Radyan (RAD)</string>
     <string name="angle_rad_desc">Bazineya temam = 2π</string>
     <string name="units_supported_systems">Sîstemên veguherînê yên piştgirîkirî:</string>
-    <string name="units_systems_detail">• Metrîk ↔ US/Împeryal (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• Germahî (°C, °F, K)\n• Qebare (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• Hilanîna Daneyan (B, KB, MB, GB, TB)\n• Dem (ms, s, min, h, d)\n• Voltî (mV, V, kV)\n• Herikîn (µA, mA, A)\n• Hêz (mW, W, kW, MW)\n• Bargiranî (mAh, Ah)\n• Goşe (°, rad, gon)\n• Lez (m/s, km/h, mph, kn)\n• Berxwedan (Ω, kΩ, MΩ)\n• Frekans (Hz, kHz, MHz, GHz)\n• Leza Daneyan (bps, kbps, Mbps, Gbps)\n• Enerjî (J, kJ, cal, kcal, Wh, kWh)\n• Zext (Pa, bar, psi, atm)</string>
+    <string name="units_systems_detail">• Metrîk ↔ US/Împeryal (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• Germahî (°C, °F, K)\n• Qebare (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• Hilanîna Daneyan (B, KB, MB, GB, TB)\n• Dem (ms, s, min, h, d)\n• Voltî (mV, V, kV)\n• Herikîn (µA, mA, A)\n• Hêz (mW, W, kW, MW)\n• Bargiranî (mAh, Ah)\n• Goşe (°, rad, gon)\n• Lez (m/s, km/h, mph, kn)\n• Berxwedan (Ω, kΩ, MΩ)\n• Frekans (Hz, kHz, MHz, GHz)\n• Leza Daneyan (bps, kbps, Mbps, Gbps)\n• Enerjî (J, kJ, cal, kcal, Wh, kWh)\n• Zext (Pa, bar, psi, atm)\n• Pere (EUR, USD, GBP, CHF, JPY, CAD, AUD, CNY, PLN, SEK, NOK, INR)</string>
     <string name="converter_info_button_desc">Sîstemên veguherînê yên piştgirîkirî nîşan bide</string>
     <string name="converter_info_dialog_title">Sîstemên veguherînê yên piştgirîkirî</string>
 
@@ -383,7 +383,7 @@
     <string name="help_accordion_graph_desc">Her fonksiyonek matematîkî f(x) li ser sîstema koordînatê nîşan bide. Piştgiriya nêzîkkirinê bi du tiliyan, kişandinê, şopandina koordînatan li ser xêzê, dîtina mînîmum/maksîmuman û nimûneyên amade dike.</string>
     <string name="help_accordion_graph_examples">f(x) = sin(x) • f(x) = x^2 - 4 • f(x) = 1 / x • f(x) = exp(-x^2) [Zengila Gauss] • f(x) = ln(x)</string>
     <string name="help_accordion_converter_title">Veguherîna Yekeyan &amp; Pereyan</string>
-    <string name="help_accordion_converter_desc">Veguherînerê berfireh di menuya sereke de ji bo kategoriyên fîzîkî (dirêjahî, giranî, germahî, qebare, lez, dem, dane, zext/enerjî) û zêdetirî 30 pereyên cîhanê bi rêjeyên zindî (Frankfurter API) û keşa offline.</string>
+    <string name="help_accordion_converter_desc">Veguherînerê berfireh di menuya sereke de ji bo 17 kategoriyên fîzîkî (dirêjahî, giranî, germahî, qebare, dane, dem, elektrîk, lez, enerjî, zext û hwd.) û 12 pereyên cîhanê bi rêjeyên zindî (Frankfurter API) û keşa offline.</string>
     <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
     <string name="help_app_tips_label">Serişte &amp; Bikaranîn:</string>
     <string name="help_accordion_history_title">Dîrok &amp; Dîsa Bikaranîn</string>

@@ -2084,6 +2084,11 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     fun setCustomAccentColor(colorArgb: Int?, defaultDisplayHexArgb: Int? = null) {
         hasLocalAccentChange = true
+        val disableAutoWallpaperAccent = _autoWallpaperAccentEnabled.value
+        if (disableAutoWallpaperAccent) {
+            hasLocalAutoWallpaperAccentChange = true
+            _autoWallpaperAccentEnabled.value = false
+        }
         _customAccentColor.value = colorArgb
         _isAccentHexInvalid.value = false
         _accentHexInput.value = when {
@@ -2101,6 +2106,9 @@ class CalculatorViewModel @JvmOverloads constructor(
             if (resetEpoch.get() != capturedResetEpoch) return@launch
             enqueueSettingsMutation(capturedResetEpoch = capturedResetEpoch) {
                 preferences.setCustomAccentColor(colorArgb)
+                if (disableAutoWallpaperAccent) {
+                    preferences.setAutoWallpaperAccentEnabled(false)
+                }
                 if (colorArgb != null) {
                     preferences.saveRecentAccentColors(currentRecent)
                 }
@@ -2117,6 +2125,11 @@ class CalculatorViewModel @JvmOverloads constructor(
         _isAccentHexInvalid.value = sanitized.isNotEmpty() && parsedArgb == null
         if (parsedArgb != null) {
             hasLocalAccentChange = true
+            val disableAutoWallpaperAccent = _autoWallpaperAccentEnabled.value
+            if (disableAutoWallpaperAccent) {
+                hasLocalAutoWallpaperAccentChange = true
+                _autoWallpaperAccentEnabled.value = false
+            }
             _customAccentColor.value = parsedArgb
             recordRecentAccentColorLocal(parsedArgb)
             val currentRecent = _recentAccentColors.value
@@ -2126,6 +2139,9 @@ class CalculatorViewModel @JvmOverloads constructor(
                 if (resetEpoch.get() != capturedResetEpoch) return@launch
                 enqueueSettingsMutation(capturedResetEpoch = capturedResetEpoch) {
                     preferences.setCustomAccentColor(parsedArgb)
+                    if (disableAutoWallpaperAccent) {
+                        preferences.setAutoWallpaperAccentEnabled(false)
+                    }
                     preferences.saveRecentAccentColors(currentRecent)
                     GlassCalcWidget.requestUpdateAll(appContext)
                     CurrencyWidget.requestUpdateAll(appContext)
@@ -2995,15 +3011,16 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun setSimulatedApi(enabled: Boolean, level: Int) {
+        val safeLevel = level.coerceIn(21, 40)
         latestSimulatedApiEnabled = enabled
-        latestSimulatedApiLevel = level
-        val nextEffectiveApi = if (enabled) level else Build.VERSION.SDK_INT
+        latestSimulatedApiLevel = safeLevel
+        val nextEffectiveApi = if (enabled) safeLevel else Build.VERSION.SDK_INT
         refreshSystemLiveWallpaperStatus(nextEffectiveApi)
         enqueueSettingsMutation {
-            preferences.setSimulatedApi(enabled, level)
+            preferences.setSimulatedApi(enabled, safeLevel)
             scheduleCurrencySyncWithCurrentState(
                 fallbackSimEnabled = enabled,
-                fallbackSimLevel = level
+                fallbackSimLevel = safeLevel
             )
             GlassCalcWidget.requestUpdateAll(appContext)
             CurrencyWidget.requestUpdateAll(appContext)

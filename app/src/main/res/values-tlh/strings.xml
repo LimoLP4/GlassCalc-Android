@@ -333,7 +333,7 @@
     <string name="angle_rad_label">RAD (2π)</string>
     <string name="angle_rad_desc">naQ gho = 2π</string>
     <string name="units_supported_systems">patmey:</string>
-    <string name="units_systems_detail">• Metric ↔ US (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• tuj (°C, °F, K)\n• bal (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• De\' (B, KB, MB, GB, TB)\n• poH (ms, s, min, h, d)\n• \'ul HoS (mV, V, kV)\n• \'ul He (µA, mA, A)\n• HoS (mW, W, kW, MW)\n• \'ul pol (mAh, Ah)\n• tajwI\' (°, rad, gon)\n• Do (m/s, km/h, mph, kn)\n• \'ul botwI\' (Ω, kΩ, MΩ)\n• pIj (Hz, kHz, MHz, GHz)\n• De\' Do (bps, kbps, Mbps, Gbps)\n• HoS\'a\' (J, kJ, cal, kcal, Wh, kWh)\n• ngaD (Pa, bar, psi, atm)</string>
+    <string name="units_systems_detail">• Metric ↔ US (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• tuj (°C, °F, K)\n• bal (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• De\' (B, KB, MB, GB, TB)\n• poH (ms, s, min, h, d)\n• \'ul HoS (mV, V, kV)\n• \'ul He (µA, mA, A)\n• HoS (mW, W, kW, MW)\n• \'ul pol (mAh, Ah)\n• tajwI\' (°, rad, gon)\n• Do (m/s, km/h, mph, kn)\n• \'ul botwI\' (Ω, kΩ, MΩ)\n• pIj (Hz, kHz, MHz, GHz)\n• De\' Do (bps, kbps, Mbps, Gbps)\n• HoS\'a\' (J, kJ, cal, kcal, Wh, kWh)\n• ngaD (Pa, bar, psi, atm)\n• Huch (EUR, USD, GBP, CHF, JPY, CAD, AUD, CNY, PLN, SEK, NOK, INR)</string>
     <string name="converter_info_button_desc">patmey \'ang</string>
     <string name="converter_info_dialog_title">patmey</string>
 
@@ -863,7 +863,7 @@
     <string name="help_accordion_graph_desc">cha\'wI\' yorDaq mIw f(x) yIlegh. tInmoH/machmoH, vIHmoH, mI\'Daq ghoS, bIng/Dung tu\', wot tu\', \'ej qech chu\'mey lulo\'laH.</string>
     <string name="help_accordion_graph_examples">f(x) = sin(x) • f(x) = x^2 - 4 • f(x) = 1 / x • f(x) = exp(-x^2) [Gauss] • f(x) = ln(x)</string>
     <string name="help_accordion_converter_title">juv &amp; Huch choHwI\'</string>
-    <string name="help_accordion_converter_desc">choHwI\'Daq 9 QeD Segh tu\': \'ab, ngI\', Huj, yor, lol, Do, poH, De\' pol, \'ej HoS/yur. 30+ qo\' Huch je Frankfurter API vIH mI\' \'ej offline pol.</string>
+    <string name="help_accordion_converter_desc">choHwI\'Daq 17 QeD Segh tu\' (\'ab, ngI\', tuj, bal, De\', poH, \'ul, Do, HoS\'a\', ngaD, \'ej latlh) \'ej 12 qo\' Huch je Frankfurter API vIH mI\' \'ej offline pol.</string>
     <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
     <string name="help_app_tips_label">qeS &amp; lo\' mIw:</string>
     <string name="help_accordion_history_title">QonoS &amp; lolo\'qa\'</string>

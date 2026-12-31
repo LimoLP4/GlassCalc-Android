@@ -357,7 +357,7 @@
     <string name="angle_rad_label">Bogenmaß (RAD)</string>
     <string name="angle_rad_desc">Vollkreis = 2π</string>
     <string name="units_supported_systems">Unterstützte Umrechnungssysteme:</string>
-    <string name="units_systems_detail">• Metrisch ↔ US/Imperial (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• Temperatur (°C, °F, K)\n• Volumen (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• Datenmengen (B, KB, MB, GB, TB)\n• Zeit (ms, s, min, h, d)\n• Spannung (mV, V, kV)\n• Stromstärke (µA, mA, A)\n• Leistung (mW, W, kW, MW)\n• Ladung (mAh, Ah)\n• Winkel (°, rad, gon)\n• Geschwindigkeit (m/s, km/h, mph, kn)\n• Widerstand (Ω, kΩ, MΩ)\n• Frequenz (Hz, kHz, MHz, GHz)\n• Datenrate (bps, kbps, Mbps, Gbps)\n• Energie (J, kJ, cal, kcal, Wh, kWh)\n• Druck (Pa, bar, psi, atm)</string>
+    <string name="units_systems_detail">• Metrisch ↔ US/Imperial (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• Temperatur (°C, °F, K)\n• Volumen (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• Datenmengen (B, KB, MB, GB, TB)\n• Zeit (ms, s, min, h, d)\n• Spannung (mV, V, kV)\n• Stromstärke (µA, mA, A)\n• Leistung (mW, W, kW, MW)\n• Ladung (mAh, Ah)\n• Winkel (°, rad, gon)\n• Geschwindigkeit (m/s, km/h, mph, kn)\n• Widerstand (Ω, kΩ, MΩ)\n• Frequenz (Hz, kHz, MHz, GHz)\n• Datenrate (bps, kbps, Mbps, Gbps)\n• Energie (J, kJ, cal, kcal, Wh, kWh)\n• Druck (Pa, bar, psi, atm)\n• Währung (EUR, USD, GBP, CHF, JPY, CAD, AUD, CNY, PLN, SEK, NOK, INR)</string>
     <string name="converter_info_button_desc">Unterstützte Umrechnungssysteme anzeigen</string>
     <string name="converter_info_dialog_title">Unterstützte Umrechnungssysteme</string>
 
@@ -383,7 +383,7 @@
     <string name="help_accordion_graph_desc">Visualisiere mathematische Funktionen f(x) im Koordinatensystem. Unterstützt Touch-Gesten (Zwei-Finger-Pinch zum Zoomen der Achsen, Verschieben per Wischen), Punkt-Tracing entlang des Funktionsverlaufs, Nullstellen, Minima/Maxima und Vorlagen.</string>
     <string name="help_accordion_graph_examples">f(x) = sin(x) • f(x) = x^2 - 4 • f(x) = 1 / x • f(x) = exp(-x^2) [Gauß-Glocke] • f(x) = ln(x)</string>
     <string name="help_accordion_converter_title">Einheiten- &amp; Währungsumrechnung</string>
-    <string name="help_accordion_converter_desc">Umfassender Umrechner im Seitenmenü für 9 physikalische Kategorien (Länge, Masse, Temperatur, Fläche, Volumen, Geschwindigkeit, Zeit, Daten, Druck/Energie) sowie über 30 Weltwährungen mit Live-Kursen (Frankfurter API) und Offline-Cache.</string>
+    <string name="help_accordion_converter_desc">Umfassender Umrechner im Seitenmenü für 17 physikalische Kategorien (z. B. Länge, Masse, Temperatur, Volumen, Daten, Zeit, Elektrotechnik, Geschwindigkeit, Energie, Druck) sowie 12 Weltwährungen mit Live-Kursen (Frankfurter API) und Offline-Cache.</string>
     <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
     <string name="help_app_tips_label">Tipps &amp; Nutzung:</string>
     <string name="help_accordion_history_title">Verlauf &amp; Wiederverwenden</string>
@@ -396,7 +396,7 @@
     <string name="help_accordion_widgets_desc">Füge auf deinem Startbildschirm das Schnellrechner- oder das Währungsumrechner-Widget hinzu (mit einstellbarer Hintergrund-Synchronisierung). In den Schnelleinstellungen kannst du die GlassCalc-Kachel ergänzen. Halte das App-Icon lange gedrückt für Direktzugriffe auf Einheiten, Währungen oder den Graphen.</string>
     <string name="help_accordion_widgets_examples">Startbildschirm gedrückt halten → Widgets • Schnelleinstellungen → Bearbeiten → GlassCalc • App-Icon gedrückt halten</string>
     <string name="help_accordion_design_title">Design, Effekte &amp; Personalisierung</string>
-    <string name="help_accordion_design_desc">Im Tab „Aussehen“ wählst du zwischen 5 Liquid-Glass-Themes (Material You, Automatisch, Hell, Standard-Dunkel, Tiefschwarz), eigener Akzentfarbe per Farbkreis oder Hex-Code, Randleuchten-Effekten (Aurora, Pulse, Statisch, Aus), eigenem Hintergrundbild mit dynamischem Schleier oder System-Live-Wallpaper (ab Android 12), eigenen Schriftarten (.ttf/.otf) und alternativen App-Icons.</string>
+    <string name="help_accordion_design_desc">Im Tab „Aussehen“ wählst du zwischen 5 Liquid-Glass-Themes (Material You, Automatisch, Hell, Standard-Dunkel, Tiefschwarz), eigener Akzentfarbe per Farbauswahl oder Hex-Code, Randleuchten-Effekten (Aurora, Pulse, Statisch, Aus), eigenem Hintergrundbild mit dynamischem Schleier oder System-Live-Wallpaper (ab Android 12), eigenen Schriftarten (.ttf/.otf) und alternativen App-Icons.</string>
     <string name="help_accordion_design_examples">Tiefschwarz spart Akku auf OLED-Displays • Schleier-Deckkraft erhöht Lesbarkeit • Eigene Schrift per Dateiauswahl importieren</string>
     <string name="help_accordion_tips_title">Tipps &amp; Fehlerbehebung</string>
     <string name="help_accordion_tips_desc">Prüfe bei unerwarteten Ergebnissen zuerst den Winkelmodus (DEG vs. RAD) und geschlossene Klammern. „DEL“ löscht ein einzelnes Zeichen, „AC“ leert die gesamte Eingabe. Für Kubikwurzeln nutze cbrt(x) oder ⁿ√. Falls Wechselkurse oder Einstellungen einmal hängen, kannst du in den Entwickleroptionen den Cache leeren oder den Speicher zurücksetzen.</string>

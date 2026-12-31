@@ -638,4 +638,63 @@ class BackgroundImageViewModelTest {
             fakeFont.delete()
         }
     }
+
+    @Test
+    fun testManualAccentDisablesAutoWallpaperAccentAndPreferenceWriteValidation() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        val vm = CalculatorViewModel(app)
+
+        // Manual preset selection turns off dynamic wallpaper accent
+        vm.setAutoWallpaperAccentEnabled(true)
+        assertTrue(vm.autoWallpaperAccentEnabled.value)
+        waitUntil { runBlocking { prefs.autoWallpaperAccentEnabledFlow.first() } }
+
+        val purple = 0xFF9333EA.toInt()
+        vm.setCustomAccentColor(purple)
+        assertFalse(vm.autoWallpaperAccentEnabled.value)
+        assertEquals(purple, vm.customAccentColor.value)
+        waitUntil {
+            runBlocking {
+                !prefs.autoWallpaperAccentEnabledFlow.first() &&
+                    prefs.customAccentColorFlow.first() == purple
+            }
+        }
+
+        // Valid hex input also turns off dynamic wallpaper accent
+        vm.setAutoWallpaperAccentEnabled(true)
+        assertTrue(vm.autoWallpaperAccentEnabled.value)
+        waitUntil { runBlocking { prefs.autoWallpaperAccentEnabledFlow.first() } }
+
+        vm.onAccentHexInput("#FF5722")
+        assertFalse(vm.autoWallpaperAccentEnabled.value)
+        assertEquals(0xFFFF5722.toInt(), vm.customAccentColor.value)
+        waitUntil {
+            runBlocking {
+                !prefs.autoWallpaperAccentEnabledFlow.first() &&
+                    prefs.customAccentColorFlow.first() == 0xFFFF5722.toInt()
+            }
+        }
+
+        // Write-side validation in GlassCalcPreferences and simulated API clamping
+        prefs.setLanguage("invalid-tag")
+        assertEquals("SYSTEM", prefs.languageFlow.first())
+        prefs.setLanguage("DE")
+        assertEquals("de", prefs.languageFlow.first())
+
+        prefs.setCustomAccentColor(0x00FF0000)
+        assertNull(prefs.customAccentColorFlow.first())
+
+        val green = 0xFF16A34A.toInt()
+        prefs.saveRecentAccentColors(listOf(0, 0x00112233, purple, purple, green))
+        assertEquals(listOf(purple, green), prefs.recentAccentColorsFlow.first())
+        prefs.addRecentAccentColor(0)
+        assertEquals(listOf(purple, green), prefs.recentAccentColorsFlow.first())
+
+        vm.setSimulatedApi(true, 99)
+        waitUntil { runBlocking { prefs.simulatedApiEnabledFlow.first() && prefs.simulatedApiLevelFlow.first() == 40 } }
+        vm.setSimulatedApi(true, 10)
+        waitUntil { runBlocking { prefs.simulatedApiLevelFlow.first() == 21 } }
+    }
 }
+

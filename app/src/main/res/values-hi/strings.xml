@@ -333,7 +333,7 @@
     <string name="angle_rad_label">रेडियन (RAD)</string>
     <string name="angle_rad_desc">पूर्ण वृत्त = 2π</string>
     <string name="units_supported_systems">समर्थित रूपांतरण प्रणालियाँ:</string>
-    <string name="units_systems_detail">• मीट्रिक ↔ यूएस/इंपीरियल (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• तापमान (°C, °F, K)\n• आयतन (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• डेटा संग्रहण (B, KB, MB, GB, TB)\n• समय (ms, s, min, h, d)\n• वोल्टेज (mV, V, kV)\n• विद्युत धारा (µA, mA, A)\n• शक्ति (mW, W, kW, MW)\n• आवेश (mAh, Ah)\n• कोण (°, rad, gon)\n• गति (m/s, km/h, mph, kn)\n• प्रतिरोध (Ω, kΩ, MΩ)\n• आवृत्ति (Hz, kHz, MHz, GHz)\n• डेटा दर (bps, kbps, Mbps, Gbps)\n• ऊर्जा (J, kJ, cal, kcal, Wh, kWh)\n• दाब (Pa, bar, psi, atm)</string>
+    <string name="units_systems_detail">• मीट्रिक ↔ यूएस/इंपीरियल (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• तापमान (°C, °F, K)\n• आयतन (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• डेटा संग्रहण (B, KB, MB, GB, TB)\n• समय (ms, s, min, h, d)\n• वोल्टेज (mV, V, kV)\n• विद्युत धारा (µA, mA, A)\n• शक्ति (mW, W, kW, MW)\n• आवेश (mAh, Ah)\n• कोण (°, rad, gon)\n• गति (m/s, km/h, mph, kn)\n• प्रतिरोध (Ω, kΩ, MΩ)\n• आवृत्ति (Hz, kHz, MHz, GHz)\n• डेटा दर (bps, kbps, Mbps, Gbps)\n• ऊर्जा (J, kJ, cal, kcal, Wh, kWh)\n• दाब (Pa, bar, psi, atm)\n• मुद्रा (EUR, USD, GBP, CHF, JPY, CAD, AUD, CNY, PLN, SEK, NOK, INR)</string>
     <string name="converter_info_button_desc">समर्थित रूपांतरण प्रणालियाँ दिखाएँ</string>
     <string name="converter_info_dialog_title">समर्थित रूपांतरण प्रणालियाँ</string>
 
@@ -863,7 +863,7 @@
     <string name="help_accordion_graph_desc">इंटरैक्टिव कार्टेशियन तल पर किसी भी गणितीय फलन f(x) का दृश्य चित्रण करें। अक्षों पर पिंच-टू-ज़ूम, स्वाइप से पैन, वक्र पर निर्देशांक ट्रेसिंग, स्थानीय न्यूनतम/अधिकतम पहचान, मूल, और अंतर्निर्मित प्रीसेट समर्थित हैं।</string>
     <string name="help_accordion_graph_examples">f(x) = sin(x) • f(x) = x^2 - 4 • f(x) = 1 / x • f(x) = exp(-x^2) [गॉस घंटी] • f(x) = ln(x)</string>
     <string name="help_accordion_converter_title">इकाई और मुद्रा रूपांतरण</string>
-    <string name="help_accordion_converter_desc">मुख्य मेनू में 9 भौतिक श्रेणियों के लिए विस्तृत कनवर्टर: लंबाई, द्रव्यमान, तापमान, क्षेत्रफल, आयतन, गति, समय, डिजिटल स्टोरेज, और दाब/ऊर्जा। साथ ही ECB (Frankfurter API) से लाइव विनिमय दरों और पूर्ण ऑफ़लाइन कैशिंग के साथ 30+ विश्व मुद्राएँ।</string>
+    <string name="help_accordion_converter_desc">मुख्य मेनू में 17 भौतिक श्रेणियों (लंबाई, द्रव्यमान, तापमान, आयतन, डेटा, समय, विद्युत इकाइयाँ, गति, ऊर्जा, दाब आदि) के लिए विस्तृत कनवर्टर, साथ ही लाइव विनिमय दरों (Frankfurter API) और ऑफ़लाइन कैश के साथ 12 विश्व मुद्राएँ।</string>
     <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
     <string name="help_app_tips_label">सुझाव और उपयोग:</string>
     <string name="help_accordion_history_title">इतिहास और पुनः उपयोग</string>
@@ -876,7 +876,7 @@
     <string name="help_accordion_widgets_desc">अपनी होम स्क्रीन पर क्विक कैलकुलेटर या मुद्रा कनवर्टर विजेट जोड़ें (समायोज्य बैकग्राउंड सिंक के साथ)। नोटिफिकेशन शेड में GlassCalc क्विक सेटिंग्स टाइल जोड़ें। इकाई कनवर्टर, मुद्रा कनवर्टर या ग्राफ़ के सीधे शॉर्टकट के लिए ऐप आइकन को दबाकर रखें।</string>
     <string name="help_accordion_widgets_examples">होम स्क्रीन दबाकर रखें → विजेट • क्विक सेटिंग्स → संपादित करें → GlassCalc • ऐप आइकन दबाकर रखें</string>
     <string name="help_accordion_design_title">डिज़ाइन, प्रभाव और निजीकरण</string>
-    <string name="help_accordion_design_desc">रूप-रंग टैब में 5 Liquid Glass थीम (Material You, स्वचालित, लाइट, मानक डार्क, डीप ब्लैक), कलर व्हील या हेक्स कोड से कस्टम एक्सेंट रंग, बॉर्डर ग्लो प्रभाव (ऑरोरा, पल्स, स्थिर, बंद), डायनामिक पर्दे के साथ कस्टम पृष्ठभूमि छवि या सिस्टम लाइव वॉलपेपर (Android 12+), कस्टम फ़ॉन्ट (.ttf/.otf), और वैकल्पिक ऐप आइकन चुनें।</string>
+    <string name="help_accordion_design_desc">रूप-रंग टैब में 5 Liquid Glass थीम (Material You, स्वचालित, लाइट, मानक डार्क, डीप ब्लैक), कलर प्रीसेट या हेक्स कोड से कस्टम एक्सेंट रंग, बॉर्डर ग्लो प्रभाव (ऑरोरा, पल्स, स्थिर, बंद), डायनामिक पर्दे के साथ कस्टम पृष्ठभूमि छवि या सिस्टम लाइव वॉलपेपर (Android 12+), कस्टम फ़ॉन्ट (.ttf/.otf), और वैकल्पिक ऐप आइकन चुनें।</string>
     <string name="help_accordion_design_examples">डीप ब्लैक OLED स्क्रीन पर बैटरी बचाता है • पर्दे की अपारदर्शिता कॉन्ट्रास्ट बढ़ाती है • फ़ाइल चयनकर्ता से कस्टम फ़ॉन्ट जोड़ें</string>
     <string name="help_accordion_tips_title">सुझाव और समस्या निवारण</string>
     <string name="help_accordion_tips_desc">अप्रत्याशित परिणामों के लिए पहले कोण मोड (DEG बनाम RAD) और सही कोष्ठक जाँचें। DEL एक अक्षर हटाता है, जबकि AC सब कुछ साफ़ करता है। घनमूल के लिए cbrt(x) या ⁿ√ का उपयोग करें। यदि विनिमय दरें या सेटिंग्स अटक जाएँ, तो डेवलपर विकल्पों में कैश साफ़ करें या स्टोरेज रीसेट करें।</string>

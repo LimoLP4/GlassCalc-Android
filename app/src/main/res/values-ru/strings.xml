@@ -334,7 +334,7 @@
     <string name="angle_rad_label">Радианы (RAD)</string>
     <string name="angle_rad_desc">Полный круг = 2π</string>
     <string name="units_supported_systems">Поддерживаемые системы конвертации:</string>
-    <string name="units_systems_detail">• Метрическая ↔ Имперская (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• Температура (°C, °F, K)\n• Объем (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• Хранение данных (B, KB, MB, GB, TB)\n• Время (ms, s, min, h, d)\n• Напряжение (mV, V, kV)\n• Сила тока (µA, mA, A)\n• Мощность (mW, W, kW, MW)\n• Заряд (mAh, Ah)\n• Угол (°, rad, gon)\n• Скорость (m/s, km/h, mph, kn)\n• Сопротивление (Ω, kΩ, MΩ)\n• Частота (Hz, kHz, MHz, GHz)\n• Скорость передачи (bps, kbps, Mbps, Gbps)\n• Энергия (J, kJ, cal, kcal, Wh, kWh)\n• Давление (Pa, bar, psi, atm)</string>
+    <string name="units_systems_detail">• Метрическая ↔ Имперская (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• Температура (°C, °F, K)\n• Объем (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• Хранение данных (B, KB, MB, GB, TB)\n• Время (ms, s, min, h, d)\n• Напряжение (mV, V, kV)\n• Сила тока (µA, mA, A)\n• Мощность (mW, W, kW, MW)\n• Заряд (mAh, Ah)\n• Угол (°, rad, gon)\n• Скорость (m/s, km/h, mph, kn)\n• Сопротивление (Ω, kΩ, MΩ)\n• Частота (Hz, kHz, MHz, GHz)\n• Скорость передачи (bps, kbps, Mbps, Gbps)\n• Энергия (J, kJ, cal, kcal, Wh, kWh)\n• Давление (Pa, bar, psi, atm)\n• Валюта (EUR, USD, GBP, CHF, JPY, CAD, AUD, CNY, PLN, SEK, NOK, INR)</string>
     <string name="converter_info_button_desc">Показать поддерживаемые системы конвертации</string>
     <string name="converter_info_dialog_title">Поддерживаемые системы конвертации</string>
 
@@ -864,7 +864,7 @@
     <string name="help_accordion_graph_desc">Отображайте любую математическую функцию f(x) на интерактивной декартовой плоскости. Поддерживается масштабирование осей жестом, сдвиг свайпом, трассировка координат по кривой, поиск локальных минимумов/максимумов, корней и встроенные пресеты функций.</string>
     <string name="help_accordion_graph_examples">f(x) = sin(x) • f(x) = x^2 - 4 • f(x) = 1 / x • f(x) = exp(-x^2) [Гаусс] • f(x) = ln(x)</string>
     <string name="help_accordion_converter_title">Конвертер единиц и валют</string>
-    <string name="help_accordion_converter_desc">Универсальный конвертер в главном меню для 9 физических категорий: длина, масса, температура, площадь, объём, скорость, время, объём данных и давление/энергия. Плюс более 30 мировых валют с актуальными курсами ЕЦБ (Frankfurter API) и полным офлайн-кэшем.</string>
+    <string name="help_accordion_converter_desc">Универсальный конвертер в главном меню для 17 физических категорий (длина, масса, температура, объём, данные, время, электричество, скорость, энергия, давление и др.) и 12 мировых валют с актуальными курсами (Frankfurter API) и офлайн-кэшем.</string>
     <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
     <string name="help_app_tips_label">Советы и использование:</string>
     <string name="help_accordion_history_title">История и повторное использование</string>
@@ -877,7 +877,7 @@
     <string name="help_accordion_widgets_desc">Добавьте виджет быстрого калькулятора или конвертера валют на главный экран (с настраиваемым фоновым обновлением). Добавьте плитку GlassCalc в шторку быстрых настроек. Удерживайте значок приложения для быстрого доступа к конвертеру единиц, валют или графику.</string>
     <string name="help_accordion_widgets_examples">Удерживайте рабочий стол → Виджеты • Быстрые настройки → Изменить → GlassCalc • Удерживайте значок приложения</string>
     <string name="help_accordion_design_title">Дизайн, эффекты и персонализация</string>
-    <string name="help_accordion_design_desc">Во вкладке «Оформление» выберите одну из 5 тем Liquid Glass (Material You, Автоматически, Светлая, Стандартная тёмная, Глубокий чёрный), собственный цвет акцента через цветовой круг или HEX-код, свечение границ (Аврора, Пульс, Статично, Выкл.), фоновое изображение с динамической вуалью или живые обои системы (Android 12+), свои шрифты (.ttf/.otf) и альтернативные значки приложения.</string>
+    <string name="help_accordion_design_desc">Во вкладке «Оформление» выберите одну из 5 тем Liquid Glass (Material You, Автоматически, Светлая, Стандартная тёмная, Глубокий чёрный), собственный цвет акцента из палитры или по HEX-коду, свечение границ (Аврора, Пульс, Статично, Выкл.), фоновое изображение с динамической вуалью или живые обои системы (Android 12+), свои шрифты (.ttf/.otf) и альтернативные значки приложения.</string>
     <string name="help_accordion_design_examples">Глубокий чёрный экономит заряд на OLED • Плотность вуали повышает контраст • Импорт шрифтов через выбор файлов</string>
     <string name="help_accordion_tips_title">Советы и устранение неполадок</string>
     <string name="help_accordion_tips_desc">При неожиданных результатах сначала проверьте режим углов (DEG или RAD) и парность скобок. DEL удаляет один символ, а AC очищает всё. Для кубических корней используйте cbrt(x) или ⁿ√. Если курсы валют или настройки зависли, очистите кэш или сбросьте хранилище в параметрах разработчика.</string>

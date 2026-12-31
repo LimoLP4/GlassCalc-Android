@@ -334,7 +334,7 @@
     <string name="angle_rad_label">Radians (RAD)</string>
     <string name="angle_rad_desc">Cercle complet = 2π</string>
     <string name="units_supported_systems">Systèmes de conversion pris en charge :</string>
-    <string name="units_systems_detail">• Métrique ↔ US/Impérial (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• Température (°C, °F, K)\n• Volume (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• Données (B, KB, MB, GB, TB)\n• Temps (ms, s, min, h, d)\n• Tension (mV, V, kV)\n• Courant (µA, mA, A)\n• Puissance (mW, W, kW, MW)\n• Charge (mAh, Ah)\n• Angle (°, rad, gon)\n• Vitesse (m/s, km/h, mph, kn)\n• Résistance (Ω, kΩ, MΩ)\n• Fréquence (Hz, kHz, MHz, GHz)\n• Débit (bps, kbps, Mbps, Gbps)\n• Énergie (J, kJ, cal, kcal, Wh, kWh)\n• Pression (Pa, bar, psi, atm)</string>
+    <string name="units_systems_detail">• Métrique ↔ US/Impérial (m, cm, mm, nm, km ↔ ft, in, mi; kg, t ↔ lb)\n• Température (°C, °F, K)\n• Volume (ml, cl, dl, l, m³ ↔ tsp, tbsp, fl oz, cup, pt, qt, gal)\n• Données (B, KB, MB, GB, TB)\n• Temps (ms, s, min, h, d)\n• Tension (mV, V, kV)\n• Courant (µA, mA, A)\n• Puissance (mW, W, kW, MW)\n• Charge (mAh, Ah)\n• Angle (°, rad, gon)\n• Vitesse (m/s, km/h, mph, kn)\n• Résistance (Ω, kΩ, MΩ)\n• Fréquence (Hz, kHz, MHz, GHz)\n• Débit (bps, kbps, Mbps, Gbps)\n• Énergie (J, kJ, cal, kcal, Wh, kWh)\n• Pression (Pa, bar, psi, atm)\n• Devise (EUR, USD, GBP, CHF, JPY, CAD, AUD, CNY, PLN, SEK, NOK, INR)</string>
     <string name="converter_info_button_desc">Afficher les systèmes de conversion pris en charge</string>
     <string name="converter_info_dialog_title">Systèmes de conversion pris en charge</string>
 
@@ -360,7 +360,7 @@
     <string name="help_accordion_graph_desc">Visualisez n\'importe quelle fonction mathématique f(x) sur un repère cartésien interactif. Comprend le zoom par pincement, le déplacement par glisser, le suivi des coordonnées sur la courbe, les extremums, les racines et des modèles rapides.</string>
     <string name="help_accordion_graph_examples">f(x) = sin(x) • f(x) = x^2 - 4 • f(x) = 1 / x • f(x) = exp(-x^2) [Gauss] • f(x) = ln(x)</string>
     <string name="help_accordion_converter_title">Conversion d\'unités &amp; de devises</string>
-    <string name="help_accordion_converter_desc">Convertisseur complet dans le menu principal pour 9 catégories physiques : longueur, masse, température, aire, volume, vitesse, temps, stockage et pression/énergie. Inclut plus de 30 devises mondiales avec taux en direct de la BCE (Frankfurter API) et mode hors-ligne.</string>
+    <string name="help_accordion_converter_desc">Convertisseur complet dans le menu principal pour 17 catégories physiques (longueur, masse, température, volume, données, temps, électricité, vitesse, énergie, pression, etc.) et 12 devises mondiales avec taux en direct (Frankfurter API) et mode hors-ligne.</string>
     <string name="help_accordion_converter_examples">1 m = 3.28084 ft • 100 °C = 212 °F • 1 GB = 1024 MB • 100 km/h ≈ 62.14 mph • 1 EUR ↔ USD / GBP / JPY</string>
     <string name="help_app_tips_label">Astuces et utilisation :</string>
     <string name="help_accordion_history_title">Historique et réutilisation</string>
@@ -373,7 +373,7 @@
     <string name="help_accordion_widgets_desc">Ajoutez les widgets Calculatrice rapide ou Convertisseur de devises à l\'écran d\'accueil (synchronisation réglable). Ajoutez la tuile GlassCalc aux Paramètres rapides. Maintenez l\'icône de l\'application pour ouvrir directement Unités, Devises ou Graphique.</string>
     <string name="help_accordion_widgets_examples">Appui long sur l\'accueil → Widgets • Paramètres rapides → Modifier → GlassCalc • Appui long sur l\'icône</string>
     <string name="help_accordion_design_title">Design, effets et personnalisation</string>
-    <string name="help_accordion_design_desc">Dans Apparence, choisissez parmi 5 thèmes Liquid Glass (Material You, Automatique, Clair, Sombre standard, Noir profond), une couleur d\'accentuation (roue ou hex), des lueurs de bord (Aurore, Pulsation, Statique, Désactivé), un fond personnalisé avec voile dynamique ou fond animé système (Android 12+), des polices (.ttf/.otf) et des icônes alternatives.</string>
+    <string name="help_accordion_design_desc">Dans Apparence, choisissez parmi 5 thèmes Liquid Glass (Material You, Automatique, Clair, Sombre standard, Noir profond), une couleur d\'accentuation (palette ou hex), des lueurs de bord (Aurore, Pulsation, Statique, Désactivé), un fond personnalisé avec voile dynamique ou fond animé système (Android 12+), des polices (.ttf/.otf) et des icônes alternatives.</string>
     <string name="help_accordion_design_examples">Noir profond économise la batterie OLED • Le voile améliore le contraste • Importer une police via fichier</string>
     <string name="help_accordion_tips_title">Astuces et dépannage</string>
     <string name="help_accordion_tips_desc">En cas de résultat inattendu, vérifiez d\'abord le mode d\'angle (DEG/RAD) et les parenthèses. DEL efface un caractère, AC efface tout. Utilisez cbrt(x) ou ⁿ√ pour la racine cubique. Si les taux ou réglages se bloquent, videz le cache ou réinitialisez le stockage dans les options développeur.</string>
