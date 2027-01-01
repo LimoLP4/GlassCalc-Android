@@ -23,7 +23,7 @@ object AssistantQueryValidator {
     private const val MAX_SANITIZED_EXPRESSION_LENGTH = 80
 
     private val FORBIDDEN_PATTERN = Regex(
-        """\b(sum|prod|int|der|for|iff|while|eval|exec|script|system|runtime)\b""",
+        """\b(sum|prod|int|for|iff|while|eval|exec|script|system|runtime)\b""",
         RegexOption.IGNORE_CASE
     )
 
@@ -50,10 +50,10 @@ object AssistantQueryValidator {
         """(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:[eE][+-]?\d+)?|([a-zA-Z_][a-zA-Z0-9_]*)"""
     )
     private val SPOKEN_ROOT_PREFIX_REGEX = Regex(
-        """\b(?:quadratwurzel aus|wurzel aus|square root of)\b"""
+        """\b(?:quadratwurzel aus|wurzel aus|square root of|wurzel von|quadratwurzel von)\b"""
     )
     private val SINGLE_OPERAND_REGEX = Regex(
-        """^\s*([+\-]?(?:\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?|pi|π|e))(?![a-zA-Z0-9_])"""
+        """^\s*([+\-]?\s*(?:\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?|pi|π|e))(?![a-zA-Z0-9_])"""
     )
     private val FUNCTION_NAMES_PATTERN = ALLOWED_IDENTIFIERS
         .filter { it != "pi" && it != "e" }
@@ -195,7 +195,11 @@ object AssistantQueryValidator {
             "rechne ",
             "what is ",
             "calculate ",
-            "compute "
+            "compute ",
+            "die ",
+            "der ",
+            "das ",
+            "the "
         )
         var changed = true
         while (changed) {
@@ -223,6 +227,7 @@ object AssistantQueryValidator {
 
         // Normalize spoken math phrases to canonical operators
         expr = expr
+            .replace(Regex("""\b(?:der zahl|die zahl)\b"""), " ")
             .replace(Regex("""\b(geteilt durch|divided by|durch|over)\b"""), "/")
             .replace(Regex("""\b(multipliziert mit|multiplied by|mal|times)\b"""), "*")
             .replace(Regex("""\b(plus|add|und)\b"""), "+")
@@ -350,7 +355,7 @@ object AssistantQueryValidator {
             } else {
                 val operandMatch = SINGLE_OPERAND_REGEX.find(current.substring(match.range.last + 1))
                 if (operandMatch != null) {
-                    val operand = operandMatch.groupValues[1]
+                    val operand = operandMatch.groupValues[1].replace(" ", "")
                     val endIdx = match.range.last + 1 + operandMatch.range.last + 1
                     val replacement = "sqrt($operand)"
                     current = current.substring(0, match.range.first) + replacement + current.substring(endIdx)

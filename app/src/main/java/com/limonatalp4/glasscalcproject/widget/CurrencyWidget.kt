@@ -723,7 +723,8 @@ internal object CurrencyWidgetHelper {
     }
 
     fun applyKeypadToken(currentValue: String, token: String): String {
-        val sanitized = currentValue.trim()
+        val raw = currentValue.trim()
+        val sanitized = if (raw.contains('E') || raw.contains('e')) "—" else raw
         return when (token) {
             "C" -> "0"
             "DEL" -> {
@@ -1451,7 +1452,11 @@ internal fun applySelectCurrencyFieldState(
     val isError = if (hasNewerCachedRates || isLoading) false else storedIsError
 
     mutablePrefs[CurrencyWidget.KEY_ACTIVE_FIELD] = normalizedField
-    if (rates.isNotEmpty() && !isError && previousField != normalizedField) {
+    val shouldRecompute = hasNewerCachedRates ||
+        (normalizedField == CurrencyWidget.FIELD_TARGET && (rawTarget.isNullOrBlank() || rawTarget == "—")) ||
+        (normalizedField == CurrencyWidget.FIELD_SOURCE && (rawSource.isBlank() || rawSource == "—"))
+
+    if (rates.isNotEmpty() && !isError && previousField != normalizedField && shouldRecompute) {
         if (normalizedField == CurrencyWidget.FIELD_TARGET) {
             val displayedTarget = CurrencyWidgetHelper.computeCurrencyConversion(
                 amountText = rawSource,

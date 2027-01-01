@@ -860,7 +860,13 @@ private fun GlassDisplayContent(
         {
             val exprSnap = currentExpression
             val resSnap = currentResult
-            val textToCopy = if (resSnap.isNotEmpty() && (resSnap != "0" || exprSnap.isNotEmpty())) resSnap else exprSnap
+            val textToCopy = if (resSnap.isNotEmpty() && resSnap != "0") {
+                resSnap
+            } else if (exprSnap.isNotEmpty()) {
+                exprSnap
+            } else {
+                resSnap
+            }
             if (textToCopy.isNotEmpty()) {
                 try {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager

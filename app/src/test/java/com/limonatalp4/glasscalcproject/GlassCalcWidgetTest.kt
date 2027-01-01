@@ -1740,6 +1740,14 @@ class GlassCalcWidgetTest {
             currentResult = "8"
         )
         assertEquals("−8", resolvedNormal)
+
+        val resolvedIncomplete = WidgetToggleSignAction.resolveNextResultAfterToggleSign(
+            nextExpr = "10+",
+            preview = null,
+            hasError = false,
+            currentResult = "15"
+        )
+        assertEquals("0", resolvedIncomplete)
     }
 
     @Test
@@ -1910,6 +1918,20 @@ class GlassCalcWidgetTest {
             "125",
             currencyPrefs[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_AMOUNT]
         )
+
+        // Multiple toggles without edits do not drift values
+        com.limonatalp4.glasscalcproject.widget.applySelectCurrencyFieldState(
+            mutablePrefs = currencyPrefs,
+            selectedField = com.limonatalp4.glasscalcproject.widget.CurrencyWidget.FIELD_SOURCE,
+            cachedRates = rates
+        )
+        assertEquals("100", currencyPrefs[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_AMOUNT])
+        assertEquals("125", currencyPrefs[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_AMOUNT])
+
+        // Keypad token with scientific notation resets properly
+        assertEquals("5", com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.applyKeypadToken("5E-7", "5"))
+        assertEquals("0", com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.applyKeypadToken("5E-7", "DEL"))
+        assertEquals("0,", com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.applyKeypadToken("5E-7", ","))
 
         val blankRatePrefs = androidx.datastore.preferences.core.mutablePreferencesOf(
             com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_RATE_INFO to "   ",

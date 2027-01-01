@@ -2248,9 +2248,9 @@ class ExampleUnitTest {
     @Test
     fun testAuditRound3RegressionFixes() {
         // 1. n-th root normalization handles scientific notation operands, nested roots, and bare minus errors
-        assertEquals("((1024)^(1/(1e1)))", ExpressionEvaluator.normalizeNthRoots("1e1ⁿ√1024"))
-        assertEquals("((4e-2)^(1/(2)))", ExpressionEvaluator.normalizeNthRoots("2ⁿ√4e-2"))
-        assertEquals("((64)^(1/(((3)^(1/(2))))))", ExpressionEvaluator.normalizeNthRoots("2ⁿ√3ⁿ√64"))
+        assertEquals("root(1e1, 1024)", ExpressionEvaluator.normalizeNthRoots("1e1ⁿ√1024"))
+        assertEquals("root(2, 4e-2)", ExpressionEvaluator.normalizeNthRoots("2ⁿ√4e-2"))
+        assertEquals("root(root(2, 3), 64)", ExpressionEvaluator.normalizeNthRoots("2ⁿ√3ⁿ√64"))
 
         val sciLeftRoot = evaluator.evaluate("1e1ⁿ√1024", AngleMode.RAD)
         assertTrue(sciLeftRoot is EvaluationResult.Success)
@@ -2262,6 +2262,29 @@ class ExampleUnitTest {
 
         val bareMinusRoot = evaluator.evaluate("2ⁿ√-", AngleMode.RAD)
         assertTrue(bareMinusRoot is EvaluationResult.Error)
+
+        // Odd n-th root of negative base evaluates correctly
+        val oddNegInfix = evaluator.evaluate("3ⁿ√(-8)", AngleMode.RAD)
+        assertTrue("Expected Success for 3ⁿ√(-8), got $oddNegInfix", oddNegInfix is EvaluationResult.Success)
+        assertEquals(-2.0, (oddNegInfix as EvaluationResult.Success).value, 1e-6)
+
+        val oddNegPrefix = evaluator.evaluate("ⁿ√(3; -8)", AngleMode.RAD)
+        assertTrue("Expected Success for ⁿ√(3; -8), got $oddNegPrefix", oddNegPrefix is EvaluationResult.Success)
+        assertEquals(-2.0, (oddNegPrefix as EvaluationResult.Success).value, 1e-6)
+
+        // Function call right operand in n-th root
+        val rootSin = evaluator.evaluate("2ⁿ√sin(90)", AngleMode.DEG)
+        assertTrue("Expected Success for 2ⁿ√sin(90), got $rootSin", rootSin is EvaluationResult.Success)
+        assertEquals(1.0, (rootSin as EvaluationResult.Success).value, 1e-6)
+
+        // Absolute value in n-th root (both operand positions)
+        val rootAbsRight = evaluator.evaluate("3ⁿ√|-8|", AngleMode.RAD)
+        assertTrue("Expected Success for 3ⁿ√|-8|, got $rootAbsRight", rootAbsRight is EvaluationResult.Success)
+        assertEquals(2.0, (rootAbsRight as EvaluationResult.Success).value, 1e-6)
+
+        val rootAbsLeft = evaluator.evaluate("|-3|ⁿ√8", AngleMode.RAD)
+        assertTrue("Expected Success for |-3|ⁿ√8, got $rootAbsLeft", rootAbsLeft is EvaluationResult.Success)
+        assertEquals(2.0, (rootAbsLeft as EvaluationResult.Success).value, 1e-6)
 
         // 2. Graph parser normalizes Unicode ∫, d/dx, semicolons, and decimal commas before root & variable extraction
         val sanitizedUnicodeIntegral = com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("∫(√t; t; 0; x)")

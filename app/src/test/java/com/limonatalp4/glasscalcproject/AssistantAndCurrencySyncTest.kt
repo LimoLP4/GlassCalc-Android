@@ -147,6 +147,22 @@ class AssistantAndCurrencySyncTest {
             "10÷2",
             AssistantQueryValidator.validateAndSanitizeExpression("Ask GlassCalc what is 10 divided by 2? please")
         )
+        assertEquals(
+            "sqrt(-4)",
+            AssistantQueryValidator.validateAndSanitizeExpression("wurzel aus minus 4")
+        )
+        assertEquals(
+            "sqrt(-4)",
+            AssistantQueryValidator.validateAndSanitizeExpression("wurzel aus - 4")
+        )
+        assertEquals(
+            "sqrt(16)",
+            AssistantQueryValidator.validateAndSanitizeExpression("wurzel aus der zahl 16")
+        )
+        assertEquals(
+            "sqrt(16)",
+            AssistantQueryValidator.validateAndSanitizeExpression("Was ist die Wurzel aus der Zahl 16?")
+        )
     }
 
     @Test
@@ -157,6 +173,7 @@ class AssistantAndCurrencySyncTest {
             "sum(i,1,1e9,i)",
             "prod(i,1,100,i)",
             "for(i,1,10,i)",
+            "der(x^2, x)",
             "<script>alert(1)</script>",
             "1+1;drop table",
             "exec(system('id'))",

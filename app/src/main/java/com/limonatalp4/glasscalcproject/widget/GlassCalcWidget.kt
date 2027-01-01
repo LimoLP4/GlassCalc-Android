@@ -1184,8 +1184,7 @@ class WidgetAppendKeyAction : ActionCallback {
             val nextResult = when {
                 nextExpr.isEmpty() -> "0"
                 preview != null -> preview
-                hasError -> "0"
-                else -> currentResult
+                else -> "0"
             }
             val isError = false
             val isCalculated = false
@@ -1232,8 +1231,7 @@ class WidgetBackspaceAction : ActionCallback {
             val nextResult = when {
                 nextExpr.isEmpty() -> "0"
                 preview != null -> preview
-                hasError -> "0"
-                else -> currentResult
+                else -> "0"
             }
             val isError = false
             val isCalculated = false
@@ -1348,8 +1346,7 @@ class WidgetToggleSignAction : ActionCallback {
         ): String = when {
             nextExpr.isEmpty() -> "0"
             preview != null -> preview
-            hasError -> "0"
-            else -> currentResult
+            else -> "0"
         }
     }
 }

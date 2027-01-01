@@ -344,13 +344,8 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     fun applyGraphPointToCalculator(x: Double, y: Double) {
         if (!x.isFinite() || !y.isFinite()) return
-        val xFormatted = formatGraphCoordinate(x)
         val yFormatted = formatGraphCoordinate(y)
-        val newExpr = if (yFormatted.startsWith("−")) {
-            "$xFormatted + ($yFormatted)"
-        } else {
-            "$xFormatted + $yFormatted"
-        }
+        val newExpr = yFormatted
         cancelPendingEquals()
         val (snapshot, rev) = updateDisplayState { current ->
             justCalculated = false
@@ -737,6 +732,11 @@ class CalculatorViewModel @JvmOverloads constructor(
         enqueueSettingsMutation {
             preferences.setAutoResultEnabled(enabled)
         }
+        if (enabled) {
+            val rev = inputRevision.get()
+            val expr = _displayState.value.expression
+            tryLivePreview(expr = expr, targetRevision = rev, forceReevaluate = true)
+        }
     }
 
     fun setHapticFeedbackEnabled(enabled: Boolean) {
@@ -829,6 +829,18 @@ class CalculatorViewModel @JvmOverloads constructor(
                 } else {
                     _isLanguageLoaded.value = true
                 }
+            }
+        }
+
+        viewModelScope.launch(GlassCalcDispatchers.io) {
+            var previousAutoResult: Boolean? = null
+            preferences.autoResultEnabledFlow.collect { autoResult ->
+                if (previousAutoResult == false && autoResult) {
+                    val rev = inputRevision.get()
+                    val expr = _displayState.value.expression
+                    tryLivePreview(expr = expr, targetRevision = rev, forceReevaluate = true)
+                }
+                previousAutoResult = autoResult
             }
         }
 
@@ -2019,7 +2031,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         // Live preview only if expression has operators/functions/constants/parentheses (evaluated asynchronously on Math worker pool)
         val hasOp = trimmedExpr.any { it in "+-−*÷×/⁄^%!scl∫√ⁿeπdat;²³()|" }
         if (!hasOp) {
-            if (!preserveNonOpResult && (_isAutoResultEnabled.value || forceReevaluate)) {
+            if (!preserveNonOpResult) {
                 synchronized(displayStateLock) {
                     if (inputRevision.get() == targetRevision && _displayState.value.expression.trim() == trimmedExpr) {
                         if (!justCalculated || _displayState.value.errorMessage != null) {
@@ -2058,6 +2070,17 @@ class CalculatorViewModel @JvmOverloads constructor(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        } else {
+            // When auto-result is disabled, any edit clears any stale previous result to "0"
+            synchronized(displayStateLock) {
+                if (inputRevision.get() == targetRevision && _displayState.value.expression.trim() == trimmedExpr) {
+                    if (!justCalculated && _displayState.value.result != "0") {
+                        publishDisplayStateLocked(
+                            _displayState.value.copy(result = "0", errorMessage = null)
+                        )
                     }
                 }
             }

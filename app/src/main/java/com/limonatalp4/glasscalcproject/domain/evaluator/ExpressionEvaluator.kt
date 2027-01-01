@@ -40,7 +40,7 @@ class ExpressionEvaluator {
             "sinh", "cosh", "tanh",
             "asinh", "acosh", "atanh",
             "ln", "log10", "log2", "exp",
-            "sqrt", "cbrt", "abs",
+            "sqrt", "cbrt", "root", "abs",
             "floor", "ceil", "round",
             "pi", "e"
         )
@@ -77,8 +77,8 @@ class ExpressionEvaluator {
 
         /**
          * Resolves n-th roots in both infix and prefix forms:
-         * - Prefix: ⁿ√(n; x) -> ((x)^(1/(n)))
-         * - Infix:  nⁿ√(x) or nⁿ√x or (expr)ⁿ√(x) -> ((x)^(1/(n)))
+         * - Prefix: ⁿ√(n; x) -> root(n, x)
+         * - Infix:  nⁿ√(x) or nⁿ√x or (expr)ⁿ√(x) -> root(n, x)
          */
         internal fun normalizeNthRoots(expr: String): String {
             var current = expr
@@ -97,7 +97,7 @@ class ExpressionEvaluator {
                 if (beforeOperandStart < idx) {
                     val nExpr = current.substring(beforeOperandStart, idx)
                     val (xExpr, afterRight) = extractRightOperand(current, afterToken)
-                    val replacement = "(($xExpr)^(1/($nExpr)))"
+                    val replacement = "root($nExpr, $xExpr)"
                     current = current.substring(0, beforeOperandStart) + replacement + current.substring(afterRight)
                 } else if (current[afterToken] == '(') {
                     val closeParen = findMatchingParen(current, afterToken)
@@ -107,7 +107,7 @@ class ExpressionEvaluator {
                     if (args.size != 2 || args[0].isBlank() || args[1].isBlank()) {
                         throw IllegalArgumentException("Invalid arguments for n-th root")
                     }
-                    val replacement = "((${args[1]})^(1/(${args[0]})))"
+                    val replacement = "root(${args[0]}, ${args[1]})"
                     current = current.substring(0, idx) + replacement + current.substring(closeParen + 1)
                 } else {
                     throw IllegalArgumentException("Missing index operand for n-th root")
@@ -120,6 +120,13 @@ class ExpressionEvaluator {
             var pos = opStart - 1
             while (pos >= 0 && expr[pos] == ' ') pos--
             if (pos < 0) return opStart
+
+            if (expr[pos] == '|') {
+                var openPos = pos - 1
+                while (openPos >= 0 && expr[openPos] != '|') openPos--
+                if (openPos < 0) return opStart
+                return openPos
+            }
 
             if (expr[pos] == ')') {
                 var depth = 1
@@ -205,6 +212,19 @@ class ExpressionEvaluator {
                 return expr.substring(pos + 1, close) to (close + 1)
             }
 
+            if (expr[pos] == '|') {
+                var close = pos + 1
+                while (close < expr.length && expr[close] != '|') close++
+                if (close >= expr.length) throw IllegalArgumentException("Unclosed absolute value bar in n-th root")
+                return expr.substring(pos, close + 1) to (close + 1)
+            }
+
+            if (expr[pos] == '√' || (expr[pos] == '³' && expr.getOrNull(pos + 1) == '√')) {
+                val rootLen = if (expr[pos] == '³') 2 else 1
+                val (_, innerEnd) = extractRightOperand(expr, pos + rootLen)
+                return expr.substring(pos, innerEnd) to innerEnd
+            }
+
             var end = pos
             if (expr[end] == '-' || expr[end] == '−') end++
             val bodyStart = end
@@ -229,6 +249,11 @@ class ExpressionEvaluator {
                 }
             }
             if (end == bodyStart) throw IllegalArgumentException("Missing right operand for n-th root")
+            if (end < expr.length && expr[end] == '(') {
+                val close = findMatchingParen(expr, end)
+                if (close == -1) throw IllegalArgumentException("Unclosed parenthesis in n-th root")
+                return expr.substring(pos, close + 1) to (close + 1)
+            }
             return expr.substring(pos, end) to end
         }
 
@@ -417,6 +442,29 @@ class ExpressionEvaluator {
             }
             return true
         }
+
+        internal fun replaceDecimalCommas(text: String): String {
+            if (!text.contains(',')) return text
+            val sb = StringBuilder(text.length)
+            for (i in text.indices) {
+                val ch = text[i]
+                if (ch == ',') {
+                    val next = text.getOrNull(i + 1)
+                    if (next == ' ' || next == null) {
+                        sb.append(',')
+                    } else if (isDecimalComma(text, i)) {
+                        sb.append('.')
+                    } else if (next.isDigit() && (i == 0 || text[i - 1] in "+-−*/(^#;")) {
+                        sb.append('.')
+                    } else {
+                        sb.append(ch)
+                    }
+                } else {
+                    sb.append(ch)
+                }
+            }
+            return sb.toString()
+        }
     }
 
     suspend fun evaluateCancellable(
@@ -450,7 +498,8 @@ class ExpressionEvaluator {
             // Preprocess integrals (bounded Simpson's rule), derivatives, and n-th roots
             val resolvedIntegrals = resolveIntegrals(expression, angleMode, depth, checkActive)
             val resolvedDerivatives = resolveDerivatives(resolvedIntegrals, angleMode, depth, checkActive)
-            val resolvedNthRoots = resolveNthRoots(resolvedDerivatives)
+            val withBars = SafeMathEvaluator.replaceAbsoluteValueBars(resolvedDerivatives)
+            val resolvedNthRoots = resolveNthRoots(withBars)
 
             // Quick check for division by zero pattern after sanitizing
             val sanitized = sanitizeExpression(
@@ -965,7 +1014,7 @@ class ExpressionEvaluator {
             .replace("÷", "/")
             .replace("⁄", "/")
             .replace("−", "-")
-            .replace(",", ".")
+            .let { replaceDecimalCommas(it) }
             .replace("π", "pi")
             .replace(Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])"""), "#")
             .let { SafeMathEvaluator.replaceAbsoluteValueBars(it) }
