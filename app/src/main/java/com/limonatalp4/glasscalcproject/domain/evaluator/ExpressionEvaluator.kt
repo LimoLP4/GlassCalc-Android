@@ -53,6 +53,8 @@ class ExpressionEvaluator {
             """(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|([a-zA-Z_][a-zA-Z0-9_]*)"""
         )
 
+        internal val MOD_KEYWORD_REGEX = Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])""")
+
         private val DIV_BY_ZERO_REGEX = Regex(
             """/\s*0+(?:\.0+)?(?:[eE][+-]?\d+)?(?![\d.]|\s*[!^]|[eE][+-]?\d)"""
         )
@@ -223,6 +225,21 @@ class ExpressionEvaluator {
                 val rootLen = if (expr[pos] == '³') 2 else 1
                 val (_, innerEnd) = extractRightOperand(expr, pos + rootLen)
                 return expr.substring(pos, innerEnd) to innerEnd
+            }
+
+            if (expr[pos] == '-' || expr[pos] == '−') {
+                var afterSign = pos + 1
+                while (afterSign < expr.length && expr[afterSign] == ' ') afterSign++
+                if (afterSign < expr.length && (
+                        expr[afterSign] == '(' ||
+                            expr[afterSign] == '|' ||
+                            expr[afterSign] == '√' ||
+                            (expr[afterSign] == '³' && expr.getOrNull(afterSign + 1) == '√')
+                        )
+                ) {
+                    val (inner, nextEnd) = extractRightOperand(expr, afterSign)
+                    return "-($inner)" to nextEnd
+                }
             }
 
             var end = pos
@@ -443,6 +460,12 @@ class ExpressionEvaluator {
             return true
         }
 
+        private fun isLeadingDecimalCommaPrefix(text: String, commaIndex: Int): Boolean {
+            var pos = commaIndex - 1
+            while (pos >= 0 && text[pos].isWhitespace()) pos--
+            return pos < 0 || text[pos] in "+-−*/(^#;,"
+        }
+
         internal fun replaceDecimalCommas(text: String): String {
             if (!text.contains(',')) return text
             val sb = StringBuilder(text.length)
@@ -454,7 +477,7 @@ class ExpressionEvaluator {
                         sb.append(',')
                     } else if (isDecimalComma(text, i)) {
                         sb.append('.')
-                    } else if (next.isDigit() && (i == 0 || text[i - 1] in "+-−*/(^#;")) {
+                    } else if (next.isDigit() && isLeadingDecimalCommaPrefix(text, i)) {
                         sb.append('.')
                     } else {
                         sb.append(ch)
@@ -647,7 +670,10 @@ class ExpressionEvaluator {
                 } else {
                     val resolvedInnerIntegrals = resolveIntegrals(integrandRaw, angleMode, depth + 1, checkActive)
                     val resolvedInnerDerivatives = resolveDerivatives(resolvedInnerIntegrals, angleMode, depth + 1, checkActive)
-                    val resolvedInnerRoots = resolveNthRoots(resolvedInnerDerivatives)
+                    val resolvedInnerWithBars = SafeMathEvaluator.replaceAbsoluteValueBars(
+                        resolvedInnerDerivatives.replace(MOD_KEYWORD_REGEX, "#")
+                    )
+                    val resolvedInnerRoots = resolveNthRoots(resolvedInnerWithBars)
 
                     simpsonIntegrate(
                         integrandSanitized = sanitizeExpression(
@@ -815,8 +841,11 @@ class ExpressionEvaluator {
                     }
                     plusVal to minusVal
                 } else {
+                    val fnWithBars = SafeMathEvaluator.replaceAbsoluteValueBars(
+                        fnRaw.replace(MOD_KEYWORD_REGEX, "#")
+                    )
                     val sanitizedFn = sanitizeExpression(
-                        expr = resolveNthRoots(fnRaw),
+                        expr = resolveNthRoots(fnWithBars),
                         allowedVariables = setOf(varName),
                         maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
                     )
@@ -1014,10 +1043,10 @@ class ExpressionEvaluator {
             .replace("÷", "/")
             .replace("⁄", "/")
             .replace("−", "-")
-            .let { replaceDecimalCommas(it) }
             .replace("π", "pi")
-            .replace(Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])"""), "#")
+            .replace(MOD_KEYWORD_REGEX, "#")
             .let { SafeMathEvaluator.replaceAbsoluteValueBars(it) }
+            .let { replaceDecimalCommas(it) }
             .let { wrapSignedParenthesizedRoots(it) }
             .replace(cbrtRegex, "cbrt($1)")
             .replace("³√", "cbrt")

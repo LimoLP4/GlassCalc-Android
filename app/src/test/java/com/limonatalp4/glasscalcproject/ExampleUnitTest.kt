@@ -3590,6 +3590,111 @@ class ExampleUnitTest {
         assertTrue("Expected date prefix after midnight, got $nextDayFormatted", nextDayFormatted.length > "23:55:10".length)
         assertTrue(nextDayFormatted.endsWith("23:55:10"))
     }
+
+    @Test
+    fun testAuditNthRootAbsAndLeadingDecimalCommaFixes() {
+        // 1. n-th root accepts negated parenthesized, bar, and root right operands
+        val negParenAscii = evaluator.evaluate("3ⁿ√-(5+3)", AngleMode.RAD)
+        assertTrue("Expected Success for 3ⁿ√-(5+3), got $negParenAscii", negParenAscii is EvaluationResult.Success)
+        assertEquals(-2.0, (negParenAscii as EvaluationResult.Success).value, 1e-6)
+
+        val negParenUnicode = evaluator.evaluate("3ⁿ√−(5+3)", AngleMode.RAD)
+        assertTrue("Expected Success for 3ⁿ√−(5+3), got $negParenUnicode", negParenUnicode is EvaluationResult.Success)
+        assertEquals(-2.0, (negParenUnicode as EvaluationResult.Success).value, 1e-6)
+
+        val negAbs = evaluator.evaluate("3ⁿ√-|8|", AngleMode.RAD)
+        assertTrue("Expected Success for 3ⁿ√-|8|, got $negAbs", negAbs is EvaluationResult.Success)
+        assertEquals(-2.0, (negAbs as EvaluationResult.Success).value, 1e-6)
+
+        val negSqrt = evaluator.evaluate("3ⁿ√-√16", AngleMode.RAD)
+        assertTrue("Expected Success for 3ⁿ√-√16, got $negSqrt", negSqrt is EvaluationResult.Success)
+        assertEquals(-Math.cbrt(4.0), (negSqrt as EvaluationResult.Success).value, 1e-6)
+
+        val negCbrt = evaluator.evaluate("3ⁿ√-³√8", AngleMode.RAD)
+        assertTrue("Expected Success for 3ⁿ√-³√8, got $negCbrt", negCbrt is EvaluationResult.Success)
+        assertEquals(-Math.cbrt(2.0), (negCbrt as EvaluationResult.Success).value, 1e-6)
+
+        assertEquals("root(3, -(|x|))", ExpressionEvaluator.normalizeNthRoots("3ⁿ√-|x|"))
+
+        assertEquals(
+            -2.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("3ⁿ√-(x+3)", 5.0, AngleMode.RAD)!!,
+            1e-6
+        )
+        assertEquals(
+            -2.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("3ⁿ√-|x|", 8.0, AngleMode.RAD)!!,
+            1e-6
+        )
+
+        // Bare minus after n-th root must still error
+        assertTrue(evaluator.evaluate("2ⁿ√-", AngleMode.RAD) is EvaluationResult.Error)
+
+        // 2. Nested absolute-value bars inside n-th roots in integrals, derivatives, and graph
+        val integralNestedAbsRoot = evaluator.evaluate("∫(3ⁿ√|1+|-x||; x; 0; 7)", AngleMode.RAD)
+        assertTrue("Expected Success for integral nested abs root, got $integralNestedAbsRoot", integralNestedAbsRoot is EvaluationResult.Success)
+        assertEquals(11.25, (integralNestedAbsRoot as EvaluationResult.Success).value, 1e-3)
+
+        val derivNestedAbsRoot = evaluator.evaluate("d/dx(3ⁿ√|1+|-x||; x; 7)", AngleMode.RAD)
+        assertTrue("Expected Success for derivative nested abs root, got $derivNestedAbsRoot", derivNestedAbsRoot is EvaluationResult.Success)
+        assertEquals(1.0 / 12.0, (derivNestedAbsRoot as EvaluationResult.Success).value, 1e-4)
+
+        val integralNestedAbsLeftRoot = evaluator.evaluate("∫(|1+|-2||ⁿ√x; x; 0; 8)", AngleMode.RAD)
+        assertTrue("Expected Success for integral nested abs left root, got $integralNestedAbsLeftRoot", integralNestedAbsLeftRoot is EvaluationResult.Success)
+        assertEquals(12.0, (integralNestedAbsLeftRoot as EvaluationResult.Success).value, 1e-2)
+
+        assertEquals(
+            "root(3, abs(1+abs(-x)))",
+            com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("3ⁿ√|1+|-x||")
+        )
+        assertEquals(
+            2.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("3ⁿ√|1+|-x||", -7.0, AngleMode.RAD)!!,
+            1e-6
+        )
+        assertEquals(
+            2.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("|1+|-2||ⁿ√x", 8.0, AngleMode.RAD)!!,
+            1e-6
+        )
+
+        // 3. Leading decimal comma without leading zero after whitespace, abs bar, and in graph
+        val spacedLeadingComma = evaluator.evaluate("2 + ,5", AngleMode.RAD)
+        assertTrue("Expected Success for 2 + ,5, got $spacedLeadingComma", spacedLeadingComma is EvaluationResult.Success)
+        assertEquals(2.5, (spacedLeadingComma as EvaluationResult.Success).value, 1e-9)
+
+        val absLeadingComma = evaluator.evaluate("|,5|", AngleMode.RAD)
+        assertTrue("Expected Success for |,5|, got $absLeadingComma", absLeadingComma is EvaluationResult.Success)
+        assertEquals(0.5, (absLeadingComma as EvaluationResult.Success).value, 1e-9)
+
+        val spacedLeadingCommaInFn = evaluator.evaluate("sin( ,5)", AngleMode.RAD)
+        assertTrue("Expected Success for sin( ,5), got $spacedLeadingCommaInFn", spacedLeadingCommaInFn is EvaluationResult.Success)
+        assertEquals(kotlin.math.sin(0.5), (spacedLeadingCommaInFn as EvaluationResult.Success).value, 1e-9)
+
+        // Non-leading separator commas after whitespace must stay commas
+        assertEquals("root(3 ,8)", ExpressionEvaluator.replaceDecimalCommas("root(3 ,8)"))
+        assertEquals("f(|x|,5)", ExpressionEvaluator.replaceDecimalCommas("f(|x|,5)"))
+
+        assertEquals("sin(.5)", com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("sin(,5)"))
+        assertEquals(".5*x", com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser(",5*x"))
+        assertEquals("2 + .5", com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("2 + ,5"))
+        assertEquals("abs(.5)", com.limonatalp4.glasscalcproject.ui.components.sanitizeForGraphParser("|,5|"))
+        assertEquals(
+            kotlin.math.sin(0.5),
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("sin(,5)", 0.0, AngleMode.RAD)!!,
+            1e-9
+        )
+        assertEquals(
+            2.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(",5*x", 4.0, AngleMode.RAD)!!,
+            1e-9
+        )
+        assertEquals(
+            0.5,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("|,5|", 0.0, AngleMode.RAD)!!,
+            1e-9
+        )
+    }
 }
 
 

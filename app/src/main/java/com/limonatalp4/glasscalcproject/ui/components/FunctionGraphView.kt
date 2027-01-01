@@ -485,6 +485,8 @@ internal fun sanitizeForGraphParser(expr: String): String {
         .replace("×", "*")
         .replace("÷", "/")
         .replace("⁄", "/")
+        .replace(ExpressionEvaluator.MOD_KEYWORD_REGEX, "#")
+        .let { SafeMathEvaluator.replaceAbsoluteValueBars(it) }
         .let { ExpressionEvaluator.normalizeNthRoots(it) }
         .replace("∫(", "int(")
         .replace("d/dx(", "der(")
@@ -507,8 +509,6 @@ internal fun sanitizeForGraphParser(expr: String): String {
     }
 
     s = s
-        .replace(Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])"""), "#")
-        .let { SafeMathEvaluator.replaceAbsoluteValueBars(it) }
         .let { ExpressionEvaluator.wrapSignedParenthesizedRoots(it) }
         .replace(cbrtRegex, "cbrt($1)")
         .replace("³√", "cbrt")
@@ -622,7 +622,6 @@ internal fun resolveActiveFormula(preset: GraphPreset, expression: String): Stri
     }
 }
 
-private val GRAPH_DECIMAL_COMMA_REGEX = Regex("""(?<=\d),(?=\d)""")
 private val GRAPH_VALID_INTEGRAL_ARITIES = setOf(1, 3, 4)
 private val GRAPH_VALID_DERIVATIVE_ARITIES = setOf(2, 3)
 private val GRAPH_DECIMAL_TERM_PREFIX_REGEX = Regex("""(^|[+\-*/(])\s*\d+$""")
@@ -678,7 +677,7 @@ private fun normalizeGraphCalculusAndDecimals(expr: String): String {
             val openParen = i + prefixLen - 1
             val closeParen = findClosingParen(expr, openParen)
             if (closeParen == -1) {
-                sb.append(expr.substring(i).replace(GRAPH_DECIMAL_COMMA_REGEX, "."))
+                sb.append(ExpressionEvaluator.replaceDecimalCommas(expr.substring(i)))
                 return sb.toString()
             }
             val inner = expr.substring(openParen + 1, closeParen)
@@ -693,7 +692,7 @@ private fun normalizeGraphCalculusAndDecimals(expr: String): String {
         } else {
             val nextCall = findNextCalculusCallStart(expr, i)
             val chunkEnd = if (nextCall == -1) expr.length else nextCall
-            sb.append(expr.substring(i, chunkEnd).replace(GRAPH_DECIMAL_COMMA_REGEX, "."))
+            sb.append(ExpressionEvaluator.replaceDecimalCommas(expr.substring(i, chunkEnd)))
             i = chunkEnd
         }
     }
