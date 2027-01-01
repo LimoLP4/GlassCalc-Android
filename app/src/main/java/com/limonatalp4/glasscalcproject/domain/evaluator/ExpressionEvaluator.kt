@@ -303,6 +303,37 @@ class ExpressionEvaluator {
             return sb.toString()
         }
 
+        internal fun wrapRootAbsCalls(expr: String): String {
+            if (!expr.contains("abs(")) return expr
+            val sb = StringBuilder(expr.length + 8)
+            var i = 0
+            while (i < expr.length) {
+                val fn = when {
+                    expr.startsWith("cbrt", i) -> "cbrt"
+                    expr.startsWith("sqrt", i) -> "sqrt"
+                    else -> null
+                }
+                val isBoundary = fn != null && (i == 0 || (!expr[i - 1].isLetterOrDigit() && expr[i - 1] != '_'))
+                if (fn != null && isBoundary) {
+                    var pos = i + fn.length
+                    while (pos < expr.length && expr[pos].isWhitespace()) pos++
+                    if (expr.startsWith("abs(", pos)) {
+                        val openParen = pos + 3
+                        val closeParen = findMatchingParen(expr, openParen)
+                        if (closeParen != -1) {
+                            val inner = wrapRootAbsCalls(expr.substring(openParen + 1, closeParen))
+                            sb.append(fn).append("(abs(").append(inner).append("))")
+                            i = closeParen + 1
+                            continue
+                        }
+                    }
+                }
+                sb.append(expr[i])
+                i++
+            }
+            return sb.toString()
+        }
+
         internal fun splitTopLevelArgsForArity(inner: String, validArities: Set<Int>): List<String> {
             val primary = splitTopLevelArgs(inner, treatDigitCommaAsDecimal = true)
             if (primary.size in validArities || containsTopLevelChar(inner, ';')) {
@@ -936,11 +967,14 @@ class ExpressionEvaluator {
             .replace("−", "-")
             .replace(",", ".")
             .replace("π", "pi")
+            .replace(Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])"""), "#")
+            .let { SafeMathEvaluator.replaceAbsoluteValueBars(it) }
             .let { wrapSignedParenthesizedRoots(it) }
             .replace(cbrtRegex, "cbrt($1)")
             .replace("³√", "cbrt")
             .replace(sqrtRegex, "sqrt($1)")
             .replace("√", "sqrt")
+            .let { wrapRootAbsCalls(it) }
             .replace("²", "^2")
             .replace("³", "^3")
             .replace("arcsin", "asin")
@@ -948,8 +982,6 @@ class ExpressionEvaluator {
             .replace("arctan", "atan")
             .replace("d/dx", "der")
             .replace("∫", "int")
-            .replace(Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])"""), "#")
-            .let { SafeMathEvaluator.replaceAbsoluteValueBars(it) }
             .replace(Regex("""(?<![a-zA-Z_])log\("""), "log10(")
 
         if (SafeMathEvaluator.hasUnsafeOperatorPattern(normalized)) {

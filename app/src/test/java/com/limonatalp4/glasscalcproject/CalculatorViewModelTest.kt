@@ -1012,5 +1012,39 @@ class CalculatorViewModelTest {
         vm.onConstant("π")
         assertEquals("2π", vm.expression.value)
     }
+
+    @Test
+    fun testSetDisplayFontCancelsInFlightCustomFontImport() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val prefs = GlassCalcPreferences(app)
+        val vm = CalculatorViewModel(app)
+
+        val tempFont = java.io.File.createTempFile("race_font_", ".ttf", app.cacheDir)
+        try {
+            // Minimal valid SFNT/TTF 4-byte header + padding so header validation passes if reached
+            tempFont.writeBytes(byteArrayOf(0x00, 0x01, 0x00, 0x00) + ByteArray(64))
+            val uri = android.net.Uri.fromFile(tempFont)
+
+            vm.importCustomFont(uri)
+            vm.setDisplayFont(com.limonatalp4.glasscalcproject.data.model.DisplayFont.SERIF)
+
+            waitUntil {
+                vm.displayFont.value == com.limonatalp4.glasscalcproject.data.model.DisplayFont.SERIF
+            }
+            Thread.sleep(200)
+            shadowOf(Looper.getMainLooper()).idle()
+
+            assertEquals(
+                com.limonatalp4.glasscalcproject.data.model.DisplayFont.SERIF,
+                vm.displayFont.value
+            )
+            assertEquals(
+                com.limonatalp4.glasscalcproject.data.model.DisplayFont.SERIF,
+                prefs.displayFontFlow.first()
+            )
+        } finally {
+            tempFont.delete()
+        }
+    }
 }
 

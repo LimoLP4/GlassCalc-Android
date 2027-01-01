@@ -289,7 +289,17 @@ fun defaultBoundsForPreset(
         }
         GraphPreset.CUSTOM -> {
             val lower = expression.lowercase(Locale.ROOT)
-            if (lower.contains("arccos") || lower.contains("acos")) {
+            if (lower.contains("acosh")) {
+                GraphBounds(-0.5, 10.0, -0.5, 3.5)
+            } else if (lower.contains("asinh")) {
+                GraphBounds(-5.0, 5.0, -3.0, 3.0)
+            } else if (lower.contains("atanh")) {
+                GraphBounds(-1.2, 1.2, -3.5, 3.5)
+            } else if (lower.contains("sinh") || lower.contains("cosh")) {
+                GraphBounds(-3.5, 3.5, -5.0, 5.0)
+            } else if (lower.contains("tanh")) {
+                GraphBounds(-4.0, 4.0, -2.0, 2.0)
+            } else if (lower.contains("arccos") || lower.contains("acos")) {
                 if (angleMode == AngleMode.DEG) GraphBounds(-1.2, 1.2, -15.0, 195.0)
                 else GraphBounds(-1.2, 1.2, -0.5, 3.5)
             } else if (lower.contains("arcsin") || lower.contains("asin")) {
@@ -298,10 +308,6 @@ fun defaultBoundsForPreset(
             } else if (lower.contains("arctan") || lower.contains("atan")) {
                 if (angleMode == AngleMode.DEG) GraphBounds(-5.0, 5.0, -100.0, 100.0)
                 else GraphBounds(-5.0, 5.0, -2.0, 2.0)
-            } else if (lower.contains("sinh") || lower.contains("cosh")) {
-                GraphBounds(-3.5, 3.5, -5.0, 5.0)
-            } else if (lower.contains("tanh")) {
-                GraphBounds(-4.0, 4.0, -2.0, 2.0)
             } else if (GRAPH_TRIG_WORD_REGEX.containsMatchIn(lower)) {
                 if (angleMode == AngleMode.DEG) GraphBounds(-360.0, 360.0, -2.5, 2.5)
                 else GraphBounds(-6.28, 6.28, -2.0, 2.0)
@@ -501,11 +507,14 @@ internal fun sanitizeForGraphParser(expr: String): String {
     }
 
     s = s
+        .replace(Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])"""), "#")
+        .let { SafeMathEvaluator.replaceAbsoluteValueBars(it) }
         .let { ExpressionEvaluator.wrapSignedParenthesizedRoots(it) }
         .replace(cbrtRegex, "cbrt($1)")
         .replace("³√", "cbrt")
         .replace(sqrtRegex, "sqrt($1)")
         .replace("√", "sqrt")
+        .let { ExpressionEvaluator.wrapRootAbsCalls(it) }
         .replace("²", "^2")
         .replace("³", "^3")
         .replace("⁴", "^4")
@@ -521,8 +530,6 @@ internal fun sanitizeForGraphParser(expr: String): String {
         .replace("arccos", "acos")
         .replace("arctan", "atan")
         .replace(Regex("""(?<![a-zA-Z_])log\("""), "log10(")
-        .replace(Regex("""(?<![a-zA-Z_])mod(?![a-zA-Z_])"""), "#")
-        .let { SafeMathEvaluator.replaceAbsoluteValueBars(it) }
 
     s = expandSingleArgDerivatives(s)
 

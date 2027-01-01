@@ -692,6 +692,10 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     fun setDisplayFont(font: DisplayFont) {
         hasLocalDisplayFontChange = true
+        if (font != DisplayFont.CUSTOM) {
+            activeFontImportToken = fontImportTokenGenerator.incrementAndGet()
+            fontImportJob?.cancel()
+        }
         _displayFont.value = font
         enqueueSettingsMutation {
             preferences.setDisplayFont(font)

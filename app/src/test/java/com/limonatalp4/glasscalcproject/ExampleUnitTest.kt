@@ -3439,6 +3439,134 @@ class ExampleUnitTest {
         assertEquals(-360.0, customTwoSinDeg.xMin, 1e-6)
         assertEquals(360.0, customTwoSinDeg.xMax, 1e-6)
     }
+
+    @Test
+    fun converterImportFormattingTempZeroHyperbolicBoundsRootAbsAndHistoryDateTests() {
+        val evaluator = ExpressionEvaluator()
+
+        // 1. formatConvertedValueForCalculator handles grouped numbers, scientific notation, and negatives
+        assertEquals(
+            "1000000",
+            com.limonatalp4.glasscalcproject.ui.screens.formatConvertedValueForCalculator("1.000.000")
+        )
+        assertEquals(
+            "1234.5",
+            com.limonatalp4.glasscalcproject.ui.screens.formatConvertedValueForCalculator("1.234,5")
+        )
+        assertEquals(
+            "1234.5",
+            com.limonatalp4.glasscalcproject.ui.screens.formatConvertedValueForCalculator("1,234.5")
+        )
+        assertEquals(
+            "1.234567E-7",
+            com.limonatalp4.glasscalcproject.ui.screens.formatConvertedValueForCalculator("1.234567E-7")
+        )
+        assertEquals(
+            "-17.777778",
+            com.limonatalp4.glasscalcproject.ui.screens.formatConvertedValueForCalculator("−17,777778")
+        )
+        assertEquals(
+            "—",
+            com.limonatalp4.glasscalcproject.ui.screens.formatConvertedValueForCalculator("—")
+        )
+        val sciEval = evaluator.evaluate("1.234567E-7")
+        assertTrue(sciEval is EvaluationResult.Success)
+        assertEquals(1.234567e-7, (sciEval as EvaluationResult.Success).value, 1e-13)
+
+        // 2. Temperature zero-cancellation drift (-459.67 °F -> 0 K) snaps cleanly to "0"
+        val fToK = UnitConverter.CONVERSIONS.first { it.unitFrom == "°F" && it.unitTo == "K" }
+        assertEquals("0", UnitConverter.convert(-459.67, fToK, forward = true))
+
+        // 3. Inverse hyperbolic functions are not misclassified as inverse trig bounds
+        val acoshDeg = com.limonatalp4.glasscalcproject.ui.components.defaultBoundsForPreset(
+            com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+            AngleMode.DEG,
+            "acosh(x)"
+        )
+        assertEquals(-0.5, acoshDeg.xMin, 1e-6)
+        assertEquals(10.0, acoshDeg.xMax, 1e-6)
+        assertEquals(-0.5, acoshDeg.yMin, 1e-6)
+        assertEquals(3.5, acoshDeg.yMax, 1e-6)
+
+        val asinhDeg = com.limonatalp4.glasscalcproject.ui.components.defaultBoundsForPreset(
+            com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+            AngleMode.DEG,
+            "asinh(x)"
+        )
+        assertEquals(-5.0, asinhDeg.xMin, 1e-6)
+        assertEquals(5.0, asinhDeg.xMax, 1e-6)
+        assertEquals(-3.0, asinhDeg.yMin, 1e-6)
+        assertEquals(3.0, asinhDeg.yMax, 1e-6)
+
+        val atanhDeg = com.limonatalp4.glasscalcproject.ui.components.defaultBoundsForPreset(
+            com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+            AngleMode.DEG,
+            "atanh(x)"
+        )
+        assertEquals(-1.2, atanhDeg.xMin, 1e-6)
+        assertEquals(1.2, atanhDeg.xMax, 1e-6)
+        assertEquals(-3.5, atanhDeg.yMin, 1e-6)
+        assertEquals(3.5, atanhDeg.yMax, 1e-6)
+
+        // 4. Roots over absolute-value bars evaluate cleanly in both Evaluator and Graph
+        val sqrtAbs = evaluator.evaluate("√|−9|")
+        assertTrue("Expected Success for √|−9|, got $sqrtAbs", sqrtAbs is EvaluationResult.Success)
+        assertEquals(3.0, (sqrtAbs as EvaluationResult.Success).value, 1e-6)
+
+        val cbrtAbs = evaluator.evaluate("³√|−8|")
+        assertTrue("Expected Success for ³√|−8|, got $cbrtAbs", cbrtAbs is EvaluationResult.Success)
+        assertEquals(2.0, (cbrtAbs as EvaluationResult.Success).value, 1e-6)
+
+        val nestedSqrtAbs = evaluator.evaluate("|1+√|−9||")
+        assertTrue("Expected Success for |1+√|−9||, got $nestedSqrtAbs", nestedSqrtAbs is EvaluationResult.Success)
+        assertEquals(4.0, (nestedSqrtAbs as EvaluationResult.Success).value, 1e-6)
+
+        val nestedCbrtAbs = evaluator.evaluate("|1+³√|−8||")
+        assertTrue("Expected Success for |1+³√|−8||, got $nestedCbrtAbs", nestedCbrtAbs is EvaluationResult.Success)
+        assertEquals(3.0, (nestedCbrtAbs as EvaluationResult.Success).value, 1e-6)
+
+        assertEquals(
+            3.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("√|x|", -9.0, AngleMode.RAD)!!,
+            1e-6
+        )
+        assertEquals(
+            2.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("³√|x|", -8.0, AngleMode.RAD)!!,
+            1e-6
+        )
+        assertEquals(
+            4.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("|1+√|x||", -9.0, AngleMode.RAD)!!,
+            1e-6
+        )
+
+        // 5. History timestamp formatting responds to day changes across midnight
+        val dayOneCal = java.util.Calendar.getInstance(java.util.Locale.GERMANY).apply {
+            set(2026, java.util.Calendar.MAY, 10, 23, 55, 10)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val dayOneEnd = dayOneCal.timeInMillis
+        val dayTwoStart = java.util.Calendar.getInstance(java.util.Locale.GERMANY).apply {
+            set(2026, java.util.Calendar.MAY, 11, 0, 5, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val sameDayFormatted = com.limonatalp4.glasscalcproject.ui.screens.formatHistoryTimestamp(
+            timestamp = dayOneEnd,
+            locale = java.util.Locale.GERMANY,
+            nowMillis = dayOneEnd
+        )
+        assertEquals("23:55:10", sameDayFormatted)
+
+        val nextDayFormatted = com.limonatalp4.glasscalcproject.ui.screens.formatHistoryTimestamp(
+            timestamp = dayOneEnd,
+            locale = java.util.Locale.GERMANY,
+            nowMillis = dayTwoStart
+        )
+        assertTrue("Expected date prefix after midnight, got $nextDayFormatted", nextDayFormatted.length > "23:55:10".length)
+        assertTrue(nextDayFormatted.endsWith("23:55:10"))
+    }
 }
 
 

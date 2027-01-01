@@ -100,6 +100,25 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+internal fun formatHistoryTimestamp(
+    timestamp: Long,
+    locale: Locale,
+    nowMillis: Long = System.currentTimeMillis(),
+    timeFormat: DateFormat = SimpleDateFormat("HH:mm:ss", locale),
+    dateOnlyFormat: DateFormat = DateFormat.getDateInstance(DateFormat.SHORT, locale)
+): String {
+    val date = Date(timestamp)
+    val todayCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+    val itemCal = Calendar.getInstance().apply { time = date }
+    val isSameDay = itemCal.get(Calendar.YEAR) == todayCal.get(Calendar.YEAR) &&
+        itemCal.get(Calendar.DAY_OF_YEAR) == todayCal.get(Calendar.DAY_OF_YEAR)
+    return if (isSameDay) {
+        timeFormat.format(date)
+    } else {
+        "${dateOnlyFormat.format(date)} ${timeFormat.format(date)}"
+    }
+}
+
 @Composable
 fun HistorySheet(
     history: List<CalculationHistoryItem>,
@@ -119,7 +138,6 @@ fun HistorySheet(
     val activeLocale = androidx.core.os.ConfigurationCompat.getLocales(configuration).get(0) ?: Locale.getDefault()
     val timeFormat = remember(activeLocale) { SimpleDateFormat("HH:mm:ss", activeLocale) }
     val dateOnlyFormat = remember(activeLocale) { DateFormat.getDateInstance(DateFormat.SHORT, activeLocale) }
-    val todayCal = remember { Calendar.getInstance() }
 
     fun triggerHaptic() {
         HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)
@@ -451,17 +469,13 @@ fun HistorySheet(
                                                     style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
                                                     modifier = Modifier.weight(1f)
                                                 )
-                                                val formattedTimestamp = remember(item.timestamp, activeLocale) {
-                                                    val date = Date(item.timestamp)
-                                                    val itemCal = Calendar.getInstance().apply { time = date }
-                                                    val isSameDay = itemCal.get(Calendar.YEAR) == todayCal.get(Calendar.YEAR) &&
-                                                        itemCal.get(Calendar.DAY_OF_YEAR) == todayCal.get(Calendar.DAY_OF_YEAR)
-                                                    if (isSameDay) {
-                                                        timeFormat.format(date)
-                                                    } else {
-                                                        "${dateOnlyFormat.format(date)} ${timeFormat.format(date)}"
-                                                    }
-                                                }
+                                                val formattedTimestamp = formatHistoryTimestamp(
+                                                    timestamp = item.timestamp,
+                                                    locale = activeLocale,
+                                                    nowMillis = System.currentTimeMillis(),
+                                                    timeFormat = timeFormat,
+                                                    dateOnlyFormat = dateOnlyFormat
+                                                )
                                                 Text(
                                                     text = formattedTimestamp,
                                                     fontSize = 11.sp,

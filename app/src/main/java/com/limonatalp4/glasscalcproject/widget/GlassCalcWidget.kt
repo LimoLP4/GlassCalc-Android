@@ -1077,6 +1077,7 @@ internal object WidgetExpressionHelper {
             currentExpr.isEmpty() -> "−"
             isWrappedNegativeGroup(currentExpr) -> currentExpr.substring(2, currentExpr.length - 1)
             hasTopLevelAddSub(currentExpr) -> "−($currentExpr)"
+            currentExpr.startsWith("−(") || currentExpr.startsWith("-(") -> "−($currentExpr)"
             currentExpr.startsWith("−") || currentExpr.startsWith("-") -> currentExpr.drop(1)
             else -> "−$currentExpr"
         }

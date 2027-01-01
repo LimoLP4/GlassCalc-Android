@@ -207,6 +207,29 @@ internal fun toggleUnitConverterInputSign(current: String): String {
     }
 }
 
+internal fun formatConvertedValueForCalculator(convertedResult: String): String {
+    val compact = convertedResult
+        .trim()
+        .replace('\u00A0', ' ')
+        .replace(" ", "")
+        .replace("−", "-")
+    if (compact.isEmpty() || compact == "—") return compact
+    val hasComma = compact.contains(',')
+    val hasDot = compact.contains('.')
+    return when {
+        hasComma && hasDot -> {
+            if (compact.lastIndexOf(',') > compact.lastIndexOf('.')) {
+                compact.replace(".", "").replace(',', '.')
+            } else {
+                compact.replace(",", "")
+            }
+        }
+        hasComma -> compact.replace(',', '.')
+        compact.count { it == '.' } > 1 -> compact.replace(".", "")
+        else -> compact
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UnitConverterDialog(
@@ -1028,8 +1051,8 @@ fun UnitConverterDialog(
                     enabled = canImport,
                     onClick = {
                         triggerHaptic()
-                        val cleaned = convertedResult.replace(",", ".").replace(" ", "")
-                        if (cleaned != "—") {
+                        val cleaned = formatConvertedValueForCalculator(convertedResult)
+                        if (cleaned.isNotEmpty() && cleaned != "—") {
                             onImportToCalculator(cleaned)
                             dialogTransition.dismiss()
                         }

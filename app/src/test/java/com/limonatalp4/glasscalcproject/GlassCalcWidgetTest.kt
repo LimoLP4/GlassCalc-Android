@@ -2522,6 +2522,29 @@ class GlassCalcWidgetTest {
         assertTrue(WidgetSyncHelper.isWidgetCompatible(withPercent))
         assertEquals("-0,08", WidgetExpressionHelper.evaluatePreviewOrNull(withPercent))
     }
+
+    @Test
+    fun widgetToggleSignOnNegatedGroupWithTailStaysWidgetCompatible() {
+        val doubled = WidgetExpressionHelper.toggleSign(
+            currentExpr = "−(5+3)×2",
+            currentResult = "-16",
+            justCalculated = false,
+            hasError = false
+        )
+        assertEquals("−(−(5+3)×2)", doubled)
+        assertTrue(WidgetSyncHelper.isWidgetCompatible(doubled))
+        assertEquals("16", WidgetExpressionHelper.evaluatePreviewOrNull(doubled))
+
+        val unwrapped = WidgetExpressionHelper.toggleSign(
+            currentExpr = doubled,
+            currentResult = "16",
+            justCalculated = false,
+            hasError = false
+        )
+        assertEquals("−(5+3)×2", unwrapped)
+        assertTrue(WidgetSyncHelper.isWidgetCompatible(unwrapped))
+        assertEquals("-16", WidgetExpressionHelper.evaluatePreviewOrNull(unwrapped))
+    }
 }
 
 

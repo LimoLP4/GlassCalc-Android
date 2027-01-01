@@ -896,7 +896,16 @@ object UnitConverter {
         if (!value.isFinite()) return "—"
         val rawRes = if (forward) pair.formulaFromTo(value) else pair.formulaToFrom(value)
         if (!rawRes.isFinite()) return "—"
-        val res = if (rawRes == 0.0) 0.0 else rawRes
+        val snappedRes = if (
+            pair.category == UnitCategory.TEMPERATURE &&
+            abs(value) >= 1.0 &&
+            abs(rawRes) < 1e-12
+        ) {
+            0.0
+        } else {
+            rawRes
+        }
+        val res = if (snappedRes == 0.0) 0.0 else snappedRes
         if (abs(res) >= 1e12 || (abs(res) < 1e-6 && res != 0.0)) {
             val formatter = SCIENTIFIC_FORMAT.get() ?: DecimalFormat("0.######E0", DecimalFormatSymbols(Locale.US))
             return formatter.format(res)

@@ -116,7 +116,7 @@ object SafeMathEvaluator {
             } else {
                 sb.append(ch)
                 if (!ch.isWhitespace()) {
-                    prevWasOpening = ch in "+-−×÷⁄*/^#(,;="
+                    prevWasOpening = ch in "+-−×÷⁄*/^#(,;=√"
                 }
             }
         }
