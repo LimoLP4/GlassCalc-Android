@@ -413,7 +413,7 @@ private val GRAPH_TOKEN_SCAN_REGEX = Regex(
     """(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|([a-zA-Z_][a-zA-Z0-9_]*)"""
 )
 
-private val GRAPH_TRIG_WORD_REGEX = Regex("""\b(?:a?(?:sin|cos|tan))\b""")
+private val GRAPH_TRIG_WORD_REGEX = Regex("""(?<![a-zA-Z_])(?:(?:arc|a)?(?:sin|cos|tan))\b""")
 private val GRAPH_VAR_X_REGEX = Regex("""(?<![a-zA-Z_])x(?![a-zA-Z0-9_])""", RegexOption.IGNORE_CASE)
 
 internal fun containsGraphVariableX(expr: String): Boolean =
@@ -443,8 +443,8 @@ private fun extractDeclaredCalculusVariables(expr: String): Set<String> {
     val declared = mutableSetOf<String>()
     var i = 0
     while (i < expr.length) {
-        val isInt = expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())
-        val isDer = expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())
+        val isInt = expr.startsWith("int(", i) && ExpressionEvaluator.isCalculusCallBoundary(expr, i)
+        val isDer = expr.startsWith("der(", i) && ExpressionEvaluator.isCalculusCallBoundary(expr, i)
         if (isInt || isDer) {
             val openParen = i + 3
             val closeParen = findClosingParen(expr, openParen)
@@ -538,14 +538,14 @@ internal fun sanitizeForGraphParser(expr: String): String {
         }
     }
 
-    return s.replace(Regex("""\bcbrt\("""), "root(3, ")
+    return s.replace(Regex("""(?<![a-zA-Z_])cbrt\("""), "root(3, ")
 }
 
 private fun expandSingleArgDerivatives(input: String): String {
     val sb = StringBuilder(input.length)
     var i = 0
     while (i < input.length) {
-        if (input.startsWith("der(", i) && (i == 0 || !input[i - 1].isLetterOrDigit())) {
+        if (input.startsWith("der(", i) && ExpressionEvaluator.isCalculusCallBoundary(input, i)) {
             val openParen = i + 3
             var depth = 1
             var j = openParen + 1
@@ -619,7 +619,6 @@ private val GRAPH_DECIMAL_COMMA_REGEX = Regex("""(?<=\d),(?=\d)""")
 private val GRAPH_VALID_INTEGRAL_ARITIES = setOf(1, 3, 4)
 private val GRAPH_VALID_DERIVATIVE_ARITIES = setOf(2, 3)
 private val GRAPH_DECIMAL_TERM_PREFIX_REGEX = Regex("""(^|[+\-*/(])\s*\d+$""")
-private val GRAPH_DERIV_CALL_REGEX = Regex("""(?<![a-zA-Z0-9_])der\(""")
 private val GRAPH_VAR_NAME_REGEX = Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""")
 
 private fun hasTopLevelSemicolon(text: String): Boolean {
@@ -663,8 +662,8 @@ private fun normalizeGraphCalculusAndDecimals(expr: String): String {
     var i = 0
     while (i < expr.length) {
         val prefixLen = when {
-            expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()) -> 4
-            expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()) -> 4
+            expr.startsWith("int(", i) && ExpressionEvaluator.isCalculusCallBoundary(expr, i) -> 4
+            expr.startsWith("der(", i) && ExpressionEvaluator.isCalculusCallBoundary(expr, i) -> 4
             else -> 0
         }
         if (prefixLen > 0) {
@@ -697,21 +696,29 @@ private fun normalizeGraphCalculusAndDecimals(expr: String): String {
 private fun findNextCalculusCallStart(expr: String, fromIndex: Int): Int {
     var i = fromIndex
     while (i < expr.length) {
-        val isInt = expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())
-        val isDer = expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())
+        val isInt = expr.startsWith("int(", i) && ExpressionEvaluator.isCalculusCallBoundary(expr, i)
+        val isDer = expr.startsWith("der(", i) && ExpressionEvaluator.isCalculusCallBoundary(expr, i)
         if (isInt || isDer) return i
         i++
     }
     return -1
 }
 
-private fun containsNestedGraphDerivative(expr: String): Boolean =
-    GRAPH_DERIV_CALL_REGEX.containsMatchIn(expr)
+private fun containsNestedGraphDerivative(expr: String): Boolean {
+    var i = 0
+    while (i < expr.length) {
+        if (expr.startsWith("der(", i) && ExpressionEvaluator.isCalculusCallBoundary(expr, i)) {
+            return true
+        }
+        i++
+    }
+    return false
+}
 
 private fun containsNestedGraphIntegral(expr: String): Boolean {
     var i = 0
     while (i < expr.length) {
-        if (expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())) {
+        if (expr.startsWith("int(", i) && ExpressionEvaluator.isCalculusCallBoundary(expr, i)) {
             return true
         }
         i++
@@ -725,7 +732,7 @@ private fun containsNestedGraphCalculus(expr: String): Boolean =
 private fun hasNestedGraphIntegralCall(sanitizedExpr: String): Boolean {
     var i = 0
     while (i < sanitizedExpr.length) {
-        if (sanitizedExpr.startsWith("int(", i) && (i == 0 || !sanitizedExpr[i - 1].isLetterOrDigit())) {
+        if (sanitizedExpr.startsWith("int(", i) && ExpressionEvaluator.isCalculusCallBoundary(sanitizedExpr, i)) {
             val openParen = i + 3
             val closeParen = findClosingParen(sanitizedExpr, openParen)
             if (closeParen == -1) return false
@@ -749,8 +756,8 @@ private fun substituteFreeGraphVariable(
     val sb = StringBuilder(expr.length + 16)
     var i = 0
     while (i < expr.length) {
-        val isInt = expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())
-        val isDer = expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())
+        val isInt = expr.startsWith("int(", i) && ExpressionEvaluator.isCalculusCallBoundary(expr, i)
+        val isDer = expr.startsWith("der(", i) && ExpressionEvaluator.isCalculusCallBoundary(expr, i)
         if (isInt) {
             val openParen = i + 3
             val closeParen = findClosingParen(expr, openParen)
@@ -833,7 +840,7 @@ private fun hasValidGraphIntegralSyntax(sanitizedExpr: String): Boolean {
     if (!sanitizedExpr.contains("int(")) return true
     var i = 0
     while (i < sanitizedExpr.length) {
-        if (sanitizedExpr.startsWith("int(", i) && (i == 0 || !sanitizedExpr[i - 1].isLetterOrDigit())) {
+        if (sanitizedExpr.startsWith("int(", i) && ExpressionEvaluator.isCalculusCallBoundary(sanitizedExpr, i)) {
             val openParen = i + 3
             val closeParen = findClosingParen(sanitizedExpr, openParen)
             if (closeParen == -1) return false
@@ -1022,7 +1029,7 @@ private fun resolveGraphIntegralsAtX(
     var i = 0
     while (i < sanitizedExpr.length) {
         checkActive()
-        if (sanitizedExpr.startsWith("der(", i) && (i == 0 || !sanitizedExpr[i - 1].isLetterOrDigit())) {
+        if (sanitizedExpr.startsWith("der(", i) && ExpressionEvaluator.isCalculusCallBoundary(sanitizedExpr, i)) {
             val openParen = i + 3
             val closeParen = findClosingParen(sanitizedExpr, openParen)
             if (closeParen == -1) return null
@@ -1031,7 +1038,7 @@ private fun resolveGraphIntegralsAtX(
             i = closeParen + 1
             continue
         }
-        if (sanitizedExpr.startsWith("int(", i) && (i == 0 || !sanitizedExpr[i - 1].isLetterOrDigit())) {
+        if (sanitizedExpr.startsWith("int(", i) && ExpressionEvaluator.isCalculusCallBoundary(sanitizedExpr, i)) {
             val openParen = i + 3
             val closeParen = findClosingParen(sanitizedExpr, openParen)
             if (closeParen == -1) return null
@@ -1189,7 +1196,7 @@ private fun replaceDerCallsNumerically(
     var i = 0
     while (i < expr.length) {
         checkActive()
-        if (expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit())) {
+        if (expr.startsWith("der(", i) && ExpressionEvaluator.isCalculusCallBoundary(expr, i)) {
             val openParen = i + 3
             val closeParen = findClosingParen(expr, openParen)
             if (closeParen == -1) return null
@@ -1384,7 +1391,7 @@ internal fun computeGraphCurvePoints(
         }
 
         val calculatedList = ArrayList<Pair<Double, Double>>(xSamples.size)
-        val hasAnyDeriv = Regex("""(?<![a-zA-Z0-9_])der\(""").containsMatchIn(sanitizedExpr)
+        val hasAnyDeriv = containsNestedGraphDerivative(sanitizedExpr)
         val singleDerivSpec: Triple<String, String, String?>? = if (
             sanitizedExpr.startsWith("der(") &&
             findClosingParen(sanitizedExpr, 3) == sanitizedExpr.length - 1

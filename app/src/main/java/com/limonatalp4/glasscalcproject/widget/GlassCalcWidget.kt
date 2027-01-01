@@ -932,19 +932,22 @@ internal object WidgetExpressionHelper {
             else -> currentExpr
         }
 
-        if (!isBinaryOperator(key) && isWrappedNegativeGroup(baseExpr)) {
+        if (isWrappedNegativeGroup(baseExpr)) {
             val inner = baseExpr.substring(2, baseExpr.length - 1)
-            val updatedInner = appendToken(
-                currentExpr = inner,
-                currentResult = "",
-                justCalculated = false,
-                hasError = false,
-                key = key
-            )
-            return if (hasTopLevelAddSub(updatedInner) || updatedInner.startsWith("−") || updatedInner.startsWith("-")) {
-                "−($updatedInner)"
-            } else {
-                "−$updatedInner"
+            val keepInsideGroup = !isBinaryOperator(key) && !(key == "%" && hasTopLevelAddSub(inner))
+            if (keepInsideGroup) {
+                val updatedInner = appendToken(
+                    currentExpr = inner,
+                    currentResult = "",
+                    justCalculated = false,
+                    hasError = false,
+                    key = key
+                )
+                return if (hasTopLevelAddSub(updatedInner) || updatedInner.startsWith("−") || updatedInner.startsWith("-")) {
+                    "−($updatedInner)"
+                } else {
+                    "−$updatedInner"
+                }
             }
         }
 

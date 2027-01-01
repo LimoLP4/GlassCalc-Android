@@ -898,4 +898,5 @@
     <string name="settings_keywords_help_design">дизайн,тема,акцент,свечение,аврора,пульс,обои,фон,шрифт,иконка</string>
     <string name="settings_keywords_help_tips">советы,ошибка,помощь,del,ac,скобки,запятая,точка,deg,rad,кэш,сброс</string>
     <string name="settings_keywords_info_frankfurter">frankfurter,api,валюта,курс,ецб,ecb,mit</string>
+    <string name="settings_keywords_info_sqlcipher">sqlcipher,zetetic,openssl,sqlite,bsd,ssleay,encryption,шифрование</string>
 </resources>

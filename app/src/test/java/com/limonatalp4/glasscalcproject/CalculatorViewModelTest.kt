@@ -984,5 +984,33 @@ class CalculatorViewModelTest {
             1e-4f
         )
     }
+
+    @Test
+    fun testNumericConstantsInsertImplicitMultiplicationWithoutInvalidDecimals() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = CalculatorViewModel(app)
+        vm.setAutoResultEnabled(true)
+        waitUntil { vm.isAutoResultEnabled.value }
+
+        vm.onDirectExpressionChange("2", 1)
+        vm.onConstant("3.141592653589793")
+        assertEquals("2×3.141592653589793", vm.expression.value)
+
+        vm.onDirectExpressionChange("1,5", 3)
+        vm.onConstant("9.80665")
+        assertEquals("1,5×9.80665", vm.expression.value)
+
+        vm.onDirectExpressionChange("1,", 2)
+        vm.onConstant("9.80665")
+        assertEquals("1,0×9.80665", vm.expression.value)
+
+        vm.onDirectExpressionChange("2", 0)
+        vm.onConstant("9.80665")
+        assertEquals("9.80665×2", vm.expression.value)
+
+        vm.onDirectExpressionChange("2", 1)
+        vm.onConstant("π")
+        assertEquals("2π", vm.expression.value)
+    }
 }
 

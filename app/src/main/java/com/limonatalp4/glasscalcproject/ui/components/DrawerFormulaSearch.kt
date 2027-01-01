@@ -186,7 +186,6 @@ fun DrawerFormulaSearch(
     Column(modifier = modifier.fillMaxWidth()) {
         val glassProps = LocalGlassProperties.current
         val isDark = glassProps.isDark
-        val isPureBlack = glassProps.isTiefschwarz
         val activeAccent = glassProps.effectiveAccentColor
         val borderAccent = remember(activeAccent, isDark) {
             if (!isDark && activeAccent.luminance() > 0.65f) {

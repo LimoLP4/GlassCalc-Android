@@ -803,7 +803,7 @@ fun rememberSettingsSearchVisibility(
         keywordStrings = listOf(
             stringResource(R.string.settings_keywords_info_license),
             legalKeywords,
-            "sqlcipher,zetetic,openssl,sqlite,bsd,ssleay,encryption,verschlüsselung"
+            stringResource(R.string.settings_keywords_info_sqlcipher)
         )
     )
     val scoredInfoCards = listOfNotNull(

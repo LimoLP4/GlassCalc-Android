@@ -899,4 +899,5 @@
     <string name="settings_keywords_help_design">设计,主题,强调色,发光,极光,脉冲,壁纸,背景,遮罩,字体,图标</string>
     <string name="settings_keywords_help_tips">提示,错误,帮助,del,ac,括号,逗号,小数点,deg,rad,缓存,重置</string>
     <string name="settings_keywords_info_frankfurter">frankfurter,api,货币,汇率,ecb,mit</string>
+    <string name="settings_keywords_info_sqlcipher">sqlcipher,zetetic,openssl,sqlite,bsd,ssleay,encryption,加密</string>
 </resources>

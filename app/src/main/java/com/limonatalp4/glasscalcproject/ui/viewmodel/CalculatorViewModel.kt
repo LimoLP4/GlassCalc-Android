@@ -1594,10 +1594,38 @@ class CalculatorViewModel @JvmOverloads constructor(
             }
             justCalculated = false
 
-            val updated = curr.substring(0, pos) + constant + curr.substring(pos)
+            val prevChar = if (pos > 0) curr[pos - 1] else null
+            val nextChar = if (pos < curr.length) curr[pos] else null
+            val isNumericConstant = constant.firstOrNull()?.isDigit() == true
+            val prefix = when {
+                prevChar == ',' || prevChar == '.' -> "0×"
+                isNumericConstant && prevChar != null && (
+                    prevChar.isDigit() ||
+                        prevChar == ')' ||
+                        prevChar == '%' ||
+                        prevChar == '!' ||
+                        prevChar == '²' ||
+                        prevChar == '³' ||
+                        prevChar == 'π' ||
+                        prevChar == 'x' ||
+                        (prevChar == 'e' && (pos < 2 || !curr[pos - 2].isDigit()))
+                    ) -> "×"
+                else -> ""
+            }
+            val suffix = if (
+                isNumericConstant &&
+                nextChar != null &&
+                (nextChar.isDigit() || nextChar == ',' || nextChar == '.')
+            ) {
+                "×"
+            } else {
+                ""
+            }
+            val inserted = "$prefix$constant$suffix"
+            val updated = curr.substring(0, pos) + inserted + curr.substring(pos)
             current.copy(
                 expression = updated,
-                cursorPosition = pos + constant.length,
+                cursorPosition = pos + inserted.length,
                 errorMessage = null
             )
         }
@@ -2685,9 +2713,9 @@ class CalculatorViewModel @JvmOverloads constructor(
         fontImportJob = viewModelScope.launch(GlassCalcDispatchers.io) {
             if (resetEpoch.get() != capturedResetEpoch) return@launch
             enqueueSettingsMutation(capturedResetEpoch = capturedResetEpoch) {
-                deleteCustomFontFiles()
                 preferences.setDisplayFont(DisplayFont.SYSTEM_DEFAULT)
                 preferences.setCustomFont(null, null)
+                deleteCustomFontFiles()
             }
         }
     }

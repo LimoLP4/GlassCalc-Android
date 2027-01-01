@@ -899,4 +899,5 @@
     <string name="settings_keywords_help_design">デザイン,テーマ,アクセント,グロー,オーロラ,パルス,壁紙,背景,フォント,アイコン</string>
     <string name="settings_keywords_help_tips">ヒント,エラー,ヘルプ,del,ac,括弧,カンマ,小数点,deg,rad,キャッシュ,リセット</string>
     <string name="settings_keywords_info_frankfurter">frankfurter,api,通貨,為替レート,ecb,mit</string>
+    <string name="settings_keywords_info_sqlcipher">sqlcipher,zetetic,openssl,sqlite,bsd,ssleay,encryption,暗号化</string>
 </resources>

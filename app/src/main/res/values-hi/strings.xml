@@ -898,4 +898,5 @@
     <string name="settings_keywords_help_design">डिज़ाइन,थीम,एक्सेंट,ग्लो,ऑरोरा,पल्स,वॉलपेपर,पृष्ठभूमि,फ़ॉन्ट,आइकन</string>
     <string name="settings_keywords_help_tips">सुझाव,त्रुटि,सहायता,del,ac,कोष्ठक,कॉमा,बिंदु,deg,rad,कैश,रीसेट</string>
     <string name="settings_keywords_info_frankfurter">frankfurter,api,मुद्रा,विनिमय दर,ecb,mit</string>
+    <string name="settings_keywords_info_sqlcipher">sqlcipher,zetetic,openssl,sqlite,bsd,ssleay,encryption,एन्क्रिप्शन</string>
 </resources>

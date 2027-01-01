@@ -2508,6 +2508,20 @@ class GlassCalcWidgetTest {
         assertTrue(com.limonatalp4.glasscalcproject.widget.CurrencyWidget.isLatestConvertRequestToken(widgetA, tokenA2))
         assertTrue(com.limonatalp4.glasscalcproject.widget.CurrencyWidget.isLatestConvertRequestToken(widgetB, tokenB1))
     }
+
+    @Test
+    fun widgetPercentAppliesOutsideWrappedCompoundNegativeGroup() {
+        val withPercent = WidgetExpressionHelper.appendToken(
+            currentExpr = "−(5+3)",
+            currentResult = "-8",
+            justCalculated = false,
+            hasError = false,
+            key = "%"
+        )
+        assertEquals("−(5+3)%", withPercent)
+        assertTrue(WidgetSyncHelper.isWidgetCompatible(withPercent))
+        assertEquals("-0,08", WidgetExpressionHelper.evaluatePreviewOrNull(withPercent))
+    }
 }
 
 

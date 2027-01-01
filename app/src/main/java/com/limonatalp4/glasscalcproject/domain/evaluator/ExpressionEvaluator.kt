@@ -248,6 +248,18 @@ class ExpressionEvaluator {
             return -1
         }
 
+        internal fun isCalculusCallBoundary(expr: String, index: Int): Boolean {
+            if (index <= 0) return true
+            val prev = expr[index - 1]
+            if (prev == '_' || prev.isLetter()) return false
+            if (!prev.isDigit()) return true
+            var k = index - 1
+            while (k > 0 && (expr[k - 1].isLetterOrDigit() || expr[k - 1] == '_')) {
+                k--
+            }
+            return expr[k].isDigit()
+        }
+
         private val VALID_NTH_ROOT_ARITIES = setOf(2)
         private val VALID_INTEGRAL_ARITIES = setOf(1, 3, 4)
         private val VALID_DERIVATIVE_ARITIES = setOf(2, 3)
@@ -481,7 +493,7 @@ class ExpressionEvaluator {
             checkActive()
             val derivTokenLen = when {
                 expr.startsWith("d/dx(", i) -> 5
-                expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()) -> 4
+                expr.startsWith("der(", i) && isCalculusCallBoundary(expr, i) -> 4
                 else -> 0
             }
             if (derivTokenLen > 0) {
@@ -497,7 +509,7 @@ class ExpressionEvaluator {
 
             val tokenLen = when {
                 expr.startsWith("∫(", i) -> 2
-                expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()) -> 4
+                expr.startsWith("int(", i) && isCalculusCallBoundary(expr, i) -> 4
                 else -> 0
             }
 
@@ -667,7 +679,7 @@ class ExpressionEvaluator {
             checkActive()
             val tokenLen = when {
                 expr.startsWith("d/dx(", i) -> 5
-                expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()) -> 4
+                expr.startsWith("der(", i) && isCalculusCallBoundary(expr, i) -> 4
                 else -> 0
             }
 
@@ -765,7 +777,7 @@ class ExpressionEvaluator {
         var i = 0
         while (i < expr.length) {
             if (expr.startsWith("d/dx(", i) ||
-                (expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()))
+                (expr.startsWith("der(", i) && isCalculusCallBoundary(expr, i))
             ) {
                 return true
             }
@@ -778,7 +790,7 @@ class ExpressionEvaluator {
         var i = 0
         while (i < expr.length) {
             if (expr.startsWith("∫(", i) ||
-                (expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()))
+                (expr.startsWith("int(", i) && isCalculusCallBoundary(expr, i))
             ) {
                 return true
             }
@@ -800,7 +812,7 @@ class ExpressionEvaluator {
         while (i < expr.length) {
             val integralPrefix = when {
                 expr.startsWith("∫(", i) -> "∫("
-                expr.startsWith("int(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()) -> "int("
+                expr.startsWith("int(", i) && isCalculusCallBoundary(expr, i) -> "int("
                 else -> null
             }
             if (integralPrefix != null) {
@@ -840,7 +852,7 @@ class ExpressionEvaluator {
 
             val derivPrefix = when {
                 expr.startsWith("d/dx(", i) -> "d/dx("
-                expr.startsWith("der(", i) && (i == 0 || !expr[i - 1].isLetterOrDigit()) -> "der("
+                expr.startsWith("der(", i) && isCalculusCallBoundary(expr, i) -> "der("
                 else -> null
             }
             if (derivPrefix != null) {
@@ -951,7 +963,7 @@ class ExpressionEvaluator {
             }
         }
 
-        return normalized.replace(Regex("""\bcbrt\("""), "root(3, ")
+        return normalized.replace(Regex("""(?<![a-zA-Z_])cbrt\("""), "root(3, ")
     }
 
     fun formatResult(value: Double): String {

@@ -896,4 +896,5 @@
     <string name="settings_keywords_help_design">dîzayn,tema,reng,biriqîn,aurora,pêl,paşxane,tîp,îkon</string>
     <string name="settings_keywords_help_tips">şîret,xeletî,alîkarî,del,ac,kevan,bêhnok,xal,deg,rad,cache,vegerandin</string>
     <string name="settings_keywords_info_frankfurter">frankfurter,api,pere,dirav,ecb,mit</string>
+    <string name="settings_keywords_info_sqlcipher">sqlcipher,zetetic,openssl,sqlite,bsd,ssleay,encryption,şîfrekirin</string>
 </resources>

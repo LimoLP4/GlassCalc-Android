@@ -896,4 +896,5 @@
     <string name="settings_keywords_help_design">design,theme,accent,glow,aurora,pulse,wallpaper,background,scrim,font,icon</string>
     <string name="settings_keywords_help_tips">tips,error,help,del,ac,parentheses,comma,dot,deg,rad,cache,reset</string>
     <string name="settings_keywords_info_frankfurter">frankfurter,api,currency,exchange rate,ecb,mit</string>
+    <string name="settings_keywords_info_sqlcipher">sqlcipher,zetetic,openssl,sqlite,bsd,ssleay,encryption</string>
 </resources>

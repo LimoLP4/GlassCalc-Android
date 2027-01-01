@@ -94,7 +94,9 @@ import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticFeedbackEnabled
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticIntensity
 import io.github.nadeemiqbal.liquidglass.LiquidGlassState
+import java.text.DateFormat
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -115,7 +117,9 @@ fun HistorySheet(
     val view = LocalView.current
     val configuration = LocalConfiguration.current
     val activeLocale = androidx.core.os.ConfigurationCompat.getLocales(configuration).get(0) ?: Locale.getDefault()
-    val dateFormat = remember(activeLocale) { SimpleDateFormat("HH:mm:ss", activeLocale) }
+    val timeFormat = remember(activeLocale) { SimpleDateFormat("HH:mm:ss", activeLocale) }
+    val dateOnlyFormat = remember(activeLocale) { DateFormat.getDateInstance(DateFormat.SHORT, activeLocale) }
+    val todayCal = remember { Calendar.getInstance() }
 
     fun triggerHaptic() {
         HapticUtil.performAppHaptic(context, view, hapticFeedbackEnabled, hapticIntensity)
@@ -447,8 +451,19 @@ fun HistorySheet(
                                                     style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
                                                     modifier = Modifier.weight(1f)
                                                 )
+                                                val formattedTimestamp = remember(item.timestamp, activeLocale) {
+                                                    val date = Date(item.timestamp)
+                                                    val itemCal = Calendar.getInstance().apply { time = date }
+                                                    val isSameDay = itemCal.get(Calendar.YEAR) == todayCal.get(Calendar.YEAR) &&
+                                                        itemCal.get(Calendar.DAY_OF_YEAR) == todayCal.get(Calendar.DAY_OF_YEAR)
+                                                    if (isSameDay) {
+                                                        timeFormat.format(date)
+                                                    } else {
+                                                        "${dateOnlyFormat.format(date)} ${timeFormat.format(date)}"
+                                                    }
+                                                }
                                                 Text(
-                                                    text = dateFormat.format(Date(item.timestamp)),
+                                                    text = formattedTimestamp,
                                                     fontSize = 11.sp,
                                                     fontFamily = FontFamily.Monospace,
                                                     color = colorScheme.primary

@@ -3382,6 +3382,63 @@ class ExampleUnitTest {
         assertEquals("0,10", UnitConverter.convertCurrency(1.0, eurUsd, forward = true, rates = mapOf("EUR" to 1.0, "USD" to 0.09999)))
         assertEquals("0,0999", UnitConverter.convertCurrency(1.0, eurUsd, forward = true, rates = mapOf("EUR" to 1.0, "USD" to 0.0999)))
     }
+
+    @Test
+    fun implicitMultiplicationCbrtCalculusAndGraphTrigDegTests() {
+        val evaluator = ExpressionEvaluator()
+
+        // 1. Implicit multiplication with cbrt / ³√ in evaluator and graph
+        val twoCbrt = evaluator.evaluate("2³√8")
+        assertTrue("Expected Success for 2³√8, got $twoCbrt", twoCbrt is EvaluationResult.Success)
+        assertEquals(4.0, (twoCbrt as EvaluationResult.Success).value, 1e-6)
+
+        val namedTwoCbrt = evaluator.evaluate("2cbrt(27)")
+        assertTrue("Expected Success for 2cbrt(27), got $namedTwoCbrt", namedTwoCbrt is EvaluationResult.Success)
+        assertEquals(6.0, (namedTwoCbrt as EvaluationResult.Success).value, 1e-6)
+
+        assertEquals(
+            4.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("2³√x", 8.0, AngleMode.RAD)!!,
+            1e-6
+        )
+
+        // 2. Implicit multiplication before int(...) and der(...)
+        val twoInt = evaluator.evaluate("2int(x; 0; 2)")
+        assertTrue("Expected Success for 2int(x; 0; 2), got $twoInt", twoInt is EvaluationResult.Success)
+        assertEquals(4.0, (twoInt as EvaluationResult.Success).value, 1e-5)
+
+        val twoDer = evaluator.evaluate("2der(x^2; 3)")
+        assertTrue("Expected Success for 2der(x^2; 3), got $twoDer", twoDer is EvaluationResult.Success)
+        assertEquals(12.0, (twoDer as EvaluationResult.Success).value, 1e-5)
+
+        assertEquals(
+            12.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("2der(x^2, x)", 3.0, AngleMode.RAD)!!,
+            1e-4
+        )
+
+        // 3. Trig functions with numeric coefficients in Graph DEG mode
+        assertEquals(
+            1.0,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("2sin(x)", 30.0, AngleMode.DEG)!!,
+            1e-6
+        )
+        assertEquals(
+            1.5,
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX("3cos(x)", 60.0, AngleMode.DEG)!!,
+            1e-6
+        )
+        assertTrue(com.limonatalp4.glasscalcproject.ui.components.hasCumulativeIntegralTrig("2sin(t)", "0"))
+        assertFalse(com.limonatalp4.glasscalcproject.ui.components.hasCumulativeIntegralTrig("2sinh(t)", "0"))
+
+        val customTwoSinDeg = com.limonatalp4.glasscalcproject.ui.components.defaultBoundsForPreset(
+            com.limonatalp4.glasscalcproject.ui.components.GraphPreset.CUSTOM,
+            AngleMode.DEG,
+            "2sin(x)"
+        )
+        assertEquals(-360.0, customTwoSinDeg.xMin, 1e-6)
+        assertEquals(360.0, customTwoSinDeg.xMax, 1e-6)
+    }
 }
 
 
