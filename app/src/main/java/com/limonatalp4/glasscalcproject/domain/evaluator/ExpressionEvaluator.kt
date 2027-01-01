@@ -13,6 +13,7 @@ import org.mariuszgromada.math.mxparser.License
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import kotlin.math.*
 
 @Immutable
@@ -514,12 +515,26 @@ class ExpressionEvaluator {
         angleMode: AngleMode = AngleMode.DEG,
         depth: Int = 0,
         checkActive: () -> Unit = {}
+    ): EvaluationResult = evaluateInternal(
+        expression = expression,
+        angleMode = angleMode,
+        depth = depth,
+        checkActive = checkActive,
+        maxLength = MAX_EXPRESSION_LENGTH
+    )
+
+    private fun evaluateInternal(
+        expression: String,
+        angleMode: AngleMode,
+        depth: Int,
+        checkActive: () -> Unit,
+        maxLength: Int
     ): EvaluationResult {
         checkActive()
         if (depth > MAX_RECURSION_DEPTH) {
             return EvaluationResult.Error(R.string.error_syntax)
         }
-        if (expression.length > MAX_EXPRESSION_LENGTH) {
+        if (expression.length > maxLength) {
             return EvaluationResult.Error(R.string.error_invalid_expression)
         }
         if (expression.isBlank()) {
@@ -749,17 +764,37 @@ class ExpressionEvaluator {
 
         val steps = if (depth <= 1) 32 else 16
         val h = (b - a) / steps.toDouble()
+        val deadlineNs = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SafeMathEvaluator.CALCULATION_TIMEOUT_MS)
         var sum = 0.0
+        var prevX = a
+        var prevY = 0.0
 
-        for (k in 0..steps) {
+        val evalPoint: (Double) -> Double = { x ->
             checkActive()
-            val xVal = if (k == steps) b else a + k * h
-            val substituted = substituteFreeVariable(integrandRaw, varName, "($xVal)")
-            val y = when (val evalRes = evaluate(substituted, angleMode, depth, checkActive)) {
+            if (System.nanoTime() > deadlineNs) {
+                throw EvalStepException(R.string.error_calculation)
+            }
+            val substituted = substituteFreeVariable(integrandRaw, varName, "($x)")
+            val y = when (val evalRes = evaluateInternal(
+                expression = substituted,
+                angleMode = angleMode,
+                depth = depth,
+                checkActive = checkActive,
+                maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
+            )) {
                 is EvaluationResult.Success -> evalRes.value
                 is EvaluationResult.Error -> throw EvalStepException(evalRes.messageResId)
             }
             if (!SafeMathEvaluator.isSafeValue(y)) {
+                throw EvalStepException(R.string.error_not_defined)
+            }
+            y
+        }
+
+        for (k in 0..steps) {
+            val xVal = if (k == steps) b else a + k * h
+            val y = evalPoint(xVal)
+            if (k > 0 && hasNestedPoleBetweenSamples(prevX, prevY, xVal, y, deadlineNs, evalPoint)) {
                 throw EvalStepException(R.string.error_not_defined)
             }
             val weight = when {
@@ -768,6 +803,11 @@ class ExpressionEvaluator {
                 else -> 2.0
             }
             sum += weight * y
+            if (!sum.isFinite()) {
+                throw EvalStepException(R.string.error_not_defined)
+            }
+            prevX = xVal
+            prevY = y
         }
 
         val result = (h / 3.0) * sum
@@ -775,6 +815,54 @@ class ExpressionEvaluator {
             throw EvalStepException(R.string.error_not_defined)
         }
         return if (abs(result) < 1e-12) 0.0 else result
+    }
+
+    private fun hasNestedPoleBetweenSamples(
+        x1: Double,
+        y1: Double,
+        x2: Double,
+        y2: Double,
+        deadlineNs: Long,
+        evalPoint: (Double) -> Double
+    ): Boolean {
+        if (!y1.isFinite() || !y2.isFinite()) return true
+        val oppositeSigns = (y1 > 0.0 && y2 < 0.0) || (y1 < 0.0 && y2 > 0.0)
+        val jump = abs(y2 - y1)
+        val minMag = min(abs(y1), abs(y2))
+
+        if (oppositeSigns && minMag > 20.0 && jump > 100.0) {
+            var leftX = x1
+            var leftY = y1
+            var rightX = x2
+            var rightY = y2
+            repeat(4) {
+                if (System.nanoTime() > deadlineNs) {
+                    throw EvalStepException(R.string.error_calculation)
+                }
+                val midX = 0.5 * (leftX + rightX)
+                val midY = evalPoint(midX)
+                val peak = max(abs(leftY), abs(rightY))
+                if (abs(midY) > peak * 1.5) return true
+                if ((leftY > 0.0 && midY < 0.0) || (leftY < 0.0 && midY > 0.0)) {
+                    rightX = midX
+                    rightY = midY
+                } else {
+                    leftX = midX
+                    leftY = midY
+                }
+            }
+        }
+
+        val maxMag = max(abs(y1), abs(y2))
+        if (maxMag > 1e6 && jump > 1e5) {
+            if (System.nanoTime() > deadlineNs) {
+                throw EvalStepException(R.string.error_calculation)
+            }
+            val midX = 0.5 * (x1 + x2)
+            val midY = evalPoint(midX)
+            if (abs(midY) > maxMag * 2.0) return true
+        }
+        return false
     }
 
     /**
@@ -1097,7 +1185,7 @@ class ExpressionEvaluator {
         return normalized.replace(Regex("""(?<![a-zA-Z_])cbrt\("""), "root(3, ")
     }
 
-    fun formatResult(value: Double): String {
+    fun formatResult(value: Double, locale: Locale = Locale.GERMANY): String {
         if (value.isNaN() || value.isInfinite()) return "Error"
         if (value == 0.0) return "0"
         // Huge or very tiny numbers (checked before integer rounding so 0 < |x| < 1e-9 is not rounded to "0")
@@ -1109,8 +1197,14 @@ class ExpressionEvaluator {
         if (abs(value - round(value)) < 1e-9) {
             return round(value).toLong().toString()
         }
-        val formatter = DECIMAL_FORMAT.get() ?: DecimalFormat("#,##0.########", DecimalFormatSymbols(Locale.GERMANY)).apply {
-            isGroupingUsed = false
+        val formatter = if (locale == Locale.GERMANY) {
+            DECIMAL_FORMAT.get() ?: DecimalFormat("#,##0.########", DecimalFormatSymbols(Locale.GERMANY)).apply {
+                isGroupingUsed = false
+            }
+        } else {
+            DecimalFormat("#,##0.########", DecimalFormatSymbols(locale)).apply {
+                isGroupingUsed = false
+            }
         }
         return formatter.format(value)
     }

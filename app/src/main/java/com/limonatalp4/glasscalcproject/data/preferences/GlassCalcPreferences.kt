@@ -566,9 +566,16 @@ class GlassCalcPreferences(context: Context) {
         }
     }
 
-    suspend fun addHistoryItem(item: CalculationHistoryItem) {
+    /**
+     * Legacy DataStore history writer retained solely for migration tests; runtime writes go through
+     * HistoryRepository (encrypted Room/SQLCipher).
+     */
+    internal suspend fun addHistoryItem(item: CalculationHistoryItem) {
         try {
             appContext.dataStore.edit { prefs ->
+                if (prefs[PreferencesKeys.LEGACY_HISTORY_MIGRATED] == true) {
+                    return@edit
+                }
                 val raw = prefs[PreferencesKeys.CALCULATION_HISTORY] ?: "[]"
                 val currentList = parseHistoryJson(raw).toMutableList()
                 if (currentList.isNotEmpty() &&
@@ -587,7 +594,11 @@ class GlassCalcPreferences(context: Context) {
         }
     }
 
-    suspend fun clearHistory() {
+    /**
+     * Legacy DataStore history clearer retained for completeness; runtime clears go through
+     * HistoryRepository (encrypted Room/SQLCipher).
+     */
+    internal suspend fun clearHistory() {
         try {
             appContext.dataStore.edit { prefs ->
                 prefs[PreferencesKeys.CALCULATION_HISTORY] = "[]"
@@ -777,8 +788,11 @@ class GlassCalcPreferences(context: Context) {
             val array = JSONArray(jsonStr)
             for (i in 0 until array.length()) {
                 val raw = array.opt(i)
-                if (raw !is Number) continue
-                val value = raw.toInt()
+                val value = when (raw) {
+                    is Int -> raw
+                    is Long -> if (raw in Int.MIN_VALUE..Int.MAX_VALUE) raw.toInt() else continue
+                    else -> continue
+                }
                 if (StorageSanitizer.isValidColorArgb(value) && value !in list) {
                     list.add(value)
                 }

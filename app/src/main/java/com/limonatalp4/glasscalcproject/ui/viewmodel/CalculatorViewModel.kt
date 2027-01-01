@@ -373,15 +373,35 @@ class CalculatorViewModel @JvmOverloads constructor(
         tryLivePreview(expr = snapshot.expression, targetRevision = rev)
     }
 
+    private fun resolveActiveLocale(): Locale {
+        val selectedTag = language.value.trim()
+        if (selectedTag.isEmpty() || selectedTag.equals("SYSTEM", ignoreCase = true)) {
+            val systemLocale = resolveDeviceSystemLocale()
+            val systemLang = systemLocale.language.lowercase(Locale.ROOT)
+                .substringBefore('-')
+                .substringBefore('_')
+            return if (systemLang in SUPPORTED_LANGUAGE_TAGS) systemLocale else Locale.ENGLISH
+        }
+        val effectiveTag = effectiveLanguage.value
+        return if (effectiveTag == "de") Locale.GERMANY else Locale.forLanguageTag(effectiveTag)
+    }
+
     private fun formatGraphCoordinate(value: Double): String {
         if (abs(value) < 1e-9) return "0"
         if (abs(value - round(value)) < 1e-7 && abs(value) < 1e12) {
             return round(value).toLong().toString().replace("-", "−")
         }
-        val formatter = GRAPH_COORD_FORMAT.get()
-            ?: DecimalFormat("#,##0.####", DecimalFormatSymbols(Locale.GERMANY)).apply {
+        val activeLocale = resolveActiveLocale()
+        val formatter = if (activeLocale == Locale.GERMANY) {
+            GRAPH_COORD_FORMAT.get()
+                ?: DecimalFormat("#,##0.####", DecimalFormatSymbols(Locale.GERMANY)).apply {
+                    isGroupingUsed = false
+                }
+        } else {
+            DecimalFormat("#,##0.####", DecimalFormatSymbols(activeLocale)).apply {
                 isGroupingUsed = false
             }
+        }
         return formatter.format(value).replace("-", "−")
     }
 

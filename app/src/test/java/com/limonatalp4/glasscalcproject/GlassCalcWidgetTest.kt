@@ -1674,7 +1674,9 @@ class GlassCalcWidgetTest {
             assertTrue("Offline text must include date for locale $tag", offlineText.contains("2026-12-16"))
 
             com.limonatalp4.glasscalcproject.widget.CurrencyWidgetHelper.SUPPORTED_CURRENCIES.forEach { code ->
-                val labelRes = com.limonatalp4.glasscalcproject.widget.currencyLabelResId(code)
+                val labelRes = requireNotNull(com.limonatalp4.glasscalcproject.widget.currencyLabelResId(code)) {
+                    "Missing label resource for currency $code"
+                }
                 val currencyName = com.limonatalp4.glasscalcproject.widget.resolveWidgetString(localizedContext, labelRes)
                 assertTrue("Currency $code name must be non-blank for locale $tag", currencyName.isNotBlank())
             }

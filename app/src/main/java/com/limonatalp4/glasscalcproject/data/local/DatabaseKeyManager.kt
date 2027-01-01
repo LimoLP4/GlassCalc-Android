@@ -98,6 +98,28 @@ object DatabaseKeyManager {
         action: VaultInitAction,
         decryptFailureReason: String?
     ): ByteArray {
+        // Generate a fresh 256-bit CSPRNG secret and convert to hex ASCII bytes
+        // (avoids null bytes in native SQLCipher C-string passphrase binding).
+        val entropy = ByteArray(PASSPHRASE_ENTROPY_BYTES)
+        secureRandom.nextBytes(entropy)
+        val hexPassphrase = entropy.toHexBytes()
+        entropy.fill(0)
+
+        // Encrypt BEFORE purging existing database files or removing the previous wrapped key,
+        // so a transient Keystore failure does not irreversibly destroy existing data.
+        val wrappedPayload = try {
+            try {
+                encryptPassphrase(hexPassphrase, initialMasterKey)
+            } catch (_: Exception) {
+                // Master key may have been invalidated by OS lock-screen/security changes; recreate it.
+                val freshMasterKey = resetKeystoreSecretKey()
+                encryptPassphrase(hexPassphrase, freshMasterKey)
+            }
+        } catch (t: Throwable) {
+            hexPassphrase.fill(0)
+            throw t
+        }
+
         when (action) {
             VaultInitAction.INITIALIZE_NEW -> {
                 Log.i(
@@ -126,29 +148,7 @@ object DatabaseKeyManager {
                 GlassCalcDatabase.purgeDatabaseFiles(appContext, GlassCalcDatabase.ENCRYPTED_DATABASE_NAME)
             }
         }
-        prefs.edit(commit = true) {
-            remove(KEY_WRAPPED_PASSPHRASE)
-        }
 
-        // Generate a fresh 256-bit CSPRNG secret and convert to hex ASCII bytes
-        // (avoids null bytes in native SQLCipher C-string passphrase binding).
-        val entropy = ByteArray(PASSPHRASE_ENTROPY_BYTES)
-        secureRandom.nextBytes(entropy)
-        val hexPassphrase = entropy.toHexBytes()
-        entropy.fill(0)
-
-        val wrappedPayload = try {
-            try {
-                encryptPassphrase(hexPassphrase, initialMasterKey)
-            } catch (_: Exception) {
-                // Master key may have been invalidated by OS lock-screen/security changes; recreate it.
-                val freshMasterKey = resetKeystoreSecretKey()
-                encryptPassphrase(hexPassphrase, freshMasterKey)
-            }
-        } catch (t: Throwable) {
-            hexPassphrase.fill(0)
-            throw t
-        }
         val committed = try {
             prefs.edit().putString(KEY_WRAPPED_PASSPHRASE, wrappedPayload).commit()
         } catch (t: Throwable) {

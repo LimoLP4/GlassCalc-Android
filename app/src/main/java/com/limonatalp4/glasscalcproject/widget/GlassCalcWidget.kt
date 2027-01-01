@@ -1365,8 +1365,7 @@ class WidgetToggleSignAction : ActionCallback {
         ): String = when {
             nextExpr.isEmpty() -> "0"
             preview != null -> preview
-            !hasError && currentResult.isNotEmpty() -> currentResult
-            else -> ""
+            else -> "0"
         }
     }
 }

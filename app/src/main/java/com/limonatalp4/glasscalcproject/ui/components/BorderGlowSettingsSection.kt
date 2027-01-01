@@ -95,12 +95,14 @@ fun BorderGlowSettingsContent(
         GlassCalcPreferences.DEFAULT_BORDER_GLOW_INTENSITY
     }
     var sliderIntensity by remember { mutableFloatStateOf(safeCurrentIntensity) }
+    var lastEmittedIntensity by remember { mutableFloatStateOf(safeCurrentIntensity) }
     var lastIntensityBucket by remember { mutableIntStateOf((safeCurrentIntensity * 20f).roundToInt()) }
     var isDraggingIntensity by remember { mutableStateOf(false) }
 
     LaunchedEffect(safeCurrentIntensity, isDraggingIntensity) {
         if (!isDraggingIntensity) {
             sliderIntensity = safeCurrentIntensity
+            lastEmittedIntensity = safeCurrentIntensity
             lastIntensityBucket = (safeCurrentIntensity * 20f).roundToInt()
         }
     }
@@ -114,12 +116,14 @@ fun BorderGlowSettingsContent(
         GlassCalcPreferences.DEFAULT_BORDER_GLOW_SPEED
     }
     var sliderSpeed by remember { mutableFloatStateOf(safeCurrentSpeed) }
+    var lastEmittedSpeed by remember { mutableFloatStateOf(safeCurrentSpeed) }
     var lastSpeedBucket by remember { mutableIntStateOf((safeCurrentSpeed * 10f).roundToInt()) }
     var isDraggingSpeed by remember { mutableStateOf(false) }
 
     LaunchedEffect(safeCurrentSpeed, isDraggingSpeed) {
         if (!isDraggingSpeed) {
             sliderSpeed = safeCurrentSpeed
+            lastEmittedSpeed = safeCurrentSpeed
             lastSpeedBucket = (safeCurrentSpeed * 10f).roundToInt()
         }
     }
@@ -325,9 +329,10 @@ fun BorderGlowSettingsContent(
                             isDraggingIntensity = true
                             val safeVal = if (value.isFinite()) value.coerceIn(0f, 1f) else sliderIntensity
                             val snapped = ((safeVal * 20f).roundToInt() / 20f).coerceIn(0f, 1f)
-                            val changed = snapped != sliderIntensity
+                            val changed = snapped != lastEmittedIntensity
                             sliderIntensity = snapped
                             if (changed) {
+                                lastEmittedIntensity = snapped
                                 onIntensityChange(snapped)
                             }
                             val bucket = (snapped * 20f).roundToInt()
@@ -339,7 +344,8 @@ fun BorderGlowSettingsContent(
                         onValueChangeFinished = {
                             isDraggingIntensity = false
                             val finalIntensity = if (sliderIntensity.isFinite()) sliderIntensity.coerceIn(0f, 1f) else safeCurrentIntensity
-                            if (finalIntensity != safeCurrentIntensity) {
+                            if (finalIntensity != lastEmittedIntensity) {
+                                lastEmittedIntensity = finalIntensity
                                 onIntensityChange(finalIntensity)
                             }
                         },
@@ -433,9 +439,10 @@ fun BorderGlowSettingsContent(
                                 GlassCalcPreferences.MIN_BORDER_GLOW_SPEED,
                                 GlassCalcPreferences.MAX_BORDER_GLOW_SPEED
                             )
-                            val changed = snapped != sliderSpeed
+                            val changed = snapped != lastEmittedSpeed
                             sliderSpeed = snapped
                             if (changed) {
+                                lastEmittedSpeed = snapped
                                 onSpeedChange(snapped)
                             }
                             val bucket = (snapped * 10f).roundToInt()
@@ -454,7 +461,8 @@ fun BorderGlowSettingsContent(
                             } else {
                                 safeCurrentSpeed
                             }
-                            if (finalSpeed != safeCurrentSpeed) {
+                            if (finalSpeed != lastEmittedSpeed) {
+                                lastEmittedSpeed = finalSpeed
                                 onSpeedChange(finalSpeed)
                             }
                         },

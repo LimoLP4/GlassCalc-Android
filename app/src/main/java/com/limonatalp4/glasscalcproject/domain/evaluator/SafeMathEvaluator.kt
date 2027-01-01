@@ -607,7 +607,17 @@ object SafeMathEvaluator {
                             val yVal = safeCalculateDirect(expr, maxAbs, checkPattern = false)
                                 ?: return@synchronized true
 
-                            if (idx > 0 && hasPoleBetweenSamples(expr, arg, prevX, prevY, xVal, yVal, maxAbs)) {
+                            if (idx > 0 && hasPoleBetweenSamples(
+                                    expr = expr,
+                                    arg = arg,
+                                    x1 = prevX,
+                                    y1 = prevY,
+                                    x2 = xVal,
+                                    y2 = yVal,
+                                    maxAbs = maxAbs,
+                                    isCancelled = { timedOut.get() || System.nanoTime() > deadlineNs }
+                                )
+                            ) {
                                 return@synchronized true
                             }
 
@@ -664,9 +674,10 @@ object SafeMathEvaluator {
         y1: Double,
         x2: Double,
         y2: Double,
-        maxAbs: Double = MAX_SAFE_VALUE
+        maxAbs: Double = MAX_SAFE_VALUE,
+        isCancelled: () -> Boolean = { false }
     ): Boolean {
-        if (!y1.isFinite() || !y2.isFinite()) return true
+        if (isCancelled() || !y1.isFinite() || !y2.isFinite()) return true
 
         val oppositeSigns = (y1 > 0.0 && y2 < 0.0) || (y1 < 0.0 && y2 > 0.0)
         val jump = abs(y2 - y1)
@@ -679,6 +690,7 @@ object SafeMathEvaluator {
             var rightX = x2
             var rightY = y2
             repeat(4) {
+                if (isCancelled()) return true
                 val midX = 0.5 * (leftX + rightX)
                 arg.argumentValue = midX
                 val midY = safeCalculateDirect(expr, maxAbs, checkPattern = false) ?: return true
@@ -697,6 +709,7 @@ object SafeMathEvaluator {
         // Same-sign extreme spike (e.g. 1/(x-c)^2 peaking near a grid interval)
         val maxMag = max(abs(y1), abs(y2))
         if (maxMag > 1e6 && jump > 1e5) {
+            if (isCancelled()) return true
             val midX = 0.5 * (x1 + x2)
             arg.argumentValue = midX
             val midY = safeCalculateDirect(expr, maxAbs, checkPattern = false) ?: return true

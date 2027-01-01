@@ -8,17 +8,14 @@ import android.hardware.SensorManager
 import android.hardware.display.DisplayManager
 import android.view.Display
 import android.view.Surface
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -31,6 +28,11 @@ data class TiltOffset(
     val x: Float = 0f,
     val y: Float = 0f
 )
+
+private class TiltTargetHolder {
+    @Volatile var targetX: Float = 0f
+    @Volatile var targetY: Float = 0f
+}
 
 /**
  * Provides the smoothed normalized device tilt in [-1f, 1f] on X and Y axes without forcing
@@ -45,6 +47,7 @@ val LocalDeviceTiltProvider = staticCompositionLocalOf<() -> TiltOffset> {
  * Battery-conscious lifecycle handling:
  * - Registers the gyroscope listener only when [enabled] is true and the lifecycle reaches ON_START.
  * - Immediately unregisters in ON_STOP and resets tilt to (0f, 0f) when disabled.
+ * - Smooths updates strictly inside a frame loop so sensor events never trigger Compose recompositions.
  */
 @Composable
 fun rememberGyroscopeTiltProvider(
@@ -55,8 +58,9 @@ fun rememberGyroscopeTiltProvider(
     val lifecycleOwner = LocalLifecycleOwner.current
     val appContext = remember(context) { context.applicationContext ?: context }
 
-    var targetTiltX by remember { mutableFloatStateOf(0f) }
-    var targetTiltY by remember { mutableFloatStateOf(0f) }
+    val targetHolder = remember { TiltTargetHolder() }
+    val smoothXState = remember { mutableFloatStateOf(0f) }
+    val smoothYState = remember { mutableFloatStateOf(0f) }
 
     val sensorManager = remember(appContext) {
         runCatching {
@@ -76,8 +80,10 @@ fun rememberGyroscopeTiltProvider(
 
     DisposableEffect(lifecycleOwner, sensorManager, displayManager, gyroscope, enabled, highPrecision) {
         if (!enabled || sensorManager == null || gyroscope == null) {
-            targetTiltX = 0f
-            targetTiltY = 0f
+            targetHolder.targetX = 0f
+            targetHolder.targetY = 0f
+            smoothXState.floatValue = 0f
+            smoothYState.floatValue = 0f
             onDispose { }
         } else {
             var isRegistered = false
@@ -140,8 +146,8 @@ fun rememberGyroscopeTiltProvider(
                     integratedX = if (nextX.isFinite()) nextX.coerceIn(-1f, 1f) else 0f
                     integratedY = if (nextY.isFinite()) nextY.coerceIn(-1f, 1f) else 0f
 
-                    targetTiltX = integratedX
-                    targetTiltY = integratedY
+                    targetHolder.targetX = integratedX
+                    targetHolder.targetY = integratedY
                 }
 
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -184,8 +190,10 @@ fun rememberGyroscopeTiltProvider(
                 lastTimestampNs = 0L
                 integratedX = 0f
                 integratedY = 0f
-                targetTiltX = 0f
-                targetTiltY = 0f
+                targetHolder.targetX = 0f
+                targetHolder.targetY = 0f
+                smoothXState.floatValue = 0f
+                smoothYState.floatValue = 0f
             }
 
             if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
@@ -208,27 +216,41 @@ fun rememberGyroscopeTiltProvider(
         }
     }
 
-    val smoothXState = animateFloatAsState(
-        targetValue = if (enabled) targetTiltX else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
-        label = "gyro_parallax_x"
-    )
-    val smoothYState = animateFloatAsState(
-        targetValue = if (enabled) targetTiltY else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
-        label = "gyro_parallax_y"
-    )
+    LaunchedEffect(enabled, sensorManager, gyroscope, targetHolder) {
+        if (!enabled || sensorManager == null || gyroscope == null) {
+            smoothXState.floatValue = 0f
+            smoothYState.floatValue = 0f
+            return@LaunchedEffect
+        }
+        var lastFrameNs = 0L
+        while (true) {
+            val frameNs = withFrameNanos { it }
+            if (lastFrameNs == 0L) {
+                lastFrameNs = frameNs
+                continue
+            }
+            val dt = ((frameNs - lastFrameNs) * 1e-9f).coerceIn(0f, 0.05f)
+            lastFrameNs = frameNs
+            val alpha = 1f - exp(-dt * 8.5f)
+            val tx = targetHolder.targetX
+            val ty = targetHolder.targetY
+            val curX = smoothXState.floatValue
+            val curY = smoothYState.floatValue
+            val nextX = curX + (tx - curX) * alpha
+            val nextY = curY + (ty - curY) * alpha
+            if (abs(nextX - curX) > 0.0002f) {
+                smoothXState.floatValue = if (abs(tx - nextX) < 0.0005f) tx else nextX
+            }
+            if (abs(nextY - curY) > 0.0002f) {
+                smoothYState.floatValue = if (abs(ty - nextY) < 0.0005f) ty else nextY
+            }
+        }
+    }
 
     return remember(enabled, smoothXState, smoothYState) {
         {
             if (enabled) {
-                TiltOffset(x = smoothXState.value, y = smoothYState.value)
+                TiltOffset(x = smoothXState.floatValue, y = smoothYState.floatValue)
             } else {
                 TiltOffset(0f, 0f)
             }

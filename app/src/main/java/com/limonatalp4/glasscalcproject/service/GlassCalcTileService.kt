@@ -10,6 +10,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.limonatalp4.glasscalcproject.MainActivity
 import com.limonatalp4.glasscalcproject.R
+import com.limonatalp4.glasscalcproject.data.model.AppIconOption
 import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
 import com.limonatalp4.glasscalcproject.widget.CurrencyWidgetConfigActivity
 
@@ -51,20 +52,21 @@ class GlassCalcTileService : TileService() {
 
     private fun findExistingCalculatorTask(): ActivityManager.AppTask? {
         val activityManager = getSystemService(ActivityManager::class.java) ?: return null
-        val mainActivityPrefix = MainActivity::class.java.name
+        val mainActivityClass = MainActivity::class.java.name
         val configActivityClass = CurrencyWidgetConfigActivity::class.java.name
+        val validLauncherAliases = AppIconOption.entries.mapTo(HashSet()) { it.aliasClassName }
         return runCatching {
             activityManager.appTasks.firstOrNull { appTask ->
                 val taskInfo = runCatching { appTask.taskInfo }.getOrNull() ?: return@firstOrNull false
                 val baseActivity = taskInfo.baseActivity
                 val baseClass = baseActivity?.className
                 val topClass = taskInfo.topActivity?.className
-                topClass == mainActivityPrefix ||
+                topClass == mainActivityClass ||
                     (baseActivity?.packageName == packageName &&
                         baseClass != null &&
                         baseClass != configActivityClass &&
                         topClass != configActivityClass &&
-                        baseClass.startsWith(mainActivityPrefix))
+                        (baseClass == mainActivityClass || baseClass in validLauncherAliases))
             }
         }.getOrNull()
     }

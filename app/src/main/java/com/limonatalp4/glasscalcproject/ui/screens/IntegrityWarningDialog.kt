@@ -27,7 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,7 +56,6 @@ import com.limonatalp4.glasscalcproject.R
 import com.limonatalp4.glasscalcproject.ui.components.DialogAnimatedContent
 import com.limonatalp4.glasscalcproject.ui.components.GlassCardContainer
 import com.limonatalp4.glasscalcproject.ui.components.GlassDialogDefaults
-import com.limonatalp4.glasscalcproject.ui.components.GlassHeaderIconButton
 import com.limonatalp4.glasscalcproject.ui.components.GlassSurface
 import com.limonatalp4.glasscalcproject.ui.components.pressScale
 import com.limonatalp4.glasscalcproject.ui.components.rememberDialogTransitionController
@@ -122,24 +120,24 @@ fun IntegrityWarningDialog(
     }
 
     BasicAlertDialog(
-        onDismissRequest = { dialogTransition.dismiss() },
+        onDismissRequest = { /* Require explicit user action */ },
         properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false
         ),
         modifier = Modifier.testTag("dialog_integrity_warning")
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Transparent outside-tap scrim matching other Liquid Glass dialogs
+            // Non-dismissing scrim that absorbs outside taps until the user chooses an action
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
-                    ) {
-                        dialogTransition.dismiss()
-                    }
+                    ) { /* Explicit choice required */ }
             )
 
             BoxWithConstraints(
@@ -223,17 +221,6 @@ fun IntegrityWarningDialog(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-
-                                GlassHeaderIconButton(
-                                    onClick = {
-                                        triggerHaptic()
-                                        dialogTransition.dismiss()
-                                    },
-                                    icon = Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.nav_close),
-                                    glassProps = glassProps,
-                                    shape = GlassDialogDefaults.PillShape
-                                )
                             }
 
                             // Message card

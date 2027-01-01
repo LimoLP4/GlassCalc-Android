@@ -170,6 +170,7 @@ import com.limonatalp4.glasscalcproject.ui.util.HapticUtil
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticFeedbackEnabled
 import com.limonatalp4.glasscalcproject.ui.util.LocalHapticIntensity
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 private val UNIT_CONVERTER_NUMBER_REGEX = Regex("""^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$""")
 
@@ -350,13 +351,14 @@ fun UnitConverterDialog(
         }
     }
 
-    val convertedResult = remember(inputValue, currentPair, isForward, currencyRatesState.rates) {
+    val activeLocale = LocalConfiguration.current.locales.get(0) ?: Locale.getDefault()
+    val convertedResult = remember(inputValue, currentPair, isForward, currencyRatesState.rates, activeLocale) {
         val num = parseUnitConverterInput(inputValue)
         if (num != null) {
             if (currentPair.category == UnitCategory.CURRENCY) {
-                UnitConverter.convertCurrency(num, currentPair, isForward, currencyRatesState.rates)
+                UnitConverter.convertCurrency(num, currentPair, isForward, currencyRatesState.rates, activeLocale)
             } else {
-                UnitConverter.convert(num, currentPair, isForward)
+                UnitConverter.convert(num, currentPair, isForward, activeLocale)
             }
         } else {
             "—"
@@ -1276,7 +1278,8 @@ private fun CurrencyRateStatusPill(
                             overflow = TextOverflow.Ellipsis
                         )
                     } else if (ratesState.hasRates) {
-                        val unitRate = UnitConverter.convertCurrency(1.0, currentPair, isForward, ratesState.rates)
+                        val activeLocale = LocalConfiguration.current.locales.get(0) ?: Locale.getDefault()
+                        val unitRate = UnitConverter.convertCurrency(1.0, currentPair, isForward, ratesState.rates, activeLocale)
                         if (unitRate != "—") {
                             val dateLabel = ratesState.date.ifBlank { "—" }
                             val statusMessage = if (ratesState.isOfflineFallback) {

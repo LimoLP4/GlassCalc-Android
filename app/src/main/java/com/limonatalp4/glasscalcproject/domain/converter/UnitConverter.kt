@@ -892,7 +892,39 @@ object UnitConverter {
         }
     }
 
-    fun convert(value: Double, pair: ConversionPair, forward: Boolean): String {
+    private fun formatWithLocale(value: Double, locale: Locale, isCurrency: Boolean = false): String {
+        val formatter = if (isCurrency) {
+            if (locale == Locale.GERMANY) {
+                CURRENCY_FORMAT.get() ?: DecimalFormat("#,##0.####", DecimalFormatSymbols(Locale.GERMANY)).apply {
+                    isGroupingUsed = false
+                    minimumFractionDigits = 2
+                }
+            } else {
+                DecimalFormat("#,##0.####", DecimalFormatSymbols(locale)).apply {
+                    isGroupingUsed = false
+                    minimumFractionDigits = 2
+                }
+            }
+        } else {
+            if (locale == Locale.GERMANY) {
+                FORMAT.get() ?: DecimalFormat("#,##0.######", DecimalFormatSymbols(Locale.GERMANY)).apply {
+                    isGroupingUsed = false
+                }
+            } else {
+                DecimalFormat("#,##0.######", DecimalFormatSymbols(locale)).apply {
+                    isGroupingUsed = false
+                }
+            }
+        }
+        return formatter.format(value)
+    }
+
+    fun convert(
+        value: Double,
+        pair: ConversionPair,
+        forward: Boolean,
+        locale: Locale = Locale.GERMANY
+    ): String {
         if (!value.isFinite()) return "—"
         val rawRes = if (forward) pair.formulaFromTo(value) else pair.formulaToFrom(value)
         if (!rawRes.isFinite()) return "—"
@@ -910,19 +942,17 @@ object UnitConverter {
             val formatter = SCIENTIFIC_FORMAT.get() ?: DecimalFormat("0.######E0", DecimalFormatSymbols(Locale.US))
             return formatter.format(res)
         }
-        val formatter = FORMAT.get() ?: DecimalFormat("#,##0.######", DecimalFormatSymbols(Locale.GERMANY)).apply {
-            isGroupingUsed = false
-        }
-        return formatter.format(res)
+        return formatWithLocale(res, locale, isCurrency = false)
     }
 
     fun convertCurrency(
         value: Double,
         pair: ConversionPair,
         forward: Boolean,
-        rates: Map<String, Double>
+        rates: Map<String, Double>,
+        locale: Locale = Locale.GERMANY
     ): String {
-        if (!value.isFinite() || rates.isEmpty()) return "—"
+        if (!value.isFinite() || value < 0.0 || rates.isEmpty()) return "—"
         val fromCode = (if (forward) pair.unitFrom else pair.unitTo).trim().uppercase(Locale.ROOT)
         val toCode = (if (forward) pair.unitTo else pair.unitFrom).trim().uppercase(Locale.ROOT)
         if (fromCode.isEmpty() || toCode.isEmpty()) return "—"
@@ -937,16 +967,9 @@ object UnitConverter {
             return formatter.format(res)
         }
         return if (abs(res) > 0.0 && abs(res) < 0.09995) {
-            val formatter = FORMAT.get() ?: DecimalFormat("#,##0.######", DecimalFormatSymbols(Locale.GERMANY)).apply {
-                isGroupingUsed = false
-            }
-            formatter.format(res)
+            formatWithLocale(res, locale, isCurrency = false)
         } else {
-            val formatter = CURRENCY_FORMAT.get() ?: DecimalFormat("#,##0.####", DecimalFormatSymbols(Locale.GERMANY)).apply {
-                isGroupingUsed = false
-                minimumFractionDigits = 2
-            }
-            formatter.format(res)
+            formatWithLocale(res, locale, isCurrency = true)
         }
     }
 }

@@ -688,8 +688,11 @@ object StorageSanitizer {
             val seen = mutableSetOf<Int>()
             for (i in 0 until array.length()) {
                 val raw = array.opt(i)
-                if (raw !is Number) continue
-                val value = raw.toInt()
+                val value = when (raw) {
+                    is Int -> raw
+                    is Long -> if (raw in Int.MIN_VALUE..Int.MAX_VALUE) raw.toInt() else continue
+                    else -> continue
+                }
                 if (isValidColorArgb(value) && seen.add(value)) {
                     out.put(value)
                 }

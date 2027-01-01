@@ -715,8 +715,8 @@ internal object CurrencyWidgetHelper {
     )
 
     fun cycleCurrencyCode(current: String, other: String): String {
-        val normalizedCurrent = current.uppercase(Locale.US)
-        val normalizedOther = other.uppercase(Locale.US)
+        val normalizedCurrent = current.uppercase(Locale.ROOT)
+        val normalizedOther = other.uppercase(Locale.ROOT)
         val currentIndex = SUPPORTED_CURRENCIES.indexOf(normalizedCurrent)
         val startIndex = if (currentIndex >= 0) currentIndex else 0
         for (offset in 1..SUPPORTED_CURRENCIES.size) {
@@ -777,7 +777,7 @@ internal object CurrencyWidgetHelper {
         return parsed.takeIf { it.isFinite() && it >= 0.0 }
     }
 
-    fun formatAmount(value: Double, currencyCode: String, locale: Locale = Locale.getDefault()): String {
+    fun formatAmount(value: Double, currencyCode: String, locale: Locale = Locale.GERMANY): String {
         if (!value.isFinite() || value < 0.0) return "—"
         if (value == 0.0) return "0"
         val symbols = DecimalFormatSymbols(locale)
@@ -793,7 +793,7 @@ internal object CurrencyWidgetHelper {
         return DecimalFormat(pattern, symbols).format(value)
     }
 
-    fun formatRate(rate: Double, locale: Locale = Locale.getDefault()): String {
+    fun formatRate(rate: Double, locale: Locale = Locale.GERMANY): String {
         if (!rate.isFinite() || rate <= 0.0) return "—"
         val symbols = DecimalFormatSymbols(locale)
         val pattern = if (abs(rate) < 0.01) "0.######" else "0.####"
@@ -805,7 +805,7 @@ internal object CurrencyWidgetHelper {
         fromCurrency: String,
         toCurrency: String,
         rates: Map<String, Double>,
-        locale: Locale = Locale.getDefault()
+        locale: Locale = Locale.GERMANY
     ): String? {
         val amount = parseAmount(amountText) ?: return null
         val converted = CurrencyRepository.convertCurrency(amount, fromCurrency, toCurrency, rates)

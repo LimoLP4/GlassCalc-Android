@@ -346,7 +346,7 @@
 
         <receiver
             android:name=".widget.GlassCalcWidgetReceiver"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_quick_calc_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -362,7 +362,7 @@
 
         <receiver
             android:name=".widget.CurrencyWidgetReceiver"
-            android:exported="true"
+            android:exported="false"
             android:label="@string/widget_currency_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

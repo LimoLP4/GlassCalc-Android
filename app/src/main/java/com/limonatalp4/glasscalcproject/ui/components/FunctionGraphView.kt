@@ -344,56 +344,57 @@ private fun calculateNiceStep(range: Double, targetSteps: Int): Double {
     return if (step.isFinite() && step > 1e-12) step else 1.0
 }
 
-internal fun formatAxisLabel(value: Double, step: Double = 0.0): String {
+internal fun formatAxisLabel(value: Double, step: Double = 0.0, locale: Locale = Locale.US): String {
     if (!value.isFinite()) return ""
     val normalizedZero = if (abs(value) < 1e-12) 0.0 else value
     val absVal = abs(normalizedZero)
     if (absVal == 0.0) return "0"
     if (absVal >= 1e12 || (step.isFinite() && step > 0.0 && step < 1e-3) || absVal < 1e-3) {
-        return String.format(Locale.US, "%.2e", normalizedZero)
+        return String.format(locale, "%.2e", normalizedZero)
     }
+    val decimalSep = java.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator
     if (step.isFinite() && step > 0.0) {
         val formatted = when {
-            step < 0.01 -> String.format(Locale.US, "%.3f", normalizedZero)
-            step < 0.1 -> String.format(Locale.US, "%.2f", normalizedZero)
-            step < 1.0 -> String.format(Locale.US, "%.1f", normalizedZero)
+            step < 0.01 -> String.format(locale, "%.3f", normalizedZero)
+            step < 0.1 -> String.format(locale, "%.2f", normalizedZero)
+            step < 1.0 -> String.format(locale, "%.1f", normalizedZero)
             abs(normalizedZero - normalizedZero.roundToLong()) < 1e-4 -> normalizedZero.roundToLong().toString()
-            else -> String.format(Locale.US, "%.1f", normalizedZero)
+            else -> String.format(locale, "%.1f", normalizedZero)
         }
-        return if (formatted == "-0" || formatted == "-0.0" || formatted == "-0.00" || formatted == "-0.000") {
-            "0"
+        val trimmed = if (formatted.contains(decimalSep)) {
+            formatted.trimEnd('0').trimEnd(decimalSep)
         } else {
-            formatted.let {
-                if (it.contains('.')) it.trimEnd('0').trimEnd('.') else it
-            }
+            formatted
         }
+        return if (trimmed == "-0" || trimmed.isEmpty()) "0" else trimmed
     }
     val rounded = (normalizedZero * 1000.0).roundToLong() / 1000.0
     if (abs(rounded) < 1e15 && abs(rounded - rounded.toLong()) < 1e-4) {
         return rounded.toLong().toString()
     }
     return when {
-        abs(rounded) < 0.1 -> String.format(Locale.US, "%.3f", rounded).trimEnd('0').trimEnd('.')
-        abs(rounded) < 10.0 -> String.format(Locale.US, "%.2f", rounded).trimEnd('0').trimEnd('.')
-        else -> String.format(Locale.US, "%.0f", rounded)
+        abs(rounded) < 0.1 -> String.format(locale, "%.3f", rounded).trimEnd('0').trimEnd(decimalSep)
+        abs(rounded) < 10.0 -> String.format(locale, "%.2f", rounded).trimEnd('0').trimEnd(decimalSep)
+        else -> String.format(locale, "%.0f", rounded)
     }
 }
 
-internal fun formatRangeBound(value: Double, span: Double): String {
+internal fun formatRangeBound(value: Double, span: Double, locale: Locale = Locale.US): String {
     if (!value.isFinite()) return ""
     val normalizedZero = if (abs(value) < 1e-12) 0.0 else value
     val absVal = abs(normalizedZero)
     if (absVal == 0.0) return "0"
     if (absVal >= 1e5 || (span.isFinite() && span > 0.0 && span < 1e-2)) {
-        return String.format(Locale.US, "%.2e", normalizedZero)
+        return String.format(locale, "%.2e", normalizedZero)
     }
     val decimals = when {
         span < 0.2 -> 3
         span < 2.0 -> 2
         else -> 1
     }
-    val raw = String.format(Locale.US, "%.${decimals}f", normalizedZero)
-    val trimmed = if (raw.contains('.')) raw.trimEnd('0').trimEnd('.') else raw
+    val decimalSep = java.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator
+    val raw = String.format(locale, "%.${decimals}f", normalizedZero)
+    val trimmed = if (raw.contains(decimalSep)) raw.trimEnd('0').trimEnd(decimalSep) else raw
     return if (trimmed == "-0" || trimmed.isEmpty()) "0" else trimmed
 }
 
@@ -1192,7 +1193,7 @@ private fun resolveGraphIntegralsAtX(
                     a = lowerVal,
                     b = upperVal,
                     angleMode = angleMode,
-                    maxSteps = if (depth == 0) SafeMathEvaluator.MAX_INTEGRAL_STEPS else 40,
+                    maxSteps = if (depth == 0) SafeMathEvaluator.MAX_INTEGRAL_STEPS else 24,
                     maxAbs = SafeMathEvaluator.MAX_SAFE_VALUE,
                     checkActive = checkActive
                 ) ?: return null
@@ -1449,16 +1450,17 @@ internal fun computeGraphCurvePoints(
         val containsNonCumulativeIntegral = sanitizedExpr.contains("int(")
         val hasNestedIntegral = containsNonCumulativeIntegral && hasNestedGraphIntegralCall(sanitizedExpr)
         val maxPoints = when {
-            hasNestedIntegral -> 48
+            hasNestedIntegral -> 32
             containsNonCumulativeIntegral -> 180
             else -> 1000
         }
         val minPoints = when {
-            hasNestedIntegral -> 24
+            hasNestedIntegral -> 16
             containsNonCumulativeIntegral -> 80
             else -> 300
         }
-        val steps = (xSpan * 50).let { if (it.isFinite()) it.toInt() else maxPoints }
+        val stepMultiplier = if (hasNestedIntegral) 15 else 50
+        val steps = (xSpan * stepMultiplier).let { if (it.isFinite()) it.toInt() else maxPoints }
             .coerceIn(minPoints, maxPoints)
 
         val xSamples = ArrayList<Double>(steps + 5)
@@ -1842,6 +1844,7 @@ fun FunctionGraphView(
     val currentIsGraphLocked by rememberUpdatedState(isGraphLocked)
     val currentHapticEnabled by rememberUpdatedState(hapticEnabled)
     val currentHapticIntensity by rememberUpdatedState(hapticIntensity)
+    val activeLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0) ?: Locale.getDefault()
     val coroutineScope = rememberCoroutineScope()
     var tapEvalJob by remember { mutableStateOf<Job?>(null) }
     var tapEvalToken by remember { mutableLongStateOf(0L) }
@@ -2251,10 +2254,10 @@ fun FunctionGraphView(
             val graphCanvasCd = stringResource(
                 R.string.cd_graph_canvas,
                 formulaDisplay,
-                formatAxisLabel(xMin),
-                formatAxisLabel(xMax),
-                formatAxisLabel(yMin),
-                formatAxisLabel(yMax)
+                formatAxisLabel(xMin, locale = activeLocale),
+                formatAxisLabel(xMax, locale = activeLocale),
+                formatAxisLabel(yMin, locale = activeLocale),
+                formatAxisLabel(yMax, locale = activeLocale)
             )
             Box(
                 modifier = Modifier
@@ -2329,7 +2332,7 @@ fun FunctionGraphView(
                             )
 
                             if (abs(currentX) > xStep * 0.01) {
-                                val labelText = formatAxisLabel(currentX, xStep)
+                                val labelText = formatAxisLabel(currentX, xStep, activeLocale)
                                 val measured = textMeasurer.measure(labelText, style = axisTextStyle)
                                 val edgePad = 4.dp.toPx()
                                 val textX = (gx - measured.size.width / 2f).coerceIn(
@@ -2384,7 +2387,7 @@ fun FunctionGraphView(
                             )
 
                             if (abs(currentY) > yStep * 0.01) {
-                                val labelText = formatAxisLabel(currentY, yStep)
+                                val labelText = formatAxisLabel(currentY, yStep, activeLocale)
                                 val measured = textMeasurer.measure(labelText, style = axisTextStyle)
                                 val edgePad = 4.dp.toPx()
                                 val labelOffset = 4.dp.toPx()
@@ -2771,7 +2774,7 @@ fun FunctionGraphView(
                 val xSpanDisplay = xMax - xMin
                 val ySpanDisplay = yMax - yMin
                 Text(
-                    text = "X: ${formatRangeBound(xMin, xSpanDisplay)}..${formatRangeBound(xMax, xSpanDisplay)} | Y: ${formatRangeBound(yMin, ySpanDisplay)}..${formatRangeBound(yMax, ySpanDisplay)}",
+                    text = "X: ${formatRangeBound(xMin, xSpanDisplay, activeLocale)}..${formatRangeBound(xMax, xSpanDisplay, activeLocale)} | Y: ${formatRangeBound(yMin, ySpanDisplay, activeLocale)}..${formatRangeBound(yMax, ySpanDisplay, activeLocale)}",
                     fontSize = 9.sp,
                     fontFamily = FontFamily.Monospace,
                     color = labelColor,
@@ -3042,7 +3045,7 @@ fun FunctionGraphView(
                                         .background(point1Color)
                                 )
                                 Text(
-                                    text = String.format(Locale.US, "P1:  x = %.3f  |  y = %.4f", p1.x, p1.y),
+                                    text = String.format(activeLocale, "P1:  x = %.3f  |  y = %.4f", p1.x, p1.y),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     fontFamily = FontFamily.Monospace,
@@ -3065,7 +3068,7 @@ fun FunctionGraphView(
                                         .background(point2Color)
                                 )
                                 Text(
-                                    text = String.format(Locale.US, "P2:  x = %.3f  |  y = %.4f", p2.x, p2.y),
+                                    text = String.format(activeLocale, "P2:  x = %.3f  |  y = %.4f", p2.x, p2.y),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     fontFamily = FontFamily.Monospace,
@@ -3079,11 +3082,11 @@ fun FunctionGraphView(
                                 val distance = hypot(dx, dy)
                                 val slope = if (abs(dx) > 1e-9) dy / dx else Double.NaN
                                 val slopeText = if (slope.isFinite()) {
-                                    String.format(Locale.US, "%.4f", slope)
+                                    String.format(activeLocale, "%.4f", slope)
                                 } else {
                                     "∞"
                                 }
-                                val distanceText = String.format(Locale.US, "%.4f", distance)
+                                val distanceText = String.format(activeLocale, "%.4f", distance)
                                 Text(
                                     text = stringResource(R.string.graph_points_analysis, slopeText, distanceText),
                                     fontSize = 11.sp,

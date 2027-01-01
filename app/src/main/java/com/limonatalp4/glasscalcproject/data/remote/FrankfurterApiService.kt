@@ -63,6 +63,7 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                 var baseCurrency = ""
                 var latestDate = ""
                 val ratesMap = LinkedHashMap<String, Double>()
+                val latestDateByQuote = HashMap<String, String>()
                 while (reader.hasNext()) {
                     if (reader.peek() == JsonReader.Token.BEGIN_OBJECT) {
                         reader.beginObject()
@@ -94,7 +95,17 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                             latestDate = normalizedDate
                         }
                         if (normalizedQuote.isNotEmpty() && itemRate != null && itemRate.isFinite() && itemRate > 0.0) {
-                            ratesMap[normalizedQuote] = itemRate
+                            val existingDate = latestDateByQuote[normalizedQuote]
+                            val shouldReplace = when {
+                                existingDate == null -> true
+                                normalizedDate.isEmpty() -> existingDate.isEmpty()
+                                existingDate.isEmpty() -> true
+                                else -> normalizedDate >= existingDate
+                            }
+                            if (shouldReplace) {
+                                ratesMap[normalizedQuote] = itemRate
+                                latestDateByQuote[normalizedQuote] = normalizedDate
+                            }
                         }
                     } else {
                         reader.skipValue()
