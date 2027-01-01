@@ -892,9 +892,9 @@ internal fun resolveWidgetThemeStyle(
             buildWidgetThemeStyle(
                 resolvedTheme = resolvedTheme,
                 colorProviders = ColorProviders(light = fallbackScheme, dark = fallbackScheme),
-                glassBackgroundResId = if (systemDark) R.drawable.widget_glass_bg_dark else R.drawable.widget_glass_bg_light,
-                displayBackgroundResId = if (systemDark) R.drawable.widget_display_bg_dark else R.drawable.widget_display_bg_light,
-                numberKeyGlassResId = if (systemDark) R.drawable.widget_key_pill_glass_dark else R.drawable.widget_key_pill_glass_light,
+                glassBackgroundResId = R.drawable.widget_glass_bg,
+                displayBackgroundResId = R.drawable.widget_display_bg,
+                numberKeyGlassResId = R.drawable.widget_key_pill_glass,
                 day = resolved,
                 night = resolved,
                 dayScheme = fallbackScheme,
@@ -922,10 +922,12 @@ internal fun WidgetGlassContainer(
     } else {
         R.drawable.widget_glass_container_fill
     }
-    val sheenResId = if (themeStyle.isDark) {
-        R.drawable.widget_glass_container_sheen_dark
-    } else {
-        R.drawable.widget_glass_container_sheen_light
+    val followsSystemDayNight = themeStyle.resolvedTheme == AppTheme.AUTOMATIC ||
+        themeStyle.resolvedTheme == AppTheme.MATERIAL_YOU
+    val sheenResId = when {
+        followsSystemDayNight -> R.drawable.widget_glass_container_sheen_auto
+        themeStyle.isDark -> R.drawable.widget_glass_container_sheen_dark
+        else -> R.drawable.widget_glass_container_sheen_light
     }
 
     Box(
@@ -978,10 +980,14 @@ internal fun WidgetGlassSurfaceCard(
     contentDescriptionText: String? = null,
     content: @Composable () -> Unit
 ) {
+    val followsSystemDayNight = themeStyle.resolvedTheme == AppTheme.AUTOMATIC ||
+        themeStyle.resolvedTheme == AppTheme.MATERIAL_YOU
     val fillResId = when {
+        isActive && followsSystemDayNight -> R.drawable.widget_glass_card_fill_active_auto
         isActive && themeStyle.isDark -> R.drawable.widget_glass_card_fill_active
         isActive -> R.drawable.widget_glass_card_fill_light
         themeStyle.isTiefschwarz -> R.drawable.widget_glass_card_fill_solid
+        followsSystemDayNight -> R.drawable.widget_glass_card_fill_auto
         themeStyle.isDark -> R.drawable.widget_glass_card_fill
         else -> R.drawable.widget_glass_card_fill_light
     }
@@ -1025,10 +1031,12 @@ internal fun WidgetOpenAppPill(
     themeStyle: WidgetThemeStyle,
     action: Action? = null
 ) {
-    val pillFillResId = if (themeStyle.isDark) {
-        R.drawable.widget_glass_pill_fill
-    } else {
-        R.drawable.widget_glass_pill_fill_light
+    val followsSystemDayNight = themeStyle.resolvedTheme == AppTheme.AUTOMATIC ||
+        themeStyle.resolvedTheme == AppTheme.MATERIAL_YOU
+    val pillFillResId = when {
+        followsSystemDayNight -> R.drawable.widget_glass_pill_fill_auto
+        themeStyle.isDark -> R.drawable.widget_glass_pill_fill
+        else -> R.drawable.widget_glass_pill_fill_light
     }
     val baseModifier = GlanceModifier
         .size(badgeSize)
@@ -1064,9 +1072,12 @@ internal fun WidgetStatusBadgePill(
     action: Action? = null,
     contentDescriptionText: String? = null
 ) {
+    val followsSystemDayNight = themeStyle.resolvedTheme == AppTheme.AUTOMATIC ||
+        themeStyle.resolvedTheme == AppTheme.MATERIAL_YOU
     val fillResId = when {
         isActive && themeStyle.isTiefschwarz -> R.drawable.widget_glass_pill_fill_accent
         isActive -> R.drawable.widget_glass_pill_fill_solid
+        followsSystemDayNight -> R.drawable.widget_glass_pill_fill_auto
         themeStyle.isDark -> R.drawable.widget_glass_pill_fill
         else -> R.drawable.widget_glass_pill_fill_light
     }
@@ -1126,6 +1137,8 @@ internal fun WidgetGlassKeyButton(
     contentDescriptionText: String? = null,
     content: @Composable () -> Unit
 ) {
+    val followsSystemDayNight = themeStyle.resolvedTheme == AppTheme.AUTOMATIC ||
+        themeStyle.resolvedTheme == AppTheme.MATERIAL_YOU
     val fillResId = when (surfaceType) {
         WidgetPillSurfaceType.PRIMARY_CTA -> if (themeStyle.isTiefschwarz) {
             R.drawable.widget_glass_pill_fill_accent
@@ -1137,10 +1150,10 @@ internal fun WidgetGlassKeyButton(
         } else {
             R.drawable.widget_glass_pill_fill_accent
         }
-        WidgetPillSurfaceType.NUMBER -> if (themeStyle.isDark) {
-            R.drawable.widget_glass_pill_fill
-        } else {
-            R.drawable.widget_glass_pill_fill_light
+        WidgetPillSurfaceType.NUMBER -> when {
+            followsSystemDayNight -> R.drawable.widget_glass_pill_fill_auto
+            themeStyle.isDark -> R.drawable.widget_glass_pill_fill
+            else -> R.drawable.widget_glass_pill_fill_light
         }
     }
 

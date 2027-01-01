@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -1061,7 +1062,7 @@ private fun simpsonIntegrateNestedGraph(
     if (a == b) return 0.0
     if (depth > 8) return null
 
-    val steps = if (depth <= 1) 16 else 12
+    val steps = if (depth <= 1) 32 else 16
     val h = (b - a) / steps.toDouble()
     var sum = 0.0
     val baseIntegrand = if (varName != "x") {
@@ -1847,6 +1848,14 @@ fun FunctionGraphView(
     var curveEvalJob by remember { mutableStateOf<Job?>(null) }
     var curveEvalToken by remember { mutableLongStateOf(0L) }
     var isComputingCurve by remember { mutableStateOf(false) }
+    val lockSnapshotRef = remember {
+        java.util.concurrent.atomic.AtomicReference<Triple<Boolean, Boolean, Triple<GraphPreset, String, AngleMode>?>>(
+            Triple(false, false, null)
+        )
+    }
+    SideEffect {
+        lockSnapshotRef.set(Triple(isGraphLocked, cachedPoints.isNotEmpty(), lastCurveSource))
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -1908,7 +1917,8 @@ fun FunctionGraphView(
                     xMax = capturedXMax,
                     checkActive = {
                         ensureActive()
-                        if (currentIsGraphLocked && cachedPoints.isNotEmpty() && lastCurveSource == curveSource) {
+                        val (locked, hasCached, cachedSource) = lockSnapshotRef.get()
+                        if (locked && hasCached && cachedSource == curveSource) {
                             throw CancellationException("Graph locked")
                         }
                     }
@@ -2196,10 +2206,22 @@ fun FunctionGraphView(
                                         val yCenter = ((yMin + yMax) / 2.0).coerceIn(-1e7, 1e7)
                                         val newXSpan = (xSpan / zoom).coerceIn(1e-4, 1e6)
                                         val newYSpan = (ySpan / zoom).coerceIn(1e-4, 1e6)
-                                        xMin = (xCenter - newXSpan / 2.0).coerceIn(-1e7, 1e7)
-                                        xMax = (xCenter + newXSpan / 2.0).coerceIn(-1e7, 1e7)
-                                        yMin = (yCenter - newYSpan / 2.0).coerceIn(-1e7, 1e7)
-                                        yMax = (yCenter + newYSpan / 2.0).coerceIn(-1e7, 1e7)
+                                        val rawXMin = xCenter - newXSpan / 2.0
+                                        val rawXMax = rawXMin + newXSpan
+                                        xMin = when {
+                                            rawXMin < -1e7 -> -1e7
+                                            rawXMax > 1e7 -> 1e7 - newXSpan
+                                            else -> rawXMin
+                                        }
+                                        xMax = xMin + newXSpan
+                                        val rawYMin = yCenter - newYSpan / 2.0
+                                        val rawYMax = rawYMin + newYSpan
+                                        yMin = when {
+                                            rawYMin < -1e7 -> -1e7
+                                            rawYMax > 1e7 -> 1e7 - newYSpan
+                                            else -> rawYMin
+                                        }
+                                        yMax = yMin + newYSpan
                                     }
 
                                     val now = System.currentTimeMillis()

@@ -37,15 +37,48 @@ object WidgetSyncHelper {
         'E', 'e'
     )
 
-    private val SCIENTIFIC_EXPONENT_REGEX = Regex("""(?<=\d)[eE][+\-−]?\d+""")
-
     private val WRAPPED_TAIL_START_CHARS = setOf('+', '-', '−', '×', '*', '÷', '/', '%')
 
     private fun isSimpleWidgetTokenRun(text: String): Boolean {
         if (!text.all { it in ALLOWED_WIDGET_CHARS }) return false
-        if (text.any { it == 'E' || it == 'e' }) {
-            val withoutSci = SCIENTIFIC_EXPONENT_REGEX.replace(text, "")
-            if (withoutSci.any { it == 'E' || it == 'e' }) return false
+        var i = 0
+        var inNumber = false
+        var seenDigit = false
+        var seenExponent = false
+        while (i < text.length) {
+            val ch = text[i]
+            when {
+                ch.isDigit() -> {
+                    inNumber = true
+                    seenDigit = true
+                    i++
+                }
+                ch == '.' || ch == ',' -> {
+                    if (seenExponent) return false
+                    inNumber = true
+                    i++
+                }
+                ch == 'E' || ch == 'e' -> {
+                    if (!inNumber || !seenDigit || seenExponent) return false
+                    seenExponent = true
+                    i++
+                    if (i < text.length && (text[i] == '+' || text[i] == '-' || text[i] == '−')) {
+                        i++
+                    }
+                    var expDigits = 0
+                    while (i < text.length && text[i].isDigit()) {
+                        expDigits++
+                        i++
+                    }
+                    if (expDigits == 0) return false
+                }
+                else -> {
+                    inNumber = false
+                    seenDigit = false
+                    seenExponent = false
+                    i++
+                }
+            }
         }
         return true
     }

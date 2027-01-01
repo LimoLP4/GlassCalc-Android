@@ -103,6 +103,14 @@ abstract class GlassCalcDatabase : RoomDatabase() {
                             )
                         )
                     }
+                    db.execSQL(
+                        """
+                        DELETE FROM history_entries WHERE id NOT IN (
+                            SELECT id FROM history_entries ORDER BY timestamp DESC, id DESC LIMIT ?
+                        )
+                        """.trimIndent(),
+                        arrayOf<Any>(HistoryDao.MAX_HISTORY_ENTRIES)
+                    )
                     db.setTransactionSuccessful()
                 } finally {
                     db.endTransaction()

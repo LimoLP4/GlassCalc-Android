@@ -913,6 +913,8 @@ internal object WidgetExpressionHelper {
     fun isOperator(token: String): Boolean = token in allOperators
     fun isBinaryOperator(token: String): Boolean = token in binaryOperators
 
+    const val MAX_WIDGET_EXPRESSION_LENGTH = 64
+
     fun appendToken(
         currentExpr: String,
         currentResult: String,
@@ -932,6 +934,21 @@ internal object WidgetExpressionHelper {
             else -> currentExpr
         }
 
+        val isReplacingTrailingOp = isBinaryOperator(key) &&
+            baseExpr.length > 1 &&
+            isBinaryOperator(baseExpr.last().toString())
+        val nextExpr = appendTokenUnbounded(baseExpr, key)
+        return if (!isReplacingTrailingOp &&
+            nextExpr.length > MAX_WIDGET_EXPRESSION_LENGTH &&
+            nextExpr.length > baseExpr.length
+        ) {
+            baseExpr
+        } else {
+            nextExpr
+        }
+    }
+
+    private fun appendTokenUnbounded(baseExpr: String, key: String): String {
         if (isWrappedNegativeGroup(baseExpr)) {
             val inner = baseExpr.substring(2, baseExpr.length - 1)
             val keepInsideGroup = !isBinaryOperator(key) && !(key == "%" && hasTopLevelAddSub(inner))
@@ -1184,7 +1201,8 @@ class WidgetAppendKeyAction : ActionCallback {
             val nextResult = when {
                 nextExpr.isEmpty() -> "0"
                 preview != null -> preview
-                else -> "0"
+                !hasError && currentResult.isNotEmpty() -> currentResult
+                else -> ""
             }
             val isError = false
             val isCalculated = false
@@ -1231,7 +1249,8 @@ class WidgetBackspaceAction : ActionCallback {
             val nextResult = when {
                 nextExpr.isEmpty() -> "0"
                 preview != null -> preview
-                else -> "0"
+                !hasError && currentResult.isNotEmpty() -> currentResult
+                else -> ""
             }
             val isError = false
             val isCalculated = false
@@ -1346,7 +1365,8 @@ class WidgetToggleSignAction : ActionCallback {
         ): String = when {
             nextExpr.isEmpty() -> "0"
             preview != null -> preview
-            else -> "0"
+            !hasError && currentResult.isNotEmpty() -> currentResult
+            else -> ""
         }
     }
 }

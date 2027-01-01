@@ -922,7 +922,7 @@ object UnitConverter {
         forward: Boolean,
         rates: Map<String, Double>
     ): String {
-        if (!value.isFinite() || rates.isEmpty() || value < 0.0) return "—"
+        if (!value.isFinite() || rates.isEmpty()) return "—"
         val fromCode = (if (forward) pair.unitFrom else pair.unitTo).trim().uppercase(Locale.ROOT)
         val toCode = (if (forward) pair.unitTo else pair.unitFrom).trim().uppercase(Locale.ROOT)
         if (fromCode.isEmpty() || toCode.isEmpty()) return "—"

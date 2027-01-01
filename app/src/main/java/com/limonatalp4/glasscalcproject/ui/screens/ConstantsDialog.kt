@@ -282,7 +282,7 @@ fun ConstantsDialog(
                                             text = constant.symbol,
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = colorScheme.primary,
+                                            color = colorScheme.onPrimaryContainer,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                         )
                                     }

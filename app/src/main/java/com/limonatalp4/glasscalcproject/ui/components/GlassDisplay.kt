@@ -652,7 +652,8 @@ fun GlassDisplay(
         displayFontFamily = displayFontFamily,
         modifier = modifier,
         glassState = glassState,
-        isCalculating = isCalculating
+        isCalculating = isCalculating,
+        justCalculated = state.justCalculated
     )
 }
 
@@ -767,7 +768,8 @@ private fun GlassDisplayContent(
     isLowPerformanceMode: Boolean = false,
     displayFontFamily: FontFamily = FontFamily.Default,
     glassState: LiquidGlassState? = null,
-    isCalculating: Boolean = false
+    isCalculating: Boolean = false,
+    justCalculated: Boolean = false
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -848,6 +850,7 @@ private fun GlassDisplayContent(
     val copiedToastTemplate = stringResource(R.string.toast_copied, "__GLASSCALC_VAL__")
     val currentExpression by rememberUpdatedState(expression)
     val currentResult by rememberUpdatedState(result)
+    val currentJustCalculated by rememberUpdatedState(justCalculated)
     val currentCursorPosition by rememberUpdatedState(cursorPosition)
     val currentOnExpressionChange by rememberUpdatedState(onExpressionChange)
     val currentOnCursorPositionChanged by rememberUpdatedState(onCursorPositionChanged)
@@ -860,7 +863,9 @@ private fun GlassDisplayContent(
         {
             val exprSnap = currentExpression
             val resSnap = currentResult
-            val textToCopy = if (resSnap.isNotEmpty() && resSnap != "0") {
+            val textToCopy = if (currentJustCalculated && resSnap.isNotEmpty()) {
+                resSnap
+            } else if (resSnap.isNotEmpty() && resSnap != "0") {
                 resSnap
             } else if (exprSnap.isNotEmpty()) {
                 exprSnap

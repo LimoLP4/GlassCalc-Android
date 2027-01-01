@@ -173,42 +173,8 @@ import kotlinx.coroutines.delay
 
 private val UNIT_CONVERTER_NUMBER_REGEX = Regex("""^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$""")
 
-internal fun parseUnitConverterInput(raw: String): Double? {
+private fun normalizeLocalizedNumber(raw: String): String {
     val compact = raw
-        .trim()
-        .replace('\u00A0', ' ')
-        .replace(" ", "")
-        .replace("−", "-")
-    if (compact.isEmpty()) return null
-    val hasComma = compact.contains(',')
-    val hasDot = compact.contains('.')
-    val normalized = when {
-        hasComma && hasDot -> {
-            if (compact.lastIndexOf(',') > compact.lastIndexOf('.')) {
-                compact.replace(".", "").replace(',', '.')
-            } else {
-                compact.replace(",", "")
-            }
-        }
-        hasComma -> compact.replace(',', '.')
-        else -> compact
-    }
-    if (!UNIT_CONVERTER_NUMBER_REGEX.matches(normalized)) return null
-    return normalized.toDoubleOrNull()
-}
-
-internal fun toggleUnitConverterInputSign(current: String): String {
-    val trimmed = current.trim()
-    return when {
-        trimmed.startsWith("-") || trimmed.startsWith("−") -> trimmed.drop(1)
-        trimmed.startsWith("+") -> "-${trimmed.drop(1)}"
-        trimmed.isEmpty() -> "-"
-        else -> "-$trimmed"
-    }
-}
-
-internal fun formatConvertedValueForCalculator(convertedResult: String): String {
-    val compact = convertedResult
         .trim()
         .replace('\u00A0', ' ')
         .replace(" ", "")
@@ -224,10 +190,37 @@ internal fun formatConvertedValueForCalculator(convertedResult: String): String 
                 compact.replace(",", "")
             }
         }
-        hasComma -> compact.replace(',', '.')
+        hasComma -> {
+            if (compact.count { it == ',' } > 1) {
+                compact.replace(",", "")
+            } else {
+                compact.replace(',', '.')
+            }
+        }
         compact.count { it == '.' } > 1 -> compact.replace(".", "")
         else -> compact
     }
+}
+
+internal fun parseUnitConverterInput(raw: String): Double? {
+    val normalized = normalizeLocalizedNumber(raw)
+    if (normalized.isEmpty() || normalized == "—") return null
+    if (!UNIT_CONVERTER_NUMBER_REGEX.matches(normalized)) return null
+    return normalized.toDoubleOrNull()
+}
+
+internal fun toggleUnitConverterInputSign(current: String): String {
+    val trimmed = current.trim()
+    return when {
+        trimmed.startsWith("-") || trimmed.startsWith("−") -> trimmed.drop(1)
+        trimmed.startsWith("+") -> "-${trimmed.drop(1)}"
+        trimmed.isEmpty() -> "-"
+        else -> "-$trimmed"
+    }
+}
+
+internal fun formatConvertedValueForCalculator(convertedResult: String): String {
+    return normalizeLocalizedNumber(convertedResult)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -522,6 +522,7 @@ internal fun resolveCurrencyDisplayState(
     val isOffline = if (hasNewerCachedRates || cacheWasCleared || isLoading) false else storedIsOffline
     val isError = if (hasNewerCachedRates || cacheWasCleared || isLoading) false else storedIsError
 
+    val displayLocale = resolveContextLocale(localizedContext)
     val sourceAmount: String
     val targetAmount: String
     if (cachedRateMap.isNotEmpty() && !isError) {
@@ -531,7 +532,8 @@ internal fun resolveCurrencyDisplayState(
                 amountText = rawSourceAmount,
                 fromCurrency = sourceCurrency,
                 toCurrency = targetCurrency,
-                rates = cachedRateMap
+                rates = cachedRateMap,
+                locale = displayLocale
             ) ?: rawTargetAmount ?: "—"
         } else {
             val effectiveTarget = rawTargetAmount ?: "—"
@@ -540,7 +542,8 @@ internal fun resolveCurrencyDisplayState(
                 amountText = effectiveTarget,
                 fromCurrency = targetCurrency,
                 toCurrency = sourceCurrency,
-                rates = cachedRateMap
+                rates = cachedRateMap,
+                locale = displayLocale
             ) ?: rawSourceAmount
         }
     } else if (activeField == CurrencyWidget.FIELD_SOURCE) {
@@ -564,7 +567,7 @@ internal fun resolveCurrencyDisplayState(
         cachedRateMap.isNotEmpty() -> {
             val unitRate = CurrencyRepository.formatExchangeRate(sourceCurrency, targetCurrency, cachedRateMap)
             if (unitRate != null) {
-                "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(unitRate)} $targetCurrency"
+                "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(unitRate, displayLocale)} $targetCurrency"
             } else {
                 resolveWidgetString(localizedContext, R.string.widget_currency_name)
             }
@@ -614,7 +617,8 @@ internal fun applyCurrencyConversionToWidgetPrefs(
     rawTargetAmount: String?,
     sourceCurrency: String,
     targetCurrency: String,
-    rates: Map<String, Double>
+    rates: Map<String, Double>,
+    locale: Locale = Locale.getDefault()
 ) {
     val validTarget = rawTargetAmount?.takeIf { it.isNotBlank() && it != "—" }
     if (activeField == CurrencyWidget.FIELD_SOURCE || validTarget == null) {
@@ -622,14 +626,16 @@ internal fun applyCurrencyConversionToWidgetPrefs(
             amountText = sourceAmount,
             fromCurrency = sourceCurrency,
             toCurrency = targetCurrency,
-            rates = rates
+            rates = rates,
+            locale = locale
         ) ?: "—"
     } else {
         prefs[CurrencyWidget.KEY_SOURCE_AMOUNT] = CurrencyWidgetHelper.computeCurrencyConversion(
             amountText = validTarget,
             fromCurrency = targetCurrency,
             toCurrency = sourceCurrency,
-            rates = rates
+            rates = rates,
+            locale = locale
         ) ?: "—"
     }
 }
@@ -655,7 +661,7 @@ internal fun applyResolvedCurrencyRateStatus(
                 rateDate.ifBlank { "—" }
             )
         } else {
-            "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(rate)} $targetCurrency"
+            "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(rate, resolveContextLocale(localizedContext))} $targetCurrency"
         }
     } else {
         prefs[CurrencyWidget.KEY_IS_OFFLINE] = false
@@ -771,10 +777,10 @@ internal object CurrencyWidgetHelper {
         return parsed.takeIf { it.isFinite() && it >= 0.0 }
     }
 
-    fun formatAmount(value: Double, currencyCode: String): String {
+    fun formatAmount(value: Double, currencyCode: String, locale: Locale = Locale.getDefault()): String {
         if (!value.isFinite() || value < 0.0) return "—"
         if (value == 0.0) return "0"
-        val symbols = DecimalFormatSymbols(Locale.GERMAN)
+        val symbols = DecimalFormatSymbols(locale)
         val absValue = abs(value)
         if (absValue < 0.000001) {
             return DecimalFormat("0.####E0", symbols).format(value)
@@ -787,9 +793,9 @@ internal object CurrencyWidgetHelper {
         return DecimalFormat(pattern, symbols).format(value)
     }
 
-    fun formatRate(rate: Double): String {
+    fun formatRate(rate: Double, locale: Locale = Locale.getDefault()): String {
         if (!rate.isFinite() || rate <= 0.0) return "—"
-        val symbols = DecimalFormatSymbols(Locale.GERMAN)
+        val symbols = DecimalFormatSymbols(locale)
         val pattern = if (abs(rate) < 0.01) "0.######" else "0.####"
         return DecimalFormat(pattern, symbols).format(rate)
     }
@@ -798,13 +804,19 @@ internal object CurrencyWidgetHelper {
         amountText: String,
         fromCurrency: String,
         toCurrency: String,
-        rates: Map<String, Double>
+        rates: Map<String, Double>,
+        locale: Locale = Locale.getDefault()
     ): String? {
         val amount = parseAmount(amountText) ?: return null
         val converted = CurrencyRepository.convertCurrency(amount, fromCurrency, toCurrency, rates)
             ?: return null
-        return formatAmount(converted, toCurrency)
+        return formatAmount(converted, toCurrency, locale)
     }
+}
+
+private fun resolveContextLocale(context: Context): Locale {
+    val locales = context.resources.configuration.locales
+    return if (!locales.isEmpty) locales[0] ?: Locale.getDefault() else Locale.getDefault()
 }
 
 internal data class ScaledCurrencyWidgetSpec(
@@ -1192,7 +1204,8 @@ private fun CurrencyFieldRow(
     modifier: GlanceModifier
 ) {
     val amountTextColor = if (isActive) themeStyle.primaryTextColor else themeStyle.inactiveAmountTextColor
-    val currencyFullName = resolveWidgetString(context, currencyLabelResId(currencyCode))
+    val currencyFullName = currencyLabelResId(currencyCode)?.let { resolveWidgetString(context, it) }
+        ?: currencyCode.uppercase(Locale.ROOT)
     val cycleDescription = resolveWidgetString(
         context,
         R.string.widget_currency_cycle_currency,
@@ -1561,7 +1574,8 @@ class CycleCurrencyAction : ActionCallback {
                             rawTargetAmount = targetAmount,
                             sourceCurrency = nextSource,
                             targetCurrency = nextTarget,
-                            rates = rates
+                            rates = rates,
+                            locale = resolveContextLocale(localizedContext)
                         )
                         val rate = CurrencyRepository.formatExchangeRate(nextSource, nextTarget, rates)
                         if (rate != null) {
@@ -1575,7 +1589,7 @@ class CycleCurrencyAction : ActionCallback {
                                     cached?.date?.ifBlank { "—" } ?: "—"
                                 )
                             } else {
-                                "1 $nextSource = ${CurrencyWidgetHelper.formatRate(rate)} $nextTarget"
+                                "1 $nextSource = ${CurrencyWidgetHelper.formatRate(rate, resolveContextLocale(localizedContext))} $nextTarget"
                             }
                         } else {
                             this[CurrencyWidget.KEY_RATE_INFO] = ""
@@ -1638,7 +1652,8 @@ class SwapCurrencyAction : ActionCallback {
                             rawTargetAmount = targetAmount,
                             sourceCurrency = newSource,
                             targetCurrency = newTarget,
-                            rates = rates
+                            rates = rates,
+                            locale = resolveContextLocale(localizedContext)
                         )
                         val rate = CurrencyRepository.formatExchangeRate(newSource, newTarget, rates)
                         if (rate != null) {
@@ -1652,7 +1667,7 @@ class SwapCurrencyAction : ActionCallback {
                                     cached?.date?.ifBlank { "—" } ?: "—"
                                 )
                             } else {
-                                "1 $newSource = ${CurrencyWidgetHelper.formatRate(rate)} $newTarget"
+                                "1 $newSource = ${CurrencyWidgetHelper.formatRate(rate, resolveContextLocale(localizedContext))} $newTarget"
                             }
                         } else {
                             this[CurrencyWidget.KEY_RATE_INFO] = ""
@@ -1918,8 +1933,9 @@ class ConvertCurrencyAction : ActionCallback {
                             if (!CurrencyWidget.isLatestConvertRequestToken(glanceId, requestToken)) {
                                 return@withSerializedWidgetAction
                             }
+                            val latestCachedRates = loadCachedRatesMap(appContext)
                             updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
-                                applyCancelledConversionFallback(prefs, localizedContext, cachedRates)
+                                applyCancelledConversionFallback(prefs, localizedContext, latestCachedRates)
                             }
                             CurrencyWidget().update(appContext, glanceId)
                         }

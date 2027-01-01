@@ -45,6 +45,7 @@ import com.limonatalp4.glasscalcproject.ui.util.AppShortcutManager
 import com.limonatalp4.glasscalcproject.ui.util.SystemLiveWallpaperHelper
 import com.limonatalp4.glasscalcproject.ui.viewmodel.CalculatorViewModel
 import com.limonatalp4.glasscalcproject.widget.GlassCalcWidget
+import com.limonatalp4.glasscalcproject.widget.WidgetExpressionHelper
 import com.limonatalp4.glasscalcproject.widget.WidgetSyncHelper
 
 class MainActivity : AppCompatActivity() {
@@ -78,7 +79,9 @@ class MainActivity : AppCompatActivity() {
         )
         consumeWidgetIntent(intent)
         consumeAssistantIntent(intent)
-        calculatorViewModel.handleShortcutIntent(intent)
+        if (!isAssistantAliasIntent(intent)) {
+            calculatorViewModel.handleShortcutIntent(intent)
+        }
 
         // Set UI first so MainActivity is not blocked during launch
         setContent {
@@ -120,8 +123,13 @@ class MainActivity : AppCompatActivity() {
         setIntent(intent)
         consumeWidgetIntent(intent)
         consumeAssistantIntent(intent)
-        calculatorViewModel.handleShortcutIntent(intent)
+        if (!isAssistantAliasIntent(intent)) {
+            calculatorViewModel.handleShortcutIntent(intent)
+        }
     }
+
+    private fun isAssistantAliasIntent(incomingIntent: Intent?): Boolean =
+        incomingIntent?.component?.className?.endsWith("MainActivityAssistant") == true
 
     private fun consumeAssistantIntent(incomingIntent: Intent?) {
         if (incomingIntent == null) return
@@ -154,7 +162,7 @@ class MainActivity : AppCompatActivity() {
         }
         setIntent(incomingIntent)
 
-        val isAssistantAlias = incomingIntent.component?.className?.endsWith("MainActivityAssistant") == true
+        val isAssistantAlias = isAssistantAliasIntent(incomingIntent)
         val isAllowedWidgetAction = incomingIntent.action == null || incomingIntent.action == Intent.ACTION_MAIN
         if (isAssistantAlias || !isAllowedWidgetAction) {
             return
@@ -163,7 +171,7 @@ class MainActivity : AppCompatActivity() {
         val validatedExpression = validateWidgetLaunchExpression(rawWidgetExpression)
             ?: return
 
-        val validatedResult = rawWidgetResult
+        val candidateResult = rawWidgetResult
             ?.trim()
             ?.takeIf {
                 it.isNotEmpty() &&
@@ -171,6 +179,20 @@ class MainActivity : AppCompatActivity() {
                     !it.equals("Error", ignoreCase = true) &&
                     WIDGET_RESULT_REGEX.matches(it)
             }
+        val expectedResult = WidgetExpressionHelper.evaluatePreviewOrNull(
+            validatedExpression,
+            calculatorViewModel.angleMode.value
+        )
+        val validatedResult = if (
+            candidateResult != null &&
+            expectedResult != null &&
+            candidateResult.replace(',', '.').replace('−', '-') ==
+                expectedResult.replace(',', '.').replace('−', '-')
+        ) {
+            candidateResult
+        } else {
+            expectedResult
+        }
 
         calculatorViewModel.importFromWidget(
             widgetExpression = validatedExpression,

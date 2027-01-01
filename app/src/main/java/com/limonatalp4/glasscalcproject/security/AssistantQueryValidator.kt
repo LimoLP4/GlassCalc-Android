@@ -24,7 +24,7 @@ object AssistantQueryValidator {
     private const val MAX_SANITIZED_EXPRESSION_LENGTH = 80
 
     private val FORBIDDEN_PATTERN = Regex(
-        """\b(sum|prod|int|for|iff|while|eval|exec|script|system|runtime)\b""",
+        """\b(?:sum|prod|int|iff|while|eval|exec|script|system|runtime)\b|\bfor\s*\(""",
         RegexOption.IGNORE_CASE
     )
 

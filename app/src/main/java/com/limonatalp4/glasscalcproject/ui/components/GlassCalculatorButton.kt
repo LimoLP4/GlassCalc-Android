@@ -200,7 +200,12 @@ internal fun resolveButtonVisualColors(
             )
         }
         ButtonType.NUMBER -> {
-            primaryColor
+            calculateContrastContentColor(
+                backgroundColor = effectiveBackgroundColor,
+                lightColor = Color.White,
+                darkColor = Color.Black,
+                preferredOnColor = primaryColor
+            )
         }
     }
 
@@ -675,7 +680,7 @@ fun GlassCalculatorButton(
                 )
                 .background(bgBrush, CircleShape)
                 .then(
-                    if (isLongPressTriggered) {
+                    if (flashColor.alpha > 0.001f) {
                         Modifier.background(flashColor, CircleShape)
                     } else {
                         Modifier

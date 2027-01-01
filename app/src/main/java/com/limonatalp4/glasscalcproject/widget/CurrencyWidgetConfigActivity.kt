@@ -754,7 +754,7 @@ private fun CurrencySelectionSection(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             currencyCodes.forEach { code ->
-                val name = stringResource(currencyLabelResId(code))
+                val name = currencyLabelResId(code)?.let { stringResource(it) } ?: code.uppercase(Locale.ROOT)
                 val isSelected = code == selectedCode
                 val interactionSource = remember(code) { MutableInteractionSource() }
                 val bgColor = GlassDialogDefaults.pillOptionBackgroundColor(selected = isSelected)
@@ -813,7 +813,7 @@ private fun CurrencySelectionSection(
     }
 }
 
-internal fun currencyLabelResId(code: String): Int = when (code.uppercase(Locale.ROOT)) {
+internal fun currencyLabelResId(code: String): Int? = when (code.uppercase(Locale.ROOT)) {
     "EUR" -> R.string.unit_name_eur
     "USD" -> R.string.unit_name_usd
     "GBP" -> R.string.unit_name_gbp
@@ -826,5 +826,5 @@ internal fun currencyLabelResId(code: String): Int = when (code.uppercase(Locale
     "SEK" -> R.string.unit_name_sek
     "NOK" -> R.string.unit_name_nok
     "INR" -> R.string.unit_name_inr
-    else -> R.string.unit_name_eur
+    else -> null
 }

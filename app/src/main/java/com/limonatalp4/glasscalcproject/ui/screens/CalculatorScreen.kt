@@ -1507,7 +1507,7 @@ fun CalculatorScreen(
                 onBorderGlowIntensityChange = viewModel::setBorderGlowIntensity,
                 onBorderGlowSpeedChange = viewModel::setBorderGlowSpeed,
                 onSelectAngleMode = { mode ->
-                    if (mode != angleMode) viewModel.toggleAngleMode()
+                    viewModel.setAngleMode(mode)
                 },
                 onSetSimulatedApi = { enabled, level -> viewModel.setSimulatedApi(enabled, level) },
                 onToggleHapticFeedback = { enabled -> viewModel.setHapticFeedbackEnabled(enabled) },
@@ -1802,10 +1802,8 @@ private fun PortraitCalculatorLayout(
             deterministicMainBtnSize
         }
 
-        val fullWidthSciBtnSize = ((innerWidth - sciSpacing * 5) / 5f).coerceIn(
-            if (innerWidth >= 234.dp) 42.dp else 36.dp,
-            64.dp
-        )
+        val maxFittingSciBtn = ((innerWidth - sciSpacing * 5) / 5f).coerceAtLeast(1.dp)
+        val fullWidthSciBtnSize = maxFittingSciBtn.coerceAtMost(64.dp)
 
         val totalMainHeight = effectiveMainBtnSize * 5 + spacing * 4
         val totalSciHeight = if (isScientificExpanded) {
@@ -1882,7 +1880,7 @@ private fun PortraitCalculatorLayout(
                             val indicatorY = scrollFraction * (totalHeight - indicatorHeight).coerceAtLeast(0f)
                             drawRoundRect(
                                 color = scrollbarColor,
-                                topLeft = Offset(size.width - 2.dp.toPx(), indicatorY),
+                                topLeft = Offset(size.width - 3.dp.toPx(), indicatorY),
                                 size = Size(3.dp.toPx(), indicatorHeight),
                                 cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
                             )
@@ -2011,8 +2009,8 @@ internal fun resolveLandscapePaneMetrics(
     }
 
     val finalOccupiedByGrids = mainGridWidth + (if (hasSciSlot) sciGridWidth else 0.dp)
-    val remainingDisplayW = (actualUsableW - finalOccupiedByGrids).coerceAtLeast(60.dp)
-    val displayWidth = remainingDisplayW.coerceAtMost(maxDisplayW)
+    val availableDisplayW = (actualUsableW - finalOccupiedByGrids).coerceAtLeast(0.dp)
+    val displayWidth = availableDisplayW.coerceAtMost(maxDisplayW)
 
     val displayHeight = if (isExpandedTablet) {
         (effectiveHeight * 0.48f).coerceIn(layoutDisplayHeight, 240.dp)

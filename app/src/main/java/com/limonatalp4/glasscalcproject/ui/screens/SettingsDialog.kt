@@ -1532,7 +1532,7 @@ private fun AppearanceSection(
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (previewLoadFailed && hasCustomBg) {
-                                        colorScheme.errorContainer
+                                        Color(0xFFFFB4AB)
                                     } else {
                                         Color.White
                                     },

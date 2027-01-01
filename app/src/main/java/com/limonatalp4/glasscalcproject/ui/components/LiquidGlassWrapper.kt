@@ -135,7 +135,8 @@ fun GlassSurface(
     }
     val effectiveBgColor = customBgColor ?: glassProps.cardBackground
 
-    val state = glassState ?: rememberAdaptiveGlassState(forceFallback = true)
+    val fallbackState = rememberAdaptiveGlassState(forceFallback = true)
+    val state = glassState ?: fallbackState
     val isBlurActive = glassState != null && glassProps.supportsBlur && state.quality != LiquidGlassQuality.Fallback
 
     val isPureBlackSurface = glassProps.isTiefschwarz && effectiveBgColor == Color.Black

@@ -422,6 +422,7 @@ fun HistorySheet(
                                 }
                             }
                         } else {
+                            val nowMillis = remember(history) { System.currentTimeMillis() }
                             LazyColumn(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                                 contentPadding = PaddingValues(bottom = 4.dp),
@@ -472,7 +473,7 @@ fun HistorySheet(
                                                 val formattedTimestamp = formatHistoryTimestamp(
                                                     timestamp = item.timestamp,
                                                     locale = activeLocale,
-                                                    nowMillis = System.currentTimeMillis(),
+                                                    nowMillis = nowMillis,
                                                     timeFormat = timeFormat,
                                                     dateOnlyFormat = dateOnlyFormat
                                                 )

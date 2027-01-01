@@ -105,7 +105,8 @@ data class CalculatorDisplayState(
     val expression: String = "",
     val cursorPosition: Int = 0,
     val result: String = "0",
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val justCalculated: Boolean = false
 )
 
 class CalculatorViewModel @JvmOverloads constructor(
@@ -242,23 +243,37 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     private fun publishDisplayStateLocked(next: CalculatorDisplayState) {
-        _displayState.value = next
-        if (_expression.value != next.expression) {
-            _expression.value = next.expression
+        val calculated = justCalculated
+        val effectiveNext = if (next.justCalculated == calculated) next else next.copy(justCalculated = calculated)
+        _displayState.value = effectiveNext
+        if (_expression.value != effectiveNext.expression) {
+            _expression.value = effectiveNext.expression
         }
-        if (_cursorPosition.value != next.cursorPosition) {
-            _cursorPosition.value = next.cursorPosition
+        if (_cursorPosition.value != effectiveNext.cursorPosition) {
+            _cursorPosition.value = effectiveNext.cursorPosition
         }
-        if (_result.value != next.result) {
-            _result.value = next.result
+        if (_result.value != effectiveNext.result) {
+            _result.value = effectiveNext.result
         }
-        if (_errorMessage.value != next.errorMessage) {
-            _errorMessage.value = next.errorMessage
+        if (_errorMessage.value != effectiveNext.errorMessage) {
+            _errorMessage.value = effectiveNext.errorMessage
         }
-        savedStateHandle[STATE_KEY_EXPRESSION] = next.expression
-        savedStateHandle[STATE_KEY_CURSOR] = next.cursorPosition
-        savedStateHandle[STATE_KEY_RESULT] = next.result
-        savedStateHandle[STATE_KEY_JUST_CALCULATED] = justCalculated
+        val expr = effectiveNext.expression
+        val cursor = effectiveNext.cursorPosition
+        val res = effectiveNext.result
+        val saveBlock = {
+            savedStateHandle[STATE_KEY_EXPRESSION] = expr
+            savedStateHandle[STATE_KEY_CURSOR] = cursor
+            savedStateHandle[STATE_KEY_RESULT] = res
+            savedStateHandle[STATE_KEY_JUST_CALCULATED] = calculated
+        }
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            saveBlock()
+        } else {
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                saveBlock()
+            }
+        }
     }
 
     fun setCursorPosition(position: Int) {
@@ -2098,12 +2113,19 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     fun toggleAngleMode() {
+        val toggled = synchronized(displayStateLock) {
+            if (_angleMode.value == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
+        }
+        setAngleMode(toggled)
+    }
+
+    fun setAngleMode(targetMode: AngleMode) {
         cancelPendingEquals()
         val next = synchronized(displayStateLock) {
+            if (_angleMode.value == targetMode) return
             hasLocalAngleModeChange = true
-            val toggled = if (_angleMode.value == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
-            _angleMode.value = toggled
-            toggled
+            _angleMode.value = targetMode
+            targetMode
         }
         val capturedResetEpoch = resetEpoch.get()
         angleModePersistJob?.cancel()
@@ -2897,55 +2919,60 @@ class CalculatorViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun isValidImageHeader(file: File): Boolean {
-        if (!file.exists() || file.length() < 12L) return false
+    private fun detectImageExtensionFromHeader(file: File): String? {
+        if (!file.exists() || file.length() < 12L) return null
         val header = ByteArray(12)
         val read = runCatching { file.inputStream().use { it.read(header) } }.getOrDefault(0)
-        if (read < 4) return false
+        if (read < 4) return null
 
         val isJpeg = header[0] == 0xFF.toByte() && header[1] == 0xD8.toByte() && header[2] == 0xFF.toByte()
+        if (isJpeg) return "jpg"
+
         val isPng = read >= 8 &&
             header[0] == 0x89.toByte() && header[1] == 0x50.toByte() &&
             header[2] == 0x4E.toByte() && header[3] == 0x47.toByte() &&
             header[4] == 0x0D.toByte() && header[5] == 0x0A.toByte() &&
             header[6] == 0x1A.toByte() && header[7] == 0x0A.toByte()
+        if (isPng) return "png"
+
         val isGif = read >= 6 &&
             header[0] == 0x47.toByte() && header[1] == 0x49.toByte() &&
             header[2] == 0x46.toByte() && header[3] == 0x38.toByte() &&
             (header[4] == 0x37.toByte() || header[4] == 0x39.toByte()) &&
             header[5] == 0x61.toByte()
+        if (isGif) return "gif"
+
         val isWebp = read >= 12 &&
             header[0] == 0x52.toByte() && header[1] == 0x49.toByte() &&
             header[2] == 0x46.toByte() && header[3] == 0x46.toByte() &&
             header[8] == 0x57.toByte() && header[9] == 0x45.toByte() &&
             header[10] == 0x42.toByte() && header[11] == 0x50.toByte()
+        if (isWebp) return "webp"
+
         val isBmp = header[0] == 0x42.toByte() && header[1] == 0x4D.toByte()
+        if (isBmp) return "bmp"
+
         val isIsoBmff = read >= 12 &&
             header[4] == 0x66.toByte() && header[5] == 0x74.toByte() &&
-            header[6] == 0x79.toByte() && header[7] == 0x70.toByte() &&
-            (String(header, 8, 4, Charsets.US_ASCII).lowercase(Locale.ROOT) in setOf(
-                "heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1", "avif", "avis"
-            ))
-
-        return isJpeg || isPng || isGif || isWebp || isBmp || isIsoBmff
+            header[6] == 0x79.toByte() && header[7] == 0x70.toByte()
+        if (isIsoBmff) {
+            val brand = String(header, 8, 4, Charsets.US_ASCII).lowercase(Locale.ROOT)
+            return when (brand) {
+                "heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs" -> "heic"
+                "mif1", "msf1" -> "heif"
+                "avif", "avis" -> "avif"
+                else -> null
+            }
+        }
+        return null
     }
 
     private suspend fun copyBackgroundImageToInternalStorage(sourceUri: Uri): BackgroundCopyResult {
         if (!isAllowedImportUri(sourceUri)) {
             return BackgroundCopyResult.InvalidImage
         }
-        val mimeType = runCatching { appContext.contentResolver.getType(sourceUri).orEmpty() }.getOrDefault("")
-        val ext = when {
-            mimeType.contains("png", ignoreCase = true) -> "png"
-            mimeType.contains("webp", ignoreCase = true) -> "webp"
-            mimeType.contains("heic", ignoreCase = true) -> "heic"
-            mimeType.contains("heif", ignoreCase = true) -> "heif"
-            mimeType.contains("gif", ignoreCase = true) -> "gif"
-            mimeType.contains("bmp", ignoreCase = true) -> "bmp"
-            else -> "jpg"
-        }
-        val fileName = "${CUSTOM_BG_FILE_PREFIX}${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}.$ext"
-        val targetFile = File(appContext.filesDir, fileName)
+        val baseName = "${CUSTOM_BG_FILE_PREFIX}${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}"
+        var activeFile = File(appContext.filesDir, "$baseName.tmp")
         val maxBytes = 25L * 1024L * 1024L
         var exceededLimit = false
         var copiedBytes = 0L
@@ -2953,12 +2980,13 @@ class CalculatorViewModel @JvmOverloads constructor(
         return try {
             val coroutineContext = currentCoroutineContext()
             val opened = appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
-                targetFile.outputStream().use { output ->
+                activeFile.outputStream().use { output ->
                     val buffer = ByteArray(16 * 1024)
                     while (true) {
                         coroutineContext.ensureActive()
                         val read = input.read(buffer)
-                        if (read <= 0) break
+                        if (read < 0) break
+                        if (read == 0) continue
                         copiedBytes += read
                         if (copiedBytes > maxBytes) {
                             exceededLimit = true
@@ -2971,39 +2999,48 @@ class CalculatorViewModel @JvmOverloads constructor(
             } ?: false
 
             if (exceededLimit) {
-                safeDeleteFile(targetFile)
+                safeDeleteFile(activeFile)
                 return BackgroundCopyResult.TooLarge
             }
             if (!opened || copiedBytes <= 0L) {
-                safeDeleteFile(targetFile)
+                safeDeleteFile(activeFile)
                 return BackgroundCopyResult.ReadError
             }
 
-            // Verify magic-byte signature and decodable bounds before activating the image
-            if (!isValidImageHeader(targetFile)) {
-                safeDeleteFile(targetFile)
+            // Verify magic-byte signature and derive trusted file extension from actual content
+            val detectedExt = detectImageExtensionFromHeader(activeFile)
+            if (detectedExt == null) {
+                safeDeleteFile(activeFile)
                 return BackgroundCopyResult.InvalidImage
             }
             val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            targetFile.inputStream().use { input ->
+            activeFile.inputStream().use { input ->
                 BitmapFactory.decodeStream(input, null, boundsOptions)
             }
             if (boundsOptions.outWidth <= 0 || boundsOptions.outHeight <= 0 ||
                 boundsOptions.outWidth > MAX_IMAGE_DIMENSION || boundsOptions.outHeight > MAX_IMAGE_DIMENSION
             ) {
-                safeDeleteFile(targetFile)
+                safeDeleteFile(activeFile)
                 return BackgroundCopyResult.InvalidImage
             }
 
+            val finalFileName = "$baseName.$detectedExt"
+            val finalFile = File(appContext.filesDir, finalFileName)
+            if (!activeFile.renameTo(finalFile)) {
+                activeFile.copyTo(finalFile, overwrite = true)
+                safeDeleteFile(activeFile)
+            }
+            activeFile = finalFile
+
             BackgroundCopyResult.Success(
-                uriString = Uri.fromFile(targetFile).toString(),
-                fileName = fileName
+                uriString = Uri.fromFile(finalFile).toString(),
+                fileName = finalFileName
             )
         } catch (ce: CancellationException) {
-            safeDeleteFile(targetFile)
+            safeDeleteFile(activeFile)
             throw ce
         } catch (_: Throwable) {
-            safeDeleteFile(targetFile)
+            safeDeleteFile(activeFile)
             if (exceededLimit) BackgroundCopyResult.TooLarge else BackgroundCopyResult.ReadError
         }
     }

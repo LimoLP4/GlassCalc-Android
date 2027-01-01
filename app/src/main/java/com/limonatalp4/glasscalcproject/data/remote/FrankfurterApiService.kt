@@ -60,7 +60,7 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
         return when (reader.peek()) {
             JsonReader.Token.BEGIN_ARRAY -> {
                 reader.beginArray()
-                var baseCurrency = "EUR"
+                var baseCurrency = ""
                 var latestDate = ""
                 val ratesMap = LinkedHashMap<String, Double>()
                 while (reader.hasNext()) {
@@ -80,18 +80,28 @@ class FrankfurterRatesResponseAdapter : JsonAdapter<FrankfurterRatesResponse>() 
                             }
                         }
                         reader.endObject()
-                        val trimmedBase = itemBase.trim()
-                        val trimmedQuote = itemQuote.trim()
-                        if (trimmedBase.isNotEmpty()) baseCurrency = trimmedBase.uppercase(Locale.ROOT)
-                        if (itemDate.isNotBlank()) latestDate = itemDate.trim()
-                        if (trimmedQuote.isNotEmpty() && itemRate != null && itemRate.isFinite() && itemRate > 0.0) {
-                            ratesMap[trimmedQuote.uppercase(Locale.ROOT)] = itemRate
+                        val normalizedBase = itemBase.trim().uppercase(Locale.ROOT)
+                        val normalizedQuote = itemQuote.trim().uppercase(Locale.ROOT)
+                        val normalizedDate = itemDate.trim()
+                        if (normalizedBase.isNotEmpty()) {
+                            if (baseCurrency.isEmpty()) {
+                                baseCurrency = normalizedBase
+                            } else if (baseCurrency != normalizedBase) {
+                                continue
+                            }
+                        }
+                        if (normalizedDate.isNotEmpty() && (latestDate.isEmpty() || normalizedDate > latestDate)) {
+                            latestDate = normalizedDate
+                        }
+                        if (normalizedQuote.isNotEmpty() && itemRate != null && itemRate.isFinite() && itemRate > 0.0) {
+                            ratesMap[normalizedQuote] = itemRate
                         }
                     } else {
                         reader.skipValue()
                     }
                 }
                 reader.endArray()
+                if (baseCurrency.isEmpty()) baseCurrency = "EUR"
                 if (ratesMap.isEmpty()) {
                     throw JsonDataException("Frankfurter rates array contained no valid exchange rates")
                 }
