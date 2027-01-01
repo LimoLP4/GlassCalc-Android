@@ -3695,6 +3695,64 @@ class ExampleUnitTest {
             1e-9
         )
     }
+
+    @Test
+    fun testSecurityHardeningFactorialAndScopedCalculusVars() {
+        val safeEval = com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator
+        // Non-literal, nested, and stacked factorials must be rejected
+        assertTrue(safeEval.hasUnsafeOperatorPattern("((999999))!"))
+        assertTrue(safeEval.hasUnsafeOperatorPattern("(10^9)!"))
+        assertTrue(safeEval.hasUnsafeOperatorPattern("(99999+1)!"))
+        assertTrue(safeEval.hasUnsafeOperatorPattern("(2^30)!"))
+        assertTrue(safeEval.hasUnsafeOperatorPattern("5!!"))
+        assertTrue(safeEval.hasUnsafeOperatorPattern("x!"))
+        assertTrue(safeEval.hasUnsafeOperatorPattern("sqrt(9)!"))
+        // Safe literal/constant factorials remain valid
+        assertFalse(safeEval.hasUnsafeOperatorPattern("5!"))
+        assertFalse(safeEval.hasUnsafeOperatorPattern("((5))!"))
+        assertFalse(safeEval.hasUnsafeOperatorPattern("1e2!"))
+        assertFalse(safeEval.hasUnsafeOperatorPattern("0e5!"))
+        assertFalse(safeEval.hasUnsafeOperatorPattern("pi!"))
+        assertFalse(safeEval.hasUnsafeOperatorPattern("e!"))
+
+        // Reserved mXparser function names must be rejected as bound variables
+        for (reserved in listOf("ispr", "fib", "solve", "lim", "gcd", "gamma", "zeta", "erf", "fact")) {
+            assertFalse(
+                "Expected $reserved to be rejected in graph calculus",
+                com.limonatalp4.glasscalcproject.ui.components.isValidGraphBoundVariableName(reserved)
+            )
+            val intRes = evaluator.evaluate("int(1; $reserved; 0; 1)", AngleMode.RAD)
+            assertTrue("Expected Error for int var $reserved, got $intRes", intRes is EvaluationResult.Error)
+            val derRes = evaluator.evaluate("der(1; $reserved; 0)", AngleMode.RAD)
+            assertTrue("Expected Error for der var $reserved, got $derRes", derRes is EvaluationResult.Error)
+        }
+
+        // Valid bound variables must NOT leak outside their calculus scope or be callable as functions
+        assertNull(
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+                "t + int(t, t, 0, 1)",
+                1.0,
+                AngleMode.RAD
+            )
+        )
+        assertNull(
+            com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+                "int(u(1), u, 0, 1)",
+                1.0,
+                AngleMode.RAD
+            )
+        )
+        assertTrue(evaluator.evaluate("int(u(1); u; 0; 1)", AngleMode.RAD) is EvaluationResult.Error)
+
+        // Valid scoped variable usage still succeeds
+        val okInt = com.limonatalp4.glasscalcproject.ui.components.evaluateFormulaAtX(
+            "x + int(t, t, 0, 2)",
+            3.0,
+            AngleMode.RAD
+        )
+        assertNotNull(okInt)
+        assertEquals(5.0, okInt!!, 1e-6)
+    }
 }
 
 

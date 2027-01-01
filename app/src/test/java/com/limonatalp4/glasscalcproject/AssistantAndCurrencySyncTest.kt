@@ -316,19 +316,36 @@ class AssistantAndCurrencySyncTest {
         val viewQueryIntent = Intent(Intent.ACTION_VIEW).apply {
             putExtra(AssistantQueryValidator.EXTRA_QUERY, "9 mal 7")
         }
-        assertEquals(
-            ValidatedAssistantAction.Calculate("9×7"),
-            AssistantQueryValidator.parseAndValidateIntent(viewQueryIntent)
-        )
+        assertNull(AssistantQueryValidator.parseAndValidateIntent(viewQueryIntent))
 
         val context = ApplicationProvider.getApplicationContext<Context>()
         val assistantComponent = ComponentName(context.packageName, "${context.packageName}.MainActivityAssistant")
         val viewExchangeNoUri = Intent(Intent.ACTION_VIEW).apply {
             component = assistantComponent
         }
+        assertNull(AssistantQueryValidator.parseAndValidateIntent(viewExchangeNoUri))
+
+        val explicitCalcIntent = Intent(AssistantQueryValidator.ACTION_ASSISTANT_CALCULATE).apply {
+            component = assistantComponent
+            putExtra(AssistantQueryValidator.EXTRA_QUERY, "9 mal 7")
+        }
+        assertEquals(
+            ValidatedAssistantAction.Calculate("9×7"),
+            AssistantQueryValidator.parseAndValidateIntent(explicitCalcIntent)
+        )
+
+        val unsafeFactorialIntent = Intent(AssistantQueryValidator.ACTION_ASSISTANT_CALCULATE).apply {
+            component = assistantComponent
+            putExtra(AssistantQueryValidator.EXTRA_QUERY, "(10^9)!")
+        }
+        assertNull(AssistantQueryValidator.parseAndValidateIntent(unsafeFactorialIntent))
+
+        val explicitFxIntent = Intent(AssistantQueryValidator.ACTION_ASSISTANT_EXCHANGE_RATE).apply {
+            component = assistantComponent
+        }
         assertEquals(
             ValidatedAssistantAction.OpenExchangeRate,
-            AssistantQueryValidator.parseAndValidateIntent(viewExchangeNoUri)
+            AssistantQueryValidator.parseAndValidateIntent(explicitFxIntent)
         )
 
         AssistantQueryValidator.clearAssistantIntentPayload(viewQueryIntent)

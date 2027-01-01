@@ -154,6 +154,12 @@ class MainActivity : AppCompatActivity() {
         }
         setIntent(incomingIntent)
 
+        val isAssistantAlias = incomingIntent.component?.className?.endsWith("MainActivityAssistant") == true
+        val isAllowedWidgetAction = incomingIntent.action == null || incomingIntent.action == Intent.ACTION_MAIN
+        if (isAssistantAlias || !isAllowedWidgetAction) {
+            return
+        }
+
         val validatedExpression = validateWidgetLaunchExpression(rawWidgetExpression)
             ?: return
 

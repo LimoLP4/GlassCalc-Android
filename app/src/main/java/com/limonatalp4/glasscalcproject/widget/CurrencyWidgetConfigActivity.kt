@@ -124,6 +124,20 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
             return
         }
 
+        val appWidgetInfo = runCatching {
+            AppWidgetManager.getInstance(this)?.getAppWidgetInfo(appWidgetId)
+        }.getOrNull()
+        if (appWidgetInfo != null) {
+            val provider = appWidgetInfo.provider
+            if (provider == null ||
+                provider.packageName != packageName ||
+                provider.className != CurrencyWidgetReceiver::class.java.name
+            ) {
+                finish()
+                return
+            }
+        }
+
         val appContext = applicationContext ?: this
         val preferences = GlassCalcPreferences(appContext)
         val repository = CurrencyRepository(

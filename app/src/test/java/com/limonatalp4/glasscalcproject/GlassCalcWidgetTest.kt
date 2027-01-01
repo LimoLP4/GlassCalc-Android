@@ -1019,6 +1019,18 @@ class GlassCalcWidgetTest {
         val badResultVm = ViewModelProvider(badResultActivity)[CalculatorViewModel::class.java]
         assertEquals("12+8", badResultVm.displayState.value.expression)
         assertEquals("20", badResultVm.displayState.value.result)
+
+        val assistantSpoofIntent = Intent(context, MainActivity::class.java).apply {
+            component = android.content.ComponentName(context.packageName, "${context.packageName}.MainActivityAssistant")
+            putExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION, "99+1")
+            putExtra(GlassCalcWidget.EXTRA_WIDGET_RESULT, "100")
+        }
+        val spoofController = Robolectric.buildActivity(MainActivity::class.java, assistantSpoofIntent)
+        val spoofActivity = spoofController.setup().get()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        val spoofVm = ViewModelProvider(spoofActivity)[CalculatorViewModel::class.java]
+        assertEquals("12+8", spoofVm.displayState.value.expression)
+        assertFalse(spoofActivity.intent.hasExtra(GlassCalcWidget.EXTRA_WIDGET_EXPRESSION))
     }
 
     @Test

@@ -68,7 +68,7 @@ val releaseCertSha256Extracted: String? = explicitReleaseSha256
     val fallbackPath = envKeystorePathProp ?: "${rootDir}/my-upload-key.jks"
     extractKeystoreCertSha256(
       keystoreFile = file(fallbackPath),
-      storePassword = envStorePasswordProp ?: "android",
+      storePassword = envStorePasswordProp,
       keyAlias = envKeyAliasProp ?: "upload"
     )
   }
@@ -270,6 +270,17 @@ gradle.taskGraph.whenReady {
             buildLogger.error(warningMessage)
             buildLogger.error("========================================================================")
         }
+    } else if (
+        isReleaseBuildRequested &&
+        releaseKeystoreExistsForCheck &&
+        injectedStorePathProp == null &&
+        (envStorePasswordProp.isNullOrBlank() || providers.environmentVariable("KEY_PASSWORD").orNull.isNullOrBlank())
+    ) {
+        throw GradleException(
+            "SECURITY ERROR: Release keystore '$releaseKeystorePathForCheck' exists, " +
+                "but STORE_PASSWORD and/or KEY_PASSWORD environment variables are missing. " +
+                "Refusing to fall back to the default password for release signing."
+        )
     } else if (
         isReleaseBuildRequested &&
         releaseKeystoreExistsForCheck &&

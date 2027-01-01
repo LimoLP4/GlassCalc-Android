@@ -411,10 +411,6 @@ private val ALLOWED_GRAPH_IDENTIFIERS = setOf(
     "x", "der", "int", "root"
 )
 
-private val FORBIDDEN_GRAPH_VARIABLE_NAMES = setOf(
-    "sum", "prod", "for", "iff", "log"
-)
-
 private val GRAPH_TOKEN_SCAN_REGEX = Regex(
     """(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|([a-zA-Z_][a-zA-Z0-9_]*)"""
 )
@@ -438,10 +434,22 @@ private val graphCurveTimeoutExecutor = ScheduledThreadPoolExecutor(1) { runnabl
 
 private class GraphCurveTimeoutException : RuntimeException()
 
+private val ALLOWED_GRAPH_FUNCTIONS = setOf(
+    "sin", "cos", "tan",
+    "asin", "acos", "atan",
+    "sinh", "cosh", "tanh",
+    "asinh", "acosh", "atanh",
+    "ln", "log10", "log2", "exp",
+    "sqrt", "cbrt", "abs",
+    "floor", "ceil", "round",
+    "der", "int", "root"
+)
+
 internal fun isValidGraphBoundVariableName(candidate: String): Boolean {
+    val lower = candidate.lowercase(Locale.ROOT)
     return candidate.length in 1..8 &&
         GRAPH_VAR_NAME_REGEX.matches(candidate) &&
-        candidate !in FORBIDDEN_GRAPH_VARIABLE_NAMES &&
+        lower !in ExpressionEvaluator.FORBIDDEN_CALCULUS_VARIABLE_NAMES &&
         (candidate == "x" || candidate !in ALLOWED_GRAPH_IDENTIFIERS)
 }
 
@@ -537,15 +545,99 @@ internal fun sanitizeForGraphParser(expr: String): String {
         throw IllegalArgumentException("Disallowed or overflowing operator in graph expression")
     }
 
-    val declaredVars = extractDeclaredCalculusVariables(s)
-    GRAPH_TOKEN_SCAN_REGEX.findAll(s).forEach { match ->
-        val identifier = match.groups[1]?.value ?: return@forEach
-        if (identifier !in ALLOWED_GRAPH_IDENTIFIERS && identifier !in declaredVars) {
-            throw IllegalArgumentException("Disallowed identifier in graph expression: $identifier")
-        }
-    }
+    validateGraphIdentifiersScoped(s, allowedBoundVars = emptySet(), depth = 0)
 
     return s.replace(Regex("""(?<![a-zA-Z_])cbrt\("""), "root(3, ")
+}
+
+private fun validateGraphIdentifiersScoped(
+    expr: String,
+    allowedBoundVars: Set<String>,
+    depth: Int
+) {
+    if (depth > 16) {
+        throw IllegalArgumentException("Graph expression nesting exceeds maximum allowed depth")
+    }
+    var i = 0
+    while (i < expr.length) {
+        val ch = expr[i]
+        if (ch.isDigit() || (ch == '.' && expr.getOrNull(i + 1)?.isDigit() == true)) {
+            while (i < expr.length && (expr[i].isDigit() || expr[i] == '.')) i++
+            if (i < expr.length && (expr[i] == 'e' || expr[i] == 'E')) {
+                val afterE = expr.getOrNull(i + 1)
+                val digitStart = if (afterE == '+' || afterE == '-') i + 2 else i + 1
+                if (expr.getOrNull(digitStart)?.isDigit() == true) {
+                    i = digitStart
+                    while (i < expr.length && expr[i].isDigit()) i++
+                }
+            }
+            continue
+        }
+        if (ch.isLetter() || ch == '_') {
+            val start = i
+            i++
+            while (i < expr.length && (expr[i].isLetterOrDigit() || expr[i] == '_')) {
+                i++
+            }
+            val ident = expr.substring(start, i)
+            var nextPos = i
+            while (nextPos < expr.length && expr[nextPos].isWhitespace()) nextPos++
+            val isFunctionCall = nextPos < expr.length && expr[nextPos] == '('
+
+            if ((ident == "int" || ident == "der") && isFunctionCall) {
+                val closeParen = findClosingParen(expr, nextPos)
+                if (closeParen != -1) {
+                    val args = splitTopLevelCommaArgs(expr.substring(nextPos + 1, closeParen))
+                    if (ident == "int") {
+                        when (args.size) {
+                            4 -> {
+                                val boundVar = args[1].trim()
+                                if (!isValidGraphBoundVariableName(boundVar)) {
+                                    throw IllegalArgumentException("Invalid integration variable: $boundVar")
+                                }
+                                validateGraphIdentifiersScoped(args[0], allowedBoundVars + boundVar, depth + 1)
+                                validateGraphIdentifiersScoped(args[2], allowedBoundVars, depth + 1)
+                                validateGraphIdentifiersScoped(args[3], allowedBoundVars, depth + 1)
+                            }
+                            else -> args.forEach {
+                                validateGraphIdentifiersScoped(it, allowedBoundVars, depth + 1)
+                            }
+                        }
+                    } else {
+                        when {
+                            args.size == 3 -> {
+                                val boundVar = args[1].trim()
+                                if (!isValidGraphBoundVariableName(boundVar)) {
+                                    throw IllegalArgumentException("Invalid derivative variable: $boundVar")
+                                }
+                                validateGraphIdentifiersScoped(args[0], allowedBoundVars + boundVar, depth + 1)
+                                validateGraphIdentifiersScoped(args[2], allowedBoundVars, depth + 1)
+                            }
+                            args.size == 2 && isValidGraphBoundVariableName(args[1].trim()) -> {
+                                val boundVar = args[1].trim()
+                                validateGraphIdentifiersScoped(args[0], allowedBoundVars + boundVar, depth + 1)
+                            }
+                            else -> args.forEach {
+                                validateGraphIdentifiersScoped(it, allowedBoundVars, depth + 1)
+                            }
+                        }
+                    }
+                    i = closeParen + 1
+                    continue
+                }
+            }
+
+            if (isFunctionCall) {
+                if (ident !in ALLOWED_GRAPH_FUNCTIONS) {
+                    throw IllegalArgumentException("Disallowed function call in graph expression: $ident")
+                }
+            } else if (ident !in ALLOWED_GRAPH_IDENTIFIERS && ident !in allowedBoundVars) {
+                throw IllegalArgumentException("Disallowed identifier in graph expression: $ident")
+            }
+            continue
+        }
+        i++
+    }
 }
 
 private fun expandSingleArgDerivatives(input: String): String {

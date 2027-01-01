@@ -123,11 +123,13 @@ object ApkIntegrityChecker {
                 }
                 val signingInfo = packageInfo.signingInfo ?: return@runCatching emptyList()
                 val signers = if (signingInfo.hasMultipleSigners()) {
-                    signingInfo.apkContentsSigners
+                    signingInfo.apkContentsSigners?.toList().orEmpty()
                 } else {
-                    signingInfo.signingCertificateHistory
+                    // On rotated v3 signatures, only trust the current active signer (last entry),
+                    // not older retired keys in signingCertificateHistory.
+                    signingInfo.signingCertificateHistory?.lastOrNull()?.let { listOf(it) }.orEmpty()
                 }
-                signers?.toList().orEmpty()
+                signers
             } else {
                 val packageInfo = pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
                 packageInfo.signatures?.toList().orEmpty()

@@ -2,6 +2,7 @@ package com.limonatalp4.glasscalcproject.security
 
 import android.content.Intent
 import android.net.Uri
+import com.limonatalp4.glasscalcproject.domain.evaluator.SafeMathEvaluator
 import java.util.Locale
 
 sealed class ValidatedAssistantAction {
@@ -88,18 +89,14 @@ object AssistantQueryValidator {
             safeHasExtra(intent, EXTRA_TO_CURRENCY)
         val rawQuery = extractRawQuery(intent, data)
 
-        if (hasCurrencyExtras && rawQuery.isNullOrBlank()) {
+        if (hasCurrencyExtras && rawQuery.isNullOrBlank() && isAssistantComponent &&
+            action == ACTION_ASSISTANT_EXCHANGE_RATE
+        ) {
             return ValidatedAssistantAction.OpenExchangeRate
         }
 
-        if (isAssistantComponent && action == Intent.ACTION_VIEW && data == null && rawQuery.isNullOrBlank()) {
-            return ValidatedAssistantAction.OpenExchangeRate
-        }
-
-        val isActionViewExtraQuery = action == Intent.ACTION_VIEW && data == null
         val isExplicitAssistantCalculate = action == ACTION_ASSISTANT_CALCULATE ||
-            (scheme == "glasscalc" && host == "calculate") ||
-            isActionViewExtraQuery
+            (scheme == "glasscalc" && host == "calculate")
 
         if (!isExplicitAssistantCalculate || rawQuery.isNullOrBlank()) {
             return null
@@ -309,6 +306,10 @@ object AssistantQueryValidator {
                 second != "-" && second != "+"
             }
             if (hasUnsafeDoubleOp) return null
+        }
+
+        if (SafeMathEvaluator.hasUnsafeOperatorPattern(compact)) {
+            return null
         }
 
         // Convert to GlassCalc UI symbols (* -> ×, / -> ÷) while keeping valid math

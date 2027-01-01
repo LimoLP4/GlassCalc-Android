@@ -45,8 +45,17 @@ class ExpressionEvaluator {
             "pi", "e"
         )
 
-        private val FORBIDDEN_VARIABLE_NAMES = setOf(
-            "sum", "prod", "int", "der", "for", "iff", "log"
+        internal val FORBIDDEN_CALCULUS_VARIABLE_NAMES = setOf(
+            "sum", "prod", "int", "der", "for", "iff", "if", "log",
+            "ispr", "pr", "prime", "fib", "fact", "comb", "perm",
+            "gcd", "lcm", "mod", "solve", "lim", "diff",
+            "gamma", "lgamma", "beta", "lbeta", "zeta",
+            "erf", "erfc", "erfinv", "erfcinv", "ber", "harm",
+            "sgn", "sign", "signum", "min", "max", "avg", "var", "std", "med", "mode", "perc",
+            "rad", "deg", "not", "and", "or", "xor", "nand", "nor",
+            "imp", "eqv", "cimp", "nimp", "cnimp",
+            "true", "false", "nan", "inf",
+            "cuberoot", "sinc", "phi", "euler"
         )
 
         private val TOKEN_SCAN_REGEX = Regex(
@@ -635,10 +644,12 @@ class ExpressionEvaluator {
                     else -> throw EvalStepException(R.string.error_syntax)
                 }
 
+                val lowerVar = varName.lowercase(Locale.ROOT)
                 if (integrandRaw.isBlank() ||
                     varName.length > 8 ||
                     varName in ALLOWED_IDENTIFIERS ||
-                    varName in FORBIDDEN_VARIABLE_NAMES ||
+                    lowerVar in ALLOWED_IDENTIFIERS ||
+                    lowerVar in FORBIDDEN_CALCULUS_VARIABLE_NAMES ||
                     !Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""").matches(varName)
                 ) {
                     throw EvalStepException(R.string.error_syntax)
@@ -804,10 +815,12 @@ class ExpressionEvaluator {
                     else -> throw EvalStepException(R.string.error_syntax)
                 }
 
+                val lowerVar = varName.lowercase(Locale.ROOT)
                 if (fnRaw.isBlank() ||
                     varName.length > 8 ||
                     varName in ALLOWED_IDENTIFIERS ||
-                    varName in FORBIDDEN_VARIABLE_NAMES ||
+                    lowerVar in ALLOWED_IDENTIFIERS ||
+                    lowerVar in FORBIDDEN_CALCULUS_VARIABLE_NAMES ||
                     !Regex("""^[a-zA-Z_][a-zA-Z0-9_]*$""").matches(varName)
                 ) {
                     throw EvalStepException(R.string.error_syntax)
@@ -1067,8 +1080,16 @@ class ExpressionEvaluator {
         }
 
         TOKEN_SCAN_REGEX.findAll(normalized).forEach { match ->
-            val identifier = match.groups[1]?.value ?: return@forEach
-            if (identifier !in ALLOWED_IDENTIFIERS && identifier !in allowedVariables) {
+            val group = match.groups[1] ?: return@forEach
+            val identifier = group.value
+            val isAllowedFunctionCall = identifier in ALLOWED_IDENTIFIERS
+            var nextPos = group.range.last + 1
+            while (nextPos < normalized.length && normalized[nextPos].isWhitespace()) nextPos++
+            val isFollowedByParen = nextPos < normalized.length && normalized[nextPos] == '('
+            if (isFollowedByParen && !isAllowedFunctionCall) {
+                throw IllegalArgumentException("Disallowed function call in expression: $identifier")
+            }
+            if (!isAllowedFunctionCall && identifier !in allowedVariables) {
                 throw IllegalArgumentException("Disallowed identifier in expression: $identifier")
             }
         }

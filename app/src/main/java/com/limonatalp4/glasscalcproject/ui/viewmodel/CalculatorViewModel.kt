@@ -2493,7 +2493,33 @@ class CalculatorViewModel @JvmOverloads constructor(
         }.getOrNull()
     }
 
+    internal fun isAllowedImportUri(uri: Uri, allowFileScheme: Boolean = BuildConfig.DEBUG): Boolean {
+        val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return false
+        if (scheme == "content") return true
+        if (scheme != "file" || !allowFileScheme) return false
+        val rawPath = uri.path ?: return false
+        val targetCanonical = runCatching { File(rawPath).canonicalPath }.getOrNull() ?: return false
+        val forbiddenDirs = listOfNotNull(
+            runCatching { appContext.filesDir?.parentFile?.resolve("shared_prefs")?.canonicalPath }.getOrNull(),
+            runCatching { appContext.filesDir?.parentFile?.resolve("databases")?.canonicalPath }.getOrNull(),
+            runCatching { appContext.noBackupFilesDir?.canonicalPath }.getOrNull()
+        )
+        return forbiddenDirs.none { dir ->
+            targetCanonical == dir || targetCanonical.startsWith(dir + File.separator)
+        }
+    }
+
     fun importCustomFont(uri: Uri) {
+        if (!isAllowedImportUri(uri)) {
+            viewModelScope.launch(Dispatchers.Main) {
+                Toast.makeText(
+                    appContext,
+                    localizedStringContext().getString(R.string.font_import_error_invalid),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            return
+        }
         val myToken = fontImportTokenGenerator.incrementAndGet()
         activeFontImportToken = myToken
         fontImportJob?.cancel()
@@ -2905,6 +2931,9 @@ class CalculatorViewModel @JvmOverloads constructor(
     }
 
     private suspend fun copyBackgroundImageToInternalStorage(sourceUri: Uri): BackgroundCopyResult {
+        if (!isAllowedImportUri(sourceUri)) {
+            return BackgroundCopyResult.InvalidImage
+        }
         val mimeType = runCatching { appContext.contentResolver.getType(sourceUri).orEmpty() }.getOrDefault("")
         val ext = when {
             mimeType.contains("png", ignoreCase = true) -> "png"

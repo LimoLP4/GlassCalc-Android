@@ -35,8 +35,7 @@ object SafeMathEvaluator {
     const val MAX_SAFE_FACTORIAL: Double = 170.0
     private const val INTEGRATION_BATCH_SIZE: Int = 25
 
-    private val LITERAL_FACTORIAL_REGEX = Regex("""((?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?)\s*!""")
-    private val PARENTHESIZED_FACTORIAL_REGEX = Regex("""\(\s*([+\-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?)\s*\)\s*!""")
+    private val SIMPLE_NUMBER_REGEX = Regex("""^[+\-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?$""")
 
     private val calculationTimeoutExecutor = ScheduledThreadPoolExecutor(1) { runnable ->
         Thread(runnable, "GlassCalc-EvalTimeout").apply { isDaemon = true }
@@ -56,7 +55,19 @@ object SafeMathEvaluator {
 
     private val mxParserTokenGen = AtomicLong(0L)
     private val activeMxParserToken = AtomicLong(0L)
-    private val stuckWorkerTokens = ConcurrentHashMap.newKeySet<Long>()
+    private val stuckWorkerThreads = ConcurrentHashMap<Long, Thread>()
+    private val stuckWorkerTokenMarker: Thread = Thread()
+
+    private fun pruneFinishedStuckWorkers() {
+        val iterator = stuckWorkerThreads.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            val thread = entry.value
+            if (thread !== stuckWorkerTokenMarker && !thread.isAlive) {
+                iterator.remove()
+            }
+        }
+    }
 
     /**
      * Begins an mXparser calculation run while holding [MxParserLock].
@@ -65,7 +76,8 @@ object SafeMathEvaluator {
     internal fun beginMxParserRun(): Long {
         val token = mxParserTokenGen.incrementAndGet()
         activeMxParserToken.set(token)
-        if (stuckWorkerTokens.isEmpty()) {
+        pruneFinishedStuckWorkers()
+        if (stuckWorkerThreads.isEmpty()) {
             mXparser.resetCancelCurrentCalculationFlag()
         }
         return token
@@ -87,7 +99,8 @@ object SafeMathEvaluator {
      */
     internal fun endMxParserRun(token: Long) {
         if (token != 0L && activeMxParserToken.compareAndSet(token, 0L)) {
-            if (stuckWorkerTokens.isEmpty()) {
+            pruneFinishedStuckWorkers()
+            if (stuckWorkerThreads.isEmpty()) {
                 mXparser.resetCancelCurrentCalculationFlag()
             }
         }
@@ -132,19 +145,135 @@ object SafeMathEvaluator {
 
     /**
      * Rejects operators that can cause un-cancellable CPU loops or guaranteed IEEE-754 overflow
-     * inside mXparser (tetration `^^`, and factorials of literals > 170 such as 99999999999!).
+     * inside mXparser (tetration `^^`, stacked factorials like `5!!`, non-literal factorials
+     * such as `(10^9)!`, and factorials of literals > 170 such as `99999999999!`).
      */
     fun hasUnsafeOperatorPattern(rawExpression: String): Boolean {
         if (rawExpression.contains("^^")) return true
-        val hasUnsafeLiteral = LITERAL_FACTORIAL_REGEX.findAll(rawExpression).any { match ->
-            val operand = match.groupValues[1].toDoubleOrNull() ?: return@any true
-            !operand.isFinite() || operand > MAX_SAFE_FACTORIAL
+        return hasUnsafeFactorial(rawExpression)
+    }
+
+    private fun hasUnsafeFactorial(expr: String): Boolean {
+        for (i in expr.indices) {
+            if (expr[i] != '!') continue
+            if (expr.getOrNull(i + 1) == '=') continue
+            var end = i - 1
+            while (end >= 0 && expr[end].isWhitespace()) end--
+            if (end < 0) return true
+
+            if (expr[end] == ')') {
+                val inner = unwrapMatchingParentheses(expr, end) ?: return true
+                val trimmedInner = inner.trim()
+                val operand = parseSafeFactorialLiteral(trimmedInner)
+                if (operand == null || !operand.isFinite() || operand > MAX_SAFE_FACTORIAL) {
+                    return true
+                }
+            } else if (expr[end].isDigit() || expr[end] == '.') {
+                val literal = extractTrailingNumberLiteral(expr, end) ?: return true
+                val operand = literal.toDoubleOrNull() ?: return true
+                if (!operand.isFinite() || operand > MAX_SAFE_FACTORIAL) {
+                    return true
+                }
+            } else if (expr[end].isLetter() || expr[end] == '_') {
+                var start = end
+                while (start > 0 && (expr[start - 1].isLetterOrDigit() || expr[start - 1] == '_')) {
+                    start--
+                }
+                val ident = expr.substring(start, end + 1)
+                if (ident != "pi" && ident != "e") {
+                    return true
+                }
+            } else {
+                // Reject stacked factorials (e.g. 5!!) and other unexpected operands before '!'
+                return true
+            }
         }
-        if (hasUnsafeLiteral) return true
-        return PARENTHESIZED_FACTORIAL_REGEX.findAll(rawExpression).any { match ->
-            val operand = match.groupValues[1].toDoubleOrNull() ?: return@any true
-            !operand.isFinite() || operand > MAX_SAFE_FACTORIAL
+        return false
+    }
+
+    private fun parseSafeFactorialLiteral(text: String): Double? {
+        if (SIMPLE_NUMBER_REGEX.matches(text)) {
+            return text.toDoubleOrNull()
         }
+        return when (text) {
+            "pi" -> kotlin.math.PI
+            "e" -> kotlin.math.E
+            else -> null
+        }
+    }
+
+    private fun unwrapMatchingParentheses(expr: String, closeIndex: Int): String? {
+        var currentClose = closeIndex
+        while (currentClose >= 0 && expr[currentClose] == ')') {
+            var depth = 1
+            var pos = currentClose - 1
+            while (pos >= 0 && depth > 0) {
+                when (expr[pos]) {
+                    ')' -> depth++
+                    '(' -> depth--
+                }
+                if (depth > 0) pos--
+            }
+            if (depth != 0) return null
+            var beforeOpen = pos - 1
+            while (beforeOpen >= 0 && expr[beforeOpen].isWhitespace()) beforeOpen--
+            if (beforeOpen >= 0 && (expr[beforeOpen].isLetterOrDigit() || expr[beforeOpen] == '_')) {
+                var tokenStart = beforeOpen
+                while (tokenStart > 0 && (expr[tokenStart - 1].isLetterOrDigit() || expr[tokenStart - 1] == '_')) {
+                    tokenStart--
+                }
+                if (expr[tokenStart].isLetter() || expr[tokenStart] == '_') {
+                    return null
+                }
+            }
+            val inner = expr.substring(pos + 1, currentClose).trim()
+            if (inner.isEmpty()) return null
+            if (inner.startsWith('(') && inner.endsWith(')') && isFullyWrapped(inner)) {
+                currentClose = currentClose - 1
+                while (currentClose >= 0 && expr[currentClose].isWhitespace()) currentClose--
+                continue
+            }
+            return inner
+        }
+        return null
+    }
+
+    private fun isFullyWrapped(text: String): Boolean {
+        if (text.length < 2 || text.first() != '(' || text.last() != ')') return false
+        var depth = 0
+        for (i in text.indices) {
+            when (text[i]) {
+                '(' -> depth++
+                ')' -> {
+                    depth--
+                    if (depth == 0 && i != text.lastIndex) return false
+                    if (depth < 0) return false
+                }
+            }
+        }
+        return depth == 0
+    }
+
+    private fun extractTrailingNumberLiteral(expr: String, endIndex: Int): String? {
+        var start = endIndex
+        while (start > 0 && (expr[start - 1].isDigit() || expr[start - 1] == '.')) {
+            start--
+        }
+        val signPos = if (start >= 2 && (expr[start - 1] == '+' || expr[start - 1] == '-')) {
+            start - 1
+        } else {
+            null
+        }
+        val eIdx = (signPos ?: start) - 1
+        if (eIdx >= 1 && (expr[eIdx] == 'e' || expr[eIdx] == 'E') &&
+            (expr[eIdx - 1].isDigit() || expr[eIdx - 1] == '.')
+        ) {
+            start = eIdx - 1
+            while (start > 0 && (expr[start - 1].isDigit() || expr[start - 1] == '.')) {
+                start--
+            }
+        }
+        return expr.substring(start, endIndex + 1).takeIf { SIMPLE_NUMBER_REGEX.matches(it) }
     }
 
     private fun calculateWithTimeout(
@@ -154,7 +283,8 @@ object SafeMathEvaluator {
         if (hasUnsafeOperatorPattern(expression.expressionString)) {
             return Double.NaN to false
         }
-        if (stuckWorkerTokens.isNotEmpty()) {
+        pruneFinishedStuckWorkers()
+        if (stuckWorkerThreads.isNotEmpty()) {
             return Double.NaN to true
         }
         val token = beginMxParserRun()
@@ -169,17 +299,19 @@ object SafeMathEvaluator {
             calculationWorkerExecutor.submit<Pair<Double, Boolean>> {
                 if (!workerStarted.compareAndSet(false, true) || timedOut.get()) {
                     workerExited.set(true)
-                    stuckWorkerTokens.remove(token)
+                    stuckWorkerThreads.remove(token)
                     endMxParserRun(token)
                     return@submit Double.NaN to true
                 }
+                val currentThread = Thread.currentThread()
+                stuckWorkerThreads[token] = currentThread
                 try {
                     val raw = expression.calculate()
                     val cancelled = timedOut.get() || mXparser.isCurrentCalculationCancelled()
                     raw to cancelled
                 } finally {
                     workerExited.set(true)
-                    stuckWorkerTokens.remove(token)
+                    stuckWorkerThreads.remove(token)
                     endMxParserRun(token)
                 }
             }
@@ -218,23 +350,26 @@ object SafeMathEvaluator {
         workerExited: AtomicBoolean
     ) {
         if (!workerExited.get()) {
-            stuckWorkerTokens.add(token)
+            stuckWorkerThreads.putIfAbsent(token, stuckWorkerTokenMarker)
             future.cancel(true)
             if (workerExited.get()) {
-                stuckWorkerTokens.remove(token)
+                stuckWorkerThreads.remove(token)
                 endMxParserRun(token)
             } else if (!workerStarted.get() && workerStarted.compareAndSet(false, true)) {
                 workerExited.set(true)
-                stuckWorkerTokens.remove(token)
+                stuckWorkerThreads.remove(token)
                 endMxParserRun(token)
             }
         }
     }
 
-    internal fun hasStuckWorkerToken(token: Long): Boolean = stuckWorkerTokens.contains(token)
+    internal fun hasStuckWorkerToken(token: Long): Boolean {
+        pruneFinishedStuckWorkers()
+        return stuckWorkerThreads.containsKey(token)
+    }
 
     internal fun clearStuckWorkerTokenForTest(token: Long) {
-        stuckWorkerTokens.remove(token)
+        stuckWorkerThreads.remove(token)
     }
 
     fun isSafeValue(value: Double, maxAbs: Double = MAX_SAFE_VALUE): Boolean {
