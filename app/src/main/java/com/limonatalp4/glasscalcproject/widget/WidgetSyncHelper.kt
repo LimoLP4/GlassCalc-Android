@@ -194,7 +194,8 @@ object WidgetSyncHelper {
      */
     suspend fun archiveComplexExpressionBeforeWidgetOverwriteIfNeeded(
         prefs: GlassCalcPreferences,
-        historyRepository: HistoryRepository = HistoryRepository(prefs.appContext, prefs)
+        historyRepository: HistoryRepository = HistoryRepository(prefs.appContext, prefs),
+        expectedClearEpoch: Long? = null
     ): Boolean {
         return try {
             val (previousExpr, previousResult) = prefs.savedStateFlow.first()
@@ -203,7 +204,8 @@ object WidgetSyncHelper {
                 historyRepository.addEntry(
                     expression = trimmedPrevious,
                     result = if (previousResult.isBlank()) "0" else previousResult.trim(),
-                    timestamp = System.currentTimeMillis()
+                    timestamp = System.currentTimeMillis(),
+                    expectedClearEpoch = expectedClearEpoch
                 )
             } else {
                 false
@@ -230,6 +232,7 @@ object WidgetSyncHelper {
         val trimmedResult = result.trim()
         if (trimmedExpr.isEmpty() || trimmedResult.isEmpty()) return false
 
+        val clearEpoch = HistoryRepository.currentClearEpoch()
         val appContext = context.applicationContext ?: context
         return withContext(GlassCalcDispatchers.io) {
             try {
@@ -238,7 +241,8 @@ object WidgetSyncHelper {
                 repo.addEntry(
                     expression = trimmedExpr,
                     result = trimmedResult,
-                    timestamp = System.currentTimeMillis()
+                    timestamp = System.currentTimeMillis(),
+                    expectedClearEpoch = clearEpoch
                 )
             } catch (ce: CancellationException) {
                 throw ce
@@ -265,6 +269,7 @@ object WidgetSyncHelper {
         justCalculated: Boolean = false,
         recordToHistory: Boolean = false
     ) {
+        val clearEpoch = HistoryRepository.currentClearEpoch()
         val appContext = context.applicationContext ?: context
         withContext(GlassCalcDispatchers.io) {
             syncMutex.withLock {
@@ -273,7 +278,11 @@ object WidgetSyncHelper {
                     val historyRepository = HistoryRepository(appContext, prefs)
 
                     // Archive complex formula into SQLCipher Room history before overwriting with widget action
-                    archiveComplexExpressionBeforeWidgetOverwriteIfNeeded(prefs, historyRepository)
+                    archiveComplexExpressionBeforeWidgetOverwriteIfNeeded(
+                        prefs = prefs,
+                        historyRepository = historyRepository,
+                        expectedClearEpoch = clearEpoch
+                    )
 
                     val normalizedExpr = expression.trim()
                     val effectiveResult = if (normalizedExpr.isEmpty()) "0" else result.trim()
@@ -283,7 +292,8 @@ object WidgetSyncHelper {
                             historyRepository.addEntry(
                                 expression = normalizedExpr,
                                 result = effectiveResult,
-                                timestamp = System.currentTimeMillis()
+                                timestamp = System.currentTimeMillis(),
+                                expectedClearEpoch = clearEpoch
                             )
                         } catch (ce: CancellationException) {
                             throw ce

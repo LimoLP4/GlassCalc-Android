@@ -1121,6 +1121,12 @@ internal object WidgetExpressionHelper {
             is EvaluationResult.Error -> context.getString(res.messageResId) to false
         }
     }
+
+    fun resolveNextPreviewResult(nextExpr: String, preview: String?): String = when {
+        nextExpr.isEmpty() -> "0"
+        preview != null -> preview
+        else -> "0"
+    }
 }
 
 internal data class ResolvedWidgetActionState(
@@ -1198,12 +1204,7 @@ class WidgetAppendKeyAction : ActionCallback {
                 WidgetExpressionHelper.evaluatePreviewOrNull(nextExpr, settings.angleMode)
             }
 
-            val nextResult = when {
-                nextExpr.isEmpty() -> "0"
-                preview != null -> preview
-                !hasError && currentResult.isNotEmpty() -> currentResult
-                else -> ""
-            }
+            val nextResult = WidgetExpressionHelper.resolveNextPreviewResult(nextExpr, preview)
             val isError = false
             val isCalculated = false
 
@@ -1246,12 +1247,7 @@ class WidgetBackspaceAction : ActionCallback {
                 WidgetExpressionHelper.evaluatePreviewOrNull(nextExpr, settings.angleMode)
             }
 
-            val nextResult = when {
-                nextExpr.isEmpty() -> "0"
-                preview != null -> preview
-                !hasError && currentResult.isNotEmpty() -> currentResult
-                else -> ""
-            }
+            val nextResult = WidgetExpressionHelper.resolveNextPreviewResult(nextExpr, preview)
             val isError = false
             val isCalculated = false
 
@@ -1362,11 +1358,7 @@ class WidgetToggleSignAction : ActionCallback {
             preview: String?,
             hasError: Boolean,
             currentResult: String
-        ): String = when {
-            nextExpr.isEmpty() -> "0"
-            preview != null -> preview
-            else -> "0"
-        }
+        ): String = WidgetExpressionHelper.resolveNextPreviewResult(nextExpr, preview)
     }
 }
 

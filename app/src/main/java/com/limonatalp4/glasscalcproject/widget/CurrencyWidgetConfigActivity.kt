@@ -233,6 +233,11 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
             }
             val coroutineScope = rememberCoroutineScope()
             var isSaving by remember { mutableStateOf(false) }
+            val displayLocale = remember(appContext, appSettings.languageTag) {
+                resolveContextLocale(
+                    createLocalizedWidgetContext(appContext, appSettings.languageTag)
+                )
+            }
 
             GlassCalcTheme(
                 selectedTheme = selectedTheme,
@@ -245,6 +250,7 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                     targetCurrency = targetCurrency,
                     rates = rates,
                     isSaving = isSaving,
+                    displayLocale = displayLocale,
                     onSelectSource = { chosen ->
                         userModifiedCurrencies = true
                         if (chosen == targetCurrency) {
@@ -340,6 +346,7 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
             context = appContext,
             languageTag = languageTag
         )
+        val displayLocale = resolveContextLocale(localizedContext)
         val updated = try {
             val manager = GlanceAppWidgetManager(appContext)
             val glanceId = manager.getGlanceIdBy(appWidgetId)
@@ -382,21 +389,24 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                                 amountText = sourceAmount,
                                 fromCurrency = sourceCurrency,
                                 toCurrency = targetCurrency,
-                                rates = effectiveRates
+                                rates = effectiveRates,
+                                locale = displayLocale
                             ) ?: "—"
                         } else if (targetAmount.isNotBlank() && targetAmount != "—") {
                             this[CurrencyWidget.KEY_SOURCE_AMOUNT] = CurrencyWidgetHelper.computeCurrencyConversion(
                                 amountText = targetAmount,
                                 fromCurrency = targetCurrency,
                                 toCurrency = sourceCurrency,
-                                rates = effectiveRates
+                                rates = effectiveRates,
+                                locale = displayLocale
                             ) ?: "—"
                         } else {
                             this[CurrencyWidget.KEY_TARGET_AMOUNT] = CurrencyWidgetHelper.computeCurrencyConversion(
                                 amountText = sourceAmount,
                                 fromCurrency = sourceCurrency,
                                 toCurrency = targetCurrency,
-                                rates = effectiveRates
+                                rates = effectiveRates,
+                                locale = displayLocale
                             ) ?: "—"
                         }
                         val unitRate = CurrencyRepository.formatExchangeRate(
@@ -412,7 +422,7 @@ class CurrencyWidgetConfigActivity : AppCompatActivity() {
                                     effectiveDate.ifBlank { "—" }
                                 )
                             } else {
-                                "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(unitRate)} $targetCurrency"
+                                "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(unitRate, displayLocale)} $targetCurrency"
                             }
                             this[CurrencyWidget.KEY_IS_ERROR] = false
                             this[CurrencyWidget.KEY_RATES_FETCHED_AT] = effectiveFetchedAtMillis
@@ -488,7 +498,8 @@ internal fun CurrencyWidgetConfigScreen(
     onSwap: () -> Unit,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
-    isSaving: Boolean = false
+    isSaving: Boolean = false,
+    displayLocale: Locale = Locale.GERMANY
 ) {
     val glassProps = LocalGlassProperties.current
     val glassState = rememberAdaptiveGlassState()
@@ -502,9 +513,15 @@ internal fun CurrencyWidgetConfigScreen(
             null
         }
     }
-    val previewConverted = remember(sourceCurrency, targetCurrency, rates) {
+    val previewConverted = remember(sourceCurrency, targetCurrency, rates, displayLocale) {
         if (rates.isNotEmpty()) {
-            CurrencyWidgetHelper.computeCurrencyConversion("100", sourceCurrency, targetCurrency, rates)
+            CurrencyWidgetHelper.computeCurrencyConversion(
+                amountText = "100",
+                fromCurrency = sourceCurrency,
+                toCurrency = targetCurrency,
+                rates = rates,
+                locale = displayLocale
+            )
         } else {
             null
         }
@@ -599,7 +616,7 @@ internal fun CurrencyWidgetConfigScreen(
                             )
                             if (previewRate != null) {
                                 Text(
-                                    text = "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(previewRate)} $targetCurrency",
+                                    text = "1 $sourceCurrency = ${CurrencyWidgetHelper.formatRate(previewRate, displayLocale)} $targetCurrency",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,

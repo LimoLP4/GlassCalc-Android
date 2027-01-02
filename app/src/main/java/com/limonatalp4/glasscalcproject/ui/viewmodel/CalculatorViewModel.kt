@@ -793,6 +793,8 @@ class CalculatorViewModel @JvmOverloads constructor(
     @Volatile
     private var isHistoryCleared = false
     private val historyClearEpoch = AtomicLong(0L)
+    @Volatile
+    private var historyClearJob: Job? = null
     private var previewJob: Job? = null
     private var equalsJob: Job? = null
     @Volatile
@@ -1955,6 +1957,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                         var committed = false
                         var unchangedDisplayState = false
                         var clearEpochAtCommit = 0L
+                        var globalClearEpochAtCommit = 0L
                         var resetEpochAtCommit = 0L
                         synchronized(displayStateLock) {
                             if (inputRevision.get() == targetRev && _displayState.value.expression.trim() == expr) {
@@ -1983,6 +1986,7 @@ class CalculatorViewModel @JvmOverloads constructor(
                                 committed = true
                             }
                             clearEpochAtCommit = historyClearEpoch.get()
+                            globalClearEpochAtCommit = HistoryRepository.currentClearEpoch()
                             resetEpochAtCommit = resetEpoch.get()
                         }
                         if (!committed) return@launch
@@ -1992,12 +1996,14 @@ class CalculatorViewModel @JvmOverloads constructor(
                         }
 
                         withContext(NonCancellable + GlassCalcDispatchers.io) {
+                            historyClearJob?.join()
                             if (historyClearEpoch.get() == clearEpochAtCommit && resetEpoch.get() == resetEpochAtCommit) {
                                 try {
                                     historyRepository.addEntry(
                                         expression = expr,
                                         result = formatted,
-                                        timestamp = System.currentTimeMillis()
+                                        timestamp = System.currentTimeMillis(),
+                                        expectedClearEpoch = globalClearEpochAtCommit
                                     )
                                 } catch (ce: CancellationException) {
                                     throw ce
@@ -2064,7 +2070,7 @@ class CalculatorViewModel @JvmOverloads constructor(
             return
         }
         // Live preview only if expression has operators/functions/constants/parentheses (evaluated asynchronously on Math worker pool)
-        val hasOp = trimmedExpr.any { it in "+-−*÷×/⁄^%!scl∫√ⁿeπdat;²³()|" }
+        val hasOp = trimmedExpr.any { it in "+-−*÷×/⁄^%!scl∫√ⁿeπdat;²³()|" } || trimmedExpr.contains("pi")
         if (!hasOp) {
             if (!preserveNonOpResult) {
                 synchronized(displayStateLock) {
@@ -3138,11 +3144,14 @@ class CalculatorViewModel @JvmOverloads constructor(
 
     fun clearHistory() {
         historyClearEpoch.incrementAndGet()
+        HistoryRepository.advanceClearEpoch()
         isHistoryCleared = true
         _history.value = emptyList()
-        viewModelScope.launch(GlassCalcDispatchers.io) {
+        val prevClearJob = historyClearJob
+        historyClearJob = viewModelScope.launch(GlassCalcDispatchers.io) {
+            prevClearJob?.join()
             try {
-                historyRepository.clearHistory()
+                historyRepository.clearHistory(advanceEpoch = false)
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
@@ -3186,6 +3195,7 @@ class CalculatorViewModel @JvmOverloads constructor(
         accentPersistJob?.cancel()
         angleModePersistJob?.cancel()
         historyClearEpoch.incrementAndGet()
+        HistoryRepository.advanceClearEpoch()
         isHistoryCleared = true
         _history.value = emptyList()
         _isGraphLocked.value = false
@@ -3253,8 +3263,9 @@ class CalculatorViewModel @JvmOverloads constructor(
         enqueueSettingsMutation(skipIfResetOccurred = false) {
             deleteCustomFontFiles()
             deleteCustomBackgroundFiles()
+            historyClearJob?.join()
             try {
-                historyRepository.clearHistory()
+                historyRepository.clearHistory(advanceEpoch = false)
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {

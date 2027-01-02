@@ -914,7 +914,15 @@ class ExpressionEvaluator {
                     throw EvalStepException(R.string.error_syntax)
                 }
 
-                val x0 = when (val ptEval = evaluate(pointRaw, angleMode, depth + 1, checkActive)) {
+                val x0 = when (
+                    val ptEval = evaluateInternal(
+                        expression = pointRaw,
+                        angleMode = angleMode,
+                        depth = depth + 1,
+                        checkActive = checkActive,
+                        maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
+                    )
+                ) {
                     is EvaluationResult.Success -> ptEval.value
                     is EvaluationResult.Error -> throw EvalStepException(ptEval.messageResId)
                 }
@@ -932,11 +940,27 @@ class ExpressionEvaluator {
                 val (fPlus, fMinus) = if (containsNestedCalculus(fnRaw)) {
                     val plusExpr = substituteFreeVariable(fnRaw, varName, "($xPlus)")
                     val minusExpr = substituteFreeVariable(fnRaw, varName, "($xMinus)")
-                    val plusVal = when (val plusEval = evaluate(plusExpr, angleMode, depth + 1, checkActive)) {
+                    val plusVal = when (
+                        val plusEval = evaluateInternal(
+                            expression = plusExpr,
+                            angleMode = angleMode,
+                            depth = depth + 1,
+                            checkActive = checkActive,
+                            maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
+                        )
+                    ) {
                         is EvaluationResult.Success -> plusEval.value
                         is EvaluationResult.Error -> throw EvalStepException(plusEval.messageResId)
                     }
-                    val minusVal = when (val minusEval = evaluate(minusExpr, angleMode, depth + 1, checkActive)) {
+                    val minusVal = when (
+                        val minusEval = evaluateInternal(
+                            expression = minusExpr,
+                            angleMode = angleMode,
+                            depth = depth + 1,
+                            checkActive = checkActive,
+                            maxLength = MAX_RESOLVED_EXPRESSION_LENGTH
+                        )
+                    ) {
                         is EvaluationResult.Success -> minusEval.value
                         is EvaluationResult.Error -> throw EvalStepException(minusEval.messageResId)
                     }

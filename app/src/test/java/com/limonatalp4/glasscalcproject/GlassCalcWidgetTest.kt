@@ -2581,6 +2581,37 @@ class GlassCalcWidgetTest {
         assertTrue(WidgetSyncHelper.isWidgetCompatible(unwrapped))
         assertEquals("-16", WidgetExpressionHelper.evaluatePreviewOrNull(unwrapped))
     }
+
+    @Test
+    fun currencySelectFieldHonorsDisplayLocaleAndIncompleteWidgetExprClearsStaleResult() {
+        val rates = com.limonatalp4.glasscalcproject.data.preferences.CachedCurrencyRates(
+            base = "EUR",
+            date = "2026-12-24",
+            rates = mapOf("EUR" to 1.0, "USD" to 1.25),
+            fetchedAtMillis = 5_000L
+        )
+        val currencyPrefs = androidx.datastore.preferences.core.mutablePreferencesOf(
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_CURRENCY to "EUR",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_CURRENCY to "USD",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_SOURCE_AMOUNT to "10",
+            com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_ACTIVE_FIELD to
+                com.limonatalp4.glasscalcproject.widget.CurrencyWidget.FIELD_SOURCE
+        )
+        com.limonatalp4.glasscalcproject.widget.applySelectCurrencyFieldState(
+            mutablePrefs = currencyPrefs,
+            selectedField = com.limonatalp4.glasscalcproject.widget.CurrencyWidget.FIELD_TARGET,
+            cachedRates = rates,
+            locale = java.util.Locale.US
+        )
+        assertEquals(
+            "12.5",
+            currencyPrefs[com.limonatalp4.glasscalcproject.widget.CurrencyWidget.KEY_TARGET_AMOUNT]
+        )
+
+        assertEquals("0", WidgetExpressionHelper.resolveNextPreviewResult("10+", null))
+        assertEquals("0", WidgetExpressionHelper.resolveNextPreviewResult("", null))
+        assertEquals("15", WidgetExpressionHelper.resolveNextPreviewResult("10+5", "15"))
+    }
 }
 
 

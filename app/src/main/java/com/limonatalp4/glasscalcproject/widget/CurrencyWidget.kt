@@ -814,7 +814,7 @@ internal object CurrencyWidgetHelper {
     }
 }
 
-private fun resolveContextLocale(context: Context): Locale {
+internal fun resolveContextLocale(context: Context): Locale {
     val locales = context.resources.configuration.locales
     return if (!locales.isEmpty) locales[0] ?: Locale.getDefault() else Locale.getDefault()
 }
@@ -1442,7 +1442,8 @@ private suspend fun loadCachedRatesMap(context: Context): CachedCurrencyRates? {
 internal fun applySelectCurrencyFieldState(
     mutablePrefs: MutablePreferences,
     selectedField: Int,
-    cachedRates: CachedCurrencyRates?
+    cachedRates: CachedCurrencyRates?,
+    locale: Locale = Locale.GERMANY
 ) {
     val previousField = mutablePrefs[CurrencyWidget.KEY_ACTIVE_FIELD] ?: CurrencyWidget.FIELD_SOURCE
     val normalizedField = if (selectedField == CurrencyWidget.FIELD_TARGET) {
@@ -1475,7 +1476,8 @@ internal fun applySelectCurrencyFieldState(
                 amountText = rawSource,
                 fromCurrency = sourceCurrency,
                 toCurrency = targetCurrency,
-                rates = rates
+                rates = rates,
+                locale = locale
             )
             if (displayedTarget != null) {
                 mutablePrefs[CurrencyWidget.KEY_TARGET_AMOUNT] = displayedTarget
@@ -1486,7 +1488,8 @@ internal fun applySelectCurrencyFieldState(
                 amountText = effectiveTarget,
                 fromCurrency = targetCurrency,
                 toCurrency = sourceCurrency,
-                rates = rates
+                rates = rates,
+                locale = locale
             )
             if (displayedSource != null) {
                 mutablePrefs[CurrencyWidget.KEY_SOURCE_AMOUNT] = displayedSource
@@ -1504,13 +1507,17 @@ class SelectCurrencyFieldAction : ActionCallback {
         val selectedField = parameters[CurrencyWidget.PARAM_FIELD] ?: return
         val appContext = context.applicationContext ?: context
         CurrencyWidget.withSerializedWidgetAction {
+            val settings = resolveWidgetActionSettings(appContext)
+            val localizedContext = createLocalizedWidgetContext(appContext, settings.languageTag)
+            val displayLocale = resolveContextLocale(localizedContext)
             val cached = loadCachedRatesMap(appContext)
             updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, glanceId) { prefs ->
                 prefs.toMutablePreferences().apply {
                     applySelectCurrencyFieldState(
                         mutablePrefs = this,
                         selectedField = selectedField,
-                        cachedRates = cached
+                        cachedRates = cached,
+                        locale = displayLocale
                     )
                 }
             }
@@ -1699,6 +1706,9 @@ class CurrencyKeyAction : ActionCallback {
         val key = parameters[CurrencyWidget.PARAM_KEY] ?: return
         val appContext = context.applicationContext ?: context
         CurrencyWidget.withSerializedWidgetAction {
+            val settings = resolveWidgetActionSettings(appContext)
+            val localizedContext = createLocalizedWidgetContext(appContext, settings.languageTag)
+            val displayLocale = resolveContextLocale(localizedContext)
             val cached = loadCachedRatesMap(appContext)
             val rates = cached?.rates.orEmpty()
 
@@ -1714,7 +1724,8 @@ class CurrencyKeyAction : ActionCallback {
                             amountText = currentSource,
                             fromCurrency = sourceCurrency,
                             toCurrency = targetCurrency,
-                            rates = rates
+                            rates = rates,
+                            locale = displayLocale
                         ) ?: "0"
                     } else {
                         "0"
@@ -1752,7 +1763,8 @@ class CurrencyKeyAction : ActionCallback {
                                 amountText = nextSource,
                                 fromCurrency = sourceCurrency,
                                 toCurrency = targetCurrency,
-                                rates = rates
+                                rates = rates,
+                                locale = displayLocale
                             ) ?: "—"
                         } else {
                             "—"
@@ -1765,7 +1777,8 @@ class CurrencyKeyAction : ActionCallback {
                                 amountText = nextTarget,
                                 fromCurrency = targetCurrency,
                                 toCurrency = sourceCurrency,
-                                rates = rates
+                                rates = rates,
+                                locale = displayLocale
                             ) ?: "—"
                         } else {
                             "—"
@@ -1901,7 +1914,8 @@ class ConvertCurrencyAction : ActionCallback {
                                 rawTargetAmount = rawTargetAmount,
                                 sourceCurrency = sourceCurrency,
                                 targetCurrency = targetCurrency,
-                                rates = resolvedRates
+                                rates = resolvedRates,
+                                locale = resolveContextLocale(localizedContext)
                             )
                             this[CurrencyWidget.KEY_IS_ERROR] = false
                             applyResolvedCurrencyRateStatus(

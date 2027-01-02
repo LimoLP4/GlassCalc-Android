@@ -334,6 +334,39 @@ class MultithreadingAndStorageTest {
         }
     }
 
+    @Test
+    fun historyClearEpochRejectsStaleInsertionsAndSerializesWithConcurrentClear() {
+        runBlocking {
+            val app = ApplicationProvider.getApplicationContext<Application>()
+            val prefs = GlassCalcPreferences(app)
+            prefs.resetAll()
+            val repo = HistoryRepository(app, prefs)
+            repo.clearHistory()
+
+            val epochBeforeClear = HistoryRepository.currentClearEpoch()
+            repo.clearHistory()
+
+            val staleInserted = repo.addEntry(
+                expression = "9+9",
+                result = "18",
+                timestamp = 10_000L,
+                expectedClearEpoch = epochBeforeClear
+            )
+            assertFalse("Stale insert captured before clearHistory() must be dropped", staleInserted)
+            assertTrue(repo.getRecentSnapshot().isEmpty())
+
+            val freshEpoch = HistoryRepository.currentClearEpoch()
+            val freshInserted = repo.addEntry(
+                expression = "3+4",
+                result = "7",
+                timestamp = 10_001L,
+                expectedClearEpoch = freshEpoch
+            )
+            assertTrue(freshInserted)
+            assertEquals(listOf("3+4"), repo.getRecentSnapshot().map { it.expression })
+        }
+    }
+
     class FakeFontContentProvider : ContentProvider() {
         override fun onCreate(): Boolean = true
 

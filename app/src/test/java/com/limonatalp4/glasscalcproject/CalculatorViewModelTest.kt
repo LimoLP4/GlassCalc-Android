@@ -1046,5 +1046,17 @@ class CalculatorViewModelTest {
             tempFont.delete()
         }
     }
+
+    @Test
+    fun testTypingPiTriggersLivePreview() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = CalculatorViewModel(app)
+        vm.setAutoResultEnabled(true)
+        waitUntil { vm.isAutoResultEnabled.value }
+
+        vm.onDirectExpressionChange("pi", 2)
+        waitUntil { vm.result.value != "0" && vm.result.value != "Error" }
+        assertEquals("3,14159265", vm.result.value)
+    }
 }
 

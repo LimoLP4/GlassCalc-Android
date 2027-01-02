@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 
 class HistoryRepository private constructor(
     private val daoProvider: suspend () -> HistoryDao,
@@ -60,27 +61,38 @@ class HistoryRepository private constructor(
     suspend fun addEntry(
         expression: String,
         result: String,
-        timestamp: Long = System.currentTimeMillis()
+        timestamp: Long = System.currentTimeMillis(),
+        expectedClearEpoch: Long? = null
     ): Boolean = withContext(GlassCalcDispatchers.io) {
-        migrateLegacyHistoryIfNeeded()
-        daoProvider().insertDeduplicatedAndTrim(
-            HistoryEntry(
-                id = 0L,
-                expression = expression.trim(),
-                result = result.trim(),
-                timestamp = timestamp
-            ),
-            limit = HistoryDao.MAX_HISTORY_ENTRIES
-        )
+        migrationMutex.withLock {
+            if (expectedClearEpoch != null && globalClearEpoch.get() != expectedClearEpoch) {
+                return@withLock false
+            }
+            migrateLegacyHistoryIfNeededLocked()
+            daoProvider().insertDeduplicatedAndTrim(
+                HistoryEntry(
+                    id = 0L,
+                    expression = expression.trim(),
+                    result = result.trim(),
+                    timestamp = timestamp
+                ),
+                limit = HistoryDao.MAX_HISTORY_ENTRIES
+            )
+        }
     }
 
     suspend fun deleteEntry(id: Long) {
         withContext(GlassCalcDispatchers.io) {
-            daoProvider().deleteById(id)
+            migrationMutex.withLock {
+                daoProvider().deleteById(id)
+            }
         }
     }
 
-    suspend fun clearHistory() {
+    suspend fun clearHistory(advanceEpoch: Boolean = true) {
+        if (advanceEpoch) {
+            globalClearEpoch.incrementAndGet()
+        }
         withContext(GlassCalcDispatchers.io) {
             migrationMutex.withLock {
                 daoProvider().clearAll()
@@ -90,38 +102,48 @@ class HistoryRepository private constructor(
     }
 
     suspend fun migrateLegacyHistoryIfNeeded() {
-        val prefs = preferences ?: return
+        if (preferences == null) return
         withContext(GlassCalcDispatchers.io) {
             migrationMutex.withLock {
-                if (prefs.legacyHistoryMigratedFlow.first()) return@withLock
-                val legacyItems = prefs.historyFlow.first()
-                if (legacyItems.isNotEmpty()) {
-                    // Legacy DataStore items were stored newest-first; insert oldest-first so auto-generated IDs
-                    // preserve exact order when queried via ORDER BY timestamp DESC, id DESC.
-                    val entriesOldestFirst = legacyItems
-                        .take(HistoryDao.MAX_HISTORY_ENTRIES)
-                        .reversed()
-                        .map { item ->
-                            HistoryEntry(
-                                id = 0L,
-                                expression = item.expression.trim(),
-                                result = item.result.trim(),
-                                timestamp = item.timestamp
-                            )
-                        }
-                    daoProvider().insertMigratedEntries(
-                        entriesOldestFirst = entriesOldestFirst,
-                        limit = HistoryDao.MAX_HISTORY_ENTRIES
-                    )
-                }
-                prefs.markLegacyHistoryMigrated()
+                migrateLegacyHistoryIfNeededLocked()
             }
         }
     }
 
+    private suspend fun migrateLegacyHistoryIfNeededLocked() {
+        val prefs = preferences ?: return
+        if (prefs.legacyHistoryMigratedFlow.first()) return
+        val legacyItems = prefs.historyFlow.first()
+        if (legacyItems.isNotEmpty()) {
+            // Legacy DataStore items were stored newest-first; insert oldest-first so auto-generated IDs
+            // preserve exact order when queried via ORDER BY timestamp DESC, id DESC.
+            val entriesOldestFirst = legacyItems
+                .take(HistoryDao.MAX_HISTORY_ENTRIES)
+                .reversed()
+                .map { item ->
+                    HistoryEntry(
+                        id = 0L,
+                        expression = item.expression.trim(),
+                        result = item.result.trim(),
+                        timestamp = item.timestamp
+                    )
+                }
+            daoProvider().insertMigratedEntries(
+                entriesOldestFirst = entriesOldestFirst,
+                limit = HistoryDao.MAX_HISTORY_ENTRIES
+            )
+        }
+        prefs.markLegacyHistoryMigrated()
+    }
+
     companion object {
         // Shared across all HistoryRepository instances (e.g. CalculatorViewModel & WidgetSyncHelper)
-        // so clearHistory() and legacy migration serialize globally.
+        // so clearHistory(), addEntry(), deleteEntry(), and legacy migration serialize globally.
         private val migrationMutex = Mutex()
+        private val globalClearEpoch = AtomicLong(0L)
+
+        fun currentClearEpoch(): Long = globalClearEpoch.get()
+
+        fun advanceClearEpoch(): Long = globalClearEpoch.incrementAndGet()
     }
 }

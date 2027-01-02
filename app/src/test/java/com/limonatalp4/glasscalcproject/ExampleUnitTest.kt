@@ -3753,6 +3753,17 @@ class ExampleUnitTest {
         assertNotNull(okInt)
         assertEquals(5.0, okInt!!, 1e-6)
     }
+
+    @Test
+    fun testNestedDerivativeExceeding500CharsAfterSubstitution() {
+        val fnWithManyVars = "der(t*t; t; x)" + "+0*x".repeat(60)
+        val expr = "der($fnWithManyVars; x; 1)"
+        assertTrue("Outer expression must remain <= 500 chars", expr.length <= 500)
+
+        val result = evaluator.evaluate(expr, AngleMode.RAD)
+        assertTrue("Expected Success for nested derivative > 500 substituted chars, got $result", result is EvaluationResult.Success)
+        assertEquals(2.0, (result as EvaluationResult.Success).value, 1e-4)
+    }
 }
 
 
